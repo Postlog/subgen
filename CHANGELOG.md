@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-11-30 — Enable hybrid key exchange for Mihomo REALITY proxies (#124)
+
+VLESS REALITY proxies now advertise X25519MLKEM768 so subscribers can authenticate to updated Xray servers.
+
 ## 2026-06-28 — Move the unit-test convention into a skill (#122)
 
 Extracted the unit-test rules out of `AGENTS.md` into a tracked **`go-unit-tests` skill**

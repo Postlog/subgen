@@ -93,6 +93,7 @@ proxies:
     reality-opts:
       public-key: PBK
       short-id: sid
+      support-x25519mlkem768: true
   - name: force-NL2
     type: vless
     server: nl2.example
@@ -105,6 +106,7 @@ proxies:
     reality-opts:
       public-key: PBK
       short-id: sid
+      support-x25519mlkem768: true
   - name: force-RU1
     type: vless
     server: ru1.example

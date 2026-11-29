@@ -42,7 +42,10 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 			m["client-fingerprint"] = v.Fingerprint
 		}
 
-		ro := map[string]any{"public-key": v.PublicKey}
+		ro := map[string]any{
+			"public-key":             v.PublicKey,
+			"support-x25519mlkem768": true,
+		}
 		if v.ShortID != "" {
 			ro["short-id"] = v.ShortID
 		}

@@ -6,7 +6,7 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-02 — Store VLESS settings at registration
+## 2026-12-02 — Store VLESS settings at registration (#132)
 
 Register VLESS inbounds with panel import or manual connection parameters. Newly provisioned bindings serve subscriptions from SQLite and remain available during management API outages. [OpenSpec change](openspec/changes/archive/2026-12-02-stored-vless-settings/).
 

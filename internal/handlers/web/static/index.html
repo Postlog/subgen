@@ -512,7 +512,7 @@
             <div v-if="inb.kind==='vless'" class="inbound-connection-fields">
               <label class="field">Connection settings<select class="form-select" v-model="inb.source">
                 <option v-if="inb.originalKind==='vless'" value="keep">{{ inb.hasSavedVless ? 'Use saved settings' : 'Keep existing panel lookup' }}</option>
-                <option value="panel">Import from panel on save</option>
+                <option value="panel">Auto import from 3x-ui panel</option>
                 <option value="manual">Enter manually</option>
               </select></label>
               <template v-if="inb.source==='manual'">

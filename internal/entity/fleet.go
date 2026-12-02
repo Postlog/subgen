@@ -85,7 +85,8 @@ func (s *Subscriber) AddEmail(email string) {
 
 // Fleet indexes subscribers by subId.
 type Fleet struct {
-	Subs map[string]*Subscriber
+	UnreachableNodes []string
+	Subs             map[string]*Subscriber
 
 	// ClientsByInbound maps a node_inbounds.id to the set of client emails present in
 	// that inbound's settings.clients on the panel. A key exists for every inbound of a

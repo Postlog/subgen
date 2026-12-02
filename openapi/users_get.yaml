@@ -5,6 +5,12 @@ get:
   security:
     - adminSession: []
   parameters:
+    - name: view
+      in: query
+      description: Directory reads stored users and links. Live reads panel traffic and presence. Omit for the combined response.
+      schema:
+        type: string
+        enum: [directory, live]
     - name: q
       in: query
       description: Case-insensitive substring match on the nickname.
@@ -35,11 +41,15 @@ get:
             type: object
             required: [users, total, page, perPage]
             properties:
+              unreachableNodes:
+                type: array
+                items:
+                  type: string
               users:
                 type: array
                 items:
                   type: object
-                  required: [id, name, sub, inbounds, stats]
+                  required: [id, name, inbounds]
                   properties:
                     id:
                       type: integer
@@ -72,7 +82,7 @@ get:
                       type: array
                       items:
                         type: object
-                        required: [id, label, port, missing]
+                        required: [id, label, port]
                         properties:
                           id:
                             type: integer
@@ -83,6 +93,9 @@ get:
                             type: integer
                           missing:
                             type: boolean
+                    trafficStatus:
+                      type: string
+                      enum: [complete, partial, unavailable, unmetered]
                     stats:
                       type: object
                       required: [up, down]

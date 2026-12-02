@@ -1921,6 +1921,190 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
+// NewOptUsersGetOKUsersItemStats returns new OptUsersGetOKUsersItemStats with value set to v.
+func NewOptUsersGetOKUsersItemStats(v UsersGetOKUsersItemStats) OptUsersGetOKUsersItemStats {
+	return OptUsersGetOKUsersItemStats{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUsersGetOKUsersItemStats is optional UsersGetOKUsersItemStats.
+type OptUsersGetOKUsersItemStats struct {
+	Value UsersGetOKUsersItemStats
+	Set   bool
+}
+
+// IsSet returns true if OptUsersGetOKUsersItemStats was set.
+func (o OptUsersGetOKUsersItemStats) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUsersGetOKUsersItemStats) Reset() {
+	var v UsersGetOKUsersItemStats
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUsersGetOKUsersItemStats) SetTo(v UsersGetOKUsersItemStats) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUsersGetOKUsersItemStats) Get() (v UsersGetOKUsersItemStats, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUsersGetOKUsersItemStats) Or(d UsersGetOKUsersItemStats) UsersGetOKUsersItemStats {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUsersGetOKUsersItemSub returns new OptUsersGetOKUsersItemSub with value set to v.
+func NewOptUsersGetOKUsersItemSub(v UsersGetOKUsersItemSub) OptUsersGetOKUsersItemSub {
+	return OptUsersGetOKUsersItemSub{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUsersGetOKUsersItemSub is optional UsersGetOKUsersItemSub.
+type OptUsersGetOKUsersItemSub struct {
+	Value UsersGetOKUsersItemSub
+	Set   bool
+}
+
+// IsSet returns true if OptUsersGetOKUsersItemSub was set.
+func (o OptUsersGetOKUsersItemSub) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUsersGetOKUsersItemSub) Reset() {
+	var v UsersGetOKUsersItemSub
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUsersGetOKUsersItemSub) SetTo(v UsersGetOKUsersItemSub) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUsersGetOKUsersItemSub) Get() (v UsersGetOKUsersItemSub, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUsersGetOKUsersItemSub) Or(d UsersGetOKUsersItemSub) UsersGetOKUsersItemSub {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUsersGetOKUsersItemTrafficStatus returns new OptUsersGetOKUsersItemTrafficStatus with value set to v.
+func NewOptUsersGetOKUsersItemTrafficStatus(v UsersGetOKUsersItemTrafficStatus) OptUsersGetOKUsersItemTrafficStatus {
+	return OptUsersGetOKUsersItemTrafficStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUsersGetOKUsersItemTrafficStatus is optional UsersGetOKUsersItemTrafficStatus.
+type OptUsersGetOKUsersItemTrafficStatus struct {
+	Value UsersGetOKUsersItemTrafficStatus
+	Set   bool
+}
+
+// IsSet returns true if OptUsersGetOKUsersItemTrafficStatus was set.
+func (o OptUsersGetOKUsersItemTrafficStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUsersGetOKUsersItemTrafficStatus) Reset() {
+	var v UsersGetOKUsersItemTrafficStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUsersGetOKUsersItemTrafficStatus) SetTo(v UsersGetOKUsersItemTrafficStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUsersGetOKUsersItemTrafficStatus) Get() (v UsersGetOKUsersItemTrafficStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUsersGetOKUsersItemTrafficStatus) Or(d UsersGetOKUsersItemTrafficStatus) UsersGetOKUsersItemTrafficStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUsersGetView returns new OptUsersGetView with value set to v.
+func NewOptUsersGetView(v UsersGetView) OptUsersGetView {
+	return OptUsersGetView{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUsersGetView is optional UsersGetView.
+type OptUsersGetView struct {
+	Value UsersGetView
+	Set   bool
+}
+
+// IsSet returns true if OptUsersGetView was set.
+func (o OptUsersGetView) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUsersGetView) Reset() {
+	var v UsersGetView
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUsersGetView) SetTo(v UsersGetView) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUsersGetView) Get() (v UsersGetView, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUsersGetView) Or(d UsersGetView) UsersGetView {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // Ref: #/components/schemas/PolicyRef
 type PolicyRef struct {
 	Kind      string   `json:"kind"`
@@ -2279,10 +2463,16 @@ type UserRecreateUnauthorized ErrorResponse
 func (*UserRecreateUnauthorized) userRecreateRes() {}
 
 type UsersGetOK struct {
-	Users   []UsersGetOKUsersItem `json:"users"`
-	Total   int64                 `json:"total"`
-	Page    int                   `json:"page"`
-	PerPage int                   `json:"perPage"`
+	UnreachableNodes []string              `json:"unreachableNodes"`
+	Users            []UsersGetOKUsersItem `json:"users"`
+	Total            int64                 `json:"total"`
+	Page             int                   `json:"page"`
+	PerPage          int                   `json:"perPage"`
+}
+
+// GetUnreachableNodes returns the value of UnreachableNodes.
+func (s *UsersGetOK) GetUnreachableNodes() []string {
+	return s.UnreachableNodes
 }
 
 // GetUsers returns the value of Users.
@@ -2303,6 +2493,11 @@ func (s *UsersGetOK) GetPage() int {
 // GetPerPage returns the value of PerPage.
 func (s *UsersGetOK) GetPerPage() int {
 	return s.PerPage
+}
+
+// SetUnreachableNodes sets the value of UnreachableNodes.
+func (s *UsersGetOK) SetUnreachableNodes(val []string) {
+	s.UnreachableNodes = val
 }
 
 // SetUsers sets the value of Users.
@@ -2335,9 +2530,10 @@ type UsersGetOKUsersItem struct {
 	// Subscription presentation: the ordered, copyable links for this user — the raw subscription URL
 	// plus app deeplinks that embed it. Titles and which links exist are decided by the backend; the UI
 	// renders the list verbatim and hardcodes neither.
-	Sub      UsersGetOKUsersItemSub            `json:"sub"`
-	Inbounds []UsersGetOKUsersItemInboundsItem `json:"inbounds"`
-	Stats    UsersGetOKUsersItemStats          `json:"stats"`
+	Sub           OptUsersGetOKUsersItemSub           `json:"sub"`
+	Inbounds      []UsersGetOKUsersItemInboundsItem   `json:"inbounds"`
+	TrafficStatus OptUsersGetOKUsersItemTrafficStatus `json:"trafficStatus"`
+	Stats         OptUsersGetOKUsersItemStats         `json:"stats"`
 }
 
 // GetID returns the value of ID.
@@ -2356,7 +2552,7 @@ func (s *UsersGetOKUsersItem) GetDescription() OptString {
 }
 
 // GetSub returns the value of Sub.
-func (s *UsersGetOKUsersItem) GetSub() UsersGetOKUsersItemSub {
+func (s *UsersGetOKUsersItem) GetSub() OptUsersGetOKUsersItemSub {
 	return s.Sub
 }
 
@@ -2365,8 +2561,13 @@ func (s *UsersGetOKUsersItem) GetInbounds() []UsersGetOKUsersItemInboundsItem {
 	return s.Inbounds
 }
 
+// GetTrafficStatus returns the value of TrafficStatus.
+func (s *UsersGetOKUsersItem) GetTrafficStatus() OptUsersGetOKUsersItemTrafficStatus {
+	return s.TrafficStatus
+}
+
 // GetStats returns the value of Stats.
-func (s *UsersGetOKUsersItem) GetStats() UsersGetOKUsersItemStats {
+func (s *UsersGetOKUsersItem) GetStats() OptUsersGetOKUsersItemStats {
 	return s.Stats
 }
 
@@ -2386,7 +2587,7 @@ func (s *UsersGetOKUsersItem) SetDescription(val OptString) {
 }
 
 // SetSub sets the value of Sub.
-func (s *UsersGetOKUsersItem) SetSub(val UsersGetOKUsersItemSub) {
+func (s *UsersGetOKUsersItem) SetSub(val OptUsersGetOKUsersItemSub) {
 	s.Sub = val
 }
 
@@ -2395,16 +2596,21 @@ func (s *UsersGetOKUsersItem) SetInbounds(val []UsersGetOKUsersItemInboundsItem)
 	s.Inbounds = val
 }
 
+// SetTrafficStatus sets the value of TrafficStatus.
+func (s *UsersGetOKUsersItem) SetTrafficStatus(val OptUsersGetOKUsersItemTrafficStatus) {
+	s.TrafficStatus = val
+}
+
 // SetStats sets the value of Stats.
-func (s *UsersGetOKUsersItem) SetStats(val UsersGetOKUsersItemStats) {
+func (s *UsersGetOKUsersItem) SetStats(val OptUsersGetOKUsersItemStats) {
 	s.Stats = val
 }
 
 type UsersGetOKUsersItemInboundsItem struct {
-	ID      int64  `json:"id"`
-	Label   string `json:"label"`
-	Port    int    `json:"port"`
-	Missing bool   `json:"missing"`
+	ID      int64   `json:"id"`
+	Label   string  `json:"label"`
+	Port    int     `json:"port"`
+	Missing OptBool `json:"missing"`
 }
 
 // GetID returns the value of ID.
@@ -2423,7 +2629,7 @@ func (s *UsersGetOKUsersItemInboundsItem) GetPort() int {
 }
 
 // GetMissing returns the value of Missing.
-func (s *UsersGetOKUsersItemInboundsItem) GetMissing() bool {
+func (s *UsersGetOKUsersItemInboundsItem) GetMissing() OptBool {
 	return s.Missing
 }
 
@@ -2443,7 +2649,7 @@ func (s *UsersGetOKUsersItemInboundsItem) SetPort(val int) {
 }
 
 // SetMissing sets the value of Missing.
-func (s *UsersGetOKUsersItemInboundsItem) SetMissing(val bool) {
+func (s *UsersGetOKUsersItemInboundsItem) SetMissing(val OptBool) {
 	s.Missing = val
 }
 
@@ -2512,4 +2718,100 @@ func (s *UsersGetOKUsersItemSubLinksItem) SetTitle(val string) {
 // SetValue sets the value of Value.
 func (s *UsersGetOKUsersItemSubLinksItem) SetValue(val string) {
 	s.Value = val
+}
+
+type UsersGetOKUsersItemTrafficStatus string
+
+const (
+	UsersGetOKUsersItemTrafficStatusComplete    UsersGetOKUsersItemTrafficStatus = "complete"
+	UsersGetOKUsersItemTrafficStatusPartial     UsersGetOKUsersItemTrafficStatus = "partial"
+	UsersGetOKUsersItemTrafficStatusUnavailable UsersGetOKUsersItemTrafficStatus = "unavailable"
+	UsersGetOKUsersItemTrafficStatusUnmetered   UsersGetOKUsersItemTrafficStatus = "unmetered"
+)
+
+// AllValues returns all UsersGetOKUsersItemTrafficStatus values.
+func (UsersGetOKUsersItemTrafficStatus) AllValues() []UsersGetOKUsersItemTrafficStatus {
+	return []UsersGetOKUsersItemTrafficStatus{
+		UsersGetOKUsersItemTrafficStatusComplete,
+		UsersGetOKUsersItemTrafficStatusPartial,
+		UsersGetOKUsersItemTrafficStatusUnavailable,
+		UsersGetOKUsersItemTrafficStatusUnmetered,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UsersGetOKUsersItemTrafficStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case UsersGetOKUsersItemTrafficStatusComplete:
+		return []byte(s), nil
+	case UsersGetOKUsersItemTrafficStatusPartial:
+		return []byte(s), nil
+	case UsersGetOKUsersItemTrafficStatusUnavailable:
+		return []byte(s), nil
+	case UsersGetOKUsersItemTrafficStatusUnmetered:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UsersGetOKUsersItemTrafficStatus) UnmarshalText(data []byte) error {
+	switch UsersGetOKUsersItemTrafficStatus(data) {
+	case UsersGetOKUsersItemTrafficStatusComplete:
+		*s = UsersGetOKUsersItemTrafficStatusComplete
+		return nil
+	case UsersGetOKUsersItemTrafficStatusPartial:
+		*s = UsersGetOKUsersItemTrafficStatusPartial
+		return nil
+	case UsersGetOKUsersItemTrafficStatusUnavailable:
+		*s = UsersGetOKUsersItemTrafficStatusUnavailable
+		return nil
+	case UsersGetOKUsersItemTrafficStatusUnmetered:
+		*s = UsersGetOKUsersItemTrafficStatusUnmetered
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type UsersGetView string
+
+const (
+	UsersGetViewDirectory UsersGetView = "directory"
+	UsersGetViewLive      UsersGetView = "live"
+)
+
+// AllValues returns all UsersGetView values.
+func (UsersGetView) AllValues() []UsersGetView {
+	return []UsersGetView{
+		UsersGetViewDirectory,
+		UsersGetViewLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UsersGetView) MarshalText() ([]byte, error) {
+	switch s {
+	case UsersGetViewDirectory:
+		return []byte(s), nil
+	case UsersGetViewLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UsersGetView) UnmarshalText(data []byte) error {
+	switch UsersGetView(data) {
+	case UsersGetViewDirectory:
+		*s = UsersGetViewDirectory
+		return nil
+	case UsersGetViewLive:
+		*s = UsersGetViewLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }

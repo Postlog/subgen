@@ -510,6 +510,9 @@ func decodeSubParams(args [2]string, argsEscaped bool, r *http.Request) (params 
 
 // UsersGetParams is parameters of usersGet operation.
 type UsersGetParams struct {
+	// Directory reads stored users and links. Live reads panel traffic and presence. Omit for the
+	// combined response.
+	View OptUsersGetView `json:",omitempty,omitzero"`
 	// Case-insensitive substring match on the nickname.
 	Q OptString `json:",omitempty,omitzero"`
 	// Repeatable node_inbounds.id — OR-filter (user has at least one).
@@ -519,6 +522,15 @@ type UsersGetParams struct {
 }
 
 func unpackUsersGetParams(packed middleware.Parameters) (params UsersGetParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "view",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.View = v.(OptUsersGetView)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "q",
@@ -560,6 +572,62 @@ func unpackUsersGetParams(packed middleware.Parameters) (params UsersGetParams) 
 
 func decodeUsersGetParams(args [0]string, argsEscaped bool, r *http.Request) (params UsersGetParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: view.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "view",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotViewVal UsersGetView
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotViewVal = UsersGetView(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.View.SetTo(paramsDotViewVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.View.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "view",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode query: q.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{

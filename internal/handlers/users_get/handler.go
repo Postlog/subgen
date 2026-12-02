@@ -27,8 +27,7 @@ func New(users usersRepo, fleet fleetService, links sublinksService) *Handler {
 	return &Handler{users: users, fleet: fleet, links: links}
 }
 
-// UsersGet implements oas.Handler. Health badges and traffic come from the cached
-// fleet (one panel snapshot per node), so the page needs no per-user panel calls.
+// UsersGet serves directory and live views. The default combines both for existing clients.
 func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.UsersGetRes, error) {
 	page := params.Page.Or(1)
 	if page < 1 {
@@ -53,47 +52,96 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 		return nil, err
 	}
 
-	fl, _ := h.fleet.Fleet(ctx)
+	view := params.View.Or("")
+	response := &oas.UsersGetOK{Users: make([]oas.UsersGetOKUsersItem, 0, len(res.Users)), Total: res.Total, Page: page, PerPage: perPage}
 
-	links, err := h.links.Links(ctx, res.Users)
-	if err != nil {
-		slog.Error("handler users_get: build subscription links failed", "page", page, "perPage", perPage, "err", err)
-		return nil, err
+	var links map[int64][]entity.SubLink
+	if view != oas.UsersGetViewLive {
+		links, err = h.links.Links(ctx, res.Users)
+		if err != nil {
+			slog.Error("handler users_get: build subscription links failed", "err", err)
+			return nil, err
+		}
 	}
 
-	rows := make([]oas.UsersGetOKUsersItem, 0, len(res.Users))
+	var fl *entity.Fleet
+	if view != oas.UsersGetViewDirectory && len(res.Users) > 0 {
+		fl, err = h.fleet.PanelFleet(ctx)
+		if err != nil {
+			slog.Error("handler users_get: read fleet failed", "err", err)
+			return nil, err
+		}
 
-	for i := range res.Users {
-		u := &res.Users[i]
+		response.UnreachableNodes = fl.UnreachableNodes
+	}
 
-		inbounds := make([]oas.UsersGetOKUsersItemInboundsItem, 0, len(u.Connections))
+	for _, u := range res.Users {
+		row := oas.UsersGetOKUsersItem{ID: u.ID, Name: u.Name, Inbounds: make([]oas.UsersGetOKUsersItemInboundsItem, 0, len(u.Connections))}
+		if view != oas.UsersGetViewLive {
+			items := make([]oas.UsersGetOKUsersItemSubLinksItem, 0, len(links[u.ID]))
+			for _, link := range links[u.ID] {
+				items = append(items, oas.UsersGetOKUsersItemSubLinksItem{Title: link.Title, Value: link.Value})
+			}
+
+			row.Sub.SetTo(oas.UsersGetOKUsersItemSub{Links: items})
+
+			if u.Description != nil {
+				row.Description.SetTo(*u.Description)
+			}
+		}
+
+		var observed, unobserved int
+
 		for _, c := range u.Connections {
-			inbounds = append(inbounds, oas.UsersGetOKUsersItemInboundsItem{
-				ID: c.InboundID, Label: c.Name, Port: c.Port,
-				Missing: fl.ClientMissing(c.InboundID, u.Name),
-			})
+			in := oas.UsersGetOKUsersItemInboundsItem{ID: c.InboundID, Label: c.Name, Port: c.Port}
+			if fl != nil && c.Kind != entity.InboundKindHysteria2 {
+				if _, ok := fl.ClientsByInbound[c.InboundID]; ok {
+					in.Missing.SetTo(fl.ClientMissing(c.InboundID, u.Name))
+
+					observed++
+				} else {
+					unobserved++
+				}
+			}
+
+			if view == "" && !in.Missing.Set {
+				in.Missing.SetTo(false)
+			}
+
+			row.Inbounds = append(row.Inbounds, in)
 		}
 
-		sub := make([]oas.UsersGetOKUsersItemSubLinksItem, 0, len(links[u.ID]))
-		for _, l := range links[u.ID] {
-			sub = append(sub, oas.UsersGetOKUsersItemSubLinksItem{Title: l.Title, Value: l.Value})
+		if fl != nil {
+			status := oas.UsersGetOKUsersItemTrafficStatusComplete
+
+			switch {
+			case observed == 0 && unobserved == 0:
+				status = oas.UsersGetOKUsersItemTrafficStatusUnmetered
+			case observed == 0:
+				status = oas.UsersGetOKUsersItemTrafficStatusUnavailable
+			case unobserved > 0:
+				status = oas.UsersGetOKUsersItemTrafficStatusPartial
+			}
+
+			sub := fl.Sub(u.SubID)
+			if observed > 0 && sub == nil {
+				status = oas.UsersGetOKUsersItemTrafficStatusUnavailable
+			}
+
+			row.TrafficStatus.SetTo(status)
+
+			if (observed > 0 && sub != nil) || view == "" {
+				var stats oas.UsersGetOKUsersItemStats
+				if sub != nil {
+					stats.Up, stats.Down = sub.Up, sub.Down
+				}
+
+				row.Stats.SetTo(stats)
+			}
 		}
 
-		row := oas.UsersGetOKUsersItem{
-			ID: u.ID, Name: u.Name, Inbounds: inbounds,
-			Sub: oas.UsersGetOKUsersItemSub{Links: sub},
-		}
-
-		if u.Description != nil {
-			row.Description = oas.NewOptString(*u.Description)
-		}
-
-		if sub := fl.Sub(u.SubID); sub != nil {
-			row.Stats = oas.UsersGetOKUsersItemStats{Up: sub.Up, Down: sub.Down}
-		}
-
-		rows = append(rows, row)
+		response.Users = append(response.Users, row)
 	}
 
-	return &oas.UsersGetOK{Users: rows, Total: res.Total, Page: page, PerPage: perPage}, nil
+	return response, nil
 }

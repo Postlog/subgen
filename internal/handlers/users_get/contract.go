@@ -12,7 +12,7 @@ type usersRepo interface {
 }
 
 type fleetService interface {
-	Fleet(ctx context.Context) (*entity.Fleet, error)
+	PanelFleet(ctx context.Context) (*entity.Fleet, error)
 }
 
 type sublinksService interface {

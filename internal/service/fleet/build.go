@@ -22,6 +22,10 @@ func buildFleet(snaps []panelSnapshot) *entity.Fleet {
 
 	for _, s := range snaps {
 		for _, cfg := range s.node.Inbounds {
+			if cfg.IsHysteria2() {
+				continue
+			}
+
 			pi := findByPort(s.inbounds, cfg.Port)
 
 			// Record raw settings.clients presence for every inbound of this (reachable)

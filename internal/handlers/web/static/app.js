@@ -17,12 +17,16 @@ const app = createApp({
       // drive the query (q = name substring, userInboundFilter = OR over inbound ids).
       userSearch: "",
       userInboundFilter: [],
+      usersRequest: null,
+      liveLoading: false,
+      liveError: false,
+      unreachableNodes: [],
       userPage: 1,
       userPerPage: 50,
       userTotal: 0,
       deletePrompt: null,
       inboundFilterOpen: false, // the inbound-filter popover
-      _userTimer: 0,            // debounce handle for the search box
+      userTimer: 0,            // debounce handle for the search box
       nodes: [],
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
       uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
@@ -40,6 +44,7 @@ const app = createApp({
       // users that already have a custom config (for the scope selector).
       cfgScope: { kind: "base", userId: 0, name: "" },
       customs: [],
+      configUsers: [],
       customPick: { open: false, userId: 0, query: "" }, // user picker for "+ custom config"
     };
   },
@@ -54,6 +59,10 @@ const app = createApp({
         }
       }
       return out;
+    },
+    editMissingInbounds() {
+      const row = this.users.find(user => user.id === this.uForm.id);
+      return new Set((row?.inbounds || []).filter(inb => inb.missing).map(inb => inb.id));
     },
     // Total pages for the users table (at least 1, so the pager always shows "1 of 1").
     userPageCount() { return Math.max(1, Math.ceil(this.userTotal / this.userPerPage)); },
@@ -70,7 +79,7 @@ const app = createApp({
     // Users that don't yet have a custom config — the candidates for "+ custom config".
     usersWithoutCustom() {
       const taken = new Set(this.customs.map((c) => c.userId));
-      return this.users.filter((u) => !taken.has(u.id));
+      return this.configUsers.filter((u) => !taken.has(u.id));
     },
     matchingRecipients() {
       const query = this.customPick.query.trim().toLowerCase();
@@ -99,12 +108,11 @@ const app = createApp({
   methods: {
     uid() { return ++this.nextRowKey; },
 
-    go(tab) { this.tab = tab; this.navOpen = false; this.load(tab); },
+    go(tab) { this.usersRequest?.abort(); this.tab = tab; this.navOpen = false; this.load(tab); },
     async load(tab) {
       try {
         if (tab === "users") {
-          await this.loadNodes(); // inbound options for the filter
-          await this.loadUsers();
+          await Promise.all([this.loadNodes(), this.loadUsers()]);
         } else if (tab === "nodes") {
           await this.loadNodes();
         } else if (tab === "config") {
@@ -131,18 +139,53 @@ const app = createApp({
       for (const id of this.userInboundFilter) p.append("inbound", id);
       p.set("page", this.userPage);
       p.set("perPage", this.userPerPage);
-      const d = await this.getJSON("/admin/api/users?" + p.toString());
-      this.users = d.users || [];
-      this.userTotal = d.total || 0;
-      if (!this.users.length && this.userTotal && this.userPage > 1) {
-        this.userPage = this.userPageCount;
-        await this.loadUsers();
+      this.usersRequest?.abort();
+      const request = new AbortController();
+      this.usersRequest = request;
+      this.liveLoading = true;
+      this.liveError = false;
+      this.unreachableNodes = [];
+      let directoryLoaded = false;
+      try {
+        p.set("view", "directory");
+        const directory = await this.getJSON("/admin/api/users?" + p, request.signal);
+        if (request.signal.aborted) return;
+        this.users = directory.users;
+        this.userTotal = directory.total;
+        directoryLoaded = true;
+        if (!this.users.length) {
+          if (this.userTotal && this.userPage > this.userPageCount) {
+            this.userPage = this.userPageCount;
+            await this.loadUsers();
+          }
+          return;
+        }
+
+        p.set("view", "live");
+        const live = await this.getJSON("/admin/api/users?" + p, request.signal);
+        if (request.signal.aborted) return;
+        this.unreachableNodes = live.unreachableNodes || [];
+        const byUser = new Map(live.users.map(u => [u.id, u]));
+        for (const user of this.users) {
+          const row = byUser.get(user.id);
+          user.stats = row?.stats;
+          user.trafficStatus = row?.trafficStatus;
+          const missing = new Map((row?.inbounds || []).map(inb => [inb.id, inb.missing]));
+          for (const inbound of user.inbounds) inbound.missing = missing.get(inbound.id);
+        }
+      } catch (error) {
+        if (!request.signal.aborted) {
+          if (directoryLoaded) this.liveError = true;
+          else this.toast(false, "Could not load users.");
+        }
+      } finally {
+        if (!request.signal.aborted) this.liveLoading = false;
       }
     },
     // onUserSearch debounces the search box, then resets to page 1 and reloads.
     onUserSearch() {
-      clearTimeout(this._userTimer);
-      this._userTimer = setTimeout(() => { this.userPage = 1; this.loadUsers(); }, 250);
+      clearTimeout(this.userTimer);
+      this.userTimer = setTimeout(() => { this.userPage = 1; this.loadUsers(); }, 250);
     },
     // toggleInboundFilter flips one inbound in the OR-filter and reloads from page 1.
     toggleInboundFilter(id) {
@@ -170,7 +213,7 @@ const app = createApp({
     async loadCustoms() {
       const d = await this.getJSON("/admin/api/config/mihomo/customs");
       this.customs = d.customs || [];
-      this.users = d.users || [];
+      this.configUsers = d.users || [];
     },
     // loadScopeConfig fetches the config for the active scope into the editor.
     async loadScopeConfig() {
@@ -389,8 +432,8 @@ const app = createApp({
     },
 
     // ---- http / ui -------------------------------------------------------------
-    async getJSON(url) {
-      const r = await fetch(url, { headers: { Accept: "application/json" } });
+    async getJSON(url, signal) {
+      const r = await fetch(url, { signal, headers: { Accept: "application/json" } });
       if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); throw new Error("auth"); }
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
@@ -461,7 +504,7 @@ const app = createApp({
       if (d.ok) { this.uForm.open = false; this.loadUsers(); }
     },
     async deleteUser(u) {
-      if (!await this.confirmDelete("Delete user?", u.name, "This user will lose access to their subscription and inbounds.")) return;
+      if (!await this.confirmDelete("Delete user?", u.name, "This user will lose access to their subscription and inbounds.", true)) return;
       this.actingId = u.id;
       try { const d = await this.post("/admin/api/users/delete", { id: u.id }); if (d.ok) await this.loadUsers(); }
       finally { this.actingId = 0; }
@@ -519,10 +562,11 @@ const app = createApp({
       if (d.ok) this.load("nodes");
     },
 
-    confirmDelete(title, name, effect) {
-      return new Promise(resolve => { this.deletePrompt = { title, name, effect, resolve }; });
+    confirmDelete(title, name, effect, requireName = false) {
+      return new Promise(resolve => { this.deletePrompt = { title, name, effect, requireName, typedName: "", resolve }; });
     },
     answerDelete(answer) {
+      if (answer && this.deletePrompt?.requireName && this.deletePrompt.typedName !== this.deletePrompt.name) return;
       this.deletePrompt?.resolve(answer);
       this.deletePrompt = null;
     },

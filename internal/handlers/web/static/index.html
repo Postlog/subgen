@@ -60,6 +60,11 @@
         <span class="tb-count text-dim small">Total: {{ userTotal }}</span>
       </div>
 
+      <div v-if="unreachableNodes.length || liveError" class="live-warning" role="status">
+        <strong>Live statistics incomplete</strong>
+        <span>{{ liveError ? 'Could not load live data.' : 'No response from: ' + unreachableNodes.join(', ') }}</span>
+        <button class="btn btn-sm btn-outline-secondary" @click="loadUsers()">Retry</button>
+      </div>
       <div class="card">
         <div class="table-scroll">
         <table class="table table-hover">
@@ -83,9 +88,16 @@
                 </div>
                 <span v-else class="text-dim small">—</span>
               </td>
-              <td class="traffic" data-label="Traffic"><span class="up">↑{{ hsize(u.stats.up) }}</span><span class="down">↓{{ hsize(u.stats.down) }}</span></td>
+              <td class="traffic" data-label="Traffic">
+                <span v-if="liveLoading" class="traffic-loading" role="status" aria-label="Loading traffic"></span>
+                <template v-else-if="u.stats">
+                  <span class="up">↑{{ hsize(u.stats.up) }}</span><span class="down">↓{{ hsize(u.stats.down) }}</span>
+                  <small v-if="u.trafficStatus==='partial'" class="traffic-partial">Partial</small>
+                </template>
+                <span v-else class="text-dim">{{ u.trafficStatus==='unmetered' ? 'Not metered' : 'Unavailable' }}</span>
+              </td>
               <td data-label="Subscription"><button class="btn btn-sm btn-outline-secondary act" @click="openSubLinks(u)">Links</button></td>
-              <td class="actions">
+              <td class="actions user-actions">
                 <span v-if="actingId===u.id" class="spin me-2"></span>
                 <div class="act-group">
                   <button class="btn btn-sm btn-outline-secondary act" :disabled="busy" @click="openEdit(u)">Edit</button>
@@ -94,7 +106,8 @@
                 </div>
               </td>
             </tr>
-            <tr v-if="!users.length"><td colspan="5" class="text-dim text-center py-4">{{ (userSearch.trim() || userInboundFilter.length) ? 'Nothing found' : 'No users' }}</td></tr>
+            <tr v-if="!users.length && liveLoading"><td colspan="5"><span class="traffic-loading" role="status" aria-label="Loading users"></span></td></tr>
+            <tr v-else-if="!users.length"><td colspan="5" class="text-dim text-center py-4">{{ (userSearch.trim() || userInboundFilter.length) ? 'Nothing found' : 'No users' }}</td></tr>
           </tbody>
         </table>
         </div>
@@ -367,7 +380,8 @@
               <legend>{{ node.name }}</legend>
               <label v-for="inb in node.inbounds" :key="inb.id" class="access-option">
                 <input class="form-check-input" type="checkbox" :value="inb.id" v-model="uForm.inbounds">
-                <span>{{ inb.name }}</span><span class="access-port">{{ inb.port }}</span>
+                <span v-if="editMissingInbounds.has(inb.id)" class="cp-warn" title="No client on the panel" aria-label="No client on the panel">⚠</span>
+                <span class="access-name" :title="inb.name">{{ inb.name }}</span><span class="access-port">{{ inb.port }}</span>
               </label>
             </fieldset>
             <p v-if="!inboundOptions.length" class="picker-empty">Add an inbound in Nodes to grant access.</p>
@@ -479,10 +493,13 @@
       <div class="delete-summary">
         <strong>{{ deletePrompt?.name }}</strong>
         <p>{{ deletePrompt?.effect }}</p>
+        <label v-if="deletePrompt?.requireName" class="field mt-3">Type <b>{{ deletePrompt.name }}</b> to confirm
+          <input class="form-control" autocomplete="off" spellcheck="false" v-model="deletePrompt.typedName">
+        </label>
       </div>
       <template #footer>
         <button class="btn btn-outline-secondary" @click="answerDelete(false)">Cancel</button>
-        <button class="btn btn-danger" @click="answerDelete(true)">Delete</button>
+        <button class="btn btn-danger" :disabled="deletePrompt?.requireName && deletePrompt.typedName!==deletePrompt.name" @click="answerDelete(true)">Delete</button>
       </template>
     </modal>
 

@@ -2502,6 +2502,10 @@ func (s *Server) handleUsersGetRequest(args [0]string, argsEscaped bool, w http.
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "view",
+					In:   "query",
+				}: params.View,
+				{
 					Name: "q",
 					In:   "query",
 				}: params.Q,

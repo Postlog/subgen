@@ -654,8 +654,15 @@ func (s *UsersGetOKUsersItem) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.Sub.Validate(); err != nil {
-			return err
+		if value, ok := s.Sub.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
 		}
 		return nil
 	}(); err != nil {
@@ -672,6 +679,24 @@ func (s *UsersGetOKUsersItem) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "inbounds",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.TrafficStatus.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trafficStatus",
 			Error: err,
 		})
 	}
@@ -702,4 +727,30 @@ func (s *UsersGetOKUsersItemSub) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s UsersGetOKUsersItemTrafficStatus) Validate() error {
+	switch s {
+	case "complete":
+		return nil
+	case "partial":
+		return nil
+	case "unavailable":
+		return nil
+	case "unmetered":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s UsersGetView) Validate() error {
+	switch s {
+	case "directory":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }

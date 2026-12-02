@@ -645,3 +645,18 @@ code{overflow-wrap:anywhere;}
   .table>tbody>tr>td::before{flex-basis:5.5rem;}
   .udesc-pop{left:auto;right:0;max-width:min(280px,84vw);}
 }
+
+/* Users directory and asynchronously loaded panel statistics. */
+.live-warning{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .8rem;margin-bottom:.8rem;padding:.65rem .85rem;background:rgba(216,150,20,.1);border:1px solid rgba(216,150,20,.32);border-radius:8px;color:#edc980;}
+.live-warning button{margin-left:auto;}
+.traffic-loading{display:inline-block;width:6rem;height:.85rem;border-radius:4px;background:#4b505b;animation:traffic-pulse 1.2s ease-in-out infinite alternate;}
+@keyframes traffic-pulse{to{opacity:.35;}}
+@media(prefers-reduced-motion:reduce){.traffic-loading{animation:none;}}
+.traffic-partial,.access-option .cp-warn{color:#edc980;}
+.traffic-partial{margin-left:.5rem;}
+td.user-actions{text-align:right;}
+.table>tbody>tr>td.user-actions .act{flex:0 0 auto;}
+.modal-card:has(.user-editor){width:min(100%,72rem);}
+@media(min-width:641px){.user-editor{grid-template-columns:minmax(13rem,.7fr) minmax(0,1.5fr);}}
+.access-option .access-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.access-option .access-port{flex:none;}

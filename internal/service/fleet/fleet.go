@@ -6,9 +6,11 @@ package fleet
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
+	"sync"
+	"time"
 
 	"github.com/postlog/subgen/internal/entity"
 )
@@ -27,41 +29,14 @@ func New(client panelClient, nodes nodesRepo, conns connsRepo) *Service {
 
 // Fleet lists every node's inbounds and assembles the fleet, fresh on every call.
 func (s *Service) Fleet(ctx context.Context) (*entity.Fleet, error) {
-	return s.fetch(ctx)
-}
-
-// fetch lists every node's inbounds and builds the fleet. One unreachable panel is
-// tolerated (its node is skipped) so clients on healthy nodes keep working — only a
-// total outage (every panel failing) returns an error.
-func (s *Service) fetch(ctx context.Context) (*entity.Fleet, error) {
-	nodes, err := s.nodes.List(ctx)
+	fleet, nodes, err := s.panels(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("nodes.List: %w", err)
+		return nil, err
 	}
 
-	var snaps []panelSnapshot
-
-	var errs []string
-
-	for _, n := range nodes {
-		inbs, err := s.client.ListInbounds(ctx, target(n))
-		if err != nil {
-			errs = append(errs, fmt.Sprintf("%s: %v", n.Name, err))
-			// Background-path visibility: this is swallowed (partial outage is
-			// tolerated), so it would be invisible if not logged here.
-			slog.Warn("service fleet: panel unreachable, skipping", "node", n.Name, "err", err)
-
-			continue
-		}
-
-		snaps = append(snaps, panelSnapshot{node: n, inbounds: inbs})
+	if len(nodes) > 0 && len(fleet.UnreachableNodes) == len(nodes) {
+		return nil, errors.New("all panels failed")
 	}
-
-	if len(snaps) == 0 && len(errs) > 0 {
-		return nil, fmt.Errorf("all panels failed: %s", strings.Join(errs, "; "))
-	}
-
-	fleet := buildFleet(snaps)
 
 	// hysteria2 inbounds aren't on 3x-ui (Xray has no hysteria2), so their proxies come
 	// from the DB, not the panel: subscribers from user_connections (same access model as
@@ -74,6 +49,63 @@ func (s *Service) fetch(ctx context.Context) (*entity.Fleet, error) {
 	addHysteria2Inbounds(fleet, nodes, subs)
 
 	return fleet, nil
+}
+
+// PanelFleet returns live counters and presence, including partial or empty observations.
+func (s *Service) PanelFleet(ctx context.Context) (*entity.Fleet, error) {
+	fleet, _, err := s.panels(ctx)
+	return fleet, err
+}
+
+func (s *Service) panels(ctx context.Context) (*entity.Fleet, []entity.Node, error) {
+	nodes, err := s.nodes.List(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("nodes.List: %w", err)
+	}
+
+	// Each worker owns a slot. Collect results in registry order to keep proxy order stable.
+	results := make([]panelSnapshot, len(nodes))
+	failures := make([]error, len(nodes))
+
+	var workers sync.WaitGroup
+
+	for i, node := range nodes {
+		workers.Go(func() {
+			readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+
+			inbounds, err := s.client.ListInbounds(readCtx, target(node))
+			results[i] = panelSnapshot{node: node, inbounds: inbounds}
+			failures[i] = err
+		})
+	}
+
+	workers.Wait()
+
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+
+	var (
+		unreachable []string
+		snaps       []panelSnapshot
+	)
+
+	for i, result := range results {
+		if err := failures[i]; err != nil {
+			slog.Warn("service fleet: panel unreachable, skipping", "node", result.node.Name, "err", err)
+			unreachable = append(unreachable, result.node.Name)
+
+			continue
+		}
+
+		snaps = append(snaps, result)
+	}
+
+	fleet := buildFleet(snaps)
+	fleet.UnreachableNodes = unreachable
+
+	return fleet, nodes, nil
 }
 
 func target(n entity.Node) entity.PanelTarget {

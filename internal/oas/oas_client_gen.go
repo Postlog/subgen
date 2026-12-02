@@ -1677,6 +1677,23 @@ func (c *Client) sendUsersGet(ctx context.Context, params UsersGetParams) (res U
 
 	q := uri.NewQueryEncoder()
 	{
+		// Encode "view" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "view",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.View.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
 		// Encode "q" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "q",

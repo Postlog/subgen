@@ -218,7 +218,7 @@ td.actions{width:1%;white-space:nowrap;}
 /* compact traffic: up/down on one line with arrows */
 .traffic{font-family:var(--font-mono);font-size:.74rem;white-space:nowrap;color:var(--bs-secondary-color);}
 .traffic .up{color:#73c990;} .traffic .down{color:#5aa6ef;}
-.traffic .up+.down{margin-left:.45rem;}
+.traffic-values{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem .45rem;min-width:0;}
 .mono{font-family:var(--font-mono);font-feature-settings:"tnum" 1;}
 .text-dim{color:var(--bs-secondary-color);}
 
@@ -652,11 +652,36 @@ code{overflow-wrap:anywhere;}
 .traffic-loading{display:inline-block;width:6rem;height:.85rem;border-radius:4px;background:#4b505b;animation:traffic-pulse 1.2s ease-in-out infinite alternate;}
 @keyframes traffic-pulse{to{opacity:.35;}}
 @media(prefers-reduced-motion:reduce){.traffic-loading{animation:none;}}
-.traffic-partial,.access-option .cp-warn{color:#edc980;}
-.traffic-partial{margin-left:.5rem;}
+.traffic-partial{color:#edc980;}
+@media(min-width:992px){
+  .users-table .col-user{width:20%;}
+  .users-table .col-traffic{width:18%;}
+  .users-table .col-links{width:7.5rem;}
+  .users-table .col-actions{width:14rem;}
+}
+.users-table .conn>.tag:first-child{min-width:0;flex:0 1 auto;}
+.users-table .conn .inbound-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.users-table .conn .port,.users-table .conn .more{flex:none;}
+.users-table .conn-pop{width:max-content;}
+.users-table .cp-label{white-space:normal;overflow-wrap:anywhere;min-width:0;}
+@media(max-width:991.98px){
+  .users-table>tbody>tr>td[data-label]{display:grid;grid-template-columns:minmax(5rem,6.5rem) minmax(0,1fr);}
+  .users-table>tbody>tr>td[data-label]::before{max-width:none;}
+  .users-table [data-label]>button{justify-self:start;}
+  .users-table .conn{display:flex;align-items:center;}
+  .users-table .conn-pop{flex-basis:100%;}
+}
+@media(min-width:768px) and (max-width:991.98px){
+  .users-table>tbody{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 td.user-actions{text-align:right;}
 .table>tbody>tr>td.user-actions .act{flex:0 0 auto;}
 .modal-card:has(.user-editor){width:min(100%,72rem);}
 @media(min-width:641px){.user-editor{grid-template-columns:minmax(13rem,.7fr) minmax(0,1.5fr);}}
 .access-option .access-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .access-option .access-port{flex:none;}
+
+.connection-details,.access-label{min-width:0;}
+.panel-client-note{display:block;color:#edc980;font:400 .78rem/1.4 var(--font);white-space:normal;margin-top:.25rem;}
+.access-label{flex:1;}
+.access-label .access-name{display:block;}

@@ -159,6 +159,12 @@ type Invoker interface {
 	//
 	// GET /admin/api/users
 	UsersGet(ctx context.Context, params UsersGetParams) (UsersGetRes, error)
+	// UsersLive invokes usersLive operation.
+	//
+	// Read live traffic and panel presence for the displayed user IDs.
+	//
+	// GET /admin/api/users/live
+	UsersLive(ctx context.Context, params UsersLiveParams) (UsersLiveRes, error)
 }
 
 // Client implements OAS client.
@@ -1677,23 +1683,6 @@ func (c *Client) sendUsersGet(ctx context.Context, params UsersGetParams) (res U
 
 	q := uri.NewQueryEncoder()
 	{
-		// Encode "view" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "view",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.View.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
 		// Encode "q" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "q",
@@ -1818,6 +1807,102 @@ func (c *Client) sendUsersGet(ctx context.Context, params UsersGetParams) (res U
 	defer body.Close()
 
 	result, err := decodeUsersGetResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UsersLive invokes usersLive operation.
+//
+// Read live traffic and panel presence for the displayed user IDs.
+//
+// GET /admin/api/users/live
+func (c *Client) UsersLive(ctx context.Context, params UsersLiveParams) (UsersLiveRes, error) {
+	res, err := c.sendUsersLive(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendUsersLive(ctx context.Context, params UsersLiveParams) (res UsersLiveRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/users/live"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeArray(func(e uri.Encoder) error {
+				for i, item := range params.ID {
+					if err := func() error {
+						return e.EncodeValue(conv.Int64ToString(item))
+					}(); err != nil {
+						return errors.Wrapf(err, "[%d]", i)
+					}
+				}
+				return nil
+			})
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, UsersLiveOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeUsersLiveResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

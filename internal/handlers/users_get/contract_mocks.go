@@ -56,45 +56,6 @@ func (mr *MockusersRepoMockRecorder) ListPage(ctx, p any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPage", reflect.TypeOf((*MockusersRepo)(nil).ListPage), ctx, p)
 }
 
-// MockfleetService is a mock of fleetService interface.
-type MockfleetService struct {
-	ctrl     *gomock.Controller
-	recorder *MockfleetServiceMockRecorder
-	isgomock struct{}
-}
-
-// MockfleetServiceMockRecorder is the mock recorder for MockfleetService.
-type MockfleetServiceMockRecorder struct {
-	mock *MockfleetService
-}
-
-// NewMockfleetService creates a new mock instance.
-func NewMockfleetService(ctrl *gomock.Controller) *MockfleetService {
-	mock := &MockfleetService{ctrl: ctrl}
-	mock.recorder = &MockfleetServiceMockRecorder{mock}
-	return mock
-}
-
-// EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockfleetService) EXPECT() *MockfleetServiceMockRecorder {
-	return m.recorder
-}
-
-// PanelFleet mocks base method.
-func (m *MockfleetService) PanelFleet(ctx context.Context) (*entity.Fleet, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PanelFleet", ctx)
-	ret0, _ := ret[0].(*entity.Fleet)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// PanelFleet indicates an expected call of PanelFleet.
-func (mr *MockfleetServiceMockRecorder) PanelFleet(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PanelFleet", reflect.TypeOf((*MockfleetService)(nil).PanelFleet), ctx)
-}
-
 // MocksublinksService is a mock of sublinksService interface.
 type MocksublinksService struct {
 	ctrl     *gomock.Controller

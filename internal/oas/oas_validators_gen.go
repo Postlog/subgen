@@ -654,15 +654,8 @@ func (s *UsersGetOKUsersItem) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if value, ok := s.Sub.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
+		if err := s.Sub.Validate(); err != nil {
+			return err
 		}
 		return nil
 	}(); err != nil {
@@ -679,24 +672,6 @@ func (s *UsersGetOKUsersItem) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "inbounds",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if value, ok := s.TrafficStatus.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "trafficStatus",
 			Error: err,
 		})
 	}
@@ -729,7 +704,92 @@ func (s *UsersGetOKUsersItemSub) Validate() error {
 	return nil
 }
 
-func (s UsersGetOKUsersItemTrafficStatus) Validate() error {
+func (s *UsersLiveOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.UnreachableNodes == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unreachableNodes",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Observations == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Observations {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "observations",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *UsersLiveOKObservationsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.MissingInboundIds == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "missingInboundIds",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.TrafficStatus.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trafficStatus",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s UsersLiveOKObservationsItemTrafficStatus) Validate() error {
 	switch s {
 	case "complete":
 		return nil
@@ -738,17 +798,6 @@ func (s UsersGetOKUsersItemTrafficStatus) Validate() error {
 	case "unavailable":
 		return nil
 	case "unmetered":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s UsersGetView) Validate() error {
-	switch s {
-	case "directory":
-		return nil
-	case "live":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

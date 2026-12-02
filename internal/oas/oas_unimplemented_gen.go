@@ -219,3 +219,12 @@ func (UnimplementedHandler) UserRecreate(ctx context.Context, req *UserRecreateR
 func (UnimplementedHandler) UsersGet(ctx context.Context, params UsersGetParams) (r UsersGetRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
+
+// UsersLive implements usersLive operation.
+//
+// Read live traffic and panel presence for the displayed user IDs.
+//
+// GET /admin/api/users/live
+func (UnimplementedHandler) UsersLive(ctx context.Context, params UsersLiveParams) (r UsersLiveRes, _ error) {
+	return r, ht.ErrNotImplemented
+}

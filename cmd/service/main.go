@@ -49,6 +49,7 @@ import (
 	userEditHandler "github.com/postlog/subgen/internal/handlers/user_edit"
 	userRecreateHandler "github.com/postlog/subgen/internal/handlers/user_recreate"
 	usersGetHandler "github.com/postlog/subgen/internal/handlers/users_get"
+	usersLiveHandler "github.com/postlog/subgen/internal/handlers/users_live"
 	"github.com/postlog/subgen/internal/handlers/web"
 	"github.com/postlog/subgen/internal/oas"
 	"github.com/postlog/subgen/internal/repository"
@@ -210,7 +211,8 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		Logout:     logout.New(sess),
 		AdminShell: adminShellHandler.New(sess, cfg.StaticDir),
 
-		UsersGet:     usersGetHandler.New(usersRepo, fleetSvc, subLinksSvc),
+		UsersGet:     usersGetHandler.New(usersRepo, subLinksSvc),
+		UsersLive:    usersLiveHandler.New(usersRepo, fleetSvc),
 		UserCreate:   userCreateHandler.New(prov),
 		UserEdit:     userEditHandler.New(prov),
 		UserDelete:   userDeleteHandler.New(prov),

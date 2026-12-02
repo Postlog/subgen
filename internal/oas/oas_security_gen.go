@@ -49,6 +49,7 @@ var operationRolesAdminSession = map[string][]string{
 	UserEditOperation:      []string{},
 	UserRecreateOperation:  []string{},
 	UsersGetOperation:      []string{},
+	UsersLiveOperation:     []string{},
 }
 
 // GetRolesForAdminSession returns the required roles for the given operation.

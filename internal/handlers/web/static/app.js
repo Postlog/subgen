@@ -5,7 +5,7 @@ const { createApp } = Vue;
 const app = createApp({
   data() {
     return {
-      tab: "users",
+      tab: ({ "/admin/nodes": "nodes", "/admin/config": "config" })[location.pathname] || "users",
       navOpen: false,   // mobile hamburger menu open state
       busy: false,      // a mutation is in flight (disables actions)
       actingId: 0,      // user id whose row action is in flight (row spinner)
@@ -18,6 +18,7 @@ const app = createApp({
       userSearch: "",
       userInboundFilter: [],
       usersRequest: null,
+      directoryState: "loading",
       liveLoading: false,
       liveError: false,
       unreachableNodes: [],
@@ -28,6 +29,7 @@ const app = createApp({
       inboundFilterOpen: false, // the inbound-filter popover
       userTimer: 0,            // debounce handle for the search box
       nodes: [],
+      nodesRequest: null,
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
       uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
       subLinks: { open: false, name: "", links: [] }, // subscription-links popup (links come from the backend)
@@ -108,7 +110,14 @@ const app = createApp({
   methods: {
     uid() { return ++this.nextRowKey; },
 
-    go(tab) { this.usersRequest?.abort(); this.tab = tab; this.navOpen = false; this.load(tab); },
+    go(tab) {
+      this.usersRequest?.abort();
+      clearTimeout(this.userTimer);
+      this.tab = tab;
+      this.navOpen = false;
+      history.replaceState(null, "", "/admin/" + tab);
+      this.load(tab);
+    },
     async load(tab) {
       try {
         if (tab === "users") {
@@ -127,7 +136,22 @@ const app = createApp({
         }
       } catch (e) { this.toast(false, "Loading: " + e); }
     },
-    async loadNodes() { this.nodes = (await this.getJSON("/admin/api/nodes")).nodes || []; },
+    async loadNodes() {
+      if (this.nodesRequest) return this.nodesRequest;
+      const request = this.getJSON("/admin/api/nodes");
+      this.nodesRequest = request;
+      try {
+        const data = await request;
+        if (this.nodesRequest === request) this.nodes = data.nodes || [];
+      } catch (error) {
+        if (this.nodesRequest === request) this.nodesRequest = null;
+        throw error;
+      }
+    },
+    reloadNodes() {
+      this.nodesRequest = null;
+      return this.load("nodes");
+    },
 
     // ---- users: server-paged list ----------------------------------------------
     // loadUsers fetches the current page with the active search/inbound filter. If a
@@ -142,16 +166,17 @@ const app = createApp({
       this.usersRequest?.abort();
       const request = new AbortController();
       this.usersRequest = request;
+      this.directoryState = "loading";
       this.liveLoading = true;
       this.liveError = false;
       this.unreachableNodes = [];
       let directoryLoaded = false;
       try {
-        p.set("view", "directory");
         const directory = await this.getJSON("/admin/api/users?" + p, request.signal);
         if (request.signal.aborted) return;
         this.users = directory.users;
         this.userTotal = directory.total;
+        this.directoryState = "ready";
         directoryLoaded = true;
         if (!this.users.length) {
           if (this.userTotal && this.userPage > this.userPageCount) {
@@ -161,22 +186,23 @@ const app = createApp({
           return;
         }
 
-        p.set("view", "live");
-        const live = await this.getJSON("/admin/api/users?" + p, request.signal);
+        const ids = new URLSearchParams(this.users.map(user => ["id", user.id]));
+        const live = await this.getJSON("/admin/api/users/live?" + ids, request.signal);
         if (request.signal.aborted) return;
         this.unreachableNodes = live.unreachableNodes || [];
-        const byUser = new Map(live.users.map(u => [u.id, u]));
+        const byUser = new Map(live.observations.map(u => [u.id, u]));
         for (const user of this.users) {
           const row = byUser.get(user.id);
           user.stats = row?.stats;
           user.trafficStatus = row?.trafficStatus;
-          const missing = new Map((row?.inbounds || []).map(inb => [inb.id, inb.missing]));
-          for (const inbound of user.inbounds) inbound.missing = missing.get(inbound.id);
+          const missing = new Set(row?.missingInboundIds || []);
+          for (const inbound of user.inbounds) inbound.missing = missing.has(inbound.id);
+          user.missingCount = user.inbounds.filter(inbound => inbound.missing).length;
         }
       } catch (error) {
         if (!request.signal.aborted) {
           if (directoryLoaded) this.liveError = true;
-          else this.toast(false, "Could not load users.");
+          else this.directoryState = "error";
         }
       } finally {
         if (!request.signal.aborted) this.liveLoading = false;
@@ -554,12 +580,12 @@ const app = createApp({
         id: f.id || 0, name: f.name, vpnHost: f.vpnHost, panelBaseURL: f.panelBaseURL,
         panelBasePath: f.panelBasePath, token: f.token, inbounds,
       });
-      if (d.ok) { this.nodeForm.open = false; this.load("nodes"); }
+      if (d.ok) { this.nodeForm.open = false; await this.reloadNodes(); }
     },
     async deleteNode(n) {
       if (!await this.confirmDelete("Delete node?", n.name, "This removes the node and its inbounds from the registry.")) return;
       const d = await this.post("/admin/api/nodes/delete", { id: n.id });
-      if (d.ok) this.load("nodes");
+      if (d.ok) await this.reloadNodes();
     },
 
     confirmDelete(title, name, effect, requireName = false) {
@@ -573,7 +599,7 @@ const app = createApp({
     closeModals() { this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subLinks.open = false; this.navOpen = false; },
   },
   mounted() {
-    this.load("users");
+    this.load(this.tab);
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeModals(); });
   },
 });

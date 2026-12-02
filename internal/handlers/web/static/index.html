@@ -57,7 +57,7 @@
             <div class="filter-foot"><span>{{ userInboundFilter.length ? userInboundFilter.length + ' selected' : 'All connections' }}</span><button class="btn btn-sm btn-outline-secondary" @click="inboundFilterOpen=false">Done</button></div>
           </div>
         </div>
-        <span class="tb-count text-dim small">Total: {{ userTotal }}</span>
+        <span v-if="directoryState==='ready'" class="tb-count text-dim small">Total: {{ userTotal }}</span>
       </div>
 
       <div v-if="unreachableNodes.length || liveError" class="live-warning" role="status">
@@ -67,33 +67,38 @@
       </div>
       <div class="card">
         <div class="table-scroll">
-        <table class="table table-hover">
-          <colgroup><col style="width:23%"><col style="width:21%"><col style="width:15%"><col style="width:11%"><col style="width:30%"></colgroup>
+        <table class="table table-hover users-table">
+          <colgroup><col class="col-user"><col><col class="col-traffic"><col class="col-links"><col class="col-actions"></colgroup>
           <thead><tr><th>Name</th><th>Connections</th><th>Traffic</th><th>Subscription</th><th></th></tr></thead>
           <tbody>
             <tr v-for="u in users" :key="u.id" :class="{acting:actingId===u.id}">
               <td class="uname">{{ u.name }}<span v-if="u.description" class="udesc" tabindex="0"><svg class="udesc-ic" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".16"></circle><circle cx="8" cy="4.7" r="1" fill="currentColor"></circle><rect x="7" y="6.7" width="2" height="5" rx="1" fill="currentColor"></rect></svg><span class="udesc-pop"><strong>Admin note</strong>{{ u.description }}</span></span></td>
               <td data-label="Connections">
-                <div v-if="u.inbounds.length" class="conn" :tabindex="u.inbounds.length>1 ? 0 : null">
-                  <span class="badge tag" :class="u.inbounds[0].missing ? 'miss' : 'inb'">
-                    <span v-if="u.inbounds[0].missing" title="no client on the panel">⚠</span>{{ u.inbounds[0].label }}<span class="port">:{{ u.inbounds[0].port }}</span>
+                <div v-if="u.inbounds.length" class="connection-details">
+                <div class="conn" :tabindex="u.inbounds.length>1 ? 0 : null">
+                  <span class="badge tag inb">
+                    <span class="inbound-name" :title="u.inbounds[0].label">{{ u.inbounds[0].label }}</span><span class="port">:{{ u.inbounds[0].port }}</span>
                   </span>
                   <span v-if="u.inbounds.length>1" class="badge tag more">+{{ u.inbounds.length-1 }}</span>
                   <div v-if="u.inbounds.length>1" class="conn-pop">
                     <div v-for="i in u.inbounds" :key="i.id" class="conn-pop-row">
-                      <span v-if="i.missing" class="cp-warn" title="no client on the panel">⚠</span>
-                      <span class="cp-label">{{ i.label }}</span><span class="cp-port">:{{ i.port }}</span>
+                      <span class="cp-label">{{ i.label }}<small v-if="i.missing" class="panel-client-note">No panel client for this user</small></span><span class="cp-port">:{{ i.port }}</span>
                     </div>
                   </div>
+                </div>
+                <small v-if="u.missingCount" class="panel-client-note">
+                  <span aria-hidden="true">⚠</span>
+                  {{ u.inbounds.length === 1 ? 'Assigned in Subgen. No client on the panel.' : 'Panel client missing on ' + u.missingCount + ' of ' + u.inbounds.length + ' assigned inbounds.' }}
+                </small>
                 </div>
                 <span v-else class="text-dim small">—</span>
               </td>
               <td class="traffic" data-label="Traffic">
                 <span v-if="liveLoading" class="traffic-loading" role="status" aria-label="Loading traffic"></span>
-                <template v-else-if="u.stats">
+                <div v-else-if="u.stats" class="traffic-values">
                   <span class="up">↑{{ hsize(u.stats.up) }}</span><span class="down">↓{{ hsize(u.stats.down) }}</span>
                   <small v-if="u.trafficStatus==='partial'" class="traffic-partial">Partial</small>
-                </template>
+                </div>
                 <span v-else class="text-dim">{{ u.trafficStatus==='unmetered' ? 'Not metered' : 'Unavailable' }}</span>
               </td>
               <td data-label="Subscription"><button class="btn btn-sm btn-outline-secondary act" @click="openSubLinks(u)">Links</button></td>
@@ -106,8 +111,9 @@
                 </div>
               </td>
             </tr>
-            <tr v-if="!users.length && liveLoading"><td colspan="5"><span class="traffic-loading" role="status" aria-label="Loading users"></span></td></tr>
-            <tr v-else-if="!users.length"><td colspan="5" class="text-dim text-center py-4">{{ (userSearch.trim() || userInboundFilter.length) ? 'Nothing found' : 'No users' }}</td></tr>
+            <tr v-if="directoryState==='error'"><td colspan="5" class="text-dim text-center py-4">Could not load users. <button class="btn btn-sm btn-outline-secondary" @click="loadUsers()">Retry</button></td></tr>
+            <tr v-else-if="!users.length && directoryState==='loading'"><td colspan="5"><span class="traffic-loading" role="status" aria-label="Loading users"></span></td></tr>
+            <tr v-else-if="!users.length && directoryState==='ready'"><td colspan="5" class="text-dim text-center py-4">{{ (userSearch.trim() || userInboundFilter.length) ? 'Nothing found' : 'No users' }}</td></tr>
           </tbody>
         </table>
         </div>
@@ -380,8 +386,10 @@
               <legend>{{ node.name }}</legend>
               <label v-for="inb in node.inbounds" :key="inb.id" class="access-option">
                 <input class="form-check-input" type="checkbox" :value="inb.id" v-model="uForm.inbounds">
-                <span v-if="editMissingInbounds.has(inb.id)" class="cp-warn" title="No client on the panel" aria-label="No client on the panel">⚠</span>
-                <span class="access-name" :title="inb.name">{{ inb.name }}</span><span class="access-port">{{ inb.port }}</span>
+                <span class="access-label">
+                  <span class="access-name" :title="inb.name">{{ inb.name }}</span>
+                  <small v-if="editMissingInbounds.has(inb.id)" class="panel-client-note"><span aria-hidden="true">⚠</span> Assigned in Subgen. No client on the {{ node.name }} panel.</small>
+                </span><span class="access-port">{{ inb.port }}</span>
               </label>
             </fieldset>
             <p v-if="!inboundOptions.length" class="picker-empty">Add an inbound in Nodes to grant access.</p>

@@ -39,8 +39,8 @@ links, and MUST clamp pagination to safe bounds.
 #### Scenario: Each user carries connections and links
 
 - **WHEN** a user is returned
-- **THEN** it includes its `inbounds` (each with `id`, `label`, `port`, and a `missing` flag)
-- **AND** it includes a `sub.links` array and traffic `stats`
+- **THEN** it includes its `inbounds` (each with `id`, `label`, and `port`)
+- **AND** it includes a `sub.links` array; the separate live endpoint returns traffic and missing inbound IDs for the displayed users
 
 ### Requirement: Create user
 
@@ -144,7 +144,7 @@ The Users page SHALL display stored users before loading live traffic, poll pane
 #### Scenario: A client is missing
 
 - **WHEN** a responding panel has no client for the selected connection
-- **THEN** the missing-client warning appears in the row and in the user editor
+- **THEN** the row and user editor explain in text that the inbound is assigned in Subgen and the panel has no client for it
 
 #### Scenario: Confirm deletion
 

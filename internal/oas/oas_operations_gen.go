@@ -29,4 +29,5 @@ const (
 	UserEditOperation       OperationName = "UserEdit"
 	UserRecreateOperation   OperationName = "UserRecreate"
 	UsersGetOperation       OperationName = "UsersGet"
+	UsersLiveOperation      OperationName = "UsersLive"
 )

@@ -1,0 +1,60 @@
+get:
+  operationId: usersLive
+  summary: Read live traffic and panel presence for the displayed user IDs
+  security:
+    - adminSession: []
+  parameters:
+    - name: id
+      in: query
+      required: true
+      schema:
+        type: array
+        items:
+          type: integer
+          format: int64
+  responses:
+    '200':
+      description: Panel observations for the requested users
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [observations, unreachableNodes]
+            properties:
+              unreachableNodes:
+                type: array
+                items:
+                  type: string
+              observations:
+                type: array
+                items:
+                  type: object
+                  required: [id, trafficStatus, missingInboundIds]
+                  properties:
+                    id:
+                      type: integer
+                      format: int64
+                    missingInboundIds:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    trafficStatus:
+                      type: string
+                      enum: [complete, partial, unavailable, unmetered]
+                    stats:
+                      type: object
+                      required: [up, down]
+                      properties:
+                        up:
+                          type: integer
+                          format: int64
+                        down:
+                          type: integer
+                          format: int64
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

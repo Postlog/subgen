@@ -43,6 +43,7 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 					ShortId: oas.NewOptString(v.ShortID), ServerName: oas.NewOptString(v.ServerName),
 					Fingerprint: oas.NewOptString(v.Fingerprint), Sni: oas.NewOptString(v.SNI), Alpn: v.ALPN,
 					WsPath: oas.NewOptString(v.WSPath), WsHost: oas.NewOptString(v.WSHost), GrpcService: oas.NewOptString(v.GRPCService),
+					XhttpPath: oas.NewOptString(v.XHTTP.Path), XhttpHost: oas.NewOptString(v.XHTTP.Host), XhttpMode: oas.NewOptString(v.XHTTP.Mode),
 				})
 			}
 			if in.Hysteria2 != nil {

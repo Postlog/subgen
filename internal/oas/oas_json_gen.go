@@ -7661,9 +7661,27 @@ func (s *VlessSettings) encodeFields(e *jx.Encoder) {
 			s.GrpcService.Encode(e)
 		}
 	}
+	{
+		if s.XhttpPath.Set {
+			e.FieldStart("xhttpPath")
+			s.XhttpPath.Encode(e)
+		}
+	}
+	{
+		if s.XhttpHost.Set {
+			e.FieldStart("xhttpHost")
+			s.XhttpHost.Encode(e)
+		}
+	}
+	{
+		if s.XhttpMode.Set {
+			e.FieldStart("xhttpMode")
+			s.XhttpMode.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfVlessSettings = [12]string{
+var jsonFieldsNameOfVlessSettings = [15]string{
 	0:  "network",
 	1:  "security",
 	2:  "flow",
@@ -7676,6 +7694,9 @@ var jsonFieldsNameOfVlessSettings = [12]string{
 	9:  "wsPath",
 	10: "wsHost",
 	11: "grpcService",
+	12: "xhttpPath",
+	13: "xhttpHost",
+	14: "xhttpMode",
 }
 
 // Decode decodes VlessSettings from json.
@@ -7819,6 +7840,36 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"grpcService\"")
+			}
+		case "xhttpPath":
+			if err := func() error {
+				s.XhttpPath.Reset()
+				if err := s.XhttpPath.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpPath\"")
+			}
+		case "xhttpHost":
+			if err := func() error {
+				s.XhttpHost.Reset()
+				if err := s.XhttpHost.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpHost\"")
+			}
+		case "xhttpMode":
+			if err := func() error {
+				s.XhttpMode.Reset()
+				if err := s.XhttpMode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpMode\"")
 			}
 		default:
 			return d.Skip()

@@ -23,7 +23,7 @@ type VLESSProxy struct {
 	Port     int
 	UUID     uuid.UUID
 	Flow     string
-	Network  string // tcp | ws | grpc
+	Network  string // tcp | ws | grpc | xhttp
 	Security string // reality | tls | none
 
 	// REALITY
@@ -40,6 +40,7 @@ type VLESSProxy struct {
 	WSPath      string
 	WSHost      string
 	GRPCService string
+	XHTTP       XHTTPSettings
 }
 
 // Hysteria2Proxy is a plain hysteria2 proxy node (China dual-stack, Design A): identity is

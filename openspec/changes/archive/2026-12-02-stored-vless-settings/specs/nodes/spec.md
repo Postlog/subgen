@@ -14,3 +14,8 @@ The node editor SHALL default new VLESS inbounds to import by port from the conf
 
 - **WHEN** all new VLESS inbounds use manual settings
 - **THEN** saving the node requires no panel request and reopening the editor exposes the saved public parameters
+
+#### Scenario: VLESS over XHTTP with TLS
+
+- **WHEN** an operator imports or manually enters an XHTTP inbound with TLS, ALPN `h2`, path `/xhttp` and mode `stream-one`
+- **THEN** the subscription emits `network: xhttp`, the TLS settings and matching `xhttp-opts`; an optional XHTTP host is independent of TLS server name

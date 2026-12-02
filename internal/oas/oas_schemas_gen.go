@@ -2841,6 +2841,9 @@ type VlessSettings struct {
 	WsPath      OptString `json:"wsPath"`
 	WsHost      OptString `json:"wsHost"`
 	GrpcService OptString `json:"grpcService"`
+	XhttpPath   OptString `json:"xhttpPath"`
+	XhttpHost   OptString `json:"xhttpHost"`
+	XhttpMode   OptString `json:"xhttpMode"`
 }
 
 // GetNetwork returns the value of Network.
@@ -2903,6 +2906,21 @@ func (s *VlessSettings) GetGrpcService() OptString {
 	return s.GrpcService
 }
 
+// GetXhttpPath returns the value of XhttpPath.
+func (s *VlessSettings) GetXhttpPath() OptString {
+	return s.XhttpPath
+}
+
+// GetXhttpHost returns the value of XhttpHost.
+func (s *VlessSettings) GetXhttpHost() OptString {
+	return s.XhttpHost
+}
+
+// GetXhttpMode returns the value of XhttpMode.
+func (s *VlessSettings) GetXhttpMode() OptString {
+	return s.XhttpMode
+}
+
 // SetNetwork sets the value of Network.
 func (s *VlessSettings) SetNetwork(val string) {
 	s.Network = val
@@ -2961,4 +2979,19 @@ func (s *VlessSettings) SetWsHost(val OptString) {
 // SetGrpcService sets the value of GrpcService.
 func (s *VlessSettings) SetGrpcService(val OptString) {
 	s.GrpcService = val
+}
+
+// SetXhttpPath sets the value of XhttpPath.
+func (s *VlessSettings) SetXhttpPath(val OptString) {
+	s.XhttpPath = val
+}
+
+// SetXhttpHost sets the value of XhttpHost.
+func (s *VlessSettings) SetXhttpHost(val OptString) {
+	s.XhttpHost = val
+}
+
+// SetXhttpMode sets the value of XhttpMode.
+func (s *VlessSettings) SetXhttpMode(val OptString) {
+	s.XhttpMode = val
 }

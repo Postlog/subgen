@@ -517,12 +517,12 @@
               </select></label>
               <template v-if="inb.source==='manual'">
                 <label class="field">Transport<select class="form-select" v-model="inb.vless.network">
-                  <option value="tcp">TCP</option><option value="ws">WebSocket</option><option value="grpc">gRPC</option>
+                  <option value="tcp">TCP</option><option value="ws">WebSocket</option><option value="grpc">gRPC</option><option value="xhttp">XHTTP</option>
                 </select></label>
                 <label class="field">Security<select class="form-select" v-model="inb.vless.security">
                   <option value="none">None</option><option value="tls">TLS</option><option value="reality">REALITY</option>
                 </select></label>
-                <label class="field">Client flow<select class="form-select" v-model="inb.vless.flow">
+                <label v-if="inb.vless.network==='tcp' && inb.vless.security!=='none'" class="field">Client flow<select class="form-select" v-model="inb.vless.flow">
                   <option value="">None</option><option value="xtls-rprx-vision">XTLS Vision</option>
                 </select></label>
                 <label v-if="inb.vless.security==='reality'" class="field">REALITY public key<input class="form-control" v-model.trim="inb.vless.publicKey"></label>
@@ -533,6 +533,14 @@
                 <label v-if="inb.vless.security==='tls'" class="field">ALPN (comma-separated)<input class="form-control" v-model.trim="inb.alpn"></label>
                 <label v-if="inb.vless.network==='ws'" class="field">WebSocket path<input class="form-control" v-model.trim="inb.vless.wsPath"></label>
                 <label v-if="inb.vless.network==='ws'" class="field">WebSocket host<input class="form-control" v-model.trim="inb.vless.wsHost"></label>
+                <template v-if="inb.vless.network==='xhttp'">
+                  <label class="field">XHTTP path<input class="form-control" v-model.trim="inb.vless.xhttpPath" placeholder="/"></label>
+                  <label class="field">XHTTP host<input class="form-control" v-model.trim="inb.vless.xhttpHost" placeholder="Optional"></label>
+                  <label class="field">XHTTP mode<select class="form-select" v-model="inb.vless.xhttpMode">
+                    <option value="auto">Automatic</option><option value="stream-one">stream-one</option>
+                    <option value="stream-up">stream-up</option><option value="packet-up">packet-up</option>
+                  </select></label>
+                </template>
                 <label v-if="inb.vless.network==='grpc'" class="field">gRPC service name<input class="form-control" v-model.trim="inb.vless.grpcService"></label>
               </template>
             </div>

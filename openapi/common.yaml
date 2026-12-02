@@ -42,6 +42,12 @@ components:
           type: string
         grpcService:
           type: string
+        xhttpPath:
+          type: string
+        xhttpHost:
+          type: string
+        xhttpMode:
+          type: string
 
     ErrorResponse:
       type: object

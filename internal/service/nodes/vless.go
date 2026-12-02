@@ -133,6 +133,12 @@ func importedVLESS(rows []entity.PanelInbound, port int) (*entity.VLESSSettings,
 
 func validateVLESS(v *entity.VLESSSettings) error {
 	switch v.Network {
+	case entity.NetworkXHTTP:
+		switch v.XHTTP.Mode {
+		case "", "auto", "stream-one", "stream-up", "packet-up":
+		default:
+			return entity.ErrVLESSSettings
+		}
 	case "tcp", "ws", "grpc":
 	default:
 		return entity.ErrVLESSSettings

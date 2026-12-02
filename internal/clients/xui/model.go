@@ -65,6 +65,11 @@ type streamSettings struct {
 	TLS      *TLSSettings     `json:"tlsSettings"`
 	WS       *WSSettings      `json:"wsSettings"`
 	GRPC     *GRPCSettings    `json:"grpcSettings"`
+	XHTTP    struct {
+		Path string `json:"path"`
+		Host string `json:"host"`
+		Mode string `json:"mode"`
+	} `json:"xhttpSettings"`
 }
 
 // RealitySettings — note the client-facing publicKey/fingerprint are nested
@@ -203,6 +208,8 @@ func toStreamInfo(st *streamSettings) entity.StreamInfo {
 	}
 
 	switch st.Network {
+	case entity.NetworkXHTTP:
+		si.XHTTP = entity.XHTTPSettings{Path: st.XHTTP.Path, Host: st.XHTTP.Host, Mode: st.XHTTP.Mode}
 	case "ws":
 		if w := st.WS; w != nil {
 			si.WSPath = w.Path

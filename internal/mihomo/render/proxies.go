@@ -66,6 +66,23 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 	}
 
 	switch network {
+	case entity.NetworkXHTTP:
+		opts := map[string]string{}
+		if v.XHTTP.Path != "" {
+			opts["path"] = v.XHTTP.Path
+		}
+
+		if v.XHTTP.Host != "" {
+			opts["host"] = v.XHTTP.Host
+		}
+
+		if v.XHTTP.Mode != "" {
+			opts["mode"] = v.XHTTP.Mode
+		}
+
+		if len(opts) > 0 {
+			m["xhttp-opts"] = opts
+		}
 	case "ws":
 		ws := map[string]any{}
 		if v.WSPath != "" {

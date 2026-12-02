@@ -77,6 +77,7 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 				Network: v.Network, Security: v.Security, PublicKey: v.PublicKey.Or(""), ShortID: v.ShortId.Or(""),
 				ServerName: v.ServerName.Or(""), Fingerprint: v.Fingerprint.Or(""), SNI: v.Sni.Or(""), ALPN: v.Alpn,
 				WSPath: v.WsPath.Or(""), WSHost: v.WsHost.Or(""), GRPCService: v.GrpcService.Or(""),
+				XHTTP: entity.XHTTPSettings{Path: v.XhttpPath.Or(""), Host: v.XhttpHost.Or(""), Mode: v.XhttpMode.Or("")},
 			}}
 		}
 		if ib.Kind == entity.InboundKindHysteria2 {

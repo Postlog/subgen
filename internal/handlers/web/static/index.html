@@ -95,9 +95,11 @@
               </td>
               <td class="traffic" data-label="Traffic">
                 <span v-if="liveLoading" class="traffic-loading" role="status" aria-label="Loading traffic"></span>
-                <div v-else-if="u.stats" class="traffic-values">
-                  <span class="up">↑{{ hsize(u.stats.up) }}</span><span class="down">↓{{ hsize(u.stats.down) }}</span>
-                  <small v-if="u.trafficStatus==='partial'" class="traffic-partial">Partial</small>
+                <div v-else-if="u.stats">
+                  <div class="traffic-values">
+                    <span class="up">↑{{ hsize(u.stats.up) }}</span><span class="down">↓{{ hsize(u.stats.down) }}</span>
+                  </div>
+                  <small v-if="u.trafficStatus==='partial'" class="panel-client-note"><span aria-hidden="true">⚠</span> Traffic from responding nodes only.</small>
                 </div>
                 <span v-else class="text-dim">{{ u.trafficStatus==='unmetered' ? 'Not metered' : 'Unavailable' }}</span>
               </td>

@@ -245,6 +245,21 @@ func (m *MockroutingRepo) EXPECT() *MockroutingRepoMockRecorder {
 	return m.recorder
 }
 
+// InboundAliases mocks base method.
+func (m *MockroutingRepo) InboundAliases(ctx context.Context, configID int64) (map[int64]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InboundAliases", ctx, configID)
+	ret0, _ := ret[0].(map[int64]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// InboundAliases indicates an expected call of InboundAliases.
+func (mr *MockroutingRepoMockRecorder) InboundAliases(ctx, configID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InboundAliases", reflect.TypeOf((*MockroutingRepo)(nil).InboundAliases), ctx, configID)
+}
+
 // Profile mocks base method.
 func (m *MockroutingRepo) Profile(ctx context.Context, configID int64) (mihomo.Profile, error) {
 	m.ctrl.T.Helper()

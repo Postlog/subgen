@@ -115,10 +115,31 @@ components:
     # (plus a userId in the save body). The profile* fields are the per-config
     # subscription knobs (Profile-Title, Content-Disposition filename,
     # Profile-Update-Interval in hours).
+    InboundAlias:
+      type: object
+      required: [inboundId, name]
+      properties:
+        inboundId:
+          type: integer
+          format: int64
+        name:
+          type: string
     MihomoConfig:
       type: object
       required: [groups, rules, providers, baseYAML, profileTitle, filename, profileUpdateInterval]
       properties:
+        assignedInboundIds:
+          type: array
+          readOnly: true
+          description: Inbound assignments from Users for a personal config.
+          items:
+            type: integer
+            format: int64
+        inboundAliases:
+          type: array
+          description: Per-config subscription names. An empty list clears all overrides.
+          items:
+            $ref: './common.yaml#/components/schemas/InboundAlias'
         groups:
           type: array
           items:

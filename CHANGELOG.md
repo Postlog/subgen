@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-02 — Set subscription proxy names per Mihomo config (#128)
+
+Each config owns its inbound names. The editor uses those names in routing selectors and marks inbounds outside the selected user's assignments as unavailable. [OpenSpec change](openspec/changes/archive/2026-12-02-config-inbound-names/).
+
 ## 2026-12-02 — Load user traffic independently of the directory (#127)
 
 The directory loads from SQLite while panels report traffic in parallel. The user editor shows missing panel clients, and deletion requires the exact username. [OpenSpec change](openspec/changes/archive/2026-12-02-users-live-stats/).

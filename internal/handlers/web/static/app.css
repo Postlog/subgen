@@ -684,3 +684,10 @@ td.user-actions{text-align:right;}
 .panel-client-note{display:block;color:#edc980;font:400 .78rem/1.4 var(--font);white-space:normal;margin-top:.25rem;}
 .access-label{flex:1;}
 .access-label .access-name{display:block;}
+
+.inbound-aliases summary.card-header{display:list-item;cursor:pointer;list-style-position:inside;}
+.inbound-aliases:not([open]) summary{border-bottom:0;}
+.alias-row{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.4fr);gap:1rem;align-items:center;}
+.alias-row + .alias-row{margin-top:.65rem;}
+.alias-row span{overflow-wrap:anywhere;}
+.form-select option:disabled{color:var(--bs-secondary-color);}

@@ -102,6 +102,10 @@ func (r *Repository) Update(ctx context.Context, id int64, n entity.Node, setTok
 		}
 	}
 
+	if err := checkInboundNameConflicts(ctx, tx, id); err != nil {
+		return err
+	}
+
 	return tx.Commit()
 }
 

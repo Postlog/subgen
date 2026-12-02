@@ -391,6 +391,7 @@ func (s *Service) syncPanels(ctx context.Context, byID map[int64]entity.Node, u 
 			failures = append(failures, fmt.Sprintf("%s: ListInbounds: %v", n.Name, err))
 			continue
 		}
+
 		ids := make([]int, 0, len(want))
 		missing := false
 

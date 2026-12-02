@@ -46,6 +46,7 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 					XhttpPath: oas.NewOptString(v.XHTTP.Path), XhttpHost: oas.NewOptString(v.XHTTP.Host), XhttpMode: oas.NewOptString(v.XHTTP.Mode),
 				})
 			}
+
 			if in.Hysteria2 != nil {
 				item.Hysteria2 = oas.NewOptNodesGetOKNodesItemInboundsItemHysteria2(oas.NodesGetOKNodesItemInboundsItemHysteria2{
 					Obfs: oas.NewOptString(in.Hysteria2.Obfs),

@@ -63,6 +63,7 @@ func (s *Service) PanelFleet(ctx context.Context) (*entity.Fleet, error) {
 		s.usage = usage
 		s.usageMu.Unlock()
 	}
+
 	return fleet, err
 }
 

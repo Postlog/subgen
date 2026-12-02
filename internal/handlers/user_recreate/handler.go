@@ -34,6 +34,7 @@ func (h *Handler) UserRecreate(ctx context.Context, req *oas.UserRecreateReq) (o
 		}
 
 		slog.Error("handler user_recreate: recreate failed", "id", req.ID, "err", err)
+
 		return nil, err
 	}
 

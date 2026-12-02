@@ -48,6 +48,8 @@ type UserPage struct {
 // from node_inbounds; the client email/subId are the user's, not per-connection.
 // The inbound label (for display / wire-naming) is Name.
 type Connection struct {
+	ProvisionPending bool // unacknowledged VLESS binding; retry on edit
+
 	ID        int64
 	UserID    int64
 	InboundID int64 // node_inbounds.id — the canonical reference

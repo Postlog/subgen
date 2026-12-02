@@ -19,7 +19,7 @@ func (s *NodeSuite) TestDeleteSuccess() {
 	n := s.createNode(api.NodeSpec{
 		Name: s.nodeName(), VPNHost: "del.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-		Inbounds: []api.InboundSpec{{Name: "probe", Port: 7200}},
+		Inbounds: []api.InboundSpec{{Name: "probe", Port: 7200, Vless: map[string]any{"network": "tcp", "security": "none"}}},
 	})
 
 	res, err := s.API().DeleteNode(n.ID)

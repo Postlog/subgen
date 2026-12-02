@@ -59,6 +59,9 @@ func (h *Handler) UserCreate(ctx context.Context, req *oas.UserCreateReq) (oas.U
 	case errors.Is(err, entity.ErrInvalidUserName):
 		slog.Warn("handler user_create: invalid name", "name", req.Name)
 		return &oas.UserCreateBadRequest{ErrMessage: MsgInvalidName}, nil
+	case errors.Is(err, entity.ErrIncompatibleFlows):
+		slog.Warn("handler user_create: incompatible client flows")
+		return &oas.UserCreateBadRequest{ErrMessage: "All VLESS inbounds assigned to one client on the same panel must use the same flow."}, nil
 	case errors.Is(err, entity.ErrNoConnectionSelected):
 		slog.Warn("handler user_create: no connection selected", "name", req.Name)
 		return &oas.UserCreateBadRequest{ErrMessage: MsgNoConnection}, nil

@@ -38,9 +38,15 @@ type Inbound struct {
 	Port int
 	Kind string // InboundKindVLESS | InboundKindHysteria2 — always explicit (never empty)
 
-	// Hysteria2 is set iff Kind == InboundKindHysteria2 — the hysteria2 node's creds, stored
-	// in subgen (not sourced from any panel).
-	Hysteria2 *Hysteria2Settings
+	VLESS       *VLESSSettings
+	ImportVLESS bool // explicit refresh on an existing inbound
+	Hysteria2   *Hysteria2Settings
+}
+
+// VLESSSettings contains only public connection parameters shared by an inbound.
+type VLESSSettings struct {
+	StreamInfo
+	Flow string
 }
 
 // Hysteria2Settings are the stored creds for a hysteria2 inbound (rendered from here, since

@@ -16,7 +16,7 @@ type usersRepo interface {
 
 // fleetService returns the current fleet snapshot.
 type fleetService interface {
-	Fleet(ctx context.Context) (*entity.Fleet, error)
+	Subscriber(ctx context.Context, user entity.User) (*entity.Subscriber, bool, error)
 }
 
 // configsRepo picks the config to render for a subscriber: a user's custom config

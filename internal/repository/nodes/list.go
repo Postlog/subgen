@@ -56,7 +56,9 @@ func (r *Repository) List(ctx context.Context) ([]entity.Node, error) {
 			return nil, err
 		}
 
-		applyKindSettings(&in, kind, settings)
+		if err := applyKindSettings(&in, kind, settings); err != nil {
+			return nil, err
+		}
 
 		if n := byID[nid]; n != nil {
 			n.Inbounds = append(n.Inbounds, in)

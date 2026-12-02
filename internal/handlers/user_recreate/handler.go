@@ -4,8 +4,10 @@ package user_recreate
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
+	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/oas"
 )
 
@@ -26,6 +28,11 @@ func New(svc provisioningService) *Handler { return &Handler{svc: svc} }
 // logged 500.
 func (h *Handler) UserRecreate(ctx context.Context, req *oas.UserRecreateReq) (oas.UserRecreateRes, error) {
 	if err := h.svc.RecreateUser(ctx, req.ID); err != nil {
+		if errors.Is(err, entity.ErrIncompatibleFlows) {
+			slog.Warn("handler user_recreate: incompatible client flows", "id", req.ID)
+			return &oas.UserRecreateBadRequest{ErrMessage: "All VLESS inbounds assigned to one client on the same panel must use the same flow."}, nil
+		}
+
 		slog.Error("handler user_recreate: recreate failed", "id", req.ID, "err", err)
 		return nil, err
 	}

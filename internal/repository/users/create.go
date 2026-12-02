@@ -35,7 +35,7 @@ func (r *Repository) Create(ctx context.Context, u *entity.User) error {
 		c.UserID = u.ID
 		c.CreatedAt = now
 
-		res, err := tx.ExecContext(ctx, `INSERT INTO user_connections(user_id,inbound_id,created_at) VALUES(?,?,?)`,
+		res, err := tx.ExecContext(ctx, `INSERT INTO user_connections(user_id,inbound_id,created_at,vless_uuid) VALUES(?,?,?,'')`,
 			c.UserID, c.InboundID, now)
 		if err != nil {
 			return err

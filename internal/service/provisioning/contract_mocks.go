@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	uuid "github.com/google/uuid"
 	entity "github.com/postlog/subgen/internal/entity"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -110,6 +111,20 @@ func (m *MockusersRepo) SetDescription(ctx context.Context, userID int64, descri
 func (mr *MockusersRepoMockRecorder) SetDescription(ctx, userID, description any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetDescription", reflect.TypeOf((*MockusersRepo)(nil).SetDescription), ctx, userID, description)
+}
+
+// SetVLESSCredentials mocks base method.
+func (m *MockusersRepo) SetVLESSCredentials(ctx context.Context, userID int64, inboundIDs []int64, id uuid.UUID, flow string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetVLESSCredentials", ctx, userID, inboundIDs, id, flow)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetVLESSCredentials indicates an expected call of SetVLESSCredentials.
+func (mr *MockusersRepoMockRecorder) SetVLESSCredentials(ctx, userID, inboundIDs, id, flow any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetVLESSCredentials", reflect.TypeOf((*MockusersRepo)(nil).SetVLESSCredentials), ctx, userID, inboundIDs, id, flow)
 }
 
 // MocknodesRepo is a mock of nodesRepo interface.

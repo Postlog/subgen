@@ -8,13 +8,14 @@ import "github.com/google/uuid"
 
 // PanelInbound is one inbound on a panel, decoded.
 type PanelInbound struct {
-	ID      int
-	Port    int
-	Remark  string
-	Enable  bool
-	Stream  StreamInfo
-	Clients []PanelClient     // settings.clients (authoritative client list)
-	Stats   []PanelClientStat // clientStats (traffic + identity)
+	ID       int
+	Port     int
+	Protocol string
+	Remark   string
+	Enable   bool
+	Stream   StreamInfo
+	Clients  []PanelClient     // settings.clients (authoritative client list)
+	Stats    []PanelClientStat // clientStats (traffic + identity)
 }
 
 // PanelClient is one entry of an inbound's settings.clients.
@@ -39,7 +40,7 @@ type PanelClientStat struct {
 
 // StreamInfo is the decoded transport/security of an inbound (what a proxy needs).
 type StreamInfo struct {
-	Network  string // tcp | ws | grpc
+	Network  string // tcp | ws | grpc | xhttp
 	Security string // reality | tls | none
 
 	PublicKey   string
@@ -53,7 +54,17 @@ type StreamInfo struct {
 	WSPath      string
 	WSHost      string
 	GRPCService string
+	XHTTP       XHTTPSettings
 }
+
+// XHTTPSettings are the client-facing HTTP transport parameters, independent of TLS and ALPN.
+type XHTTPSettings struct {
+	Path string
+	Host string
+	Mode string
+}
+
+const NetworkXHTTP = "xhttp"
 
 // ClientSpec is a client to create on one or more inbounds.
 type ClientSpec struct {

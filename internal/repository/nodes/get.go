@@ -35,7 +35,9 @@ func (r *Repository) Get(ctx context.Context, id int64) (*entity.Node, error) {
 			return nil, err
 		}
 
-		applyKindSettings(&in, kind, settings)
+		if err := applyKindSettings(&in, kind, settings); err != nil {
+			return nil, err
+		}
 		n.Inbounds = append(n.Inbounds, in)
 	}
 

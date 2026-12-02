@@ -65,6 +65,11 @@ type streamSettings struct {
 	TLS      *TLSSettings     `json:"tlsSettings"`
 	WS       *WSSettings      `json:"wsSettings"`
 	GRPC     *GRPCSettings    `json:"grpcSettings"`
+	XHTTP    struct {
+		Path string `json:"path"`
+		Host string `json:"host"`
+		Mode string `json:"mode"`
+	} `json:"xhttpSettings"`
 }
 
 // RealitySettings — note the client-facing publicKey/fingerprint are nested
@@ -152,7 +157,7 @@ func (in *inbound) Clients() []SettingsClient { return in.clients }
 
 // toPanelInbound converts a decoded wire inbound to the domain type.
 func toPanelInbound(in inbound) entity.PanelInbound {
-	pi := entity.PanelInbound{ID: in.ID, Port: in.Port, Remark: in.Remark, Enable: in.Enable}
+	pi := entity.PanelInbound{ID: in.ID, Port: in.Port, Protocol: in.Protocol, Remark: in.Remark, Enable: in.Enable}
 	if st := in.Stream(); st != nil {
 		pi.Stream = toStreamInfo(st)
 	}
@@ -203,6 +208,8 @@ func toStreamInfo(st *streamSettings) entity.StreamInfo {
 	}
 
 	switch st.Network {
+	case entity.NetworkXHTTP:
+		si.XHTTP = entity.XHTTPSettings{Path: st.XHTTP.Path, Host: st.XHTTP.Host, Mode: st.XHTTP.Mode}
 	case "ws":
 		if w := st.WS; w != nil {
 			si.WSPath = w.Path

@@ -83,14 +83,14 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 		return nil, err
 	}
 
-	fleet, err := h.fleet.Fleet(ctx)
+	sub, hasUsage, err := h.fleet.Subscriber(ctx, *user)
 	if err != nil {
-		return nil, fmt.Errorf("fleet.Fleet: %w", err)
+		return nil, fmt.Errorf("fleet.Subscriber: %w", err)
 	}
 
-	sub := fleet.Sub(user.SubID)
-	if sub == nil {
-		sub = &entity.Subscriber{SubID: user.SubID} // provisioned clients missing; serve an empty profile
+	var usage oas.OptString
+	if hasUsage {
+		usage = oas.NewOptString(userinfo(sub.Up, sub.Down, sub.Total, sub.Expiry))
 	}
 
 	body, meta, err := renderer.Render(ctx, sub, configID, user.Name)
@@ -102,7 +102,7 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 		ProfileUpdateInterval: oas.NewOptString(fmt.Sprintf("%d", meta.UpdateInterval)),
 		ProfileTitle:          oas.NewOptString("base64:" + base64.StdEncoding.EncodeToString([]byte(meta.ProfileTitle))),
 		ContentDisposition:    oas.NewOptString(fmt.Sprintf("attachment; filename=%q", meta.Filename)),
-		SubscriptionUserinfo:  oas.NewOptString(userinfo(sub.Up, sub.Down, sub.Total, sub.Expiry)),
+		SubscriptionUserinfo:  usage,
 		Response:              oas.SubOK{Data: bytes.NewReader(body)},
 	}, nil
 }

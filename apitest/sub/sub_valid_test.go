@@ -4,6 +4,7 @@ package sub_test
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -48,6 +49,10 @@ func (s *SubPanelSuite) TestSubValid() {
 	subURL := u.Sub.SubURL()
 	s.Require().NotEmpty(subURL, "user must have a /sub URL")
 
+	// Collect traffic independently of fetching the profile.
+	live, err := s.API().GetURL(fmt.Sprintf("%s/admin/api/users/live?id=%d", s.API().BaseURL(), u.ID))
+	s.Require().NoError(err)
+	s.Require().Equal(http.StatusOK, live.Status)
 	resp, err := s.API().GetURL(subURL)
 	s.Require().NoError(err)
 	s.Require().Equal(http.StatusOK, resp.Status, "GET %s", subURL)

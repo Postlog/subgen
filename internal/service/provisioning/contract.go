@@ -3,6 +3,7 @@ package provisioning
 
 import (
 	"context"
+	"github.com/google/uuid"
 
 	"github.com/postlog/subgen/internal/entity"
 )
@@ -12,6 +13,7 @@ type usersRepo interface {
 	Get(ctx context.Context, id int64) (*entity.User, error)
 	Create(ctx context.Context, u *entity.User) error
 	ReplaceConnections(ctx context.Context, userID int64, inboundIDs []int64) error
+	SetVLESSCredentials(ctx context.Context, userID int64, inboundIDs []int64, id uuid.UUID, flow string) error
 	SetDescription(ctx context.Context, userID int64, description *string) error
 	Delete(ctx context.Context, id int64) error
 }

@@ -12,6 +12,43 @@ components:
       name: subgen_admin
 
   schemas:
+    VlessSettings:
+      type: object
+      required: [network, security]
+      properties:
+        network:
+          type: string
+        security:
+          type: string
+        flow:
+          type: string
+        publicKey:
+          type: string
+        shortId:
+          type: string
+        serverName:
+          type: string
+        fingerprint:
+          type: string
+        sni:
+          type: string
+        alpn:
+          type: array
+          items:
+            type: string
+        wsPath:
+          type: string
+        wsHost:
+          type: string
+        grpcService:
+          type: string
+        xhttpPath:
+          type: string
+        xhttpHost:
+          type: string
+        xhttpMode:
+          type: string
+
     ErrorResponse:
       type: object
       required: [errMessage]

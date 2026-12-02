@@ -1157,6 +1157,10 @@ type NodeDeleteUnauthorized ErrorResponse
 
 func (*NodeDeleteUnauthorized) nodeDeleteRes() {}
 
+type NodeSaveBadGateway ErrorResponse
+
+func (*NodeSaveBadGateway) nodeSaveRes() {}
+
 type NodeSaveBadRequest ErrorResponse
 
 func (*NodeSaveBadRequest) nodeSaveRes() {}
@@ -1255,7 +1259,11 @@ type NodeSaveReqInboundsItem struct {
 	// Inbound kind. "vless" (default) is panel-managed (a real 3x-ui inbound). "hysteria2" is rendered
 	// straight from the creds below — Xray has no hysteria2, so it has no 3x-ui inbound and is not
 	// provisioned on a panel.
-	Kind OptNodeSaveReqInboundsItemKind `json:"kind"`
+	Kind  OptNodeSaveReqInboundsItemKind `json:"kind"`
+	Vless OptVlessSettings               `json:"vless"`
+	// Read VLESS settings from the panel when saving an existing inbound. New inbounds without manual
+	// settings always import.
+	ImportVless OptBool `json:"importVless"`
 	// Creds for a hysteria2 inbound (used only when kind=hysteria2).
 	Hysteria2 OptNodeSaveReqInboundsItemHysteria2 `json:"hysteria2"`
 }
@@ -1278,6 +1286,16 @@ func (s *NodeSaveReqInboundsItem) GetPort() int {
 // GetKind returns the value of Kind.
 func (s *NodeSaveReqInboundsItem) GetKind() OptNodeSaveReqInboundsItemKind {
 	return s.Kind
+}
+
+// GetVless returns the value of Vless.
+func (s *NodeSaveReqInboundsItem) GetVless() OptVlessSettings {
+	return s.Vless
+}
+
+// GetImportVless returns the value of ImportVless.
+func (s *NodeSaveReqInboundsItem) GetImportVless() OptBool {
+	return s.ImportVless
 }
 
 // GetHysteria2 returns the value of Hysteria2.
@@ -1303,6 +1321,16 @@ func (s *NodeSaveReqInboundsItem) SetPort(val int) {
 // SetKind sets the value of Kind.
 func (s *NodeSaveReqInboundsItem) SetKind(val OptNodeSaveReqInboundsItemKind) {
 	s.Kind = val
+}
+
+// SetVless sets the value of Vless.
+func (s *NodeSaveReqInboundsItem) SetVless(val OptVlessSettings) {
+	s.Vless = val
+}
+
+// SetImportVless sets the value of ImportVless.
+func (s *NodeSaveReqInboundsItem) SetImportVless(val OptBool) {
+	s.ImportVless = val
 }
 
 // SetHysteria2 sets the value of Hysteria2.
@@ -1523,7 +1551,8 @@ type NodesGetOKNodesItemInboundsItem struct {
 	Name string `json:"name"`
 	Port int    `json:"port"`
 	// "vless" (panel-managed) or "hysteria2".
-	Kind OptString `json:"kind"`
+	Kind  OptString        `json:"kind"`
+	Vless OptVlessSettings `json:"vless"`
 	// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
 	// never returned.
 	Hysteria2 OptNodesGetOKNodesItemInboundsItemHysteria2 `json:"hysteria2"`
@@ -1549,6 +1578,11 @@ func (s *NodesGetOKNodesItemInboundsItem) GetKind() OptString {
 	return s.Kind
 }
 
+// GetVless returns the value of Vless.
+func (s *NodesGetOKNodesItemInboundsItem) GetVless() OptVlessSettings {
+	return s.Vless
+}
+
 // GetHysteria2 returns the value of Hysteria2.
 func (s *NodesGetOKNodesItemInboundsItem) GetHysteria2() OptNodesGetOKNodesItemInboundsItemHysteria2 {
 	return s.Hysteria2
@@ -1572,6 +1606,11 @@ func (s *NodesGetOKNodesItemInboundsItem) SetPort(val int) {
 // SetKind sets the value of Kind.
 func (s *NodesGetOKNodesItemInboundsItem) SetKind(val OptString) {
 	s.Kind = val
+}
+
+// SetVless sets the value of Vless.
+func (s *NodesGetOKNodesItemInboundsItem) SetVless(val OptVlessSettings) {
+	s.Vless = val
 }
 
 // SetHysteria2 sets the value of Hysteria2.
@@ -2036,6 +2075,52 @@ func (o OptUsersLiveOKObservationsItemStats) Get() (v UsersLiveOKObservationsIte
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUsersLiveOKObservationsItemStats) Or(d UsersLiveOKObservationsItemStats) UsersLiveOKObservationsItemStats {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVlessSettings returns new OptVlessSettings with value set to v.
+func NewOptVlessSettings(v VlessSettings) OptVlessSettings {
+	return OptVlessSettings{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVlessSettings is optional VlessSettings.
+type OptVlessSettings struct {
+	Value VlessSettings
+	Set   bool
+}
+
+// IsSet returns true if OptVlessSettings was set.
+func (o OptVlessSettings) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVlessSettings) Reset() {
+	var v VlessSettings
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVlessSettings) SetTo(v VlessSettings) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVlessSettings) Get() (v VlessSettings, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVlessSettings) Or(d VlessSettings) VlessSettings {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -2740,4 +2825,173 @@ func (s *UsersLiveOKObservationsItemTrafficStatus) UnmarshalText(data []byte) er
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/VlessSettings
+type VlessSettings struct {
+	Network     string    `json:"network"`
+	Security    string    `json:"security"`
+	Flow        OptString `json:"flow"`
+	PublicKey   OptString `json:"publicKey"`
+	ShortId     OptString `json:"shortId"`
+	ServerName  OptString `json:"serverName"`
+	Fingerprint OptString `json:"fingerprint"`
+	Sni         OptString `json:"sni"`
+	Alpn        []string  `json:"alpn"`
+	WsPath      OptString `json:"wsPath"`
+	WsHost      OptString `json:"wsHost"`
+	GrpcService OptString `json:"grpcService"`
+	XhttpPath   OptString `json:"xhttpPath"`
+	XhttpHost   OptString `json:"xhttpHost"`
+	XhttpMode   OptString `json:"xhttpMode"`
+}
+
+// GetNetwork returns the value of Network.
+func (s *VlessSettings) GetNetwork() string {
+	return s.Network
+}
+
+// GetSecurity returns the value of Security.
+func (s *VlessSettings) GetSecurity() string {
+	return s.Security
+}
+
+// GetFlow returns the value of Flow.
+func (s *VlessSettings) GetFlow() OptString {
+	return s.Flow
+}
+
+// GetPublicKey returns the value of PublicKey.
+func (s *VlessSettings) GetPublicKey() OptString {
+	return s.PublicKey
+}
+
+// GetShortId returns the value of ShortId.
+func (s *VlessSettings) GetShortId() OptString {
+	return s.ShortId
+}
+
+// GetServerName returns the value of ServerName.
+func (s *VlessSettings) GetServerName() OptString {
+	return s.ServerName
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *VlessSettings) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetSni returns the value of Sni.
+func (s *VlessSettings) GetSni() OptString {
+	return s.Sni
+}
+
+// GetAlpn returns the value of Alpn.
+func (s *VlessSettings) GetAlpn() []string {
+	return s.Alpn
+}
+
+// GetWsPath returns the value of WsPath.
+func (s *VlessSettings) GetWsPath() OptString {
+	return s.WsPath
+}
+
+// GetWsHost returns the value of WsHost.
+func (s *VlessSettings) GetWsHost() OptString {
+	return s.WsHost
+}
+
+// GetGrpcService returns the value of GrpcService.
+func (s *VlessSettings) GetGrpcService() OptString {
+	return s.GrpcService
+}
+
+// GetXhttpPath returns the value of XhttpPath.
+func (s *VlessSettings) GetXhttpPath() OptString {
+	return s.XhttpPath
+}
+
+// GetXhttpHost returns the value of XhttpHost.
+func (s *VlessSettings) GetXhttpHost() OptString {
+	return s.XhttpHost
+}
+
+// GetXhttpMode returns the value of XhttpMode.
+func (s *VlessSettings) GetXhttpMode() OptString {
+	return s.XhttpMode
+}
+
+// SetNetwork sets the value of Network.
+func (s *VlessSettings) SetNetwork(val string) {
+	s.Network = val
+}
+
+// SetSecurity sets the value of Security.
+func (s *VlessSettings) SetSecurity(val string) {
+	s.Security = val
+}
+
+// SetFlow sets the value of Flow.
+func (s *VlessSettings) SetFlow(val OptString) {
+	s.Flow = val
+}
+
+// SetPublicKey sets the value of PublicKey.
+func (s *VlessSettings) SetPublicKey(val OptString) {
+	s.PublicKey = val
+}
+
+// SetShortId sets the value of ShortId.
+func (s *VlessSettings) SetShortId(val OptString) {
+	s.ShortId = val
+}
+
+// SetServerName sets the value of ServerName.
+func (s *VlessSettings) SetServerName(val OptString) {
+	s.ServerName = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *VlessSettings) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetSni sets the value of Sni.
+func (s *VlessSettings) SetSni(val OptString) {
+	s.Sni = val
+}
+
+// SetAlpn sets the value of Alpn.
+func (s *VlessSettings) SetAlpn(val []string) {
+	s.Alpn = val
+}
+
+// SetWsPath sets the value of WsPath.
+func (s *VlessSettings) SetWsPath(val OptString) {
+	s.WsPath = val
+}
+
+// SetWsHost sets the value of WsHost.
+func (s *VlessSettings) SetWsHost(val OptString) {
+	s.WsHost = val
+}
+
+// SetGrpcService sets the value of GrpcService.
+func (s *VlessSettings) SetGrpcService(val OptString) {
+	s.GrpcService = val
+}
+
+// SetXhttpPath sets the value of XhttpPath.
+func (s *VlessSettings) SetXhttpPath(val OptString) {
+	s.XhttpPath = val
+}
+
+// SetXhttpHost sets the value of XhttpHost.
+func (s *VlessSettings) SetXhttpHost(val OptString) {
+	s.XhttpHost = val
+}
+
+// SetXhttpMode sets the value of XhttpMode.
+func (s *VlessSettings) SetXhttpMode(val OptString) {
+	s.XhttpMode = val
 }

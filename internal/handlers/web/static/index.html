@@ -509,7 +509,42 @@
                 <option value="hysteria2">Hysteria2</option>
               </select></label>
             </div>
-            <div v-if="inb.kind==='hysteria2'" class="hy2-fields">
+            <div v-if="inb.kind==='vless'" class="inbound-connection-fields">
+              <label class="field">Connection settings<select class="form-select" v-model="inb.source">
+                <option v-if="inb.originalKind==='vless'" value="keep">{{ inb.hasSavedVless ? 'Use saved settings' : 'Keep existing panel lookup' }}</option>
+                <option value="panel">Auto import from 3x-ui panel</option>
+                <option value="manual">Enter manually</option>
+              </select></label>
+              <template v-if="inb.source==='manual'">
+                <label class="field">Transport<select class="form-select" v-model="inb.vless.network">
+                  <option value="tcp">TCP</option><option value="ws">WebSocket</option><option value="grpc">gRPC</option><option value="xhttp">XHTTP</option>
+                </select></label>
+                <label class="field">Security<select class="form-select" v-model="inb.vless.security">
+                  <option value="none">None</option><option value="tls">TLS</option><option value="reality">REALITY</option>
+                </select></label>
+                <label v-if="inb.vless.network==='tcp' && inb.vless.security!=='none'" class="field">Client flow<select class="form-select" v-model="inb.vless.flow">
+                  <option value="">None</option><option value="xtls-rprx-vision">XTLS Vision</option>
+                </select></label>
+                <label v-if="inb.vless.security==='reality'" class="field">REALITY public key<input class="form-control" v-model.trim="inb.vless.publicKey"></label>
+                <label v-if="inb.vless.security==='reality'" class="field">REALITY server name<input class="form-control" v-model.trim="inb.vless.serverName"></label>
+                <label v-if="inb.vless.security==='reality'" class="field">Short ID<input class="form-control" v-model.trim="inb.vless.shortId"></label>
+                <label v-if="inb.vless.security==='reality'" class="field">Client fingerprint<input class="form-control" v-model.trim="inb.vless.fingerprint"></label>
+                <label v-if="inb.vless.security==='tls'" class="field">TLS server name<input class="form-control" v-model.trim="inb.vless.sni"></label>
+                <label v-if="inb.vless.security==='tls'" class="field">ALPN (comma-separated)<input class="form-control" v-model.trim="inb.alpn"></label>
+                <label v-if="inb.vless.network==='ws'" class="field">WebSocket path<input class="form-control" v-model.trim="inb.vless.wsPath"></label>
+                <label v-if="inb.vless.network==='ws'" class="field">WebSocket host<input class="form-control" v-model.trim="inb.vless.wsHost"></label>
+                <template v-if="inb.vless.network==='xhttp'">
+                  <label class="field">XHTTP path<input class="form-control" v-model.trim="inb.vless.xhttpPath" placeholder="/"></label>
+                  <label class="field">XHTTP host<input class="form-control" v-model.trim="inb.vless.xhttpHost" placeholder="Optional"></label>
+                  <label class="field">XHTTP mode<select class="form-select" v-model="inb.vless.xhttpMode">
+                    <option value="auto">Automatic</option><option value="stream-one">stream-one</option>
+                    <option value="stream-up">stream-up</option><option value="packet-up">packet-up</option>
+                  </select></label>
+                </template>
+                <label v-if="inb.vless.network==='grpc'" class="field">gRPC service name<input class="form-control" v-model.trim="inb.vless.grpcService"></label>
+              </template>
+            </div>
+            <div v-if="inb.kind==='hysteria2'" class="inbound-connection-fields">
               <div>
                 <label class="form-label" :for="'hy2-password-' + i">Password</label>
                 <input :id="'hy2-password-' + i" class="form-control" type="password" autocomplete="new-password" v-model="inb.hy2.password" :placeholder="inb.storedHy2 ? '••••••' : ''">

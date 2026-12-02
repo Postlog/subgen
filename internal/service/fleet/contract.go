@@ -9,6 +9,7 @@ import (
 
 // nodesRepo lists the node registry (the nodes repository satisfies it).
 type nodesRepo interface {
+	SubscriptionInbounds(ctx context.Context, userID int64) ([]entity.SubscriptionInbound, error)
 	List(ctx context.Context) ([]entity.Node, error)
 }
 

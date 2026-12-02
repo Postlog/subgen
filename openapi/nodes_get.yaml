@@ -46,6 +46,8 @@ get:
                           kind:
                             type: string
                             description: '"vless" (panel-managed) or "hysteria2".'
+                          vless:
+                            $ref: './common.yaml#/components/schemas/VlessSettings'
                           hysteria2:
                             type: object
                             description: >

@@ -652,7 +652,6 @@ code{overflow-wrap:anywhere;}
 .traffic-loading{display:inline-block;width:6rem;height:.85rem;border-radius:4px;background:#4b505b;animation:traffic-pulse 1.2s ease-in-out infinite alternate;}
 @keyframes traffic-pulse{to{opacity:.35;}}
 @media(prefers-reduced-motion:reduce){.traffic-loading{animation:none;}}
-.traffic-partial{color:#edc980;}
 @media(min-width:992px){
   .users-table .col-user{width:20%;}
   .users-table .col-traffic{width:18%;}

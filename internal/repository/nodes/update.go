@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/repository/dberr"
@@ -67,6 +68,15 @@ func (r *Repository) Update(ctx context.Context, id int64, n entity.Node, setTok
 			continue
 		}
 
+		if in.ID > 0 && in.IsHysteria2() && in.Hysteria2 != nil {
+			settings, err := resolveHysteria2Passwords(ctx, tx, id, in.ID, *in.Hysteria2)
+			if err != nil {
+				return err
+			}
+
+			in.Hysteria2 = &settings
+		}
+
 		kind, settings := inboundKindSettings(in)
 
 		if in.ID > 0 {
@@ -93,6 +103,46 @@ func (r *Repository) Update(ctx context.Context, id int64, n entity.Node, setTok
 	}
 
 	return tx.Commit()
+}
+
+// Read under the node update's write lock so a concurrent rotation cannot be undone
+// by an edit that leaves either password blank.
+func resolveHysteria2Passwords(ctx context.Context, tx *sql.Tx, nodeID, inboundID int64, h entity.Hysteria2Settings) (entity.Hysteria2Settings, error) {
+	if h.Password != "" && (h.Obfs == "" || h.ObfsPassword != "") {
+		return h, nil
+	}
+
+	var stored sql.NullString
+
+	err := tx.QueryRowContext(ctx, `SELECT settings FROM node_inbounds WHERE node_id=? AND id=? AND kind=?`,
+		nodeID, inboundID, entity.InboundKindHysteria2).Scan(&stored)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return h, fmt.Errorf("tx.QueryRowContext: %w", err)
+	}
+
+	var previous hysteria2SettingsDTO
+
+	if stored.Valid {
+		if err := json.Unmarshal([]byte(stored.String), &previous); err != nil {
+			return h, fmt.Errorf("json.Unmarshal: %w", err)
+		}
+	}
+
+	if h.Password == "" {
+		h.Password = previous.Password
+		if h.Password == "" {
+			return h, entity.ErrValidationHysteria2Pass
+		}
+	}
+
+	if h.Obfs != "" && h.ObfsPassword == "" {
+		h.ObfsPassword = previous.ObfsPassword
+		if h.ObfsPassword == "" {
+			return h, entity.ErrValidationHysteria2Obfs
+		}
+	}
+
+	return h, nil
 }
 
 // deleteInboundsExcept removes the node's inbounds whose id is not in keep. The FK

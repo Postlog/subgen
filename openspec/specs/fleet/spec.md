@@ -48,7 +48,7 @@ a subscriber by `subId`, with the proxy named by the inbound label.
 #### Scenario: Enabled client becomes a proxy
 
 - **WHEN** an enabled client with a `subId` is present on an enabled inbound
-- **THEN** a proxy is created for it under that inbound, named `<node>-<inbound>`, carrying the client's uuid/flow and stream settings
+- **THEN** a proxy is created for it under that inbound, named exactly after the inbound, carrying the client's uuid/flow and stream settings
 - **AND** the proxy is grouped under the subscriber identified by the client's `subId`
 
 #### Scenario: Disabled inbound yields no proxies

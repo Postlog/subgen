@@ -89,7 +89,7 @@ func TestAddHysteria2Inbounds(t *testing.T) {
 	assert.Nil(t, f.Sub("s2"))
 
 	p := f.Sub("s1").Proxies[0]
-	assert.Equal(t, "🇷🇺 RU1-hy2-postlog", p.Name)
+	assert.Equal(t, "hy2-postlog", p.Name)
 	assert.Equal(t, int64(2), p.InboundID)
 	assert.Nil(t, p.VLESS)
 	require.NotNil(t, p.Hysteria2)

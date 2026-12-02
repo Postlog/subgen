@@ -7,7 +7,7 @@
 // All entity references are by numeric id: a user's selection is a set of
 // node_inbounds ids (immutable), nodes are keyed by id, and edits diff inbound-id
 // sets. Node/inbound names are used only for display and for the mihomo proxy
-// wire-name (the inbound label "<node>-<inbound>"). The one port-based match is our
+// wire-name (the inbound name). The one port-based match is our
 // inbound_port → the EXTERNAL 3x-ui inbound (panelLookup) — the port is how 3x-ui
 // identifies its inbound, not our id.
 package provisioning

@@ -1237,9 +1237,11 @@ func (s *NodeSaveReqInboundsItem) SetHysteria2(val OptNodeSaveReqInboundsItemHys
 
 // Creds for a hysteria2 inbound (used only when kind=hysteria2).
 type NodeSaveReqInboundsItemHysteria2 struct {
+	// Empty keeps the password of this existing hysteria2 inbound.
 	Password OptString `json:"password"`
 	// E.g. "salamander"; empty = no obfuscation.
-	Obfs         OptString `json:"obfs"`
+	Obfs OptString `json:"obfs"`
+	// With obfuscation enabled, empty keeps the stored obfs password.
 	ObfsPassword OptString `json:"obfsPassword"`
 	// TLS SNI; empty defaults to the node's VPN host.
 	Sni OptString `json:"sni"`

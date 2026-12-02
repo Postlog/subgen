@@ -18,12 +18,12 @@ func (s *UserSuite) TestSubscriptionGrouping() {
 	u := s.createUser(s.userName(), "N1", "N1", "N2") // smart-N1, force-N1, force-N2
 
 	px := s.subProxies(u)
-	for _, name := range []string{"N1-smart", "N1-force", "N2-force"} {
+	for _, name := range []string{"smart", "force", "force-alt"} {
 		s.Contains(px, name, "subscription must contain proxy %s", name)
 	}
 
-	s.Equal(s.ClientUUID(s.Pan1(), api.N1Smart, u.Name), px["N1-smart"])
-	s.Equal(s.ClientUUID(s.Pan1(), api.N1Force, u.Name), px["N1-force"])
-	s.Equal(s.ClientUUID(s.Pan2(), api.N2Force, u.Name), px["N2-force"])
-	s.Equal(px["N1-smart"], px["N1-force"], "smart and force on one node are one client (one uuid)")
+	s.Equal(s.ClientUUID(s.Pan1(), api.N1Smart, u.Name), px["smart"])
+	s.Equal(s.ClientUUID(s.Pan1(), api.N1Force, u.Name), px["force"])
+	s.Equal(s.ClientUUID(s.Pan2(), api.N2Force, u.Name), px["force-alt"])
+	s.Equal(px["smart"], px["force"], "smart and force on one node are one client (one uuid)")
 }

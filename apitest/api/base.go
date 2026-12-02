@@ -84,8 +84,8 @@ func (s *Base) SetupSuite() {
 		{Name: "force", Port: N1Force},
 	})
 	s.RegisterNode("N2", "n2.test", s.pan2, []InboundSpec{
-		{Name: "smart", Port: N2Smart},
-		{Name: "force", Port: N2Force},
+		{Name: "smart-alt", Port: N2Smart},
+		{Name: "force-alt", Port: N2Force},
 	})
 }
 

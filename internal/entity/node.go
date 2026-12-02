@@ -27,14 +27,14 @@ const (
 	InboundKindHysteria2 = "hysteria2"
 )
 
-// Inbound is one inbound on a node: a (per-node unique) name + port. Kind selects how it's
+// Inbound is one inbound on a node: a fleet-wide unique name and a per-node unique port. Kind selects how it's
 // treated. For the default VLESS kind the port bridges to the external 3x-ui inbound
 // (opaque to subgen otherwise). For the Hysteria2 kind the port is the daemon's UDP listen
 // port and Hysteria2 carries the client creds (identity is server-side, by daemon port →
 // Xray inbound tag — see docs/hysteria2.md); it is never provisioned on a panel.
 type Inbound struct {
 	ID   int64  // node_inbounds.id (0 until persisted); referenced by user_connections
-	Name string // ASCII letters/digits/-, unique within the node (e.g. "force")
+	Name string // ASCII letters/digits/-/space and country flags, unique across the fleet (e.g. "force")
 	Port int
 	Kind string // InboundKindVLESS | InboundKindHysteria2 — always explicit (never empty)
 
@@ -59,8 +59,3 @@ type Hysteria2Settings struct {
 
 // IsHysteria2 reports whether this inbound is a hysteria2 node.
 func (in Inbound) IsHysteria2() bool { return in.Kind == InboundKindHysteria2 }
-
-// InboundLabel is an inbound's display/wire name — "<node name>-<inbound name>"
-// (e.g. "🇷🇺 RU1-force"). It is unique across the fleet (node name + inbound name are
-// each unique) and is used verbatim as the mihomo proxy name.
-func (n Node) InboundLabel(in Inbound) string { return n.Name + "-" + in.Name }

@@ -120,13 +120,13 @@ func (s *UserSuite) TestCreateValidation() {
 	})
 
 	s.Run("duplicate_name", func() {
-		u := s.createUser(s.userName(), "N1") // provisioned on N1-smart
+		u := s.createUser(s.userName(), "N1") // provisioned on smart
 
 		// Re-create the same nickname selecting an inbound on N2, where that email is NOT
 		// on the panel — so the panel pre-check passes and it's the users.name DB
 		// constraint that rejects it (→ "Name already taken"). The same-node panel-collision path
 		// is covered separately by TestCreateRejectsExistingEmail.
-		res, err := s.API().CreateUser(u.Name, []int64{s.InboundID("N2", "force")})
+		res, err := s.API().CreateUser(u.Name, []int64{s.InboundID("N2", "force-alt")})
 		s.Require().NoError(err)
 		s.False(res.OK, "duplicate nickname must be rejected")
 		s.Equal(userCreateHandler.MsgNameTaken, res.Err)

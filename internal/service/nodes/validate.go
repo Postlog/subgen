@@ -12,11 +12,10 @@ import (
 
 // validateNode checks a node and its inbounds, normalising the base path (mutates n) and
 // returning an entity.ErrValidation* sentinel on the first problem. A node may expose any
-// number of uniform inbounds; per-node both name and port must be unique. The node name
-// allows ASCII letters/digits/-/space + country flags ("🇷🇺 RU1"); an inbound name allows
-// ASCII letters/digits/- ("force").
+// number of uniform inbounds; per-node both name and port must be unique. Node and inbound names
+// allow spaces and country flags so migrated proxy labels can be edited.
 func validateNode(n *entity.Node) error {
-	if !isNodeName(n.Name) {
+	if !isRegistryName(n.Name) {
 		return entity.ErrValidationNodeName
 	}
 
@@ -45,7 +44,7 @@ func validateNode(n *entity.Node) error {
 
 	for _, in := range n.Inbounds {
 		switch {
-		case !isInboundName(in.Name):
+		case !isRegistryName(in.Name):
 			return entity.ErrValidationInboundName
 		case in.Port < 1 || in.Port > 65535:
 			return entity.ErrValidationInboundPort
@@ -55,7 +54,7 @@ func validateNode(n *entity.Node) error {
 			return entity.ErrValidationInboundPortUq
 		}
 
-		if err := validateInboundKind(in); err != nil {
+		if err := validateInboundKind(in, n.ID > 0 && in.ID > 0); err != nil {
 			return err
 		}
 
@@ -69,7 +68,7 @@ func validateNode(n *entity.Node) error {
 // validateInboundKind checks an inbound's kind and its kind-specific settings. Kind is
 // required and must be one of the known kinds; a VLESS inbound (panel-managed) carries no
 // hysteria2 creds, and a hysteria2 inbound is validated in full.
-func validateInboundKind(in entity.Inbound) error {
+func validateInboundKind(in entity.Inbound, editing bool) error {
 	switch in.Kind {
 	case entity.InboundKindVLESS:
 		if in.Hysteria2 != nil {
@@ -78,7 +77,7 @@ func validateInboundKind(in entity.Inbound) error {
 
 		return nil
 	case entity.InboundKindHysteria2:
-		return validateHysteria2(in.Hysteria2)
+		return validateHysteria2(in.Hysteria2, editing)
 	default:
 		return entity.ErrValidationInboundKind
 	}
@@ -98,12 +97,13 @@ func isBandwidth(s string) bool {
 // Salamander is the only obfuscator and needs a password, so obfs (when set) must be
 // "salamander" and obfs + obfs-password are all-or-nothing; up/down (when set) must be a
 // bandwidth; SNI (when set) must be a valid host.
-func validateHysteria2(h *entity.Hysteria2Settings) error {
+func validateHysteria2(h *entity.Hysteria2Settings, editing bool) error {
 	if h == nil {
 		return entity.ErrValidationInboundSettings // a hysteria2 inbound needs creds
 	}
 
-	if strings.TrimSpace(h.Password) == "" {
+	// On edit the repository resolves omitted secrets inside the update transaction.
+	if strings.TrimSpace(h.Password) == "" && (!editing || h.Password != "") {
 		return entity.ErrValidationHysteria2Pass
 	}
 
@@ -114,7 +114,8 @@ func validateHysteria2(h *entity.Hysteria2Settings) error {
 		return entity.ErrValidationHysteria2Obfs
 	}
 
-	if (obfs == "") != (obfsPass == "") {
+	keepObfsPassword := editing && obfs != "" && h.ObfsPassword == ""
+	if (obfs == "") != (obfsPass == "") && !keepObfsPassword {
 		return entity.ErrValidationHysteria2Obfs // both together, or neither
 	}
 
@@ -129,24 +130,9 @@ func validateHysteria2(h *entity.Hysteria2Settings) error {
 	return nil
 }
 
-// isInboundName reports whether s is a valid inbound name: non-empty, ASCII letters/digits/-.
-func isInboundName(s string) bool {
-	if s == "" {
-		return false
-	}
-
-	for _, c := range s {
-		if !isASCIIAlnum(c) && c != '-' {
-			return false
-		}
-	}
-
-	return true
-}
-
-// isNodeName reports whether s is a valid node name: non-empty, ASCII letters/digits/-/space
+// isRegistryName reports whether s is a valid node or inbound name: non-empty, ASCII letters/digits/-/space
 // and country-flag emoji (regional indicators).
-func isNodeName(s string) bool {
+func isRegistryName(s string) bool {
 	if s == "" {
 		return false
 	}

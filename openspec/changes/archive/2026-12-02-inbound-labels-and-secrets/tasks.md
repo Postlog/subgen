@@ -1,0 +1,4 @@
+- [x] Apply fleet-wide name uniqueness to existing and new stores.
+- [x] Use inbound names in admin labels and generated subscriptions.
+- [x] Preserve each omitted password for the edited inbound.
+- [x] Cover migration collisions, credential rotation and HTTP naming behavior.

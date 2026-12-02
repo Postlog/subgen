@@ -46,7 +46,7 @@ type UserPage struct {
 
 // Connection is one (user, inbound) binding. Node/Name/Port/Kind are resolved by join
 // from node_inbounds; the client email/subId are the user's, not per-connection.
-// The inbound label (for display / wire-naming) is Node + "-" + Name.
+// The inbound label (for display / wire-naming) is Name.
 type Connection struct {
 	ID        int64
 	UserID    int64

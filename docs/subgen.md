@@ -59,8 +59,8 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   for the subscriber, **dropping** an `inbound` ref the subscriber lacks (from
   rules and group members) and falling an empty group back to `DIRECT`. So the
   generated config is always referentially intact and auto-scales as nodes/inbounds
-  are added. A proxy's wire-name is the inbound's **label** `<node>-<inbound>`
-  (e.g. `🇷🇺 RU1-force`), unique across the fleet.
+  are added. A proxy's wire-name is the inbound's **name**
+  (e.g. `smart`), unique across the fleet.
 - **Base + per-user custom configs:** there is one shared **base** config and, per
   user, an optional **custom config** — a full **snapshot** of the base, cloned at
   create time and then edited independently (later base edits do **not** propagate).
@@ -158,12 +158,13 @@ over the same TLS; session is a 12h HMAC-signed cookie. Three sections:
   `subId`/`uuid` are random per user and never collide in practice.
 - **Nodes** — the node registry (CRUD): name, 3x-ui base URL + path, Bearer token
   (write-only), and an **inbound editor** — add **any number** of
-  inbounds, each a `name` + `port` row (`name` is an ASCII `[a-z0-9-]` label like
-  `force`/`smart`, unique within the node; the port is likewise unique within the
+  inbounds, each a `name` + `port` row (`name` allows letters (A-Z, a-z), digits, hyphens, spaces and country flags, e.g.
+  `force`/`smart`, unique across the fleet. Ports are unique within each
   node). **New node** / **Edit**
   open in a **modal popup**. Existing inbounds round-trip by `node_inbounds.id`
   (the form sends it back), so editing a port keeps the id stable and the bound
-  users intact. The **Panel** column is a link to the panel UI. Fields are
+  users intact. Leave either Hysteria2 password blank to keep its stored value on edit.
+  The **Panel** column is a link to the panel UI. Fields are
   validated server-side (`validateNode`): host for clients = bare host **or IP**
   (no scheme/port), base URL = `https://host:port` only (host may be IP; no path),
   ports 1–65535, ≥1 inbound required. Deleting a node — or removing an inbound from
@@ -219,8 +220,7 @@ over the same TLS; session is a 12h HMAC-signed cookie. Three sections:
     routes over the same `subscription_configs` anchor.
 
 The user form (a modal) lists **one checkbox per inbound** across all nodes (≥1),
-labelled by the inbound **label** `<node>-<inbound>`. Options render node
-**names**/inbound names but submit **inbound
+labelled by the **inbound name**. Options render names but submit **inbound
 ids** (`node_inbounds.id`, from `/api/nodes`' per-node `inbounds[]`) — the backend
 resolves by id, never by the mutable node name. All mutating actions go
 through **`fetch` + JSON**: success shows a toast (bottom-centre, with a fade/slide
@@ -252,4 +252,4 @@ new `subId` → a new link.
    **inbound** member of your `🎯 Proxy` switcher group, and/or as a rule target.
    (Unlike the old auto-built selector, group membership is now explicit data.)
 3. Save — it takes effect on the next `/sub` request; no file edits, no restart. The
-   proxy's wire-name is the inbound's label `<node>-<inbound>`, unique across the fleet.
+   proxy's wire-name is the inbound's name, unique across the fleet.

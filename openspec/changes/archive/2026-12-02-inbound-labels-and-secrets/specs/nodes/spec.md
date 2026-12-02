@@ -40,6 +40,12 @@ validating every field in the service and mapping each failure to a `400`.
 - **WHEN** two inbounds on the node share a name or a port
 - **THEN** the response is `400` reporting the duplicate inbound name or port
 
+#### Scenario: Preserve existing proxy labels on upgrade
+
+- **WHEN** a store with existing inbounds is upgraded
+- **THEN** each inbound keeps its ID and receives its exact former proxy label as its name, including the node name and hyphen
+- **AND** subsequent node edits accept those names, including spaces and country flags
+
 #### Scenario: Fleet-wide inbound names
 
 - **WHEN** a node is created or edited with an inbound name used by another node

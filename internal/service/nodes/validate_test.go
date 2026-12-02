@@ -36,6 +36,11 @@ func TestValidateNode(t *testing.T) {
 		wantBasePat string // expected normalised PanelBasePath on success
 	}{
 		{
+			name:        "success.migrated_inbound_label",
+			mutate:      func(n *entity.Node) { n.Inbounds[0].Name = "🇷🇺 RU1-smart" },
+			wantBasePat: "/p/",
+		},
+		{
 			name:        "success.base_path_normalised",
 			mutate:      func(n *entity.Node) { n.PanelBasePath = "secret" },
 			wantBasePat: "/secret",
@@ -86,7 +91,7 @@ func TestValidateNode(t *testing.T) {
 		{name: "error.no_path", mutate: func(n *entity.Node) { n.PanelBasePath = "" }, err: entity.ErrValidationBasePath},
 		{name: "error.no_inbound", mutate: func(n *entity.Node) { n.Inbounds = nil }, err: entity.ErrValidationNoInbounds},
 		{name: "error.empty_inbound_name", mutate: func(n *entity.Node) { n.Inbounds = []entity.Inbound{{Name: "", Port: 1}} }, err: entity.ErrValidationInboundName},
-		{name: "error.bad_inbound_name", mutate: func(n *entity.Node) { n.Inbounds = []entity.Inbound{{Name: "no pe", Port: 1}} }, err: entity.ErrValidationInboundName},
+		{name: "error.bad_inbound_name", mutate: func(n *entity.Node) { n.Inbounds = []entity.Inbound{{Name: "no/pe", Port: 1}} }, err: entity.ErrValidationInboundName},
 		{name: "error.port_out_of_range", mutate: func(n *entity.Node) { n.Inbounds = []entity.Inbound{{Name: "force", Port: 70000}} }, err: entity.ErrValidationInboundPort},
 		{
 			name: "error.duplicate_name",
@@ -283,31 +288,6 @@ func TestIsBandwidth(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tc.want, isBandwidth(tc.in))
-		})
-	}
-}
-
-func TestIsInboundName(t *testing.T) {
-	tt := []struct {
-		name string
-		in   string
-		want bool
-	}{
-		{name: "alnum", in: "force", want: true},
-		{name: "with_hyphen", in: "force-tcp", want: true},
-		{name: "digits", in: "in8443", want: true},
-		{name: "empty", in: "", want: false},
-		{name: "with_space", in: "no pe", want: false},
-		{name: "with_underscore", in: "force_tcp", want: false},
-		{name: "with_dot", in: "force.tcp", want: false},
-	}
-
-	t.Parallel()
-
-	for _, tc := range tt {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tc.want, isInboundName(tc.in))
 		})
 	}
 }

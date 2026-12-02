@@ -8,7 +8,7 @@ the service is not released, deploy is continuous.
 
 ## 2026-12-02 — Use inbound names as labels and preserve Hysteria2 passwords on edits (#125)
 
-The admin UI and subscriptions use the fleet-wide unique inbound name. Node edits preserve each blank Hysteria2 password independently. [OpenSpec change](openspec/changes/archive/2026-12-02-inbound-labels-and-secrets/).
+The admin UI and subscriptions use the fleet-wide unique inbound name. The migration stores each existing proxy label as its inbound name. Node edits preserve each blank Hysteria2 password independently. [OpenSpec change](openspec/changes/archive/2026-12-02-inbound-labels-and-secrets/).
 
 ## 2026-11-30 — Enable hybrid key exchange for Mihomo REALITY proxies (#124)
 

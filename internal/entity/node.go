@@ -34,7 +34,7 @@ const (
 // Xray inbound tag — see docs/hysteria2.md); it is never provisioned on a panel.
 type Inbound struct {
 	ID   int64  // node_inbounds.id (0 until persisted); referenced by user_connections
-	Name string // ASCII letters/digits/-, unique across the fleet (e.g. "force")
+	Name string // ASCII letters/digits/-/space and country flags, unique across the fleet (e.g. "force")
 	Port int
 	Kind string // InboundKindVLESS | InboundKindHysteria2 — always explicit (never empty)
 

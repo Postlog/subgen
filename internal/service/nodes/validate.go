@@ -12,11 +12,10 @@ import (
 
 // validateNode checks a node and its inbounds, normalising the base path (mutates n) and
 // returning an entity.ErrValidation* sentinel on the first problem. A node may expose any
-// number of uniform inbounds; per-node both name and port must be unique. The node name
-// allows ASCII letters/digits/-/space + country flags ("🇷🇺 RU1"); an inbound name allows
-// ASCII letters/digits/- ("force").
+// number of uniform inbounds; per-node both name and port must be unique. Node and inbound names
+// allow spaces and country flags so migrated proxy labels can be edited.
 func validateNode(n *entity.Node) error {
-	if !isNodeName(n.Name) {
+	if !isRegistryName(n.Name) {
 		return entity.ErrValidationNodeName
 	}
 
@@ -45,7 +44,7 @@ func validateNode(n *entity.Node) error {
 
 	for _, in := range n.Inbounds {
 		switch {
-		case !isInboundName(in.Name):
+		case !isRegistryName(in.Name):
 			return entity.ErrValidationInboundName
 		case in.Port < 1 || in.Port > 65535:
 			return entity.ErrValidationInboundPort
@@ -131,24 +130,9 @@ func validateHysteria2(h *entity.Hysteria2Settings, editing bool) error {
 	return nil
 }
 
-// isInboundName reports whether s is a valid inbound name: non-empty, ASCII letters/digits/-.
-func isInboundName(s string) bool {
-	if s == "" {
-		return false
-	}
-
-	for _, c := range s {
-		if !isASCIIAlnum(c) && c != '-' {
-			return false
-		}
-	}
-
-	return true
-}
-
-// isNodeName reports whether s is a valid node name: non-empty, ASCII letters/digits/-/space
+// isRegistryName reports whether s is a valid node or inbound name: non-empty, ASCII letters/digits/-/space
 // and country-flag emoji (regional indicators).
-func isNodeName(s string) bool {
+func isRegistryName(s string) bool {
 	if s == "" {
 		return false
 	}

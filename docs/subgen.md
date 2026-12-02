@@ -158,7 +158,7 @@ over the same TLS; session is a 12h HMAC-signed cookie. Three sections:
   `subId`/`uuid` are random per user and never collide in practice.
 - **Nodes** — the node registry (CRUD): name, 3x-ui base URL + path, Bearer token
   (write-only), and an **inbound editor** — add **any number** of
-  inbounds, each a `name` + `port` row (`name` is an ASCII `[a-z0-9-]` label like
+  inbounds, each a `name` + `port` row (`name` allows letters (A-Z, a-z), digits, hyphens, spaces and country flags, e.g.
   `force`/`smart`, unique across the fleet. Ports are unique within each
   node). **New node** / **Edit**
   open in a **modal popup**. Existing inbounds round-trip by `node_inbounds.id`

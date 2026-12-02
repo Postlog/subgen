@@ -43,7 +43,7 @@ func (r *Repository) ReplaceConnections(ctx context.Context, userID int64, inbou
 
 	for inbID := range want {
 		if _, ok := have[inbID]; !ok {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO user_connections(user_id,inbound_id,created_at) VALUES(?,?,?)`, userID, inbID, now); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO user_connections(user_id,inbound_id,created_at,vless_uuid) VALUES(?,?,?,'')`, userID, inbID, now); err != nil {
 				return err
 			}
 		}

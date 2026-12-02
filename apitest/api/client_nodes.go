@@ -12,9 +12,10 @@ import "fmt"
 // InboundSpec is one inbound row in a node save/list payload. ID==0 marks a new
 // inbound; existing inbounds round-trip their node_inbounds.id so edits keep it.
 type InboundSpec struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	Port int    `json:"port"`
+	ID    int64          `json:"id"`
+	Name  string         `json:"name"`
+	Port  int            `json:"port"`
+	Vless map[string]any `json:"vless,omitempty"`
 }
 
 // NodeSpec is the node create/update payload (POST /admin/api/nodes/save). ID==0

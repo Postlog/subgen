@@ -66,11 +66,7 @@ func TestHandler_Sub(t *testing.T) {
 				m.users.EXPECT().SubscriptionUsers(gomock.Any()).Return([]entity.User{{ID: 7, Name: "alice", SubID: "sub1"}}, nil)
 				m.configs.EXPECT().UserConfigID(gomock.Any(), int64(7), entity.ConfigKindMihomo).Return(int64(0), false, nil)
 				m.configs.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(3), true, nil)
-				m.fleet.EXPECT().Fleet(gomock.Any()).Return(&entity.Fleet{
-					Subs: map[string]*entity.Subscriber{
-						"sub1": {SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000},
-					},
-				}, nil)
+				m.fleet.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(&entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, true, nil)
 				m.renderer.EXPECT().
 					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(3), "alice").
 					Return([]byte("yaml"), RenderMeta{Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)

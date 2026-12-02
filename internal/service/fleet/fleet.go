@@ -1,7 +1,4 @@
-// Package fleet assembles the normalized fleet (subscribers + their proxies) from live
-// panel snapshots, fresh on every call — there is no cache, so the admin health badge
-// and live subscriptions always reflect the panels right now. One unreachable panel is
-// tolerated (its node is skipped); only a total outage (every panel failing) errors.
+// Package fleet resolves subscription proxies from stored assignments and collects live panel observations.
 package fleet
 
 import (
@@ -17,9 +14,11 @@ import (
 
 // Service fetches every node's inbounds and assembles the fleet.
 type Service struct {
-	client panelClient
-	nodes  nodesRepo
-	conns  connsRepo
+	client  panelClient
+	nodes   nodesRepo
+	conns   connsRepo
+	usageMu sync.RWMutex
+	usage   map[string]usageCounters
 }
 
 // New builds the fleet service.
@@ -54,6 +53,16 @@ func (s *Service) Fleet(ctx context.Context) (*entity.Fleet, error) {
 // PanelFleet returns live counters and presence, including partial or empty observations.
 func (s *Service) PanelFleet(ctx context.Context) (*entity.Fleet, error) {
 	fleet, _, err := s.panels(ctx)
+	if err == nil && len(fleet.UnreachableNodes) == 0 {
+		usage := make(map[string]usageCounters, len(fleet.Subs))
+		for id, sub := range fleet.Subs {
+			usage[id] = usageCounters{sub.Up, sub.Down, sub.Total, sub.Expiry}
+		}
+
+		s.usageMu.Lock()
+		s.usage = usage
+		s.usageMu.Unlock()
+	}
 	return fleet, err
 }
 
@@ -63,6 +72,10 @@ func (s *Service) panels(ctx context.Context) (*entity.Fleet, []entity.Node, err
 		return nil, nil, fmt.Errorf("nodes.List: %w", err)
 	}
 
+	return readPanels(ctx, s.client, nodes), nodes, ctx.Err()
+}
+
+func readPanels(ctx context.Context, client panelClient, nodes []entity.Node) *entity.Fleet {
 	// Each worker owns a slot. Collect results in registry order to keep proxy order stable.
 	results := make([]panelSnapshot, len(nodes))
 	failures := make([]error, len(nodes))
@@ -74,17 +87,13 @@ func (s *Service) panels(ctx context.Context) (*entity.Fleet, []entity.Node, err
 			readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			defer cancel()
 
-			inbounds, err := s.client.ListInbounds(readCtx, target(node))
+			inbounds, err := client.ListInbounds(readCtx, target(node))
 			results[i] = panelSnapshot{node: node, inbounds: inbounds}
 			failures[i] = err
 		})
 	}
 
 	workers.Wait()
-
-	if err := ctx.Err(); err != nil {
-		return nil, nil, err
-	}
 
 	var (
 		unreachable []string
@@ -105,7 +114,7 @@ func (s *Service) panels(ctx context.Context) (*entity.Fleet, []entity.Node, err
 	fleet := buildFleet(snaps)
 	fleet.UnreachableNodes = unreachable
 
-	return fleet, nodes, nil
+	return fleet
 }
 
 func target(n entity.Node) entity.PanelTarget {

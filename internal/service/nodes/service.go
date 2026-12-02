@@ -16,11 +16,12 @@ import (
 // Service owns node operations over the nodes repository.
 type Service struct {
 	nodes nodesRepo
+	panel panelClient
 }
 
 // New builds the service.
-func New(nodes nodesRepo) *Service {
-	return &Service{nodes: nodes}
+func New(nodes nodesRepo, panel panelClient) *Service {
+	return &Service{nodes: nodes, panel: panel}
 }
 
 // Save validates a node and persists it: create when n.ID == 0, else update. Returns the
@@ -28,6 +29,10 @@ func New(nodes nodesRepo) *Service {
 // dropping an inbound still referenced surfaces as entity.ErrInboundReferenced (the FK).
 func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 	if err := validateNode(&n); err != nil {
+		return 0, err
+	}
+
+	if err := s.resolveVLESS(ctx, &n); err != nil {
 		return 0, err
 	}
 

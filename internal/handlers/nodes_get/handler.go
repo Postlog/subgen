@@ -37,6 +37,14 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 			}
 			// Return the non-secret hysteria2 params so the edit form prefills them; the
 			// password is write-only and deliberately never sent back.
+			if v := in.VLESS; v != nil {
+				item.Vless = oas.NewOptVlessSettings(oas.VlessSettings{
+					Network: v.Network, Security: v.Security, Flow: oas.NewOptString(v.Flow), PublicKey: oas.NewOptString(v.PublicKey),
+					ShortId: oas.NewOptString(v.ShortID), ServerName: oas.NewOptString(v.ServerName),
+					Fingerprint: oas.NewOptString(v.Fingerprint), Sni: oas.NewOptString(v.SNI), Alpn: v.ALPN,
+					WsPath: oas.NewOptString(v.WSPath), WsHost: oas.NewOptString(v.WSHost), GrpcService: oas.NewOptString(v.GRPCService),
+				})
+			}
 			if in.Hysteria2 != nil {
 				item.Hysteria2 = oas.NewOptNodesGetOKNodesItemInboundsItemHysteria2(oas.NodesGetOKNodesItemInboundsItemHysteria2{
 					Obfs: oas.NewOptString(in.Hysteria2.Obfs),

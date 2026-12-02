@@ -107,7 +107,7 @@ func run() error {
 
 	mirror := ruleset.New(routingRepo)
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, prov, mirror)
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, prov, mirror, nodesService.New(nodesRepo, xc))
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -173,7 +173,7 @@ func serve(cfg config.Config, srv *http.Server) error {
 // root handler. The only thing mounted alongside it is the static-asset tree
 // (/admin/static/*), a plain filesystem handler — not a typed API — as ogen's
 // static-router guidance recommends. No third-party mux.
-func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, prov *provisioning.Service, mirror *ruleset.Mirror) (http.Handler, error) {
+func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, prov *provisioning.Service, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
 	// Per-engine subscription renderers, keyed by config kind. Adding an engine = a
 	// new engineRenderer + one entry here; the route and handler don't change.
 	renderers := map[entity.ConfigKind]sub.EngineRenderer{
@@ -181,8 +181,6 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 	}
 
 	sess := web.NewSession(cfg.Secret)
-
-	nodesSvc := nodesService.New(nodesRepo)
 
 	// Subscription-link catalog (raw sub URLs + app deeplinks) for the users list; it
 	// resolves each user's effective profile title for the deeplink name.

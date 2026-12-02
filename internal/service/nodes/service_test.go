@@ -20,7 +20,7 @@ var ctx = context.Background()
 func validNode() entity.Node {
 	return entity.Node{
 		Name: "RU1", VPNHost: "1.2.3.4", PanelBaseURL: "https://1.2.3.4:2096", PanelBasePath: "/p/",
-		Inbounds: []entity.Inbound{{ID: 10, Name: "force", Port: 8443, Kind: entity.InboundKindVLESS}},
+		Inbounds: []entity.Inbound{{ID: 10, Name: "force", Port: 8443, Kind: entity.InboundKindVLESS, VLESS: &entity.VLESSSettings{StreamInfo: entity.StreamInfo{Network: "tcp", Security: "none"}}}},
 	}
 }
 
@@ -31,47 +31,78 @@ func updateNode() entity.Node { n := validNode(); n.ID = 7; return n }
 func TestService_Save(t *testing.T) {
 	targetErr := errors.New("store")
 
+	importNode := func() entity.Node { n := validNode(); n.Inbounds[0].VLESS = nil; return n }
+	target := entity.PanelTarget{BaseURL: validNode().PanelBaseURL, BasePath: validNode().PanelBasePath}
+	panelRow := entity.PanelInbound{Port: 8443, Protocol: "vless", Stream: entity.StreamInfo{Network: "tcp", Security: "none"}}
+
 	tt := []struct {
-		name      string
-		node      entity.Node
-		buildMock func(m *MocknodesRepo)
-		wantID    int64
-		err       error // sentinel/target to ErrorIs; nil => success
+		name                 string
+		node                 entity.Node
+		buildNodesRepoMock   func(m *MocknodesRepo)
+		buildPanelClientMock func(*MockpanelClient)
+		wantID               int64
+		err                  error // sentinel/target to ErrorIs; nil => success
 	}{
+		{
+			name: "success.default_import", node: importNode(), wantID: 5,
+			buildPanelClientMock: func(m *MockpanelClient) {
+				m.EXPECT().ListInbounds(gomock.Any(), target).Return([]entity.PanelInbound{panelRow}, nil)
+			},
+			buildNodesRepoMock: func(m *MocknodesRepo) { m.EXPECT().Create(gomock.Any(), validNode()).Return(int64(5), nil) },
+		},
+		{
+			name: "error.panel_timeout", node: importNode(), err: entity.ErrVLESSImport,
+			buildPanelClientMock: func(m *MockpanelClient) {
+				m.EXPECT().ListInbounds(gomock.Any(), target).Return(nil, context.DeadlineExceeded)
+			},
+		},
+		{
+			name: "error.missing_port", node: importNode(), err: entity.ErrVLESSInbound,
+			buildPanelClientMock: func(m *MockpanelClient) { m.EXPECT().ListInbounds(gomock.Any(), target).Return(nil, nil) },
+		},
+		{
+			name: "error.ambiguous_flow", node: importNode(), err: entity.ErrVLESSFlow,
+			buildPanelClientMock: func(m *MockpanelClient) {
+				r := panelRow
+				r.Clients = []entity.PanelClient{{Flow: "xtls-rprx-vision"}, {}}
+				m.EXPECT().ListInbounds(gomock.Any(), target).Return([]entity.PanelInbound{r}, nil)
+			},
+		},
+
 		{
 			name: "error.invalid_node", node: func() entity.Node { n := validNode(); n.Name = "bad.name"; return n }(),
 			err: entity.ErrValidationNodeName, // no repo calls
 		},
 		{
 			name: "success.create", node: validNode(), wantID: 5,
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Create(gomock.Any(), validNode()).Return(int64(5), nil)
 			},
 		},
 		{
 			name: "error.create_conflict", node: validNode(),
 			err: entity.ErrNodeNameTaken,
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Create(gomock.Any(), validNode()).Return(int64(0), entity.ErrNodeNameTaken)
 			},
 		},
 		{
 			name: "success.update", node: updateNode(), wantID: 7,
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Update(gomock.Any(), int64(7), updateNode(), false).Return(nil)
 			},
 		},
 		{
 			name: "error.update_referenced", node: updateNode(),
 			err: entity.ErrInboundReferenced, // FK refused a dropped inbound — propagated
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Update(gomock.Any(), int64(7), updateNode(), false).Return(entity.ErrInboundReferenced)
 			},
 		},
 		{
 			name: "error.update_repo", node: updateNode(),
 			err: targetErr,
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Update(gomock.Any(), int64(7), updateNode(), false).Return(targetErr)
 			},
 		},
@@ -85,11 +116,16 @@ func TestService_Save(t *testing.T) {
 			ctrl := gomock.NewController(t)
 
 			m := NewMocknodesRepo(ctrl)
-			if tc.buildMock != nil {
-				tc.buildMock(m)
+			if tc.buildNodesRepoMock != nil {
+				tc.buildNodesRepoMock(m)
 			}
 
-			id, err := New(m).Save(ctx, tc.node)
+			client := NewMockpanelClient(ctrl)
+			if tc.buildPanelClientMock != nil {
+				tc.buildPanelClientMock(client)
+			}
+
+			id, err := New(m, client).Save(ctx, tc.node)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.wantID, id)
@@ -101,34 +137,34 @@ func TestService_Delete(t *testing.T) {
 	targetErr := errors.New("store")
 
 	tt := []struct {
-		name      string
-		buildMock func(m *MocknodesRepo)
-		err       error
+		name               string
+		buildNodesRepoMock func(m *MocknodesRepo)
+		err                error
 	}{
 		{
 			name: "success",
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Delete(gomock.Any(), int64(7)).Return(nil)
 			},
 		},
 		{
 			name: "error.not_found",
 			err:  entity.ErrNodeNotFound, // repo found no row to delete — propagated
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Delete(gomock.Any(), int64(7)).Return(entity.ErrNodeNotFound)
 			},
 		},
 		{
 			name: "error.referenced",
 			err:  entity.ErrInboundReferenced, // FK refused a referenced inbound — propagated
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Delete(gomock.Any(), int64(7)).Return(entity.ErrInboundReferenced)
 			},
 		},
 		{
 			name: "error.repo",
 			err:  targetErr,
-			buildMock: func(m *MocknodesRepo) {
+			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Delete(gomock.Any(), int64(7)).Return(targetErr)
 			},
 		},
@@ -142,11 +178,11 @@ func TestService_Delete(t *testing.T) {
 			ctrl := gomock.NewController(t)
 
 			m := NewMocknodesRepo(ctrl)
-			if tc.buildMock != nil {
-				tc.buildMock(m)
+			if tc.buildNodesRepoMock != nil {
+				tc.buildNodesRepoMock(m)
 			}
 
-			err := New(m).Delete(ctx, 7)
+			err := New(m, nil).Delete(ctx, 7)
 
 			require.ErrorIs(t, err, tc.err)
 		})

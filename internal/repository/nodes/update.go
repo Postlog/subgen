@@ -80,8 +80,9 @@ func (r *Repository) Update(ctx context.Context, id int64, n entity.Node, setTok
 		kind, settings := inboundKindSettings(in)
 
 		if in.ID > 0 {
-			if _, err := tx.ExecContext(ctx, `UPDATE node_inbounds SET name=?,inbound_port=?,kind=?,settings=? WHERE id=? AND node_id=?`,
-				in.Name, in.Port, kind, settings, in.ID, id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE node_inbounds SET name=?,inbound_port=?,kind=?3,
+                settings=CASE WHEN kind=?3 AND kind=?5 THEN COALESCE(?4,settings) ELSE ?4 END WHERE id=? AND node_id=?`,
+				in.Name, in.Port, kind, settings, entity.InboundKindVLESS, in.ID, id); err != nil {
 				if dberr.IsUniqueViolation(err) {
 					return entity.ErrInboundDuplicate
 				}

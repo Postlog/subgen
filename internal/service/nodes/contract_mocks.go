@@ -70,6 +70,21 @@ func (mr *MocknodesRepoMockRecorder) Delete(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MocknodesRepo)(nil).Delete), ctx, id)
 }
 
+// Get mocks base method.
+func (m *MocknodesRepo) Get(ctx context.Context, id int64) (*entity.Node, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, id)
+	ret0, _ := ret[0].(*entity.Node)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Get indicates an expected call of Get.
+func (mr *MocknodesRepoMockRecorder) Get(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MocknodesRepo)(nil).Get), ctx, id)
+}
+
 // Update mocks base method.
 func (m *MocknodesRepo) Update(ctx context.Context, id int64, n entity.Node, setToken bool) error {
 	m.ctrl.T.Helper()
@@ -82,4 +97,43 @@ func (m *MocknodesRepo) Update(ctx context.Context, id int64, n entity.Node, set
 func (mr *MocknodesRepoMockRecorder) Update(ctx, id, n, setToken any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MocknodesRepo)(nil).Update), ctx, id, n, setToken)
+}
+
+// MockpanelClient is a mock of panelClient interface.
+type MockpanelClient struct {
+	ctrl     *gomock.Controller
+	recorder *MockpanelClientMockRecorder
+	isgomock struct{}
+}
+
+// MockpanelClientMockRecorder is the mock recorder for MockpanelClient.
+type MockpanelClientMockRecorder struct {
+	mock *MockpanelClient
+}
+
+// NewMockpanelClient creates a new mock instance.
+func NewMockpanelClient(ctrl *gomock.Controller) *MockpanelClient {
+	mock := &MockpanelClient{ctrl: ctrl}
+	mock.recorder = &MockpanelClientMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockpanelClient) EXPECT() *MockpanelClientMockRecorder {
+	return m.recorder
+}
+
+// ListInbounds mocks base method.
+func (m *MockpanelClient) ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListInbounds", ctx, t)
+	ret0, _ := ret[0].([]entity.PanelInbound)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListInbounds indicates an expected call of ListInbounds.
+func (mr *MockpanelClientMockRecorder) ListInbounds(ctx, t any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListInbounds", reflect.TypeOf((*MockpanelClient)(nil).ListInbounds), ctx, t)
 }

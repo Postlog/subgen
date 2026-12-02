@@ -71,6 +71,14 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 			ib.Kind = string(k)
 		}
 
+		ib.ImportVLESS = in.ImportVless.Or(false)
+		if v, ok := in.Vless.Get(); ok {
+			ib.VLESS = &entity.VLESSSettings{Flow: v.Flow.Or(""), StreamInfo: entity.StreamInfo{
+				Network: v.Network, Security: v.Security, PublicKey: v.PublicKey.Or(""), ShortID: v.ShortId.Or(""),
+				ServerName: v.ServerName.Or(""), Fingerprint: v.Fingerprint.Or(""), SNI: v.Sni.Or(""), ALPN: v.Alpn,
+				WSPath: v.WsPath.Or(""), WSHost: v.WsHost.Or(""), GRPCService: v.GrpcService.Or(""),
+			}}
+		}
 		if ib.Kind == entity.InboundKindHysteria2 {
 			h, _ := in.Hysteria2.Get() // zero value when absent → an empty-cred hysteria2 inbound
 			ib.Hysteria2 = &entity.Hysteria2Settings{
@@ -102,6 +110,15 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 	}
 
 	switch {
+	case errors.Is(err, entity.ErrVLESSImport):
+		slog.Warn("handler node_save: panel import failed", "node", name, "err", err)
+		return &oas.NodeSaveBadGateway{ErrMessage: "Could not read VLESS settings from the panel. Check the URL and API token, or enter settings manually."}, nil
+	case errors.Is(err, entity.ErrVLESSInbound):
+		return bad("No VLESS inbound on the panel matches the requested port.")
+	case errors.Is(err, entity.ErrVLESSFlow):
+		return bad("Panel clients use different flows. Choose a flow manually for new clients.")
+	case errors.Is(err, entity.ErrVLESSSettings):
+		return bad("Invalid VLESS settings. Check the transport, security and flow. REALITY requires a public key and server name.")
 	case errors.Is(err, entity.ErrNodeNameTaken):
 		slog.Warn("handler node_save: node name taken", "name", name)
 		return &oas.NodeSaveConflict{ErrMessage: MsgNodeNameTaken}, nil

@@ -81,19 +81,20 @@ func (m *MockfleetService) EXPECT() *MockfleetServiceMockRecorder {
 	return m.recorder
 }
 
-// Fleet mocks base method.
-func (m *MockfleetService) Fleet(ctx context.Context) (*entity.Fleet, error) {
+// Subscriber mocks base method.
+func (m *MockfleetService) Subscriber(ctx context.Context, user entity.User) (*entity.Subscriber, bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Fleet", ctx)
-	ret0, _ := ret[0].(*entity.Fleet)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "Subscriber", ctx, user)
+	ret0, _ := ret[0].(*entity.Subscriber)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
-// Fleet indicates an expected call of Fleet.
-func (mr *MockfleetServiceMockRecorder) Fleet(ctx any) *gomock.Call {
+// Subscriber indicates an expected call of Subscriber.
+func (mr *MockfleetServiceMockRecorder) Subscriber(ctx, user any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Fleet", reflect.TypeOf((*MockfleetService)(nil).Fleet), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Subscriber", reflect.TypeOf((*MockfleetService)(nil).Subscriber), ctx, user)
 }
 
 // MockconfigsRepo is a mock of configsRepo interface.

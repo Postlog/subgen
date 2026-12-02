@@ -594,7 +594,7 @@ const app = createApp({
     // ---- nodes --------------------------------------------------------------
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
-    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" } }; },
+    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", source: "panel", vless: { network: "tcp", security: "none", flow: "" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" } }; },
     openCreateNode() { this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [this.blankInbound()] }; },
     openNode(n) {
       this.nodeForm = {
@@ -602,6 +602,8 @@ const app = createApp({
         panelBasePath: n.panelBasePath, token: "",
         inbounds: (n.inbounds || []).map((i) => ({
           key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless",
+          hasSavedVless: !!i.vless, originalKind: i.kind, originalPort: i.port, source: i.kind === "vless" ? "keep" : "panel",
+          vless: {network: "tcp", security: "none", flow:"", ...i.vless}, alpn: (i.vless?.alpn || []).join(", "),
           storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
           hy2: {
             password: "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
@@ -618,6 +620,10 @@ const app = createApp({
         .filter((inb) => inb.port)
         .map((inb) => {
           const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless" };
+          if (o.kind === "vless") {
+            if (inb.source === "manual") o.vless = {...inb.vless, alpn: inb.alpn.split(",").map(s => s.trim()).filter(Boolean)};
+            else if (inb.source === "panel" || inb.originalKind !== o.kind || Number(inb.originalPort) !== o.port) o.importVless = true;
+          }
           if (o.kind === "hysteria2") {
             o.hysteria2 = {
               password: inb.hy2.password, obfs: inb.hy2.obfs, obfsPassword: inb.hy2.obfs ? inb.hy2.obfsPassword : "",

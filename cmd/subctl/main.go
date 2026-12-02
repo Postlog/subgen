@@ -63,13 +63,14 @@ func run() error {
 	usersRepo := users.New(db)
 	configsRepo := configs.New(db, routingRepo)
 
-	fl, err := fleet.New(xui.New(), nodesRepo, usersRepo).Fleet(ctx)
-	if err != nil {
-		return fmt.Errorf("fetch fleet: %w", err)
+	fleets := fleet.New(xui.New(), nodesRepo, usersRepo)
+	if *printSub != "" {
+		return printOne(ctx, cfg, usersRepo, configsRepo, routingRepo, fleets, *printSub)
 	}
 
-	if *printSub != "" {
-		return printOne(ctx, cfg, usersRepo, configsRepo, routingRepo, fl, *printSub)
+	fl, err := fleets.Fleet(ctx)
+	if err != nil {
+		return fmt.Errorf("fetch fleet: %w", err)
 	}
 
 	base := strings.TrimRight(cfg.PublicBase, "/")
@@ -98,13 +99,18 @@ func run() error {
 
 // printOne renders one subscriber's config to stdout, resolving the user's custom
 // mihomo config when present (else the base) — mirroring the /sub handler.
-func printOne(ctx context.Context, cfg config.Config, usersRepo *users.Repository, configsRepo *configs.Repository, routingRepo *routing.Repository, fl *entity.Fleet, subID string) error {
-	sub := fl.Sub(subID)
-	if sub == nil {
-		return fmt.Errorf("subId %q not found", subID)
+func printOne(ctx context.Context, cfg config.Config, usersRepo *users.Repository, configsRepo *configs.Repository, routingRepo *routing.Repository, fleets *fleet.Service, subID string) error {
+	userID, err := usersRepo.IDBySubID(ctx, subID)
+	if err != nil {
+		return fmt.Errorf("users.IDBySubID: %w", err)
 	}
 
-	configID, err := resolveConfigID(ctx, usersRepo, configsRepo, subID)
+	sub, _, err := fleets.Subscriber(ctx, entity.User{ID: userID, SubID: subID})
+	if err != nil {
+		return fmt.Errorf("fleets.Subscriber: %w", err)
+	}
+
+	configID, err := resolveConfigID(ctx, configsRepo, userID)
 	if err != nil {
 		return fmt.Errorf("config scope: %w", err)
 	}
@@ -126,12 +132,7 @@ func printOne(ctx context.Context, cfg config.Config, usersRepo *users.Repositor
 
 // resolveConfigID maps a subId to its render config id (custom config when present,
 // else base, else 0 for an empty config).
-func resolveConfigID(ctx context.Context, usersRepo *users.Repository, configsRepo *configs.Repository, subID string) (int64, error) {
-	userID, err := usersRepo.IDBySubID(ctx, subID)
-	if err != nil {
-		return 0, err
-	}
-
+func resolveConfigID(ctx context.Context, configsRepo *configs.Repository, userID int64) (int64, error) {
 	if id, ok, err := configsRepo.UserConfigID(ctx, userID, entity.ConfigKindMihomo); err != nil {
 		return 0, err
 	} else if ok {
@@ -168,12 +169,18 @@ func renderOptions(ctx context.Context, cfg config.Config, routingRepo *routing.
 		return render.Options{}, err
 	}
 
+	aliases, err := routingRepo.InboundAliases(ctx, configID)
+	if err != nil {
+		return render.Options{}, err
+	}
+
 	return render.Options{
-		ConfigID:   configID,
-		BaseYAML:   base,
-		Rules:      rules,
-		Groups:     groups,
-		Providers:  provs,
-		PublicBase: cfg.PublicBase,
+		InboundAliases: aliases,
+		ConfigID:       configID,
+		BaseYAML:       base,
+		Rules:          rules,
+		Groups:         groups,
+		Providers:      provs,
+		PublicBase:     cfg.PublicBase,
 	}, nil
 }

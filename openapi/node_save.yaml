@@ -49,6 +49,11 @@ post:
                       Inbound kind. "vless" (default) is panel-managed (a real 3x-ui inbound).
                       "hysteria2" is rendered straight from the creds below — Xray has no
                       hysteria2, so it has no 3x-ui inbound and is not provisioned on a panel.
+                  vless:
+                    $ref: './common.yaml#/components/schemas/VlessSettings'
+                  importVless:
+                    type: boolean
+                    description: Read VLESS settings from the panel when saving an existing inbound. New inbounds without manual settings always import.
                   hysteria2:
                     type: object
                     description: Creds for a hysteria2 inbound (used only when kind=hysteria2).
@@ -91,6 +96,12 @@ post:
             $ref: './common.yaml#/components/schemas/ErrorResponse'
     '409':
       description: node name / inbound conflict
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '502':
+      description: Could not import VLESS parameters from the configured panel
       content:
         application/json:
           schema:

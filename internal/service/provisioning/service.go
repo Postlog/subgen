@@ -17,6 +17,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -89,6 +90,7 @@ type connTarget struct {
 	Node      string // node name — display only
 	Port      int    // inbound_port — bridge to the 3x-ui inbound
 	InboundID int64  // node_inbounds.id — the canonical reference
+	Flow      string
 	Kind      string // inbound kind — hysteria2 is never provisioned on a panel (see syncPanels)
 }
 
@@ -127,6 +129,7 @@ func (s *Service) desiredTargets(inboundByID map[int64]inboundRef, inboundIDs []
 	var ts []connTarget
 
 	seen := map[int64]bool{}
+	flows := map[int64]string{}
 
 	for _, id := range inboundIDs {
 		if seen[id] {
@@ -140,7 +143,22 @@ func (s *Service) desiredTargets(inboundByID map[int64]inboundRef, inboundIDs []
 			return nil, entity.ErrInboundNotFound
 		}
 
+		flow := ""
+
+		if !ref.in.IsHysteria2() {
+			if ref.in.VLESS != nil {
+				flow = ref.in.VLESS.Flow
+			}
+
+			if previous, ok := flows[ref.node.ID]; ok && previous != flow {
+				return nil, entity.ErrIncompatibleFlows
+			}
+
+			flows[ref.node.ID] = flow
+		}
+
 		ts = append(ts, connTarget{
+			Flow:   flow,
 			NodeID: ref.node.ID, Node: ref.node.Name, Port: ref.in.Port, InboundID: ref.in.ID, Kind: ref.in.Kind,
 		})
 	}
@@ -282,14 +300,14 @@ func (s *Service) RecreateUser(ctx context.Context, id int64) error {
 		return fmt.Errorf("users.Get: %w", err)
 	}
 
-	byID, _, err := s.nodeIndex(ctx)
+	byID, inboundIndex, err := s.nodeIndex(ctx)
 	if err != nil {
 		return err
 	}
 
-	var desired []connTarget
-	for _, c := range u.Connections {
-		desired = append(desired, connTarget{NodeID: c.NodeID, Node: c.Node, Port: c.Port, InboundID: c.InboundID, Kind: c.Kind})
+	desired, err := s.desiredTargets(inboundIndex, connInboundIDs(u.Connections))
+	if err != nil {
+		return err
 	}
 
 	return s.syncPanels(ctx, byID, u, u.Connections, desired, true)
@@ -363,7 +381,8 @@ func (s *Service) syncPanels(ctx context.Context, byID map[int64]entity.Node, u 
 			continue
 		}
 
-		if !forceAll && sameInboundIDs(connInboundIDs(had), targetInboundIDs(want)) {
+		pending := slices.ContainsFunc(had, func(c entity.Connection) bool { return c.ProvisionPending })
+		if !forceAll && !pending && sameInboundIDs(connInboundIDs(had), targetInboundIDs(want)) {
 			continue // inbound set unchanged on this panel
 		}
 		// Read the panel once: inbound ids by port + the existing uuid for email.
@@ -372,20 +391,6 @@ func (s *Service) syncPanels(ctx context.Context, byID map[int64]entity.Node, u 
 			failures = append(failures, fmt.Sprintf("%s: ListInbounds: %v", n.Name, err))
 			continue
 		}
-		// Re-bind: delete-then-add only on a panel we already own (a prior binding of
-		// this user, or a forced recreate), preserving the existing uuid. We never
-		// delete a client we don't own — collisions on a newly-added panel are caught
-		// up front by ensureEmailFree, not reclaimed here.
-		cid := s.genUUID()
-
-		if len(had) > 0 || forceAll {
-			if existing, ok := uuidByEmail[email]; ok {
-				cid = existing
-			}
-
-			_ = s.client.DelClient(ctx, t, email) // our own client; ignore "not found"
-		}
-
 		ids := make([]int, 0, len(want))
 		missing := false
 
@@ -405,8 +410,32 @@ func (s *Service) syncPanels(ctx context.Context, byID map[int64]entity.Node, u 
 			continue
 		}
 
-		if err := s.client.AddClient(ctx, t, ids, entity.ClientSpec{ID: cid, Email: email, Flow: "", SubID: u.SubID}); err != nil {
+		// Re-bind: delete-then-add only on a panel we already own (a prior binding of
+		// this user, or a forced recreate), preserving the existing uuid. We never
+		// delete a client we don't own — collisions on a newly-added panel are caught
+		// up front by ensureEmailFree, not reclaimed here.
+		cid := s.genUUID()
+
+		if len(had) > 0 || forceAll {
+			if existing, ok := uuidByEmail[email]; ok {
+				cid = existing
+			}
+
+			if err := s.users.SetVLESSCredentials(ctx, u.ID, targetInboundIDs(want), uuid.Nil, ""); err != nil {
+				failures = append(failures, fmt.Sprintf("users.SetVLESSCredentials: %v", err))
+				continue
+			}
+
+			_ = s.client.DelClient(ctx, t, email) // our own client; ignore "not found"
+		}
+
+		if err := s.client.AddClient(ctx, t, ids, entity.ClientSpec{ID: cid, Email: email, Flow: want[0].Flow, SubID: u.SubID}); err != nil {
 			failures = append(failures, fmt.Sprintf("%s: AddClient: %v", n.Name, err))
+			continue
+		}
+
+		if err := s.users.SetVLESSCredentials(ctx, u.ID, targetInboundIDs(want), cid, want[0].Flow); err != nil {
+			failures = append(failures, fmt.Sprintf("users.SetVLESSCredentials: %v", err))
 		}
 	}
 

@@ -152,7 +152,7 @@ func (in *inbound) Clients() []SettingsClient { return in.clients }
 
 // toPanelInbound converts a decoded wire inbound to the domain type.
 func toPanelInbound(in inbound) entity.PanelInbound {
-	pi := entity.PanelInbound{ID: in.ID, Port: in.Port, Remark: in.Remark, Enable: in.Enable}
+	pi := entity.PanelInbound{ID: in.ID, Port: in.Port, Protocol: in.Protocol, Remark: in.Remark, Enable: in.Enable}
 	if st := in.Stream(); st != nil {
 		pi.Stream = toStreamInfo(st)
 	}

@@ -45,6 +45,9 @@ func (h *Handler) UserEdit(ctx context.Context, req *oas.UserEditReq) (oas.UserE
 	}
 
 	switch {
+	case errors.Is(err, entity.ErrIncompatibleFlows):
+		slog.Warn("handler user_edit: incompatible client flows")
+		return &oas.UserEditBadRequest{ErrMessage: "All VLESS inbounds assigned to one client on the same panel must use the same flow."}, nil
 	case errors.Is(err, entity.ErrNoConnectionSelected):
 		slog.Warn("handler user_edit: no connection selected", "id", req.ID)
 		return &oas.UserEditBadRequest{ErrMessage: MsgNoConnection}, nil

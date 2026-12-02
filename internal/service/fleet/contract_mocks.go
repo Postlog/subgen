@@ -56,6 +56,21 @@ func (mr *MocknodesRepoMockRecorder) List(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MocknodesRepo)(nil).List), ctx)
 }
 
+// SubscriptionInbounds mocks base method.
+func (m *MocknodesRepo) SubscriptionInbounds(ctx context.Context, userID int64) ([]entity.SubscriptionInbound, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubscriptionInbounds", ctx, userID)
+	ret0, _ := ret[0].([]entity.SubscriptionInbound)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubscriptionInbounds indicates an expected call of SubscriptionInbounds.
+func (mr *MocknodesRepoMockRecorder) SubscriptionInbounds(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionInbounds", reflect.TypeOf((*MocknodesRepo)(nil).SubscriptionInbounds), ctx, userID)
+}
+
 // MockpanelClient is a mock of panelClient interface.
 type MockpanelClient struct {
 	ctrl     *gomock.Controller

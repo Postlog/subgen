@@ -8,13 +8,14 @@ import "github.com/google/uuid"
 
 // PanelInbound is one inbound on a panel, decoded.
 type PanelInbound struct {
-	ID      int
-	Port    int
-	Remark  string
-	Enable  bool
-	Stream  StreamInfo
-	Clients []PanelClient     // settings.clients (authoritative client list)
-	Stats   []PanelClientStat // clientStats (traffic + identity)
+	ID       int
+	Port     int
+	Protocol string
+	Remark   string
+	Enable   bool
+	Stream   StreamInfo
+	Clients  []PanelClient     // settings.clients (authoritative client list)
+	Stats    []PanelClientStat // clientStats (traffic + identity)
 }
 
 // PanelClient is one entry of an inbound's settings.clients.

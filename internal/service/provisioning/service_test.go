@@ -165,6 +165,7 @@ func TestService_CreateUser(t *testing.T) {
 				// ListInbounds twice: pre-flight email check + syncPanels lookup; the
 				// panel has no "postlog" client → free.
 				m.client.EXPECT().ListInbounds(gomock.Any(), n1Target()).Return(panelInbounds(), nil).Times(2)
+				m.users.EXPECT().SetVLESSCredentials(gomock.Any(), int64(0), []int64{10, 11}, fixedClientID, "").Return(nil)
 				// one panel, two inbounds (4433+8443) → single add with both 3x-ui ids.
 				m.client.EXPECT().AddClient(gomock.Any(), n1Target(), []int{1, 2}, entity.ClientSpec{ID: fixedClientID, Email: "postlog", Flow: "", SubID: fixedSubID}).Return(nil)
 			},

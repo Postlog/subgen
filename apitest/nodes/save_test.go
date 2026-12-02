@@ -30,7 +30,7 @@ func (s *NodeSuite) TestSaveCreateUpdate() {
 	created := s.createNode(api.NodeSpec{
 		Name: name, VPNHost: "crud.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-		Inbounds: []api.InboundSpec{{Name: "probe", Port: 7001}},
+		Inbounds: []api.InboundSpec{{Name: "probe", Port: 7001, Vless: map[string]any{"network": "tcp", "security": "none"}}},
 	})
 	s.Require().Len(created.Inbounds, 1)
 	s.Equal("crud.test", created.VPNHost)
@@ -42,8 +42,8 @@ func (s *NodeSuite) TestSaveCreateUpdate() {
 		ID: created.ID, Name: name, VPNHost: "crud2.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
 		Inbounds: []api.InboundSpec{
-			{ID: created.Inbounds[0].ID, Name: "probe", Port: 7001},
-			{Name: "probe-force", Port: 7002},
+			{ID: created.Inbounds[0].ID, Name: "probe", Port: 7001, Vless: map[string]any{"network": "tcp", "security": "none"}},
+			{Name: "probe-force", Port: 7002, Vless: map[string]any{"network": "tcp", "security": "none"}},
 		},
 	})
 	s.Require().NoError(err)
@@ -88,7 +88,7 @@ func (s *NodeSuite) TestSaveTokenHandling() {
 		n := s.createNode(api.NodeSpec{
 			Name: name, VPNHost: "rep.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: "bogus-will-be-replaced",
-			Inbounds: []api.InboundSpec{{Name: "probe", Port: api.N1Smart}},
+			Inbounds: []api.InboundSpec{{Name: "probe", Port: api.N1Smart, Vless: map[string]any{"network": "tcp", "security": "none"}}},
 		})
 
 		// Replace with the real token — provisioning must now work.
@@ -125,7 +125,7 @@ func (s *NodeSuite) TestSaveValidation() {
 		return api.NodeSpec{
 			Name: s.nodeName(), VPNHost: "ok.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-			Inbounds: []api.InboundSpec{{Name: "probe", Port: 7100}},
+			Inbounds: []api.InboundSpec{{Name: "probe", Port: 7100, Vless: map[string]any{"network": "tcp", "security": "none"}}},
 		}
 	}
 
@@ -143,7 +143,7 @@ func (s *NodeSuite) TestSaveValidation() {
 
 	s.Run("bad_inbound_name", func() {
 		spec := valid()
-		spec.Inbounds = []api.InboundSpec{{Name: "bad name!", Port: 7100}}
+		spec.Inbounds = []api.InboundSpec{{Name: "bad name!", Port: 7100, Vless: map[string]any{"network": "tcp", "security": "none"}}}
 		s.rejected(spec, nodeSaveHandler.MsgInboundName)
 	})
 

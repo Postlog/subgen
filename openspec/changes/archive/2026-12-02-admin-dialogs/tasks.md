@@ -1,0 +1,2 @@
+- [x] Update modal layouts, keyboard interactions and confirmations.
+- [x] Label all node and Hysteria2 fields and verify the desktop and phone layouts.

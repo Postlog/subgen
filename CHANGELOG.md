@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-02 — Redesign admin dialogs and the node editor (#126)
+
+The node editor groups panel and inbound settings and labels all Hysteria2 fields. Admin dialogs share keyboard navigation, responsive layouts and persistent actions. [OpenSpec change](openspec/changes/archive/2026-12-02-admin-dialogs/).
+
 ## 2026-12-02 — Use inbound names as labels and preserve Hysteria2 passwords on edits (#125)
 
 The admin UI and subscriptions use the fleet-wide unique inbound name. The migration stores each existing proxy label as its inbound name. Node edits preserve each blank Hysteria2 password independently. [OpenSpec change](openspec/changes/archive/2026-12-02-inbound-labels-and-secrets/).

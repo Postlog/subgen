@@ -39,14 +39,22 @@ func (s *UserSuite) selection(smart string, force []string) []int64 {
 	var ids []int64
 
 	if smart != "" {
-		ids = append(ids, s.InboundID(smart, "smart"))
+		ids = append(ids, s.InboundID(smart, fixtureInbound(smart, "smart")))
 	}
 
 	for _, f := range force {
-		ids = append(ids, s.InboundID(f, "force"))
+		ids = append(ids, s.InboundID(f, fixtureInbound(f, "force")))
 	}
 
 	return ids
+}
+
+func fixtureInbound(node, role string) string {
+	if node == "N2" {
+		return role + "-alt"
+	}
+
+	return role
 }
 
 // createUser provisions a user over POST /admin/api/users/create (smart node +

@@ -69,7 +69,7 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 		inbounds := make([]oas.UsersGetOKUsersItemInboundsItem, 0, len(u.Connections))
 		for _, c := range u.Connections {
 			inbounds = append(inbounds, oas.UsersGetOKUsersItemInboundsItem{
-				ID: c.InboundID, Label: c.Node + "-" + c.Name, Port: c.Port,
+				ID: c.InboundID, Label: c.Name, Port: c.Port,
 				Missing: fl.ClientMissing(c.InboundID, u.Name),
 			})
 		}

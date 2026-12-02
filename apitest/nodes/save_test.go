@@ -30,7 +30,7 @@ func (s *NodeSuite) TestSaveCreateUpdate() {
 	created := s.createNode(api.NodeSpec{
 		Name: name, VPNHost: "crud.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-		Inbounds: []api.InboundSpec{{Name: "smart", Port: 7001}},
+		Inbounds: []api.InboundSpec{{Name: "probe", Port: 7001}},
 	})
 	s.Require().Len(created.Inbounds, 1)
 	s.Equal("crud.test", created.VPNHost)
@@ -42,8 +42,8 @@ func (s *NodeSuite) TestSaveCreateUpdate() {
 		ID: created.ID, Name: name, VPNHost: "crud2.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
 		Inbounds: []api.InboundSpec{
-			{ID: created.Inbounds[0].ID, Name: "smart", Port: 7001},
-			{Name: "force", Port: 7002},
+			{ID: created.Inbounds[0].ID, Name: "probe", Port: 7001},
+			{Name: "probe-force", Port: 7002},
 		},
 	})
 	s.Require().NoError(err)
@@ -54,7 +54,7 @@ func (s *NodeSuite) TestSaveCreateUpdate() {
 	s.Require().NotNil(updated)
 	s.Equal("crud2.test", updated.VPNHost, "VPN host must be updated")
 	s.Require().Len(updated.Inbounds, 2, "second inbound must be added")
-	s.Equal(created.Inbounds[0].ID, inboundIDByName(updated, "smart"), "kept inbound must keep its id")
+	s.Equal(created.Inbounds[0].ID, inboundIDByName(updated, "probe"), "kept inbound must keep its id")
 }
 
 // TestSaveTokenHandling covers the keep-token (empty token on update) and replace-token
@@ -67,14 +67,14 @@ func (s *NodeSuite) TestSaveTokenHandling() {
 		n := s.createNode(api.NodeSpec{
 			Name: name, VPNHost: "tok.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-			Inbounds: []api.InboundSpec{{Name: "smart", Port: api.N1Smart}},
+			Inbounds: []api.InboundSpec{{Name: "probe", Port: api.N1Smart}},
 		})
 
 		// Update with an EMPTY token (and a changed host) — the stored token must persist.
 		res, err := s.API().SaveNode(api.NodeSpec{
 			ID: n.ID, Name: name, VPNHost: "tok2.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: "",
-			Inbounds: []api.InboundSpec{{ID: n.Inbounds[0].ID, Name: "smart", Port: api.N1Smart}},
+			Inbounds: []api.InboundSpec{{ID: n.Inbounds[0].ID, Name: "probe", Port: api.N1Smart}},
 		})
 		s.Require().NoError(err)
 		s.Require().True(res.OK, "update with empty token must succeed (keep token): %s", res.Message())
@@ -88,14 +88,14 @@ func (s *NodeSuite) TestSaveTokenHandling() {
 		n := s.createNode(api.NodeSpec{
 			Name: name, VPNHost: "rep.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: "bogus-will-be-replaced",
-			Inbounds: []api.InboundSpec{{Name: "smart", Port: api.N1Smart}},
+			Inbounds: []api.InboundSpec{{Name: "probe", Port: api.N1Smart}},
 		})
 
 		// Replace with the real token — provisioning must now work.
 		res, err := s.API().SaveNode(api.NodeSpec{
 			ID: n.ID, Name: name, VPNHost: "rep.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-			Inbounds: []api.InboundSpec{{ID: n.Inbounds[0].ID, Name: "smart", Port: api.N1Smart}},
+			Inbounds: []api.InboundSpec{{ID: n.Inbounds[0].ID, Name: "probe", Port: api.N1Smart}},
 		})
 		s.Require().NoError(err)
 		s.Require().True(res.OK, "update with a new token must succeed: %s", res.Message())
@@ -108,7 +108,7 @@ func (s *NodeSuite) TestSaveTokenHandling() {
 // client lands on panel1's smart inbound — proving the node's stored token is usable.
 func (s *NodeSuite) provisionProbe(node string) {
 	uname := s.userName()
-	res, err := s.API().CreateUser(uname, []int64{s.InboundID(node, "smart")})
+	res, err := s.API().CreateUser(uname, []int64{s.InboundID(node, "probe")})
 	s.Require().NoError(err)
 	s.Require().True(res.OK, "provision onto %s must succeed (token usable): %s", node, res.Message())
 
@@ -125,7 +125,7 @@ func (s *NodeSuite) TestSaveValidation() {
 		return api.NodeSpec{
 			Name: s.nodeName(), VPNHost: "ok.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-			Inbounds: []api.InboundSpec{{Name: "smart", Port: 7100}},
+			Inbounds: []api.InboundSpec{{Name: "probe", Port: 7100}},
 		}
 	}
 
@@ -169,6 +169,12 @@ func (s *NodeSuite) TestSaveValidation() {
 			{Name: "b", Port: 7103},
 		}
 		s.rejected(spec, nodeSaveHandler.MsgInboundPortUq)
+	})
+
+	s.Run("name_used_on_another_node", func() {
+		spec := valid()
+		spec.Inbounds[0].Name = "smart"
+		s.rejected(spec, nodeSaveHandler.MsgInboundDuplicate)
 	})
 
 	s.Run("duplicate_node_name", func() {

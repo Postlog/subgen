@@ -11,7 +11,7 @@ import (
 // Corner cases considered for GET /admin/api/users:
 //   - shape          — a created user appears with id/name, a non-empty subscription
 //                      link list carrying an absolute /sub URL, and one inbound row per
-//                      binding (label "<node>-<inbound>", port).
+//                      binding (label with the inbound name, port).
 //   - traffic        — the stats field is present; a brand-new client reports 0/0
 //                      (the users API folds fleet traffic in; fresh clients have none).
 //   - missing_flag   — a binding whose client was deleted out-of-band on the panel is
@@ -36,7 +36,7 @@ func (s *UserSuite) TestListShape() {
 	s.True(strings.HasPrefix(subURL, "http"), "sub URL must be absolute: %q", subURL)
 	s.Contains(subURL, "/sub/", "sub URL must hit the /sub route")
 
-	// Three bindings, labelled "<node>-<inbound>" with the right ports.
+	// Three bindings, each with its inbound name and port.
 	s.Require().Len(row.Inbounds, 3)
 
 	labels := map[string]int{} // label -> port
@@ -45,9 +45,9 @@ func (s *UserSuite) TestListShape() {
 		s.False(in.Missing, "freshly-provisioned binding %q must not be flagged missing", in.Label)
 	}
 
-	s.Equal(api.N1Smart, labels["N1-smart"])
-	s.Equal(api.N1Force, labels["N1-force"])
-	s.Equal(api.N2Force, labels["N2-force"])
+	s.Equal(api.N1Smart, labels["smart"])
+	s.Equal(api.N1Force, labels["force"])
+	s.Equal(api.N2Force, labels["force-alt"])
 }
 
 // TestListTraffic covers the stats field on a fresh user (no traffic yet).

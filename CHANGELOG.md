@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-02 — Use inbound names as labels and preserve Hysteria2 passwords on edits (#125)
+
+The admin UI and subscriptions use the fleet-wide unique inbound name. Node edits preserve each blank Hysteria2 password independently. [OpenSpec change](openspec/changes/archive/2026-12-02-inbound-labels-and-secrets/).
+
 ## 2026-11-30 — Enable hybrid key exchange for Mihomo REALITY proxies (#124)
 
 VLESS REALITY proxies now advertise X25519MLKEM768 so subscribers can authenticate to updated Xray servers.

@@ -140,7 +140,7 @@ these formulations take priority. Any new code follows them; if you touch old co
   it travels through SQLite text/HTML forms and is only concatenated with a path — `url.URL`
   buys nothing here).
 - **References to entities — by numeric id, not by name/port.** A name (of a node, etc.) is
-  mutable and is good only for display and label names (`<node>-<inbound>`). Everything that
+  mutable and is good only for display. The inbound name alone is the fleet-wide unique proxy label. Everything that
   crosses a boundary (API ↔ frontend) or is used as a search/diff key is an id
   (`node_inbounds.id` for selecting a connection, `node.id` for grouping). The exception is
   matching `inbound_port` to an **external** 3x-ui inbound: the port is an identifier on the

@@ -55,7 +55,7 @@ func validateNode(n *entity.Node) error {
 			return entity.ErrValidationInboundPortUq
 		}
 
-		if err := validateInboundKind(in); err != nil {
+		if err := validateInboundKind(in, n.ID > 0 && in.ID > 0); err != nil {
 			return err
 		}
 
@@ -69,7 +69,7 @@ func validateNode(n *entity.Node) error {
 // validateInboundKind checks an inbound's kind and its kind-specific settings. Kind is
 // required and must be one of the known kinds; a VLESS inbound (panel-managed) carries no
 // hysteria2 creds, and a hysteria2 inbound is validated in full.
-func validateInboundKind(in entity.Inbound) error {
+func validateInboundKind(in entity.Inbound, editing bool) error {
 	switch in.Kind {
 	case entity.InboundKindVLESS:
 		if in.Hysteria2 != nil {
@@ -78,7 +78,7 @@ func validateInboundKind(in entity.Inbound) error {
 
 		return nil
 	case entity.InboundKindHysteria2:
-		return validateHysteria2(in.Hysteria2)
+		return validateHysteria2(in.Hysteria2, editing)
 	default:
 		return entity.ErrValidationInboundKind
 	}
@@ -98,12 +98,13 @@ func isBandwidth(s string) bool {
 // Salamander is the only obfuscator and needs a password, so obfs (when set) must be
 // "salamander" and obfs + obfs-password are all-or-nothing; up/down (when set) must be a
 // bandwidth; SNI (when set) must be a valid host.
-func validateHysteria2(h *entity.Hysteria2Settings) error {
+func validateHysteria2(h *entity.Hysteria2Settings, editing bool) error {
 	if h == nil {
 		return entity.ErrValidationInboundSettings // a hysteria2 inbound needs creds
 	}
 
-	if strings.TrimSpace(h.Password) == "" {
+	// On edit the repository resolves omitted secrets inside the update transaction.
+	if strings.TrimSpace(h.Password) == "" && (!editing || h.Password != "") {
 		return entity.ErrValidationHysteria2Pass
 	}
 
@@ -114,7 +115,8 @@ func validateHysteria2(h *entity.Hysteria2Settings) error {
 		return entity.ErrValidationHysteria2Obfs
 	}
 
-	if (obfs == "") != (obfsPass == "") {
+	keepObfsPassword := editing && obfs != "" && h.ObfsPassword == ""
+	if (obfs == "") != (obfsPass == "") && !keepObfsPassword {
 		return entity.ErrValidationHysteria2Obfs // both together, or neither
 	}
 

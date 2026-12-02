@@ -18,7 +18,7 @@ import (
 // inbound (400). Exported so apitest can assert against them without duplicating the text.
 const (
 	MsgNodeNameTaken    = "A node with this name already exists"
-	MsgInboundDuplicate = "Inbound name or port already taken on this node"
+	MsgInboundDuplicate = "Inbound name already used in the fleet or port already used on this node"
 
 	MsgNodeName          = "Node name: allowed characters are a-z, 0-9, -, space and country flags"
 	MsgHost              = "VPN host address is invalid — expected a host or IP (no scheme or port)"

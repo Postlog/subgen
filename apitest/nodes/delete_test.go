@@ -19,7 +19,7 @@ func (s *NodeSuite) TestDeleteSuccess() {
 	n := s.createNode(api.NodeSpec{
 		Name: s.nodeName(), VPNHost: "del.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-		Inbounds: []api.InboundSpec{{Name: "smart", Port: 7200}},
+		Inbounds: []api.InboundSpec{{Name: "probe", Port: 7200}},
 	})
 
 	res, err := s.API().DeleteNode(n.ID)
@@ -39,12 +39,12 @@ func (s *NodeSuite) TestDeleteBlockedByUser() {
 	n := s.createNode(api.NodeSpec{
 		Name: node, VPNHost: "block.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-		Inbounds: []api.InboundSpec{{Name: "smart", Port: api.N1Smart}},
+		Inbounds: []api.InboundSpec{{Name: "probe", Port: api.N1Smart}},
 	})
 
 	// Bind a user to the node's inbound.
 	uname := s.userName()
-	res, err := s.API().CreateUser(uname, []int64{s.InboundID(node, "smart")})
+	res, err := s.API().CreateUser(uname, []int64{s.InboundID(node, "probe")})
 	s.Require().NoError(err)
 	s.Require().True(res.OK, "provision user onto node: %s", res.Message())
 	u, err := s.API().MustFindUser(uname)
@@ -69,9 +69,9 @@ func (s *NodeSuite) TestDeleteBlockedByRule() {
 	n := s.createNode(api.NodeSpec{
 		Name: node, VPNHost: "ruleblock.test",
 		PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
-		Inbounds: []api.InboundSpec{{Name: "smart", Port: api.N1Smart}},
+		Inbounds: []api.InboundSpec{{Name: "probe", Port: api.N1Smart}},
 	})
-	inbID := s.InboundID(node, "smart")
+	inbID := s.InboundID(node, "probe")
 
 	// Save a config with a rule whose target is this inbound. Restore the empty config
 	// after, so the reference is dropped and the node's cleanup delete can succeed.

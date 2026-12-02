@@ -6,7 +6,7 @@ import "github.com/google/uuid"
 // the renderer switches on it — so there is no shared "fat" struct mixing VLESS and
 // hysteria2 fields.
 type Proxy struct {
-	// Name is the inbound label "<node>-<inbound>" — the proxy name, and the key the
+	// Name is the inbound name — the proxy name, and the key the
 	// renderer resolves an inbound PolicyRef to by id.
 	Name string
 	// InboundID identifies which node inbound this proxy came from.

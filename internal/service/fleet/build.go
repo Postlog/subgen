@@ -13,7 +13,7 @@ type panelSnapshot struct {
 // buildFleet turns panel snapshots into the normalized fleet. For each configured
 // node inbound it matches the panel inbound by port and emits one Proxy per
 // enabled client, grouped under that client's subId. The proxy name is the inbound
-// label "<node name>-<inbound name>" (unique across the fleet).
+// name (unique across the fleet).
 func buildFleet(snaps []panelSnapshot) *entity.Fleet {
 	fleet := &entity.Fleet{
 		Subs:             map[string]*entity.Subscriber{},
@@ -44,7 +44,7 @@ func buildFleet(snaps []panelSnapshot) *entity.Fleet {
 				continue
 			}
 
-			base := streamToProxy(s.node.InboundLabel(cfg), s.node.VPNHost, pi.Port, pi.Stream)
+			base := streamToProxy(cfg.Name, s.node.VPNHost, pi.Port, pi.Stream)
 			base.InboundID = cfg.ID
 
 			// flow lives on the client, not the stream — index it by email.
@@ -130,7 +130,7 @@ func hysteria2Proxy(n entity.Node, in entity.Inbound) entity.Proxy {
 	}
 
 	return entity.Proxy{
-		Name:      n.InboundLabel(in),
+		Name:      in.Name,
 		InboundID: in.ID,
 		Hysteria2: &entity.Hysteria2Proxy{
 			Server: n.VPNHost, Port: in.Port,

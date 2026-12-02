@@ -55,11 +55,13 @@ post:
                     properties:
                       password:
                         type: string
+                        description: Empty keeps the password of this existing hysteria2 inbound.
                       obfs:
                         type: string
                         description: e.g. "salamander"; empty = no obfuscation.
                       obfsPassword:
                         type: string
+                        description: With obfuscation enabled, empty keeps the stored obfs password.
                       sni:
                         type: string
                         description: TLS SNI; empty defaults to the node's VPN host.

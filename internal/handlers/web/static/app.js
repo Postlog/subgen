@@ -43,13 +43,13 @@ const app = createApp({
     };
   },
   computed: {
-    // Every inbound across the fleet, as picker options. label = "<node>-<inbound>"
+    // Every inbound across the fleet, as picker options. label = inbound name
     // (the mihomo proxy name); id is node_inbounds.id.
     inboundOptions() {
       const out = [];
       for (const n of this.nodes) {
         for (const i of (n.inbounds || [])) {
-          out.push({ id: i.id, label: n.name + "-" + i.name, port: i.port });
+          out.push({ id: i.id, label: i.name, port: i.port });
         }
       }
       return out;
@@ -470,11 +470,10 @@ const app = createApp({
         panelBasePath: n.panelBasePath, token: "",
         inbounds: (n.inbounds || []).map((i) => ({
           id: i.id, name: i.name, port: i.port, kind: i.kind || "vless",
-          // password is write-only (never returned), so it starts blank on edit; the other
-          // hysteria2 params prefill if the API returns them.
+          storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
           hy2: {
-            password: "", obfs: (i.hysteria2 && i.hysteria2.obfs) || "salamander",
-            obfsPassword: (i.hysteria2 && i.hysteria2.obfsPassword) || "", sni: (i.hysteria2 && i.hysteria2.sni) || "",
+            password: "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
+            obfsPassword: "", sni: (i.hysteria2 && i.hysteria2.sni) || "",
             up: (i.hysteria2 && i.hysteria2.up) || "", down: (i.hysteria2 && i.hysteria2.down) || "",
           },
         })),

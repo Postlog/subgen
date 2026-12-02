@@ -36,8 +36,8 @@ func (s *UserSuite) TestEditReconcile() {
 		uuid2 := s.RequireClient(s.Pan2(), api.N2Force, u.Name)
 
 		px := s.subProxies(u)
-		s.Equal(uuid1, px["N1-smart"])
-		s.Equal(uuid2, px["N2-force"])
+		s.Equal(uuid1, px["smart"])
+		s.Equal(uuid2, px["force-alt"])
 
 		// Remove the N2 force — only N2 cleared.
 		s.editUser(u.ID, "N1")

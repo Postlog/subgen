@@ -69,7 +69,7 @@ func TestHandler_UsersGet(t *testing.T) {
 						},
 					},
 					Inbounds: []oas.UsersGetOKUsersItemInboundsItem{{
-						ID: 3, Label: "RU1-force", Port: 8443, Missing: false,
+						ID: 3, Label: "force", Port: 8443, Missing: false,
 					}},
 				}},
 				Total:   1,

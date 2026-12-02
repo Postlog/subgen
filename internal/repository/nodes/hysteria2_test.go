@@ -11,6 +11,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/repository/dbtest"
 	"github.com/postlog/subgen/internal/repository/nodes"
+	nodesService "github.com/postlog/subgen/internal/service/nodes"
 )
 
 // A hysteria2 inbound's kind + creds round-trip through Create → Get / List, and an
@@ -89,5 +90,48 @@ func TestNodes_Hysteria2Inbound_RoundTrip(t *testing.T) {
 			assert.Equal(t, "pw2", in.Hysteria2.Password)
 			assert.Equal(t, h.ID, in.ID)
 		}
+	}
+}
+
+// Exercise form-shaped updates through validation and the real SQLite transaction.
+func TestNodes_EditHysteria2Passwords(t *testing.T) {
+	t.Parallel()
+	repo := nodes.New(dbtest.OpenDB(t))
+	svc := nodesService.New(repo)
+	n := entity.Node{
+		Name: "test", VPNHost: "test.example", PanelBaseURL: "https://panel.example", PanelBasePath: "/", Token: "token",
+		Inbounds: []entity.Inbound{{Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,
+			Hysteria2: &entity.Hysteria2Settings{Password: "first", Obfs: "salamander", ObfsPassword: "second"}}},
+	}
+	id, err := svc.Save(t.Context(), n)
+	require.NoError(t, err)
+	saved, err := repo.Get(t.Context(), id)
+	require.NoError(t, err)
+
+	n = *saved
+	n.Inbounds[0].Name = "renamed"
+	for _, tc := range []struct {
+		name, password, obfs, obfsPassword, wantPassword, wantObfsPassword string
+		wantErr                                                            error
+	}{
+		{"keep_both", "", "salamander", "", "first", "second", nil},
+		{"rotate_password", "third", "salamander", "", "third", "second", nil},
+		{"rotate_obfs_password", "", "salamander", "fourth", "third", "fourth", nil},
+		{"disable_obfs", "", "", "", "third", "", nil},
+		{"keep_obfs_disabled", "", "", "", "third", "", nil},
+		{"enable_without_password", "", "salamander", "", "third", "", entity.ErrValidationHysteria2Obfs},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n.Inbounds[0].Hysteria2 = &entity.Hysteria2Settings{Password: tc.password, Obfs: tc.obfs, ObfsPassword: tc.obfsPassword}
+			_, err := svc.Save(t.Context(), n)
+			require.ErrorIs(t, err, tc.wantErr)
+			got, err := repo.Get(t.Context(), id)
+			require.NoError(t, err)
+			require.Len(t, got.Inbounds, 1)
+			settings := got.Inbounds[0].Hysteria2
+			require.NotNil(t, settings)
+			assert.Equal(t, tc.wantPassword, settings.Password)
+			assert.Equal(t, tc.wantObfsPassword, settings.ObfsPassword)
+		})
 	}
 }

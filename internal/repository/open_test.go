@@ -20,6 +20,7 @@ import (
 	"github.com/postlog/subgen/internal/repository/nodes"
 	"github.com/postlog/subgen/internal/repository/routing"
 	"github.com/postlog/subgen/internal/repository/users"
+	"github.com/postlog/subgen/migrations"
 )
 
 // TestOpen exercises the bootstrap: a freshly opened db has the schema applied (so
@@ -74,6 +75,32 @@ func TestOpen(t *testing.T) {
 		var n int
 		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = '0001-init.sql'`).Scan(&n))
 		assert.Equal(t, 1, n)
+	})
+
+	t.Run("migrations.existing_inbound_names", func(t *testing.T) {
+		t.Parallel()
+		db := dbtest.OpenDB(t)
+		// Recreate the previous schema and include a name occupying the first
+		// suffix candidate. The existing connection must still target row 2.
+		_, err := db.Exec(`DROP INDEX idx_node_inbounds_name;
+			DELETE FROM schema_migrations WHERE name='0006-unique-inbound-names.sql';
+			INSERT INTO nodes VALUES (1,'RU1','host','url','/','token',0),(2,'RU2','host','url','/','token',0);
+			INSERT INTO node_inbounds(id,node_id,name,inbound_port) VALUES
+			    (1,1,'smart',443),(2,2,'smart',443),(3,1,'smart-2',8443);
+			INSERT INTO users(name,sub_id,created_at) VALUES ('test','sub',0);
+			INSERT INTO user_connections(user_id,inbound_id,created_at) VALUES (1,2,0);`)
+		require.NoError(t, err)
+		require.NoError(t, migrations.Apply(t.Context(), db))
+
+		var label string
+		require.NoError(t, db.QueryRow(`SELECT name FROM user_connections JOIN node_inbounds ON node_inbounds.id=inbound_id`).Scan(&label))
+		assert.Equal(t, "smart-2-", label)
+
+		var original string
+		require.NoError(t, db.QueryRow(`SELECT name FROM node_inbounds WHERE id=1`).Scan(&original))
+		assert.Equal(t, "smart", original)
+		_, err = db.Exec(`UPDATE node_inbounds SET name='smart' WHERE id=2`)
+		require.Error(t, err)
 	})
 
 	t.Run("foreign_keys.on", func(t *testing.T) {

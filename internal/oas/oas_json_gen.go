@@ -4930,6 +4930,39 @@ func (s *OptString) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes UsersLiveOKObservationsItemStats as json.
+func (o OptUsersLiveOKObservationsItemStats) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes UsersLiveOKObservationsItemStats from json.
+func (o *OptUsersLiveOKObservationsItemStats) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptUsersLiveOKObservationsItemStats to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptUsersLiveOKObservationsItemStats) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptUsersLiveOKObservationsItemStats) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *PolicyRef) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -6259,19 +6292,14 @@ func (s *UsersGetOKUsersItem) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
-	{
-		e.FieldStart("stats")
-		s.Stats.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfUsersGetOKUsersItem = [6]string{
+var jsonFieldsNameOfUsersGetOKUsersItem = [5]string{
 	0: "id",
 	1: "name",
 	2: "description",
 	3: "sub",
 	4: "inbounds",
-	5: "stats",
 }
 
 // Decode decodes UsersGetOKUsersItem from json.
@@ -6345,16 +6373,6 @@ func (s *UsersGetOKUsersItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"inbounds\"")
 			}
-		case "stats":
-			requiredBitSet[0] |= 1 << 5
-			if err := func() error {
-				if err := s.Stats.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"stats\"")
-			}
 		default:
 			return d.Skip()
 		}
@@ -6365,7 +6383,7 @@ func (s *UsersGetOKUsersItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111011,
+		0b00011011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -6432,17 +6450,12 @@ func (s *UsersGetOKUsersItemInboundsItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("port")
 		e.Int(s.Port)
 	}
-	{
-		e.FieldStart("missing")
-		e.Bool(s.Missing)
-	}
 }
 
-var jsonFieldsNameOfUsersGetOKUsersItemInboundsItem = [4]string{
+var jsonFieldsNameOfUsersGetOKUsersItemInboundsItem = [3]string{
 	0: "id",
 	1: "label",
 	2: "port",
-	3: "missing",
 }
 
 // Decode decodes UsersGetOKUsersItemInboundsItem from json.
@@ -6490,18 +6503,6 @@ func (s *UsersGetOKUsersItemInboundsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"port\"")
 			}
-		case "missing":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				v, err := d.Bool()
-				s.Missing = bool(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"missing\"")
-			}
 		default:
 			return d.Skip()
 		}
@@ -6512,7 +6513,7 @@ func (s *UsersGetOKUsersItemInboundsItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -6554,119 +6555,6 @@ func (s *UsersGetOKUsersItemInboundsItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UsersGetOKUsersItemInboundsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *UsersGetOKUsersItemStats) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *UsersGetOKUsersItemStats) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("up")
-		e.Int64(s.Up)
-	}
-	{
-		e.FieldStart("down")
-		e.Int64(s.Down)
-	}
-}
-
-var jsonFieldsNameOfUsersGetOKUsersItemStats = [2]string{
-	0: "up",
-	1: "down",
-}
-
-// Decode decodes UsersGetOKUsersItemStats from json.
-func (s *UsersGetOKUsersItemStats) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UsersGetOKUsersItemStats to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "up":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Int64()
-				s.Up = int64(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"up\"")
-			}
-		case "down":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Int64()
-				s.Down = int64(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"down\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode UsersGetOKUsersItemStats")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfUsersGetOKUsersItemStats) {
-					name = jsonFieldsNameOfUsersGetOKUsersItemStats[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *UsersGetOKUsersItemStats) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UsersGetOKUsersItemStats) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -6886,6 +6774,455 @@ func (s *UsersGetOKUsersItemSubLinksItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UsersGetOKUsersItemSubLinksItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *UsersLiveOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UsersLiveOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("unreachableNodes")
+		e.ArrStart()
+		for _, elem := range s.UnreachableNodes {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("observations")
+		e.ArrStart()
+		for _, elem := range s.Observations {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfUsersLiveOK = [2]string{
+	0: "unreachableNodes",
+	1: "observations",
+}
+
+// Decode decodes UsersLiveOK from json.
+func (s *UsersLiveOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UsersLiveOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "unreachableNodes":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.UnreachableNodes = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.UnreachableNodes = append(s.UnreachableNodes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unreachableNodes\"")
+			}
+		case "observations":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Observations = make([]UsersLiveOKObservationsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem UsersLiveOKObservationsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Observations = append(s.Observations, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"observations\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UsersLiveOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUsersLiveOK) {
+					name = jsonFieldsNameOfUsersLiveOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UsersLiveOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UsersLiveOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *UsersLiveOKObservationsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UsersLiveOKObservationsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Int64(s.ID)
+	}
+	{
+		e.FieldStart("missingInboundIds")
+		e.ArrStart()
+		for _, elem := range s.MissingInboundIds {
+			e.Int64(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("trafficStatus")
+		s.TrafficStatus.Encode(e)
+	}
+	{
+		if s.Stats.Set {
+			e.FieldStart("stats")
+			s.Stats.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfUsersLiveOKObservationsItem = [4]string{
+	0: "id",
+	1: "missingInboundIds",
+	2: "trafficStatus",
+	3: "stats",
+}
+
+// Decode decodes UsersLiveOKObservationsItem from json.
+func (s *UsersLiveOKObservationsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UsersLiveOKObservationsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.ID = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "missingInboundIds":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.MissingInboundIds = make([]int64, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int64
+					v, err := d.Int64()
+					elem = int64(v)
+					if err != nil {
+						return err
+					}
+					s.MissingInboundIds = append(s.MissingInboundIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"missingInboundIds\"")
+			}
+		case "trafficStatus":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.TrafficStatus.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"trafficStatus\"")
+			}
+		case "stats":
+			if err := func() error {
+				s.Stats.Reset()
+				if err := s.Stats.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"stats\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UsersLiveOKObservationsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUsersLiveOKObservationsItem) {
+					name = jsonFieldsNameOfUsersLiveOKObservationsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UsersLiveOKObservationsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UsersLiveOKObservationsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *UsersLiveOKObservationsItemStats) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UsersLiveOKObservationsItemStats) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("up")
+		e.Int64(s.Up)
+	}
+	{
+		e.FieldStart("down")
+		e.Int64(s.Down)
+	}
+}
+
+var jsonFieldsNameOfUsersLiveOKObservationsItemStats = [2]string{
+	0: "up",
+	1: "down",
+}
+
+// Decode decodes UsersLiveOKObservationsItemStats from json.
+func (s *UsersLiveOKObservationsItemStats) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UsersLiveOKObservationsItemStats to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "up":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.Up = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"up\"")
+			}
+		case "down":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int64()
+				s.Down = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"down\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UsersLiveOKObservationsItemStats")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUsersLiveOKObservationsItemStats) {
+					name = jsonFieldsNameOfUsersLiveOKObservationsItemStats[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UsersLiveOKObservationsItemStats) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UsersLiveOKObservationsItemStats) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UsersLiveOKObservationsItemTrafficStatus as json.
+func (s UsersLiveOKObservationsItemTrafficStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes UsersLiveOKObservationsItemTrafficStatus from json.
+func (s *UsersLiveOKObservationsItemTrafficStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UsersLiveOKObservationsItemTrafficStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch UsersLiveOKObservationsItemTrafficStatus(v) {
+	case UsersLiveOKObservationsItemTrafficStatusComplete:
+		*s = UsersLiveOKObservationsItemTrafficStatusComplete
+	case UsersLiveOKObservationsItemTrafficStatusPartial:
+		*s = UsersLiveOKObservationsItemTrafficStatusPartial
+	case UsersLiveOKObservationsItemTrafficStatusUnavailable:
+		*s = UsersLiveOKObservationsItemTrafficStatusUnavailable
+	case UsersLiveOKObservationsItemTrafficStatusUnmetered:
+		*s = UsersLiveOKObservationsItemTrafficStatusUnmetered
+	default:
+		*s = UsersLiveOKObservationsItemTrafficStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UsersLiveOKObservationsItemTrafficStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UsersLiveOKObservationsItemTrafficStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

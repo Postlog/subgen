@@ -11,10 +11,6 @@ type usersRepo interface {
 	ListPage(ctx context.Context, p entity.UserListParams) (entity.UserPage, error)
 }
 
-type fleetService interface {
-	Fleet(ctx context.Context) (*entity.Fleet, error)
-}
-
 type sublinksService interface {
 	Links(ctx context.Context, users []entity.User) (map[int64][]entity.SubLink, error)
 }

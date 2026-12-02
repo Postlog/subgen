@@ -39,8 +39,8 @@ links, and MUST clamp pagination to safe bounds.
 #### Scenario: Each user carries connections and links
 
 - **WHEN** a user is returned
-- **THEN** it includes its `inbounds` (each with `id`, `label`, `port`, and a `missing` flag)
-- **AND** it includes a `sub.links` array and traffic `stats`
+- **THEN** it includes its `inbounds` (each with `id`, `label`, and `port`)
+- **AND** it includes a `sub.links` array; the separate live endpoint returns traffic and missing inbound IDs for the displayed users
 
 ### Requirement: Create user
 
@@ -131,3 +131,22 @@ Each user's `sub.links` SHALL be produced by the backend link catalog as ordered
 - **WHEN** a user is listed
 - **THEN** `sub.links` contains one entry per catalog link, each with a `title` and a `value` URL/deeplink
 - **AND** the titles and formats come from the backend, not the client
+
+### Requirement: Progressive user directory
+
+The Users page SHALL display stored users before loading live traffic, poll panels concurrently with a three-second deadline and identify unreachable nodes.
+
+#### Scenario: One panel times out
+
+- **WHEN** a panel times out and another panel reports traffic
+- **THEN** the directory remains visible and the row displays available traffic marked partial for a user bound to both panels
+
+#### Scenario: A client is missing
+
+- **WHEN** a responding panel has no client for the selected connection
+- **THEN** the row and user editor explain in text that the inbound is assigned in Subgen and the panel has no client for it
+
+#### Scenario: Confirm deletion
+
+- **WHEN** the operator opens the user deletion dialog
+- **THEN** deletion requires entering the exact username

@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-02 — Load user traffic independently of the directory (#127)
+
+The directory loads from SQLite while panels report traffic in parallel. The user editor shows missing panel clients, and deletion requires the exact username. [OpenSpec change](openspec/changes/archive/2026-12-02-users-live-stats/).
+
 ## 2026-12-02 — Redesign admin dialogs and the node editor (#126)
 
 The node editor groups panel and inbound settings and labels all Hysteria2 fields. Admin dialogs share keyboard navigation, responsive layouts and persistent actions. [OpenSpec change](openspec/changes/archive/2026-12-02-admin-dialogs/).

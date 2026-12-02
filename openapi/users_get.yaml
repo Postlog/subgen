@@ -39,7 +39,7 @@ get:
                 type: array
                 items:
                   type: object
-                  required: [id, name, sub, inbounds, stats]
+                  required: [id, name, inbounds, sub]
                   properties:
                     id:
                       type: integer
@@ -72,7 +72,7 @@ get:
                       type: array
                       items:
                         type: object
-                        required: [id, label, port, missing]
+                        required: [id, label, port]
                         properties:
                           id:
                             type: integer
@@ -81,18 +81,6 @@ get:
                             type: string
                           port:
                             type: integer
-                          missing:
-                            type: boolean
-                    stats:
-                      type: object
-                      required: [up, down]
-                      properties:
-                        up:
-                          type: integer
-                          format: int64
-                        down:
-                          type: integer
-                          format: int64
               total:
                 type: integer
                 format: int64

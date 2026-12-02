@@ -18,17 +18,15 @@ const (
 // Handler serves a page of the users list.
 type Handler struct {
 	users usersRepo
-	fleet fleetService
 	links sublinksService
 }
 
 // New builds the handler.
-func New(users usersRepo, fleet fleetService, links sublinksService) *Handler {
-	return &Handler{users: users, fleet: fleet, links: links}
+func New(users usersRepo, links sublinksService) *Handler {
+	return &Handler{users: users, links: links}
 }
 
-// UsersGet implements oas.Handler. Health badges and traffic come from the cached
-// fleet (one panel snapshot per node), so the page needs no per-user panel calls.
+// UsersGet returns stored directory entries and locally generated links.
 func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.UsersGetRes, error) {
 	page := params.Page.Or(1)
 	if page < 1 {
@@ -53,47 +51,30 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 		return nil, err
 	}
 
-	fl, _ := h.fleet.Fleet(ctx)
-
 	links, err := h.links.Links(ctx, res.Users)
 	if err != nil {
-		slog.Error("handler users_get: build subscription links failed", "page", page, "perPage", perPage, "err", err)
+		slog.Error("handler users_get: build subscription links failed", "err", err)
 		return nil, err
 	}
 
-	rows := make([]oas.UsersGetOKUsersItem, 0, len(res.Users))
-
-	for i := range res.Users {
-		u := &res.Users[i]
-
-		inbounds := make([]oas.UsersGetOKUsersItemInboundsItem, 0, len(u.Connections))
-		for _, c := range u.Connections {
-			inbounds = append(inbounds, oas.UsersGetOKUsersItemInboundsItem{
-				ID: c.InboundID, Label: c.Name, Port: c.Port,
-				Missing: fl.ClientMissing(c.InboundID, u.Name),
-			})
-		}
-
-		sub := make([]oas.UsersGetOKUsersItemSubLinksItem, 0, len(links[u.ID]))
-		for _, l := range links[u.ID] {
-			sub = append(sub, oas.UsersGetOKUsersItemSubLinksItem{Title: l.Title, Value: l.Value})
-		}
-
-		row := oas.UsersGetOKUsersItem{
-			ID: u.ID, Name: u.Name, Inbounds: inbounds,
-			Sub: oas.UsersGetOKUsersItemSub{Links: sub},
-		}
-
+	response := &oas.UsersGetOK{Users: make([]oas.UsersGetOKUsersItem, 0, len(res.Users)), Total: res.Total, Page: page, PerPage: perPage}
+	for _, u := range res.Users {
+		row := oas.UsersGetOKUsersItem{ID: u.ID, Name: u.Name, Inbounds: make([]oas.UsersGetOKUsersItemInboundsItem, 0, len(u.Connections))}
 		if u.Description != nil {
-			row.Description = oas.NewOptString(*u.Description)
+			row.Description.SetTo(*u.Description)
 		}
 
-		if sub := fl.Sub(u.SubID); sub != nil {
-			row.Stats = oas.UsersGetOKUsersItemStats{Up: sub.Up, Down: sub.Down}
+		row.Sub.Links = make([]oas.UsersGetOKUsersItemSubLinksItem, 0, len(links[u.ID]))
+		for _, link := range links[u.ID] {
+			row.Sub.Links = append(row.Sub.Links, oas.UsersGetOKUsersItemSubLinksItem{Title: link.Title, Value: link.Value})
 		}
 
-		rows = append(rows, row)
+		for _, c := range u.Connections {
+			row.Inbounds = append(row.Inbounds, oas.UsersGetOKUsersItemInboundsItem{ID: c.InboundID, Label: c.Name, Port: c.Port})
+		}
+
+		response.Users = append(response.Users, row)
 	}
 
-	return &oas.UsersGetOK{Users: rows, Total: res.Total, Page: page, PerPage: perPage}, nil
+	return response, nil
 }

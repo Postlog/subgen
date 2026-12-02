@@ -3,6 +3,9 @@
 package users_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/postlog/subgen/apitest/api"
@@ -42,7 +45,6 @@ func (s *UserSuite) TestListShape() {
 	labels := map[string]int{} // label -> port
 	for _, in := range row.Inbounds {
 		labels[in.Label] = in.Port
-		s.False(in.Missing, "freshly-provisioned binding %q must not be flagged missing", in.Label)
 	}
 
 	s.Equal(api.N1Smart, labels["smart"])
@@ -54,36 +56,38 @@ func (s *UserSuite) TestListShape() {
 func (s *UserSuite) TestListTraffic() {
 	u := s.createUser(s.userName(), "N1")
 
-	row, err := s.API().MustFindUser(u.Name)
-	s.Require().NoError(err)
-
-	s.Zero(row.Stats.Up, "a fresh client has no upload")
-	s.Zero(row.Stats.Down, "a fresh client has no download")
+	row := s.liveUser(u.ID)
+	s.Require().NotNil(row.Stats)
+	s.Zero(row.Stats.Up)
+	s.Zero(row.Stats.Down)
 }
 
-// TestListMissingFlag covers the per-binding health flag: a client deleted out-of-band
-// on the panel is reported missing; restoring it clears the flag.
 func (s *UserSuite) TestListMissingFlag() {
 	u := s.createUser(s.userName(), "N1")
-
-	// Healthy first.
-	row, err := s.API().MustFindUser(u.Name)
-	s.Require().NoError(err)
-	s.Require().Len(row.Inbounds, 1)
-	s.False(row.Inbounds[0].Missing, "healthy binding must not be flagged missing")
-
-	// Delete the client directly on the panel → the binding is now missing.
+	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
 	s.Require().NoError(s.XC().DelClient(api.Ctx, s.Pan1().Target, u.Name))
-
-	row, err = s.API().MustFindUser(u.Name)
-	s.Require().NoError(err)
-	s.Require().Len(row.Inbounds, 1)
-	s.True(row.Inbounds[0].Missing, "a binding whose panel client is gone must be flagged missing")
-
-	// Restore via recreate → flag clears.
+	s.Equal([]int64{u.Inbounds[0].ID}, s.liveUser(u.ID).MissingInboundIDs)
 	s.recreateUser(u.ID)
+	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
+}
 
-	row, err = s.API().MustFindUser(u.Name)
+type observation struct {
+	ID                int64
+	MissingInboundIDs []int64 `json:"missingInboundIds"`
+	Stats             *api.UserStats
+}
+
+func (s *UserSuite) liveUser(id int64) observation {
+	s.T().Helper()
+	client := s.API()
+	resp, err := client.GetURL(fmt.Sprintf("%s/admin/api/users/live?id=%d", client.BaseURL(), id))
 	s.Require().NoError(err)
-	s.False(row.Inbounds[0].Missing, "restored binding must clear the missing flag")
+	s.Require().Equal(http.StatusOK, resp.Status)
+
+	var live struct{ Observations []observation }
+	s.Require().NoError(json.Unmarshal(resp.Body, &live))
+	s.Require().Len(live.Observations, 1)
+	s.Require().Equal(id, live.Observations[0].ID)
+
+	return live.Observations[0]
 }

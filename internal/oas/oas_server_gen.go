@@ -146,6 +146,12 @@ type Handler interface {
 	//
 	// GET /admin/api/users
 	UsersGet(ctx context.Context, params UsersGetParams) (UsersGetRes, error)
+	// UsersLive implements usersLive operation.
+	//
+	// Read live traffic and panel presence for the displayed user IDs.
+	//
+	// GET /admin/api/users/live
+	UsersLive(ctx context.Context, params UsersLiveParams) (UsersLiveRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

@@ -84,3 +84,7 @@ type UserRecreateRes interface {
 type UsersGetRes interface {
 	usersGetRes()
 }
+
+type UsersLiveRes interface {
+	usersLiveRes()
+}

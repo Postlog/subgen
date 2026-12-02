@@ -23,7 +23,6 @@ func TestHandler_UsersGet(t *testing.T) {
 		params oas.UsersGetParams
 
 		buildUsersMock func(m *MockusersRepo)
-		buildFleetMock func(m *MockfleetService)
 		buildLinksMock func(m *MocksublinksService)
 
 		result oas.UsersGetRes
@@ -47,9 +46,6 @@ func TestHandler_UsersGet(t *testing.T) {
 						Total: 1,
 					}, nil)
 			},
-			buildFleetMock: func(m *MockfleetService) {
-				m.EXPECT().Fleet(gomock.Any()).Return(&entity.Fleet{}, nil)
-			},
 			buildLinksMock: func(m *MocksublinksService) {
 				m.EXPECT().Links(gomock.Any(), gomock.Any()).Return(map[int64][]entity.SubLink{
 					7: {
@@ -69,7 +65,7 @@ func TestHandler_UsersGet(t *testing.T) {
 						},
 					},
 					Inbounds: []oas.UsersGetOKUsersItemInboundsItem{{
-						ID: 3, Label: "force", Port: 8443, Missing: false,
+						ID: 3, Label: "force", Port: 8443,
 					}},
 				}},
 				Total:   1,
@@ -84,9 +80,6 @@ func TestHandler_UsersGet(t *testing.T) {
 				m.EXPECT().
 					ListPage(gomock.Any(), entity.UserListParams{Limit: 50, Offset: 0}).
 					Return(entity.UserPage{}, nil)
-			},
-			buildFleetMock: func(m *MockfleetService) {
-				m.EXPECT().Fleet(gomock.Any()).Return(&entity.Fleet{}, nil)
 			},
 			buildLinksMock: func(m *MocksublinksService) {
 				m.EXPECT().Links(gomock.Any(), gomock.Any()).Return(map[int64][]entity.SubLink{}, nil)
@@ -114,9 +107,6 @@ func TestHandler_UsersGet(t *testing.T) {
 					ListPage(gomock.Any(), entity.UserListParams{Limit: 50, Offset: 0}).
 					Return(entity.UserPage{Users: []entity.User{{ID: 7, Name: "alice", SubID: subID}}, Total: 1}, nil)
 			},
-			buildFleetMock: func(m *MockfleetService) {
-				m.EXPECT().Fleet(gomock.Any()).Return(&entity.Fleet{}, nil)
-			},
 			buildLinksMock: func(m *MocksublinksService) {
 				m.EXPECT().Links(gomock.Any(), gomock.Any()).Return(nil, internalErr)
 			},
@@ -136,17 +126,12 @@ func TestHandler_UsersGet(t *testing.T) {
 				tc.buildUsersMock(users)
 			}
 
-			fleet := NewMockfleetService(ctrl)
-			if tc.buildFleetMock != nil {
-				tc.buildFleetMock(fleet)
-			}
-
 			links := NewMocksublinksService(ctrl)
 			if tc.buildLinksMock != nil {
 				tc.buildLinksMock(links)
 			}
 
-			res, err := New(users, fleet, links).UsersGet(context.Background(), tc.params)
+			res, err := New(users, links).UsersGet(context.Background(), tc.params)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.result, res)

@@ -1,0 +1,2 @@
+- [x] Load user traffic independently of the directory.
+- [x] Cover the behavior and update the capability specification.

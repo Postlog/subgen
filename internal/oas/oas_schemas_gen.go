@@ -603,6 +603,7 @@ func (*ErrorResponse) configSchemaRes()  {}
 func (*ErrorResponse) loginRes()         {}
 func (*ErrorResponse) nodesGetRes()      {}
 func (*ErrorResponse) usersGetRes()      {}
+func (*ErrorResponse) usersLiveRes()     {}
 
 type HealthzOK struct {
 	Data io.Reader
@@ -1921,6 +1922,52 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
+// NewOptUsersLiveOKObservationsItemStats returns new OptUsersLiveOKObservationsItemStats with value set to v.
+func NewOptUsersLiveOKObservationsItemStats(v UsersLiveOKObservationsItemStats) OptUsersLiveOKObservationsItemStats {
+	return OptUsersLiveOKObservationsItemStats{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUsersLiveOKObservationsItemStats is optional UsersLiveOKObservationsItemStats.
+type OptUsersLiveOKObservationsItemStats struct {
+	Value UsersLiveOKObservationsItemStats
+	Set   bool
+}
+
+// IsSet returns true if OptUsersLiveOKObservationsItemStats was set.
+func (o OptUsersLiveOKObservationsItemStats) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUsersLiveOKObservationsItemStats) Reset() {
+	var v UsersLiveOKObservationsItemStats
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUsersLiveOKObservationsItemStats) SetTo(v UsersLiveOKObservationsItemStats) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUsersLiveOKObservationsItemStats) Get() (v UsersLiveOKObservationsItemStats, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUsersLiveOKObservationsItemStats) Or(d UsersLiveOKObservationsItemStats) UsersLiveOKObservationsItemStats {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // Ref: #/components/schemas/PolicyRef
 type PolicyRef struct {
 	Kind      string   `json:"kind"`
@@ -2337,7 +2384,6 @@ type UsersGetOKUsersItem struct {
 	// renders the list verbatim and hardcodes neither.
 	Sub      UsersGetOKUsersItemSub            `json:"sub"`
 	Inbounds []UsersGetOKUsersItemInboundsItem `json:"inbounds"`
-	Stats    UsersGetOKUsersItemStats          `json:"stats"`
 }
 
 // GetID returns the value of ID.
@@ -2365,11 +2411,6 @@ func (s *UsersGetOKUsersItem) GetInbounds() []UsersGetOKUsersItemInboundsItem {
 	return s.Inbounds
 }
 
-// GetStats returns the value of Stats.
-func (s *UsersGetOKUsersItem) GetStats() UsersGetOKUsersItemStats {
-	return s.Stats
-}
-
 // SetID sets the value of ID.
 func (s *UsersGetOKUsersItem) SetID(val int64) {
 	s.ID = val
@@ -2395,16 +2436,10 @@ func (s *UsersGetOKUsersItem) SetInbounds(val []UsersGetOKUsersItemInboundsItem)
 	s.Inbounds = val
 }
 
-// SetStats sets the value of Stats.
-func (s *UsersGetOKUsersItem) SetStats(val UsersGetOKUsersItemStats) {
-	s.Stats = val
-}
-
 type UsersGetOKUsersItemInboundsItem struct {
-	ID      int64  `json:"id"`
-	Label   string `json:"label"`
-	Port    int    `json:"port"`
-	Missing bool   `json:"missing"`
+	ID    int64  `json:"id"`
+	Label string `json:"label"`
+	Port  int    `json:"port"`
 }
 
 // GetID returns the value of ID.
@@ -2422,11 +2457,6 @@ func (s *UsersGetOKUsersItemInboundsItem) GetPort() int {
 	return s.Port
 }
 
-// GetMissing returns the value of Missing.
-func (s *UsersGetOKUsersItemInboundsItem) GetMissing() bool {
-	return s.Missing
-}
-
 // SetID sets the value of ID.
 func (s *UsersGetOKUsersItemInboundsItem) SetID(val int64) {
 	s.ID = val
@@ -2440,36 +2470,6 @@ func (s *UsersGetOKUsersItemInboundsItem) SetLabel(val string) {
 // SetPort sets the value of Port.
 func (s *UsersGetOKUsersItemInboundsItem) SetPort(val int) {
 	s.Port = val
-}
-
-// SetMissing sets the value of Missing.
-func (s *UsersGetOKUsersItemInboundsItem) SetMissing(val bool) {
-	s.Missing = val
-}
-
-type UsersGetOKUsersItemStats struct {
-	Up   int64 `json:"up"`
-	Down int64 `json:"down"`
-}
-
-// GetUp returns the value of Up.
-func (s *UsersGetOKUsersItemStats) GetUp() int64 {
-	return s.Up
-}
-
-// GetDown returns the value of Down.
-func (s *UsersGetOKUsersItemStats) GetDown() int64 {
-	return s.Down
-}
-
-// SetUp sets the value of Up.
-func (s *UsersGetOKUsersItemStats) SetUp(val int64) {
-	s.Up = val
-}
-
-// SetDown sets the value of Down.
-func (s *UsersGetOKUsersItemStats) SetDown(val int64) {
-	s.Down = val
 }
 
 // Subscription presentation: the ordered, copyable links for this user — the raw subscription URL
@@ -2512,4 +2512,158 @@ func (s *UsersGetOKUsersItemSubLinksItem) SetTitle(val string) {
 // SetValue sets the value of Value.
 func (s *UsersGetOKUsersItemSubLinksItem) SetValue(val string) {
 	s.Value = val
+}
+
+type UsersLiveOK struct {
+	UnreachableNodes []string                      `json:"unreachableNodes"`
+	Observations     []UsersLiveOKObservationsItem `json:"observations"`
+}
+
+// GetUnreachableNodes returns the value of UnreachableNodes.
+func (s *UsersLiveOK) GetUnreachableNodes() []string {
+	return s.UnreachableNodes
+}
+
+// GetObservations returns the value of Observations.
+func (s *UsersLiveOK) GetObservations() []UsersLiveOKObservationsItem {
+	return s.Observations
+}
+
+// SetUnreachableNodes sets the value of UnreachableNodes.
+func (s *UsersLiveOK) SetUnreachableNodes(val []string) {
+	s.UnreachableNodes = val
+}
+
+// SetObservations sets the value of Observations.
+func (s *UsersLiveOK) SetObservations(val []UsersLiveOKObservationsItem) {
+	s.Observations = val
+}
+
+func (*UsersLiveOK) usersLiveRes() {}
+
+type UsersLiveOKObservationsItem struct {
+	ID                int64                                    `json:"id"`
+	MissingInboundIds []int64                                  `json:"missingInboundIds"`
+	TrafficStatus     UsersLiveOKObservationsItemTrafficStatus `json:"trafficStatus"`
+	Stats             OptUsersLiveOKObservationsItemStats      `json:"stats"`
+}
+
+// GetID returns the value of ID.
+func (s *UsersLiveOKObservationsItem) GetID() int64 {
+	return s.ID
+}
+
+// GetMissingInboundIds returns the value of MissingInboundIds.
+func (s *UsersLiveOKObservationsItem) GetMissingInboundIds() []int64 {
+	return s.MissingInboundIds
+}
+
+// GetTrafficStatus returns the value of TrafficStatus.
+func (s *UsersLiveOKObservationsItem) GetTrafficStatus() UsersLiveOKObservationsItemTrafficStatus {
+	return s.TrafficStatus
+}
+
+// GetStats returns the value of Stats.
+func (s *UsersLiveOKObservationsItem) GetStats() OptUsersLiveOKObservationsItemStats {
+	return s.Stats
+}
+
+// SetID sets the value of ID.
+func (s *UsersLiveOKObservationsItem) SetID(val int64) {
+	s.ID = val
+}
+
+// SetMissingInboundIds sets the value of MissingInboundIds.
+func (s *UsersLiveOKObservationsItem) SetMissingInboundIds(val []int64) {
+	s.MissingInboundIds = val
+}
+
+// SetTrafficStatus sets the value of TrafficStatus.
+func (s *UsersLiveOKObservationsItem) SetTrafficStatus(val UsersLiveOKObservationsItemTrafficStatus) {
+	s.TrafficStatus = val
+}
+
+// SetStats sets the value of Stats.
+func (s *UsersLiveOKObservationsItem) SetStats(val OptUsersLiveOKObservationsItemStats) {
+	s.Stats = val
+}
+
+type UsersLiveOKObservationsItemStats struct {
+	Up   int64 `json:"up"`
+	Down int64 `json:"down"`
+}
+
+// GetUp returns the value of Up.
+func (s *UsersLiveOKObservationsItemStats) GetUp() int64 {
+	return s.Up
+}
+
+// GetDown returns the value of Down.
+func (s *UsersLiveOKObservationsItemStats) GetDown() int64 {
+	return s.Down
+}
+
+// SetUp sets the value of Up.
+func (s *UsersLiveOKObservationsItemStats) SetUp(val int64) {
+	s.Up = val
+}
+
+// SetDown sets the value of Down.
+func (s *UsersLiveOKObservationsItemStats) SetDown(val int64) {
+	s.Down = val
+}
+
+type UsersLiveOKObservationsItemTrafficStatus string
+
+const (
+	UsersLiveOKObservationsItemTrafficStatusComplete    UsersLiveOKObservationsItemTrafficStatus = "complete"
+	UsersLiveOKObservationsItemTrafficStatusPartial     UsersLiveOKObservationsItemTrafficStatus = "partial"
+	UsersLiveOKObservationsItemTrafficStatusUnavailable UsersLiveOKObservationsItemTrafficStatus = "unavailable"
+	UsersLiveOKObservationsItemTrafficStatusUnmetered   UsersLiveOKObservationsItemTrafficStatus = "unmetered"
+)
+
+// AllValues returns all UsersLiveOKObservationsItemTrafficStatus values.
+func (UsersLiveOKObservationsItemTrafficStatus) AllValues() []UsersLiveOKObservationsItemTrafficStatus {
+	return []UsersLiveOKObservationsItemTrafficStatus{
+		UsersLiveOKObservationsItemTrafficStatusComplete,
+		UsersLiveOKObservationsItemTrafficStatusPartial,
+		UsersLiveOKObservationsItemTrafficStatusUnavailable,
+		UsersLiveOKObservationsItemTrafficStatusUnmetered,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UsersLiveOKObservationsItemTrafficStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case UsersLiveOKObservationsItemTrafficStatusComplete:
+		return []byte(s), nil
+	case UsersLiveOKObservationsItemTrafficStatusPartial:
+		return []byte(s), nil
+	case UsersLiveOKObservationsItemTrafficStatusUnavailable:
+		return []byte(s), nil
+	case UsersLiveOKObservationsItemTrafficStatusUnmetered:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UsersLiveOKObservationsItemTrafficStatus) UnmarshalText(data []byte) error {
+	switch UsersLiveOKObservationsItemTrafficStatus(data) {
+	case UsersLiveOKObservationsItemTrafficStatusComplete:
+		*s = UsersLiveOKObservationsItemTrafficStatusComplete
+		return nil
+	case UsersLiveOKObservationsItemTrafficStatusPartial:
+		*s = UsersLiveOKObservationsItemTrafficStatusPartial
+		return nil
+	case UsersLiveOKObservationsItemTrafficStatusUnavailable:
+		*s = UsersLiveOKObservationsItemTrafficStatusUnavailable
+		return nil
+	case UsersLiveOKObservationsItemTrafficStatusUnmetered:
+		*s = UsersLiveOKObservationsItemTrafficStatusUnmetered
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }

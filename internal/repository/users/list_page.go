@@ -55,41 +55,9 @@ func (r *Repository) ListPage(ctx context.Context, p entity.UserListParams) (ent
 		return entity.UserPage{}, err
 	}
 
-	defer rows.Close()
+	page.Users, err = r.readUsers(ctx, rows)
 
-	var (
-		out []entity.User
-		ids []int64
-	)
-
-	for rows.Next() {
-		var u entity.User
-
-		// description is nullable; scanned straight into the *string (nil for NULL).
-		if err := rows.Scan(&u.ID, &u.Name, &u.SubID, &u.Description, &u.CreatedAt); err != nil {
-			return entity.UserPage{}, err
-		}
-
-		out = append(out, u)
-		ids = append(ids, u.ID)
-	}
-
-	if err := rows.Err(); err != nil {
-		return entity.UserPage{}, err
-	}
-
-	byID := make(map[int64]*entity.User, len(out))
-	for i := range out {
-		byID[out[i].ID] = &out[i]
-	}
-
-	if err := r.loadConnectionsForIDs(ctx, byID, ids); err != nil {
-		return entity.UserPage{}, err
-	}
-
-	page.Users = out
-
-	return page, nil
+	return page, err
 }
 
 // escapeLike escapes the LIKE wildcards (and the escape char) in the search value so a

@@ -40,6 +40,7 @@ import (
 	userEditHandler "github.com/postlog/subgen/internal/handlers/user_edit"
 	userRecreateHandler "github.com/postlog/subgen/internal/handlers/user_recreate"
 	usersGetHandler "github.com/postlog/subgen/internal/handlers/users_get"
+	usersLiveHandler "github.com/postlog/subgen/internal/handlers/users_live"
 	"github.com/postlog/subgen/internal/handlers/web"
 	"github.com/postlog/subgen/internal/oas"
 )
@@ -61,6 +62,7 @@ type Handlers struct {
 	AdminShell *adminShellHandler.Handler // GET /admin and /admin/{view}
 
 	UsersGet     *usersGetHandler.Handler
+	UsersLive    *usersLiveHandler.Handler
 	UserCreate   *userCreateHandler.Handler
 	UserEdit     *userEditHandler.Handler
 	UserDelete   *userDeleteHandler.Handler
@@ -121,6 +123,10 @@ func (s *Server) AdminShell(ctx context.Context, params oas.AdminShellParams) (o
 
 func (s *Server) AdminShellView(ctx context.Context, params oas.AdminShellViewParams) (oas.AdminShellViewRes, error) {
 	return s.h.AdminShell.AdminShellView(ctx, params)
+}
+
+func (s *Server) UsersLive(ctx context.Context, params oas.UsersLiveParams) (oas.UsersLiveRes, error) {
+	return s.h.UsersLive.UsersLive(ctx, params)
 }
 
 func (s *Server) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.UsersGetRes, error) {

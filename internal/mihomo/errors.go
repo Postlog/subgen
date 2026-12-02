@@ -7,6 +7,7 @@ import "errors"
 // messages (see web.UserMessage). Lower layers return these; never interpolate a
 // name/value into the error text.
 var (
+	ErrInboundAliasInvalid = errors.New("invalid inbound alias")
 	// Proxy-groups.
 	ErrGroupNameEmpty       = errors.New("proxy-group name is empty")
 	ErrGroupNameTaken       = errors.New("proxy-group name is duplicated")

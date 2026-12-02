@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -38,6 +39,10 @@ func (r *Repository) Create(ctx context.Context, n entity.Node) (int64, error) {
 		return 0, err
 	}
 
+	if err := checkInboundNameConflicts(ctx, tx, id); err != nil {
+		return 0, err
+	}
+
 	return id, tx.Commit()
 }
 
@@ -57,6 +62,23 @@ func insertInbounds(ctx context.Context, tx *sql.Tx, nodeID int64, inbounds []en
 
 			return err
 		}
+	}
+
+	return nil
+}
+
+// Check after the node write so renaming or adding a fleet inbound cannot invalidate
+// an existing config that uses its fleet name alongside a custom proxy name.
+func checkInboundNameConflicts(ctx context.Context, tx *sql.Tx, nodeID int64) error {
+	var conflict bool
+
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM mihomo_inbound_name_conflicts WHERE node_id=?)`, nodeID).Scan(&conflict)
+	if err != nil {
+		return fmt.Errorf("tx.QueryRowContext: %w", err)
+	}
+
+	if conflict {
+		return entity.ErrInboundDuplicate
 	}
 
 	return nil

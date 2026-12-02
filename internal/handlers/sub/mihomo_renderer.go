@@ -76,11 +76,17 @@ func (m *MihomoRenderer) options(ctx context.Context, configID int64) (render.Op
 		return render.Options{}, err
 	}
 
+	aliases, err := m.routing.InboundAliases(ctx, configID)
+	if err != nil {
+		return render.Options{}, err
+	}
+
 	return render.Options{
-		BaseYAML:   base,
-		Rules:      rules,
-		Groups:     groups,
-		Providers:  provs,
-		PublicBase: m.publicBase,
+		InboundAliases: aliases,
+		BaseYAML:       base,
+		Rules:          rules,
+		Groups:         groups,
+		Providers:      provs,
+		PublicBase:     m.publicBase,
 	}, nil
 }

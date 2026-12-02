@@ -55,6 +55,7 @@ func TestHandler_ConfigGet(t *testing.T) {
 				m.EXPECT().ProxyGroups(gomock.Any(), int64(7)).Return(nil, nil)
 				m.EXPECT().RuleProviders(gomock.Any(), int64(7)).Return(nil, nil)
 				m.EXPECT().Setting(gomock.Any(), int64(7), "base_yaml").Return("mode: rule\n", nil)
+				m.EXPECT().InboundAliases(gomock.Any(), int64(7)).Return(nil, nil)
 				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{Title: "X", Filename: "x.yaml", UpdateInterval: 12}, nil)
 			},
 			result: &oas.MihomoConfig{
@@ -89,6 +90,7 @@ func TestHandler_ConfigGet(t *testing.T) {
 				m.EXPECT().ProxyGroups(gomock.Any(), int64(7)).Return(nil, nil)
 				m.EXPECT().RuleProviders(gomock.Any(), int64(7)).Return([]mihomo.RuleProvider{{ID: 9, Name: "ads"}}, nil)
 				m.EXPECT().Setting(gomock.Any(), int64(7), "base_yaml").Return("", nil)
+				m.EXPECT().InboundAliases(gomock.Any(), int64(7)).Return(nil, nil)
 				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{}, nil)
 			},
 			result: &oas.MihomoConfig{
@@ -153,7 +155,7 @@ func TestHandler_ConfigGet(t *testing.T) {
 				tc.buildRoutingMock(routing)
 			}
 
-			res, err := New(configs, routing).ConfigGet(context.Background(), tc.params)
+			res, err := New(configs, routing, nil).ConfigGet(context.Background(), tc.params)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.result, res)

@@ -154,9 +154,10 @@ func (g GroupDraft) Valid() error {
 // domain RuleProvider — its ID is simply unset here (not yet assigned), which is an
 // "absent" value, not a second meaning.
 type ConfigDraft struct {
-	Groups    []GroupDraft
-	Rules     []RuleDraft
-	Providers []RuleProvider
-	BaseYAML  string
-	Profile   Profile
+	InboundAliases map[int64]string
+	Groups         []GroupDraft
+	Rules          []RuleDraft
+	Providers      []RuleProvider
+	BaseYAML       string
+	Profile        Profile
 }

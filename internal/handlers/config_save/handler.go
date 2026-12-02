@@ -18,7 +18,8 @@ import (
 // decode/validate sentinels (4xx invalid config), plus the two store-level conflicts.
 // Exported so apitest can assert against them without duplicating the text.
 const (
-	MsgSaved = "Config saved"
+	MsgInvalidAlias = "Use an existing inbound and a unique subscription name without commas or line breaks. Names must differ from other proxies, groups and built-in actions."
+	MsgSaved        = "Config saved"
 
 	MsgGroupNameEmpty   = "Enter a proxy-group name"
 	MsgGroupNameTaken   = "A proxy-group with this name already exists"
@@ -126,6 +127,11 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 	}
 
 	if err := h.routing.SaveMihomoConfig(ctx, configID, draft); err != nil {
+		if errors.Is(err, mihomo.ErrInboundAliasInvalid) {
+			slog.Warn("handler config_save: invalid inbound alias", "configID", configID)
+			return &oas.ConfigSaveBadRequest{ErrMessage: MsgInvalidAlias}, nil
+		}
+
 		if errors.Is(err, entity.ErrRuleProviderNameTaken) {
 			slog.Warn("handler config_save: rule-provider name taken", "configID", configID)
 			return &oas.ConfigSaveBadRequest{ErrMessage: MsgProviderNameTaken}, nil
@@ -144,6 +150,8 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 // error is unexpected and should be treated as a 500.
 func validationMessage(err error) (string, bool) {
 	switch {
+	case errors.Is(err, mihomo.ErrInboundAliasInvalid):
+		return MsgInvalidAlias, true
 	case errors.Is(err, mihomo.ErrGroupNameEmpty):
 		return MsgGroupNameEmpty, true
 	case errors.Is(err, mihomo.ErrGroupNameTaken):

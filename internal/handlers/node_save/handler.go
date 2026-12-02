@@ -80,6 +80,7 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 				XHTTP: entity.XHTTPSettings{Path: v.XhttpPath.Or(""), Host: v.XhttpHost.Or(""), Mode: v.XhttpMode.Or("")},
 			}}
 		}
+
 		if ib.Kind == entity.InboundKindHysteria2 {
 			h, _ := in.Hysteria2.Get() // zero value when absent → an empty-cred hysteria2 inbound
 			ib.Hysteria2 = &entity.Hysteria2Settings{

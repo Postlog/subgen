@@ -9,7 +9,7 @@
 </head>
 <body>
 <div id="app" v-cloak>
-  <nav class="navbar sticky-top">
+  <nav ref="navbar" class="navbar sticky-top">
     <div class="container">
       <span class="navbar-brand mb-0">sub<span class="dot">gen</span></span>
       <!-- hamburger: shown only below lg via CSS; toggles the collapsible nav-menu -->
@@ -170,6 +170,29 @@
 
     <!-- ============ CONFIG ============ -->
     <section v-if="tab==='config'">
+      <transition name="block-tools">
+        <div v-if="scopeReady && (activeSections.size || pasteCount || canUndoBlocks)" class="block-toolbar-dock">
+          <div class="block-toolbar-slot">
+            <div ref="blockToolbar" class="block-toolbar" role="toolbar" aria-label="Config blocks" tabindex="-1">
+              <div v-if="activeSections.size || pasteCount" class="block-actions">
+                <template v-if="activeSections.size">
+                  <span class="block-count" aria-live="polite">{{ picked.length }} selected</span>
+                  <button class="btn btn-sm btn-outline-secondary" :disabled="!picked.length" @click="copySelectedBlocks()" title="Ctrl+C / ⌘C">Copy</button>
+                  <button class="btn btn-sm btn-danger-soft" :disabled="!picked.length" @click="deleteBlocks()" title="Delete / Backspace">Delete</button>
+                </template>
+                <button v-if="pasteCount" class="btn btn-sm btn-outline-primary" @click="pasteSystemBlocks()" :title="'Copied from ' + blockClipboard.source">Paste {{ pasteCount }} {{ pasteCount===1 ? 'block' : 'blocks' }}</button>
+              </div>
+              <div v-if="activeSections.size || canUndoBlocks" class="block-actions block-actions-right">
+                <button v-if="canUndoBlocks" class="btn btn-sm btn-outline-secondary" @click="undoBlocks()" title="Ctrl+Z / ⌘Z">Undo</button>
+                <template v-if="activeSections.size">
+                  <button class="btn btn-sm btn-outline-secondary" @click="selectAllBlocks()" title="Ctrl+A / ⌘A">Select all</button>
+                  <button class="btn btn-sm btn-outline-secondary" @click="endSelection()">Done</button>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </transition>
       <div class="page-head">
         <h1 class="page-title">Config</h1>
         <div class="scope-pick ms-auto">
@@ -189,50 +212,60 @@
         <button class="btn btn-sm btn-danger-soft ms-auto" :disabled="busy" @click="deleteCustom()">Delete</button>
       </div>
       <template v-if="scopeReady">
-      <details class="card mb-3 inbound-aliases">
-        <summary class="card-header">Custom names for inbounds</summary>
-        <div class="card-body">
+      <div class="card mb-3 inbound-aliases">
+        <div class="card-header">
+          <button type="button" class="alias-disclosure" :aria-expanded="aliasesExpanded"
+                  aria-controls="config-aliases" @click="toggleAliases()">Custom names for inbounds</button>
+          <section-select v-if="aliasesExpanded" label="inbound aliases" :active="activeSections.has('aliases')" @toggle="toggleSection('aliases')"></section-select>
+        </div>
+        <div id="config-aliases" v-show="aliasesExpanded" class="card-body">
           <p v-if="!editableAliasRows.length" class="text-dim mb-0">{{ cfgScope.kind==='user' ? 'No inbounds assigned to this user.' : 'No inbounds configured.' }}</p>
           <template v-else>
             <div class="alias-row text-dim small" aria-hidden="true"><span>Subgen name</span><span>Subscription name</span></div>
-            <label v-for="o in editableAliasRows" :key="o.id" class="alias-row">
-              <span>{{ o.original }}</span>
+            <div v-for="o in editableAliasRows" :key="o.id" class="alias-row">
+              <span><input v-if="activeSections.has('aliases')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('aliases:'+o.id)" @click="selectBlock('aliases',o.id,$event)" :aria-label="'Select alias '+o.original" title="Shift-click to select a range">{{ o.original }}</span>
               <input class="form-control form-control-sm" :aria-label="'Subscription name for ' + o.original"
                      v-model="cfg.inboundAliases[o.id]" :placeholder="o.original">
-            </label>
+            </div>
           </template>
         </div>
-      </details>
+      </div>
       <!-- subscription profile -->
       <div class="card mb-3">
-        <div class="card-header">Subscription settings</div>
+        <div class="card-header">
+          <span>Subscription settings</span>
+          <section-select label="subscription settings" :active="activeSections.has('profile')" @toggle="toggleSection('profile')"></section-select>
+        </div>
         <div class="card-body">
           <div class="d-flex flex-wrap gap-3">
-            <label class="flex-fill">
-              <span class="text-dim small d-block mb-1">Profile title prefix</span>
-              <input class="form-control form-control-sm" v-model="cfg.profileTitle" placeholder="Freedom for">
-            </label>
-            <label class="flex-fill">
-              <span class="text-dim small d-block mb-1">Filename prefix</span>
-              <input class="form-control form-control-sm" v-model="cfg.filename" placeholder="freedom_for">
-            </label>
-            <label style="max-width:200px">
-              <span class="text-dim small d-block mb-1">Update interval, h</span>
-              <input class="form-control form-control-sm" type="number" min="1" v-model.number="cfg.profileUpdateInterval" placeholder="1">
-            </label>
+            <div class="flex-fill">
+              <span class="profile-field-head"><input v-if="activeSections.has('profile')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('profile:profileTitle')" @click="selectBlock('profile','profileTitle',$event)" aria-label="Select Profile title prefix" title="Shift-click to select a range"><label class="text-dim small" for="block-profileTitle">Profile title prefix</label></span>
+              <input id="block-profileTitle" class="form-control form-control-sm" v-model="cfg.profileTitle" placeholder="Freedom for">
+            </div>
+            <div class="flex-fill">
+              <span class="profile-field-head"><input v-if="activeSections.has('profile')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('profile:filename')" @click="selectBlock('profile','filename',$event)" aria-label="Select Filename prefix" title="Shift-click to select a range"><label class="text-dim small" for="block-filename">Filename prefix</label></span>
+              <input id="block-filename" class="form-control form-control-sm" v-model="cfg.filename" placeholder="freedom_for">
+            </div>
+            <div style="max-width:200px">
+              <span class="profile-field-head"><input v-if="activeSections.has('profile')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('profile:profileUpdateInterval')" @click="selectBlock('profile','profileUpdateInterval',$event)" aria-label="Select Update interval, h" title="Shift-click to select a range"><label class="text-dim small" for="block-profileUpdateInterval">Update interval, h</label></span>
+              <input id="block-profileUpdateInterval" class="form-control form-control-sm" type="number" min="1" v-model.number="cfg.profileUpdateInterval" placeholder="1">
+            </div>
           </div>
         </div>
       </div>
 
       <!-- proxy-groups -->
       <div class="card mb-3">
-        <div class="card-header">proxy-groups
+        <div class="card-header">
+          <span>proxy-groups</span>
+          <section-select label="proxy groups" :active="activeSections.has('groups')" @toggle="toggleSection('groups')"></section-select>
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addGroup()">Add group</button>
         </div>
         <div class="card-body">
           <div v-sortable="{handle:'.h-grp', item:'.grp-card', list:cfg.groups}">
             <div v-for="(g,gi) in cfg.groups" :key="g._uid" class="grp-card">
               <div class="grp-head">
+                <input v-if="activeSections.has('groups')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('groups:'+g._uid)" @click="selectBlock('groups',g._uid,$event)" :aria-label="'Select group '+(g.name || gi+1)" title="Shift-click to select a range">
                 <span class="drag h-grp" title="drag">⋮⋮</span>
                 <input class="form-control form-control-sm grow" v-model="g.name" placeholder="group name">
                 <select class="form-select form-select-sm" style="max-width:140px" v-model="g.type">
@@ -243,13 +276,13 @@
                   <input class="form-control form-control-sm" style="max-width:90px" type="number" v-model.number="g.interval" placeholder="interval">
                   <input v-if="groupTolerance(g.type)" class="form-control form-control-sm" style="max-width:90px" type="number" v-model.number="g.tolerance" placeholder="tol, ms">
                 </template>
-                <button class="btn btn-sm btn-danger-soft act" @click="delGroup(gi)" title="delete group">✕</button>
+                <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['groups:'+g._uid])" title="delete group">✕</button>
               </div>
               <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', list:g.members}">
                 <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row">
                   <span class="drag h-mbr" title="drag">⋮⋮</span>
                   <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
-                  <button class="btn btn-sm btn-danger-soft act" @click="delMember(g,mi)">✕</button>
+                  <button class="btn btn-sm btn-danger-soft act" @click="confirmBlockRemoval('group member', () => g.members.splice(mi,1))">✕</button>
                 </div>
               </div>
               <button class="btn btn-sm btn-outline-secondary mt-1" @click="addMember(g)">Add item</button>
@@ -261,7 +294,9 @@
 
       <!-- rules -->
       <div class="card mb-3">
-        <div class="card-header">rules
+        <div class="card-header">
+          <span>rules</span>
+          <section-select label="rules" :active="activeSections.has('rules')" @toggle="toggleSection('rules')"></section-select>
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addRule()">Add rule</button>
         </div>
         <div class="card-body">
@@ -269,8 +304,9 @@
             <div v-for="(w,i) in cfgWarnings" :key="i">⚠ {{ w }}</div>
           </div>
           <div v-sortable="{handle:'.h-rule', item:'.rule-item', list:cfg.rules}">
-            <div v-for="(r,ri) in cfg.rules" :key="r._uid" class="rule-item">
+            <div v-for="(r,ri) in cfg.rules" :key="r._uid" class="rule-item" :class="{ 'block-picked': picked.includes('rules:'+r._uid) }">
               <div class="rule-row">
+                <input v-if="activeSections.has('rules')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('rules:'+r._uid)" @click="selectBlock('rules',r._uid,$event)" :aria-label="'Select rule '+(ri+1)+' '+r.type" title="Shift-click to select a range">
                 <span class="drag h-rule" title="drag">⋮⋮</span>
                 <select class="form-select form-select-sm" style="max-width:170px" v-model="r.type">
                   <option v-for="rt in (schema?.rules?.types||[])" :key="rt.type" :value="rt.type">{{ rt.type }}</option>
@@ -287,10 +323,10 @@
                 </label>
                 <span class="arrow">→</span>
                 <policy-picker v-model="r.pref" :allowed="ruleDestinations(r.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
-                <button class="btn btn-sm btn-danger-soft act" @click="delRule(ri)">✕</button>
+                <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['rules:'+r._uid])" title="Delete rule" :aria-label="'Delete rule '+(ri+1)">✕</button>
               </div>
               <div v-if="isLogical(r.type)" class="rule-conds" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:r.children}">
-                <rule-node v-for="(c,ci) in r.children" :key="c._uid" :node="c" :schema="schema" :providers="cfg.providers" @remove="r.children.splice(ci,1)"></rule-node>
+                <rule-node v-for="(c,ci) in r.children" :key="c._uid" :node="c" :schema="schema" :providers="cfg.providers" @remove="confirmBlockRemoval('nested rule', () => r.children.splice(ci,1))" @remove-child="(parent,child) => confirmBlockRemoval('nested rule', () => parent.children.splice(parent.children.indexOf(child),1))"></rule-node>
                 <button class="btn btn-sm btn-outline-secondary mt-1" @click="addChild(r)">Add nested rule</button>
               </div>
             </div>
@@ -301,18 +337,21 @@
 
       <!-- rule-providers -->
       <div class="card mb-3">
-        <div class="card-header">rule-providers
+        <div class="card-header">
+          <span>rule-providers</span>
+          <section-select label="rule providers" :active="activeSections.has('providers')" @toggle="toggleSection('providers')"></section-select>
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addProvider()">Add provider</button>
         </div>
         <div class="card-body" v-sortable="{handle:'.h-provider', item:'.prov-item', list:cfg.providers}">
           <div v-for="(p,i) in cfg.providers" :key="p._uid" class="prov-item">
-            <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
+            <input v-if="activeSections.has('providers')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('providers:'+p._uid)" @click="selectBlock('providers',p._uid,$event)" :aria-label="'Select provider '+(p.name || i+1)" title="Shift-click to select a range">
+                <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
             <span class="prov-name">{{ p.name }}</span>
             <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
             <span v-if="p.mirror" class="prov-meta" title="mirrored through subgen">· mirror</span>
             <button class="btn btn-sm btn-outline-secondary act prov-check" :disabled="p._checking" @click="checkProvider(p)" title="check URL availability and format"><span v-if="p._checking" class="spin me-1"></span>check</button>
             <button class="btn btn-sm btn-outline-secondary act prov-edit" @click="openProvider(i)">edit</button>
-            <button class="btn btn-sm btn-danger-soft act" @click="cfg.providers.splice(i,1)" title="delete">✕</button>
+            <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['providers:'+p._uid])" title="delete">✕</button>
           </div>
           <span v-if="!cfg.providers.length" class="text-dim small">no providers</span>
         </div>
@@ -515,6 +554,20 @@
       </template>
     </modal>
 
+    <modal :open="!!pastePrompt" title="Include dependencies?" @close="answerPaste(false)">
+      <p>The selected blocks also need these items in the destination config.</p>
+      <dl class="paste-dependencies">
+        <template v-for="section in pastePrompt?.dependencies" :key="section.label">
+          <dt>{{ section.label }}</dt>
+          <dd><ul><li v-for="name in section.names" :key="name">{{ name }}</li></ul></dd>
+        </template>
+      </dl>
+      <template #footer>
+        <button class="btn btn-outline-secondary" @click="answerPaste(false)">Cancel</button>
+        <button class="btn btn-primary" @click="answerPaste(true)">Add and paste</button>
+      </template>
+    </modal>
+
     <modal :open="!!deletePrompt" :title="deletePrompt?.title" @close="answerDelete(false)">
       <div class="delete-summary">
         <strong>{{ deletePrompt?.name }}</strong>
@@ -545,6 +598,7 @@
      (once `define.amd` exists it would register as a module instead). -->
 <script src="/admin/static/js-yaml.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+<script src="/admin/static/config-editor.js"></script>
 <script src="/admin/static/app.js"></script>
 </body>
 </html>

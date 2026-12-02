@@ -6,6 +6,7 @@ const inboundNames = new Intl.Collator(undefined, { numeric: true, sensitivity: 
 const compareInboundNames = (a, b) => inboundNames.compare(a, b) || a.localeCompare(b);
 
 const app = createApp({
+  mixins: [configEditor],
   data() {
     return {
       tab: ({ "/admin/nodes": "nodes", "/admin/config": "config" })[location.pathname] || "users",
@@ -270,6 +271,8 @@ const app = createApp({
     },
     // loadScopeConfig fetches the config for the active scope into the editor.
     async loadScopeConfig() {
+      this.stashDraft();
+      const scope = this.cfgScope.userId;
       const url = this.cfgScope.kind === "user"
         ? "/admin/api/config/mihomo?user=" + this.cfgScope.userId
         : "/admin/api/config/mihomo";
@@ -279,6 +282,7 @@ const app = createApp({
         const config = await this.getJSON(url);
         if (request !== this.scopeRequest) return;
         this.loadConfig(config);
+        this.restoreDraft(scope);
         this.scopeReady = true;
       } catch (error) {
         if (request === this.scopeRequest) this.toast(false, "Could not load config.");
@@ -320,6 +324,8 @@ const app = createApp({
       const d = await this.post("/admin/api/config/mihomo/custom/delete", { userId: this.cfgScope.userId });
       if (!d.ok) return;
       await this.loadCustoms();
+      this.drafts.delete(this.cfgScope.userId);
+      this.draftScope = null;
       await this.switchScope({ kind: "base", userId: 0, name: "" });
     },
 
@@ -388,11 +394,8 @@ const app = createApp({
 
     // ---- config: editing -------------------------------------------------------
     addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: 0, tolerance: 0, lazy: false, members: [{ _uid: this.uid(), pref: "direct" }] }); },
-    delGroup(i) { this.cfg.groups.splice(i, 1); },
     addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct" }); },
-    delMember(g, i) { g.members.splice(i, 1); },
     addRule() { this.cfg.rules.unshift({ _uid: this.uid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, pref: "direct", children: [] }); },
-    delRule(i) { this.cfg.rules.splice(i, 1); },
     // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
     addChild(node) { node.children.unshift(newChild()); },
     addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400 }); this.openProvider(0); },
@@ -494,7 +497,13 @@ const app = createApp({
         profileUpdateInterval: Number(this.cfg.profileUpdateInterval) || 0,
       };
       if (this.cfgScope.kind === "user") payload.userId = this.cfgScope.userId;
-      await this.post("/admin/api/config/mihomo/save", payload);
+      const scope = this.draftScope;
+      const saved = JSON.stringify(this.cfg);
+      const result = await this.post("/admin/api/config/mihomo/save", payload);
+      if (result.ok && this.draftScope === scope) {
+        this.draftBaseline = saved;
+        this.drafts.delete(scope);
+      }
     },
 
     // ---- http / ui -------------------------------------------------------------
@@ -538,6 +547,7 @@ const app = createApp({
       const list = this.subLinks;
       try {
         await navigator.clipboard.writeText(link.value);
+        this.observeClipboard(null);
         list.copied = index;
       } catch {
         this.toast(false, "Failed to copy");
@@ -703,7 +713,7 @@ function newChild() { return { _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", p
 app.component("rule-node", {
   name: "rule-node",
   props: { node: Object, schema: Object, providers: Array },
-  emits: ["remove"],
+  emits: ["remove", "remove-child"],
   computed: {
     types() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch); },
   },
@@ -712,7 +722,6 @@ app.component("rule-node", {
     isLogical(t) { return !!this.info(t)?.isLogical; },
     isRuleSet(t) { return !!this.info(t)?.takesProvider; },
     addChild() { this.node.children.unshift(newChild()); },
-    delChild(i) { this.node.children.splice(i, 1); },
   },
   template: `
     <div class="cond-node">
@@ -730,7 +739,7 @@ app.component("rule-node", {
         <button class="btn btn-sm btn-danger-soft act" @click="$emit('remove')" title="delete nested rule">✕</button>
       </div>
       <div v-if="isLogical(node.type)" class="cond-children" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:node.children}">
-        <rule-node v-for="(c,ci) in node.children" :key="c._uid" :node="c" :schema="schema" :providers="providers" @remove="delChild(ci)"></rule-node>
+        <rule-node v-for="(c,ci) in node.children" :key="c._uid" :node="c" :schema="schema" :providers="providers" @remove="$emit('remove-child',node,c)" @remove-child="(parent,child) => $emit('remove-child',parent,child)"></rule-node>
         <button class="btn btn-sm btn-outline-secondary mt-1" @click="addChild()">Add nested rule</button>
       </div>
     </div>`,

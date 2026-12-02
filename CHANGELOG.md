@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-02 — Copy and edit blocks across Mihomo configs (#131)
+
+Select, copy, paste, delete and undo structured blocks across config drafts. Pasting rules can bring along missing groups and providers after confirmation. [OpenSpec change](openspec/changes/archive/2026-12-02-config-block-editing/).
+
 ## 2026-12-02 — Apply mirror changes live and personalize subscription names (#130)
 
 Mirrors follow config edits immediately and retain the last successful download. Profiles include the subscriber name. The editor prepends new items, sorts inbound lists and shows assigned inbounds in personal alias tables. [OpenSpec change](openspec/changes/archive/2026-12-02-live-provider-cache-and-profile-prefixes/).

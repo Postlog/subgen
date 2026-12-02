@@ -46,6 +46,7 @@ func fullOptions() Options {
 			{ID: 7, Name: "allow", Behavior: "domain", Format: "mrs", Mirror: true, URL: "https://example/x.mrs", Interval: 86400},
 		},
 		PublicBase: "https://ru1.example:2097",
+		ConfigID:   42,
 	}
 }
 
@@ -138,8 +139,8 @@ rule-providers:
   allow:
     type: http
     behavior: domain
-    url: https://ru1.example:2097/rules/allow.mrs
-    path: ./ruleset/allow.mrs
+    url: https://ru1.example:2097/rules/allow.mrs?config=42
+    path: ./ruleset/889ba398fe6b7d4a32c59c9f58c3194c.mrs
     format: mrs
     interval: 86400
 `
@@ -303,7 +304,7 @@ rule-providers:
     type: http
     behavior: domain
     url: https://up/ads.mrs
-    path: ./ruleset/ads.mrs
+    path: ./ruleset/7ee2c1d8cd5326529c4b1a68e2c39217.mrs
     format: mrs
     interval: 3600
 `,

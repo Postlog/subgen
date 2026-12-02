@@ -8,6 +8,10 @@ import "errors"
 // name/value into the error text.
 var (
 	ErrInboundAliasInvalid = errors.New("invalid inbound alias")
+	ErrInboundAliasRef     = errors.New("invalid inbound alias reference")
+	ErrAliasProxyConflict  = errors.New("duplicate proxy name")
+	ErrAliasGroupConflict  = errors.New("alias matches group name")
+	ErrAliasReserved       = errors.New("reserved proxy name")
 	// Proxy-groups.
 	ErrGroupNameEmpty       = errors.New("proxy-group name is empty")
 	ErrGroupNameTaken       = errors.New("proxy-group name is duplicated")
@@ -53,3 +57,12 @@ var (
 	ErrProfileFilenameInvalid       = errors.New("profile filename has path separators or control characters")
 	ErrProfileUpdateIntervalInvalid = errors.New("profile update interval must be a positive number of hours")
 )
+
+// AliasConflict identifies the name the operator can change.
+type AliasConflict struct {
+	Name string
+	Err  error
+}
+
+func (e AliasConflict) Error() string { return e.Err.Error() }
+func (e AliasConflict) Unwrap() error { return e.Err }

@@ -100,19 +100,12 @@ func run() error {
 	routingRepo := routing.New(db)
 	configsRepo := configs.New(db, routingRepo)
 
-	// The mirror serves rule-provider files referenced by any config (base + custom).
-	provs, err := routingRepo.AllRuleProviders(ctx)
-	if err != nil {
-		return fmt.Errorf("rule providers: %w", err)
-	}
-
 	// Wiring: clients → services → handlers (data flows bottom-up).
 	xc := xui.New()
 	fleetSvc := fleet.New(xc, nodesRepo, usersRepo)
 	prov := provisioning.New(usersRepo, nodesRepo, xc)
 
-	mirror := ruleset.New(provs)
-	go mirror.Run(ctx)
+	mirror := ruleset.New(routingRepo)
 
 	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, prov, mirror)
 	if err != nil {

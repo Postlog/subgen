@@ -47,7 +47,7 @@ func TestService_Links(t *testing.T) {
 		},
 		{
 			name:  "success.base_only",
-			users: []entity.User{{ID: 7, SubID: "s7"}},
+			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
 			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
 				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(100), true, nil)
 				p.EXPECT().Profile(gomock.Any(), int64(100)).Return(mihomo.Profile{Title: "Freedom"}, nil)
@@ -56,13 +56,13 @@ func TestService_Links(t *testing.T) {
 			result: map[int64][]entity.SubLink{
 				7: {
 					{Title: "Mihomo", Value: subURL("s7")},
-					{Title: "Clashmi", Value: clashmi("s7", "Freedom")},
+					{Title: "Clashmi", Value: clashmi("s7", "Freedom alice")},
 				},
 			},
 		},
 		{
 			name:  "success.custom_overrides_title",
-			users: []entity.User{{ID: 7, SubID: "s7"}, {ID: 8, SubID: "s8"}},
+			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}, {ID: 8, Name: "bob", SubID: "s8"}},
 			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
 				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(100), true, nil)
 				p.EXPECT().Profile(gomock.Any(), int64(100)).Return(mihomo.Profile{Title: "Freedom"}, nil)
@@ -73,17 +73,17 @@ func TestService_Links(t *testing.T) {
 			result: map[int64][]entity.SubLink{
 				7: {
 					{Title: "Mihomo", Value: subURL("s7")},
-					{Title: "Clashmi", Value: clashmi("s7", "Freedom Pro")},
+					{Title: "Clashmi", Value: clashmi("s7", "Freedom Pro alice")},
 				},
 				8: {
 					{Title: "Mihomo", Value: subURL("s8")},
-					{Title: "Clashmi", Value: clashmi("s8", "Freedom")},
+					{Title: "Clashmi", Value: clashmi("s8", "Freedom bob")},
 				},
 			},
 		},
 		{
 			name:  "success.no_base_config",
-			users: []entity.User{{ID: 7, SubID: "s7"}},
+			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
 			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
 				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(0), false, nil)
 				m.EXPECT().UserConfigUserIDs(gomock.Any(), entity.ConfigKindMihomo).Return(nil, nil)
@@ -91,13 +91,13 @@ func TestService_Links(t *testing.T) {
 			result: map[int64][]entity.SubLink{
 				7: {
 					{Title: "Mihomo", Value: subURL("s7")},
-					{Title: "Clashmi", Value: clashmi("s7", "")},
+					{Title: "Clashmi", Value: clashmi("s7", "alice")},
 				},
 			},
 		},
 		{
 			name:  "error.base_config",
-			users: []entity.User{{ID: 7, SubID: "s7"}},
+			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
 			buildMock: func(m *MockconfigsRepo, _ *MockroutingRepo) {
 				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(0), false, targetErr)
 			},
@@ -105,7 +105,7 @@ func TestService_Links(t *testing.T) {
 		},
 		{
 			name:  "error.profile",
-			users: []entity.User{{ID: 7, SubID: "s7"}},
+			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
 			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
 				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(100), true, nil)
 				p.EXPECT().Profile(gomock.Any(), int64(100)).Return(mihomo.Profile{}, targetErr)

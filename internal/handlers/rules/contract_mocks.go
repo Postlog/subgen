@@ -10,6 +10,7 @@
 package rules
 
 import (
+	context "context"
 	reflect "reflect"
 
 	gomock "go.uber.org/mock/gomock"
@@ -40,17 +41,16 @@ func (m *MockrulesetMirror) EXPECT() *MockrulesetMirrorMockRecorder {
 }
 
 // Get mocks base method.
-func (m *MockrulesetMirror) Get(file string) ([]byte, string, bool) {
+func (m *MockrulesetMirror) Get(ctx context.Context, file string, configID int64) ([]byte, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Get", file)
+	ret := m.ctrl.Call(m, "Get", ctx, file, configID)
 	ret0, _ := ret[0].([]byte)
-	ret1, _ := ret[1].(string)
-	ret2, _ := ret[2].(bool)
-	return ret0, ret1, ret2
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Get indicates an expected call of Get.
-func (mr *MockrulesetMirrorMockRecorder) Get(file any) *gomock.Call {
+func (mr *MockrulesetMirrorMockRecorder) Get(ctx, file, configID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockrulesetMirror)(nil).Get), file)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockrulesetMirror)(nil).Get), ctx, file, configID)
 }

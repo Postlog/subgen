@@ -169,6 +169,7 @@ func renderOptions(ctx context.Context, cfg config.Config, routingRepo *routing.
 	}
 
 	return render.Options{
+		ConfigID:   configID,
 		BaseYAML:   base,
 		Rules:      rules,
 		Groups:     groups,

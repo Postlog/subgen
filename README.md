@@ -107,7 +107,7 @@ client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  -
 - On a `/sub` request subgen resolves `token → subId → user`, picks the user's custom
   config for that engine (else the base), and renders it to YAML plus the subscription
   headers (`Profile-Update-Interval`, `Profile-Title`, `Subscription-Userinfo`, filename).
-- Mirrored rule-providers are fetched in the background and served from `/rules/<name><ext>`.
+- Mirrored rule-providers are fetched on demand at `/rules/<name><ext>?config=<id>`. The first request after the mirror cache TTL expires refreshes the bytes. A failed refresh keeps the last successful copy.
 
 ## Quick start (local)
 
@@ -132,8 +132,8 @@ go run ./cmd/subctl -print <subId>     # render one config to stdout
 ```
 
 Node, user and routing-config edits take effect immediately — the next `/sub` request reads
-the store live. The rule-provider **mirror** set is fixed at startup, so changing which
-providers are mirrored needs a restart.
+the store live. The mirror also reads the current catalog on each request, so adding,
+editing or disabling a mirrored rule-provider takes effect immediately.
 
 ## Configuration
 
@@ -159,7 +159,7 @@ subgen splits config into two clean halves:
 | `SUBGEN_DB_PATH` | no | `db/subgen.db` | SQLite path (relative to cwd); created if missing. |
 | `SUBGEN_STATIC_DIR` | no | — | Serve the admin UI live from this on-disk dir instead of the embedded copy (local dev: edit + reload, no Go rebuild). Leave empty in production. |
 
-Subscription-profile knobs (title, filename, update interval) are **not** env vars — they
+Subscription-profile settings (title prefix, filename prefix, update interval) are **not** env vars — they
 are per-config settings edited in the admin **Mihomo config** tab.
 
 ## Docker

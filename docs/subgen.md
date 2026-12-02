@@ -84,7 +84,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
 - **Auto-propagation:** `Profile-Update-Interval` header drives client refresh. A
   rule-provider has **two independent TTLs**: `interval` (the mihomo client's ruleset
   auto-update, always rendered into the YAML) and `mirror_interval` (subgen's mirror
-  refresh, used only when mirroring is on) — both edited in the per-provider **edit
+  cache TTL, checked when a client requests the mirrored file) — both edited in the per-provider **edit
   modal** on the Mihomo config page. A **"check"** button there probes the URL
   (`POST /admin/api/config/mihomo/provider/check`, saves nothing): reachable? file
   present? content matches the declared format? — `.mrs` is detected by the **zstd**
@@ -99,7 +99,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
 - **Resilience:** the fleet is built fresh per request (no cache), tolerating a
   partial panel outage — an unreachable node is skipped, only a total outage errors;
   rule-provider files are mirrored from GitHub and served from
-  `/rules/<name><ext>` (RU networks often can't reach GitHub). The xui client uses
+  `/rules/<name><ext>?config=<id>` (RU networks often can't reach GitHub). The xui client uses
   the default system resolver — RU1's flaky host DNS was fixed at the host level, so
   the old custom-resolver workaround is gone.
 
@@ -113,11 +113,12 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   Save on the Mihomo config page persists proxy-groups + rules + providers + base
   YAML in one transaction, for the **selected scope** (the shared base, or a user's
   custom config); it takes effect on the next `/sub` request (the store is read live).
-  Node/user actions invalidate the fleet cache so proxies refresh immediately.
+  The fleet is rebuilt per request. The admin reuses the node list for 30 seconds
+  across tabs and refreshes it immediately after a node edit.
 - **Edit bootstrap/secrets:** they live in the GitHub `prod` Environment
   (Secrets `SUBGEN_SECRET` + the admin login/password, Variables for host/domain/TLS
-  paths) — change them there and re-run **Deploy**. Changing which rule-providers are
-  mirrored also needs a restart (the mirror set is fixed at startup).
+  paths) — change them there and re-run **Deploy**. Mirror edits take effect on the next file request.
+  Concurrent requests share downloads. A failed refresh preserves the last successful copy.
 - **Deploy:** the **Deploy** GitHub Actions workflow (`.github/workflows/deploy.yml`,
   manual `workflow_dispatch`): `lint + unit + integration` gate, then build the
   `linux/amd64` image on the runner, stream it over SSH (`docker save | ssh | docker
@@ -232,6 +233,13 @@ default (no CDN — RU1 DNS/censorship), or **live from disk** when `SUBGEN_STAT
 points at the assets dir (edit + browser-reload, no Go rebuild — for local dev); the
 YAML editor (Monaco) loads from a CDN. Rotate the admin password by editing
 `SUBGEN_ADMIN_PASSWORD` in `.env` + `restart`.
+
+## Profile names
+
+For subscriber `postlog`, the title prefix `Freedom for` and filename prefix
+`freedom_for` produce `Freedom for postlog` and `freedom_for_postlog.yaml`. The
+filename prefix is literal, including any extension. Clash Mi derives the local
+storage filename shown below the profile title from the subscription URL hash.
 
 ## Issuing a subscription to a client
 

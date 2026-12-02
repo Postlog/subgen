@@ -42,34 +42,19 @@ func (m *MockusersRepo) EXPECT() *MockusersRepoMockRecorder {
 	return m.recorder
 }
 
-// IDBySubID mocks base method.
-func (m *MockusersRepo) IDBySubID(ctx context.Context, subID string) (int64, error) {
+// SubscriptionUsers mocks base method.
+func (m *MockusersRepo) SubscriptionUsers(ctx context.Context) ([]entity.User, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "IDBySubID", ctx, subID)
-	ret0, _ := ret[0].(int64)
+	ret := m.ctrl.Call(m, "SubscriptionUsers", ctx)
+	ret0, _ := ret[0].([]entity.User)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// IDBySubID indicates an expected call of IDBySubID.
-func (mr *MockusersRepoMockRecorder) IDBySubID(ctx, subID any) *gomock.Call {
+// SubscriptionUsers indicates an expected call of SubscriptionUsers.
+func (mr *MockusersRepoMockRecorder) SubscriptionUsers(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IDBySubID", reflect.TypeOf((*MockusersRepo)(nil).IDBySubID), ctx, subID)
-}
-
-// SubIDs mocks base method.
-func (m *MockusersRepo) SubIDs(ctx context.Context) ([]string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SubIDs", ctx)
-	ret0, _ := ret[0].([]string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SubIDs indicates an expected call of SubIDs.
-func (mr *MockusersRepoMockRecorder) SubIDs(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubIDs", reflect.TypeOf((*MockusersRepo)(nil).SubIDs), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionUsers", reflect.TypeOf((*MockusersRepo)(nil).SubscriptionUsers), ctx)
 }
 
 // MockfleetService is a mock of fleetService interface.
@@ -206,9 +191,9 @@ func (mr *MockEngineRendererMockRecorder) Kind() *gomock.Call {
 }
 
 // Render mocks base method.
-func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber, configID int64) ([]byte, RenderMeta, error) {
+func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber, configID int64, username string) ([]byte, RenderMeta, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Render", ctx, sub, configID)
+	ret := m.ctrl.Call(m, "Render", ctx, sub, configID, username)
 	ret0, _ := ret[0].([]byte)
 	ret1, _ := ret[1].(RenderMeta)
 	ret2, _ := ret[2].(error)
@@ -216,9 +201,9 @@ func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber,
 }
 
 // Render indicates an expected call of Render.
-func (mr *MockEngineRendererMockRecorder) Render(ctx, sub, configID any) *gomock.Call {
+func (mr *MockEngineRendererMockRecorder) Render(ctx, sub, configID, username any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Render", reflect.TypeOf((*MockEngineRenderer)(nil).Render), ctx, sub, configID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Render", reflect.TypeOf((*MockEngineRenderer)(nil).Render), ctx, sub, configID, username)
 }
 
 // MockroutingRepo is a mock of routingRepo interface.

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -18,8 +19,12 @@ import (
 // decode/validate sentinels (4xx invalid config), plus the two store-level conflicts.
 // Exported so apitest can assert against them without duplicating the text.
 const (
-	MsgInvalidAlias = "Use an existing inbound and a unique subscription name without commas or line breaks. Names must differ from other proxies, groups and built-in actions."
-	MsgSaved        = "Config saved"
+	MsgInvalidAlias       = "Enter a subscription name without commas or line breaks."
+	MsgInvalidAliasRef    = "Each custom name must refer to a different existing inbound."
+	MsgAliasProxyConflict = "Two inbounds use %q in this Mihomo config. Give them different names."
+	MsgAliasGroupConflict = "%q is already a proxy group in this Mihomo config. Choose another inbound name."
+	MsgAliasReserved      = "%q is a built-in Mihomo name. Choose another inbound name."
+	MsgSaved              = "Config saved"
 
 	MsgGroupNameEmpty   = "Enter a proxy-group name"
 	MsgGroupNameTaken   = "A proxy-group with this name already exists"
@@ -49,9 +54,9 @@ const (
 	MsgProviderURLEmpty    = "Enter the rule-provider URL"
 	MsgRuleSetUnknownProv  = "RULE-SET references a non-existent rule-provider"
 
-	MsgProfileTitleEmpty      = "Enter the profile title (Profile title)"
-	MsgProfileFilenameEmpty   = "Enter the subscription filename"
-	MsgProfileFilenameInvalid = "The filename must not contain / \\ or control characters"
+	MsgProfileTitleEmpty      = "Enter the profile title prefix"
+	MsgProfileFilenameEmpty   = "Enter the filename prefix"
+	MsgProfileFilenameInvalid = "The filename prefix must not contain / \\ or control characters"
 	MsgProfileIntervalInvalid = "Update interval must be a positive number of hours"
 
 	MsgUserConfigMissing = "The user has no custom config"
@@ -127,9 +132,9 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 	}
 
 	if err := h.routing.SaveMihomoConfig(ctx, configID, draft); err != nil {
-		if errors.Is(err, mihomo.ErrInboundAliasInvalid) {
-			slog.Warn("handler config_save: invalid inbound alias", "configID", configID)
-			return &oas.ConfigSaveBadRequest{ErrMessage: MsgInvalidAlias}, nil
+		if msg, ok := validationMessage(err); ok {
+			slog.Warn("handler config_save: invalid config", "configID", configID, "err", err)
+			return &oas.ConfigSaveBadRequest{ErrMessage: msg}, nil
 		}
 
 		if errors.Is(err, entity.ErrRuleProviderNameTaken) {
@@ -149,7 +154,21 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 // reporting whether err was such a (4xx) validation failure. A false return means the
 // error is unexpected and should be treated as a 500.
 func validationMessage(err error) (string, bool) {
+	var conflict mihomo.AliasConflict
+	if errors.As(err, &conflict) {
+		switch conflict.Err {
+		case mihomo.ErrAliasProxyConflict:
+			return fmt.Sprintf(MsgAliasProxyConflict, conflict.Name), true
+		case mihomo.ErrAliasGroupConflict:
+			return fmt.Sprintf(MsgAliasGroupConflict, conflict.Name), true
+		case mihomo.ErrAliasReserved:
+			return fmt.Sprintf(MsgAliasReserved, conflict.Name), true
+		}
+	}
+
 	switch {
+	case errors.Is(err, mihomo.ErrInboundAliasRef):
+		return MsgInvalidAliasRef, true
 	case errors.Is(err, mihomo.ErrInboundAliasInvalid):
 		return MsgInvalidAlias, true
 	case errors.Is(err, mihomo.ErrGroupNameEmpty):

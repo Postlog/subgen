@@ -52,7 +52,7 @@ func TestHandler_Sub(t *testing.T) {
 			name:   "notfound.unmatched_token",
 			params: oas.SubParams{Kind: "mihomo", Token: "deadbeefdeadbeefdeadbeef"},
 			buildMocks: func(m *mocks) {
-				m.users.EXPECT().SubIDs(gomock.Any()).Return([]string{"sub1"}, nil)
+				m.users.EXPECT().SubscriptionUsers(gomock.Any()).Return([]entity.User{{ID: 7, Name: "alice", SubID: "sub1"}}, nil)
 			},
 			assertRes: func(t *testing.T, res oas.SubRes) {
 				_, ok := res.(*oas.SubNotFound)
@@ -63,8 +63,7 @@ func TestHandler_Sub(t *testing.T) {
 			name:   "success",
 			params: oas.SubParams{Kind: "mihomo", Token: matchingToken},
 			buildMocks: func(m *mocks) {
-				m.users.EXPECT().SubIDs(gomock.Any()).Return([]string{"sub1"}, nil)
-				m.users.EXPECT().IDBySubID(gomock.Any(), "sub1").Return(int64(7), nil)
+				m.users.EXPECT().SubscriptionUsers(gomock.Any()).Return([]entity.User{{ID: 7, Name: "alice", SubID: "sub1"}}, nil)
 				m.configs.EXPECT().UserConfigID(gomock.Any(), int64(7), entity.ConfigKindMihomo).Return(int64(0), false, nil)
 				m.configs.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(3), true, nil)
 				m.fleet.EXPECT().Fleet(gomock.Any()).Return(&entity.Fleet{
@@ -73,7 +72,7 @@ func TestHandler_Sub(t *testing.T) {
 					},
 				}, nil)
 				m.renderer.EXPECT().
-					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(3)).
+					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(3), "alice").
 					Return([]byte("yaml"), RenderMeta{Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)
 			},
 			assertRes: func(t *testing.T, res oas.SubRes) {
@@ -91,10 +90,10 @@ func TestHandler_Sub(t *testing.T) {
 			},
 		},
 		{
-			name:   "error.subids",
+			name:   "error.subscription_users",
 			params: oas.SubParams{Kind: "mihomo", Token: matchingToken},
 			buildMocks: func(m *mocks) {
-				m.users.EXPECT().SubIDs(gomock.Any()).Return(nil, internalErr)
+				m.users.EXPECT().SubscriptionUsers(gomock.Any()).Return(nil, internalErr)
 			},
 			err: internalErr,
 		},

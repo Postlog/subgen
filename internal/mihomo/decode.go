@@ -118,7 +118,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 			}
 
 			if _, exists := aliases[a.InboundID]; exists {
-				return ConfigDraft{}, ErrInboundAliasInvalid
+				return ConfigDraft{}, ErrInboundAliasRef
 			}
 
 			aliases[a.InboundID] = name

@@ -2,6 +2,9 @@
 // serves pure JSON under /admin/api/*; this drives it with fetch.
 const { createApp } = Vue;
 
+const inboundNames = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const compareInboundNames = (a, b) => inboundNames.compare(a, b) || a.localeCompare(b);
+
 const app = createApp({
   data() {
     return {
@@ -30,6 +33,7 @@ const app = createApp({
       userTimer: 0,            // debounce handle for the search box
       nodes: [],
       nodesRequest: null,
+      nodesFreshUntil: 0,
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
       uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
       subLinks: { open: false, name: "", links: [] }, // subscription-links popup (links come from the backend)
@@ -60,22 +64,26 @@ const app = createApp({
       const out = [];
       for (const n of this.nodes) {
         for (const i of (n.inbounds || [])) {
-          out.push({ id: i.id, label: i.name, port: i.port });
+          out.push({ id: i.id, label: i.name, nodeName: n.name, port: i.port });
         }
       }
-      return out;
+      return out.sort((a, b) => compareInboundNames(a.label, b.label));
     },
     editMissingInbounds() {
       const row = this.users.find(user => user.id === this.uForm.id);
       return new Set((row?.inbounds || []).filter(inb => inb.missing).map(inb => inb.id));
     },
-    configInboundOptions() {
+    aliasRows() {
       const assigned = new Set(this.assignedInboundIds);
       return this.inboundOptions.map(inbound => ({
         id: inbound.id, original: inbound.label,
         label: this.cfg.inboundAliases[inbound.id]?.trim() || inbound.label,
         unavailable: this.cfgScope.kind === "user" && !assigned.has(inbound.id),
       }));
+    },
+    editableAliasRows() { return this.aliasRows.filter(inbound => !inbound.unavailable); },
+    configInboundOptions() {
+      return [...this.aliasRows].sort((a, b) => compareInboundNames(a.label, b.label));
     },
     // Total pages for the users table (at least 1, so the pager always shows "1 of 1").
     userPageCount() { return Math.max(1, Math.ceil(this.userTotal / this.userPerPage)); },
@@ -149,17 +157,23 @@ const app = createApp({
     },
     async loadNodes() {
       if (this.nodesRequest) return this.nodesRequest;
+      if (Date.now() < this.nodesFreshUntil) return;
       const request = this.getJSON("/admin/api/nodes");
       this.nodesRequest = request;
       try {
         const data = await request;
-        if (this.nodesRequest === request) this.nodes = data.nodes || [];
-      } catch (error) {
+        if (this.nodesRequest === request) {
+          this.nodesFreshUntil = Date.now() + 30_000;
+          this.nodes = (data.nodes || []).map(node => ({
+            ...node, inbounds: [...(node.inbounds || [])].sort((a, b) => compareInboundNames(a.name, b.name)),
+          }));
+        }
+      } finally {
         if (this.nodesRequest === request) this.nodesRequest = null;
-        throw error;
       }
     },
     reloadNodes() {
+      this.nodesFreshUntil = 0;
       this.nodesRequest = null;
       return this.load("nodes");
     },
@@ -185,7 +199,9 @@ const app = createApp({
       try {
         const directory = await this.getJSON("/admin/api/users?" + p, request.signal);
         if (request.signal.aborted) return;
-        this.users = directory.users;
+        this.users = directory.users.map(user => ({
+          ...user, inbounds: [...user.inbounds].sort((a, b) => compareInboundNames(a.label, b.label)),
+        }));
         this.userTotal = directory.total;
         this.directoryState = "ready";
         directoryLoaded = true;
@@ -371,15 +387,15 @@ const app = createApp({
     },
 
     // ---- config: editing -------------------------------------------------------
-    addGroup() { this.cfg.groups.push({ _uid: this.uid(), name: "", type: "select", url: "", interval: 0, tolerance: 0, lazy: false, members: [{ _uid: this.uid(), pref: "direct" }] }); },
+    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: 0, tolerance: 0, lazy: false, members: [{ _uid: this.uid(), pref: "direct" }] }); },
     delGroup(i) { this.cfg.groups.splice(i, 1); },
-    addMember(g) { g.members.push({ _uid: this.uid(), pref: "direct" }); },
+    addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct" }); },
     delMember(g, i) { g.members.splice(i, 1); },
-    addRule() { this.cfg.rules.push({ _uid: this.uid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, pref: "direct", children: [] }); },
+    addRule() { this.cfg.rules.unshift({ _uid: this.uid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, pref: "direct", children: [] }); },
     delRule(i) { this.cfg.rules.splice(i, 1); },
-    // addChild appends a fresh leaf sub-rule to a logical rule (or sub-rule).
-    addChild(node) { node.children.push(newChild()); },
-    addProvider() { this.cfg.providers.push({ _uid: this.uid(), name: "", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400 }); this.openProvider(this.cfg.providers.length - 1); },
+    // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
+    addChild(node) { node.children.unshift(newChild()); },
+    addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400 }); this.openProvider(0); },
     openProvider(i) { this.provForm = { open: true, idx: i }; },
     // checkProvider probes the provider URL via the backend (reachable / file present /
     // right format) and toasts the outcome. Saves nothing; a per-row _checking flag
@@ -399,7 +415,6 @@ const app = createApp({
       } catch (e) { this.toast(false, "Network: " + e); }
       finally { p._checking = false; }
     },
-    reorder(arr, oldIndex, newIndex) { const [m] = arr.splice(oldIndex, 1); arr.splice(newIndex, 0, m); },
 
     // schema lookups — the config UI is driven entirely by the backend schema.
     ruleInfo(t) { return (this.schema?.rules?.types || []).find((r) => r.type === t); },
@@ -586,7 +601,7 @@ const app = createApp({
         })),
       };
     },
-    addInbound() { this.nodeForm.inbounds.push(this.blankInbound()); },
+    addInbound() { this.nodeForm.inbounds.unshift(this.blankInbound()); },
     async saveNode() {
       const f = this.nodeForm;
       const inbounds = f.inbounds
@@ -629,18 +644,24 @@ const app = createApp({
   },
 });
 
-// v-sortable: drag-to-reorder a list via SortableJS. Pass {handle, item, end} where
-// end(oldIndex, newIndex) reorders the backing array. Stable :key per item keeps Vue
-// and Sortable in sync (Sortable moves the DOM, the array splice mirrors it).
+// Sortable moves DOM nodes during a drag. Restore the original position before
+// updating the array so Vue can reconcile its keyed children against the original DOM.
 app.directive("sortable", {
   mounted(el, binding) {
-    const o = binding.value || {};
+    el._sortList = binding.value.list;
     el._sortable = Sortable.create(el, {
-      handle: o.handle || ".drag", draggable: o.item || ".s-item", animation: 150,
-      onEnd(e) { if (e.oldIndex !== e.newIndex && o.end) o.end(e.oldIndex, e.newIndex); },
+      handle: binding.value.handle, draggable: binding.value.item, animation: 150,
+      onEnd({ item, from, oldIndex, oldDraggableIndex, newDraggableIndex }) {
+        if (oldDraggableIndex === newDraggableIndex) return;
+        item.remove();
+        from.insertBefore(item, from.children[oldIndex] || null);
+        const [moved] = el._sortList.splice(oldDraggableIndex, 1);
+        el._sortList.splice(newDraggableIndex, 0, moved);
+      },
     });
   },
-  unmounted(el) { if (el._sortable) el._sortable.destroy(); },
+  updated(el, binding) { el._sortList = binding.value.list; },
+  unmounted(el) { el._sortable.destroy(); },
 });
 
 // policy-picker: a <select> choosing a routing target / group member. It renders ONLY
@@ -677,8 +698,7 @@ function newChild() { return { _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", p
 // shows a type select + a value input (or a provider select for RULE-SET); a logical node
 // shows its children (each another rule-node) with add/remove and any depth of nesting. A
 // sub-rule has no target and no no-resolve — it is a matcher, not a routing decision.
-// Reordering is omitted on purpose: AND/OR/NOT are commutative, so child order has no
-// effect on matching. The type list comes from the schema (MATCH excluded — it cannot be a
+// The type list comes from the schema (MATCH excluded — it cannot be a
 // sub-rule); nothing about the taxonomy is hardcoded.
 app.component("rule-node", {
   name: "rule-node",
@@ -691,12 +711,13 @@ app.component("rule-node", {
     info(t) { return (this.schema?.rules?.types || []).find((r) => r.type === t); },
     isLogical(t) { return !!this.info(t)?.isLogical; },
     isRuleSet(t) { return !!this.info(t)?.takesProvider; },
-    addChild() { this.node.children.push(newChild()); },
+    addChild() { this.node.children.unshift(newChild()); },
     delChild(i) { this.node.children.splice(i, 1); },
   },
   template: `
     <div class="cond-node">
       <div class="cond-row">
+        <span class="drag h-cond" title="Drag to reorder">⋮⋮</span>
         <select class="form-select form-select-sm" style="max-width:200px" v-model="node.type">
           <option v-for="t in types" :key="t.type" :value="t.type">{{ t.type }}</option>
         </select>
@@ -708,7 +729,7 @@ app.component("rule-node", {
         <span v-else class="grow text-dim small">nested rules</span>
         <button class="btn btn-sm btn-danger-soft act" @click="$emit('remove')" title="delete nested rule">✕</button>
       </div>
-      <div v-if="isLogical(node.type)" class="cond-children">
+      <div v-if="isLogical(node.type)" class="cond-children" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:node.children}">
         <rule-node v-for="(c,ci) in node.children" :key="c._uid" :node="c" :schema="schema" :providers="providers" @remove="delChild(ci)"></rule-node>
         <button class="btn btn-sm btn-outline-secondary mt-1" @click="addChild()">Add nested rule</button>
       </div>

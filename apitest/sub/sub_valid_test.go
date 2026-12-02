@@ -60,10 +60,10 @@ func (s *SubPanelSuite) TestSubValid() {
 		s.True(strings.HasPrefix(pt, "base64:"), "Profile-Title must be base64-prefixed: %q", pt)
 		dec, derr := base64.StdEncoding.DecodeString(strings.TrimPrefix(pt, "base64:"))
 		s.Require().NoError(derr)
-		s.Equal(subProfileTitle, string(dec))
+		s.Equal(subProfileTitle+" "+name, string(dec))
 
 		// Content-Disposition carries the configured filename.
-		s.Contains(resp.Headers.Get("Content-Disposition"), `filename="`+subProfileFilename+`"`)
+		s.Contains(resp.Headers.Get("Content-Disposition"), `filename="`+subProfileFilename+"_"+name+".yaml"+`"`)
 
 		// The refresh hint and the traffic line are present.
 		s.Equal(subProfileInterval, resp.Headers.Get("Profile-Update-Interval"))

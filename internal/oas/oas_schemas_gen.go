@@ -190,6 +190,10 @@ func (*ConfigSaveBadRequest) configSaveRes() {}
 
 // Merged schema.
 type ConfigSaveReq struct {
+	// Inbound assignments from Users for a personal config.
+	AssignedInboundIds []int64 `json:"assignedInboundIds"`
+	// Per-config subscription names. An empty list clears all overrides.
+	InboundAliases        []InboundAlias   `json:"inboundAliases"`
 	Groups                []MihomoGroup    `json:"groups"`
 	Rules                 []MihomoRule     `json:"rules"`
 	Providers             []MihomoProvider `json:"providers"`
@@ -198,6 +202,16 @@ type ConfigSaveReq struct {
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
 	UserId                OptInt64         `json:"userId"`
+}
+
+// GetAssignedInboundIds returns the value of AssignedInboundIds.
+func (s *ConfigSaveReq) GetAssignedInboundIds() []int64 {
+	return s.AssignedInboundIds
+}
+
+// GetInboundAliases returns the value of InboundAliases.
+func (s *ConfigSaveReq) GetInboundAliases() []InboundAlias {
+	return s.InboundAliases
 }
 
 // GetGroups returns the value of Groups.
@@ -238,6 +252,16 @@ func (s *ConfigSaveReq) GetProfileUpdateInterval() int {
 // GetUserId returns the value of UserId.
 func (s *ConfigSaveReq) GetUserId() OptInt64 {
 	return s.UserId
+}
+
+// SetAssignedInboundIds sets the value of AssignedInboundIds.
+func (s *ConfigSaveReq) SetAssignedInboundIds(val []int64) {
+	s.AssignedInboundIds = val
+}
+
+// SetInboundAliases sets the value of InboundAliases.
+func (s *ConfigSaveReq) SetInboundAliases(val []InboundAlias) {
+	s.InboundAliases = val
 }
 
 // SetGroups sets the value of Groups.
@@ -619,6 +643,32 @@ func (s HealthzOK) Read(p []byte) (n int, err error) {
 	return s.Data.Read(p)
 }
 
+// Ref: #/components/schemas/InboundAlias
+type InboundAlias struct {
+	InboundId int64  `json:"inboundId"`
+	Name      string `json:"name"`
+}
+
+// GetInboundId returns the value of InboundId.
+func (s *InboundAlias) GetInboundId() int64 {
+	return s.InboundId
+}
+
+// GetName returns the value of Name.
+func (s *InboundAlias) GetName() string {
+	return s.Name
+}
+
+// SetInboundId sets the value of InboundId.
+func (s *InboundAlias) SetInboundId(val int64) {
+	s.InboundId = val
+}
+
+// SetName sets the value of Name.
+func (s *InboundAlias) SetName(val string) {
+	s.Name = val
+}
+
 // LoginPageFound is response for LoginPage operation.
 type LoginPageFound struct {
 	Location OptString
@@ -748,6 +798,10 @@ func (*MessageResponseHeaders) loginRes() {}
 
 // Ref: #/components/schemas/MihomoConfig
 type MihomoConfig struct {
+	// Inbound assignments from Users for a personal config.
+	AssignedInboundIds []int64 `json:"assignedInboundIds"`
+	// Per-config subscription names. An empty list clears all overrides.
+	InboundAliases        []InboundAlias   `json:"inboundAliases"`
 	Groups                []MihomoGroup    `json:"groups"`
 	Rules                 []MihomoRule     `json:"rules"`
 	Providers             []MihomoProvider `json:"providers"`
@@ -755,6 +809,16 @@ type MihomoConfig struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+}
+
+// GetAssignedInboundIds returns the value of AssignedInboundIds.
+func (s *MihomoConfig) GetAssignedInboundIds() []int64 {
+	return s.AssignedInboundIds
+}
+
+// GetInboundAliases returns the value of InboundAliases.
+func (s *MihomoConfig) GetInboundAliases() []InboundAlias {
+	return s.InboundAliases
 }
 
 // GetGroups returns the value of Groups.
@@ -790,6 +854,16 @@ func (s *MihomoConfig) GetFilename() string {
 // GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
 func (s *MihomoConfig) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
+}
+
+// SetAssignedInboundIds sets the value of AssignedInboundIds.
+func (s *MihomoConfig) SetAssignedInboundIds(val []int64) {
+	s.AssignedInboundIds = val
+}
+
+// SetInboundAliases sets the value of InboundAliases.
+func (s *MihomoConfig) SetInboundAliases(val []InboundAlias) {
+	s.InboundAliases = val
 }
 
 // SetGroups sets the value of Groups.

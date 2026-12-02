@@ -126,6 +126,10 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 		return err
 	}
 
+	if err := saveInboundAliases(ctx, tx, configID, draft); err != nil {
+		return err
+	}
+
 	return tx.Commit()
 }
 

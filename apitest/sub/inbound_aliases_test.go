@@ -1,0 +1,106 @@
+//go:build apitest
+
+package sub_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+
+	"gopkg.in/yaml.v3"
+)
+
+func (s *SubPanelSuite) TestInboundAliases() {
+	client := s.API()
+	id := s.InboundID("N1", "smart")
+	name := s.UniqueName("alias")
+	created, err := client.CreateUser(name, []int64{id})
+	s.Require().NoError(err)
+	s.Require().True(created.OK)
+
+	user, err := client.MustFindUser(name)
+	s.Require().NoError(err)
+	s.T().Cleanup(func() { _, _ = client.DeleteUser(user.ID) })
+
+	ref := map[string]any{"kind": "inbound", "inboundId": id}
+	cfg := map[string]any{
+		"profileTitle": "Aliased", "filename": "aliases.yaml", "profileUpdateInterval": 1, "baseYAML": "", "providers": []any{},
+		"groups": []any{map[string]any{"name": "Pick", "type": "select", "url": "", "members": []any{ref}}},
+		"rules":  []any{map[string]any{"type": "MATCH", "target": ref}},
+	}
+	save := func(alias string, status int) {
+		s.T().Helper()
+
+		cfg["inboundAliases"] = []any{}
+		if alias != "" {
+			cfg["inboundAliases"] = []any{map[string]any{"name": alias, "inboundId": id}}
+		}
+
+		body, err := json.Marshal(cfg)
+		s.Require().NoError(err)
+		resp, err := client.PostRaw("/admin/api/config/mihomo/save", "application/json", body)
+		s.Require().NoError(err)
+		s.Require().Equal(status, resp.Status, string(resp.Body))
+	}
+	check := func(want string) {
+		s.T().Helper()
+
+		resp, err := client.GetURL(user.Sub.SubURL())
+		s.Require().NoError(err)
+		s.Require().Equal(http.StatusOK, resp.Status)
+
+		var profile struct {
+			Proxies []struct{ Name string }
+			Groups  []struct{ Proxies []string } `yaml:"proxy-groups"`
+			Rules   []string
+		}
+		s.Require().NoError(yaml.Unmarshal(resp.Body, &profile))
+		s.Require().Len(profile.Proxies, 1)
+		s.Equal(want, profile.Proxies[0].Name)
+		s.Require().Len(profile.Groups, 1)
+		s.Equal([]string{want}, profile.Groups[0].Proxies)
+		s.Equal([]string{"MATCH," + want}, profile.Rules)
+	}
+
+	s.T().Cleanup(func() {
+		delete(cfg, "userId")
+		save("", http.StatusOK)
+	})
+
+	save("Base smart", http.StatusOK)
+	check("Base smart")
+
+	resp, err := client.PostRaw("/admin/api/config/mihomo/custom/create", "application/json", []byte(fmt.Sprintf(`{"userId":%d}`, user.ID)))
+	s.Require().NoError(err)
+	s.Require().Equal(http.StatusOK, resp.Status)
+
+	cfg["userId"] = user.ID
+
+	check("Base smart")
+	save("Personal smart", http.StatusOK)
+	check("Personal smart")
+
+	for _, conflict := range []string{"force", "Pick", "DIRECT"} {
+		save(conflict, http.StatusBadRequest)
+	}
+
+	check("Personal smart")
+
+	read := func(path string) map[string]any {
+		s.T().Helper()
+
+		resp, err := client.GetURL(client.BaseURL() + "/admin/api/config/mihomo" + path)
+		s.Require().NoError(err)
+		s.Require().Equal(http.StatusOK, resp.Status)
+
+		var config map[string]any
+		s.Require().NoError(json.Unmarshal(resp.Body, &config))
+
+		return config
+	}
+	personal := read(fmt.Sprintf("?user=%d", user.ID))
+	s.Equal([]any{float64(id)}, personal["assignedInboundIds"])
+	s.Equal([]any{map[string]any{"inboundId": float64(id), "name": "Base smart"}}, read("")["inboundAliases"])
+	save("", http.StatusOK)
+	check("smart")
+}

@@ -1,0 +1,2 @@
+- [x] Set subscription proxy names per Mihomo config.
+- [x] Cover the behavior and update the capability specification.

@@ -38,14 +38,14 @@
       <div class="users-toolbar">
         <input class="form-control form-control-sm tb-search" v-model="userSearch" @input="onUserSearch" placeholder="Search by name…">
         <div class="tb-filter">
-          <button class="btn btn-sm btn-outline-secondary" @click="inboundFilterOpen=!inboundFilterOpen">
+          <button class="btn btn-sm btn-outline-secondary" :aria-expanded="inboundFilterOpen" @click="inboundFilterOpen=!inboundFilterOpen">
             Connections: <b v-if="userInboundFilter.length">{{ userInboundFilter.length }}</b><span v-else>all</span> <span class="caret">▾</span>
           </button>
           <div v-if="inboundFilterOpen" class="filter-backdrop" @click="inboundFilterOpen=false"></div>
           <div v-if="inboundFilterOpen" class="filter-pop">
             <div class="filter-pop-head">
-              <span class="text-dim small">Filter by connection</span>
-              <span v-if="userInboundFilter.length" class="reset" @click="clearInboundFilter()">reset</span>
+              <strong>Filter by inbound</strong>
+              <button v-if="userInboundFilter.length" class="reset" @click="clearInboundFilter()">Clear</button>
             </div>
             <div class="pick-list">
               <label v-for="o in inboundOptions" :key="o.id" class="pick" :class="{on: userInboundFilter.includes(o.id)}">
@@ -54,6 +54,7 @@
               </label>
               <span v-if="!inboundOptions.length" class="inb-empty">no inbounds</span>
             </div>
+            <div class="filter-foot"><span>{{ userInboundFilter.length ? userInboundFilter.length + ' selected' : 'All connections' }}</span><button class="btn btn-sm btn-outline-secondary" @click="inboundFilterOpen=false">Done</button></div>
           </div>
         </div>
         <span class="tb-count text-dim small">Total: {{ userTotal }}</span>
@@ -66,7 +67,7 @@
           <thead><tr><th>Name</th><th>Connections</th><th>Traffic</th><th>Subscription</th><th></th></tr></thead>
           <tbody>
             <tr v-for="u in users" :key="u.id" :class="{acting:actingId===u.id}">
-              <td class="uname">{{ u.name }}<span v-if="u.description" class="udesc" tabindex="0"><svg class="udesc-ic" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".16"></circle><circle cx="8" cy="4.7" r="1" fill="currentColor"></circle><rect x="7" y="6.7" width="2" height="5" rx="1" fill="currentColor"></rect></svg><span class="udesc-pop">{{ u.description }}</span></span></td>
+              <td class="uname">{{ u.name }}<span v-if="u.description" class="udesc" tabindex="0"><svg class="udesc-ic" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".16"></circle><circle cx="8" cy="4.7" r="1" fill="currentColor"></circle><rect x="7" y="6.7" width="2" height="5" rx="1" fill="currentColor"></rect></svg><span class="udesc-pop"><strong>Admin note</strong>{{ u.description }}</span></span></td>
               <td data-label="Connections">
                 <div v-if="u.inbounds.length" class="conn" :tabindex="u.inbounds.length>1 ? 0 : null">
                   <span class="badge tag" :class="u.inbounds[0].missing ? 'miss' : 'inb'">
@@ -153,7 +154,7 @@
         <div class="scope-pick ms-auto">
           <label class="text-dim small me-1">Users:</label>
           <select class="form-select form-select-sm" :value="cfgScope.kind==='base' ? 'base' : ('user:'+cfgScope.userId)"
-                  @change="onScopeChange($event.target.value)">
+                  @change="onScopeChange($event.target)">
             <option value="base">All</option>
             <optgroup label="Custom" v-if="customs.length">
               <option v-for="c in customs" :key="c.userId" :value="'user:'+c.userId">{{ c.name }}</option>
@@ -291,95 +292,92 @@
     </section>
 
     <!-- ============ CUSTOM-CONFIG USER PICKER MODAL ============ -->
-    <modal :open="customPick.open" title="Custom config for user" @close="customPick.open=false">
-      <p class="text-dim small mb-2">An independent copy of the base config will be created, bound to the user.</p>
-      <div v-if="usersWithoutCustom.length" class="user-pick">
-        <div v-for="u in usersWithoutCustom" :key="u.id" class="user-pick-row"
-             :class="{active: customPick.userId===u.id}" @click="customPick.userId=u.id" @dblclick="createCustom()">
-          {{ u.name }}
-        </div>
+    <modal :open="customPick.open" title="Create custom config" @close="customPick.open=false">
+      <div class="config-source">
+        <span class="source-title">Base config</span>
+        <p>Copy its current settings to a user. Future edits to the base apply only to users without a custom config.</p>
       </div>
-      <span v-else class="text-dim small">all users already have a custom config</span>
+      <fieldset class="recipient-picker">
+        <legend>Choose a user</legend>
+        <input v-if="usersWithoutCustom.length" class="form-control" type="search" aria-label="Find a user" placeholder="Find a user…" v-model="customPick.query" @input="customPick.userId=0">
+        <div class="recipient-list">
+          <label v-for="u in matchingRecipients" :key="u.id" class="recipient" :class="{chosen:customPick.userId===u.id}">
+            <input type="radio" name="config-recipient" class="form-check-input" :value="u.id" v-model="customPick.userId">
+            <span>{{ u.name }}</span>
+          </label>
+          <p v-if="!matchingRecipients.length" class="picker-empty">{{ usersWithoutCustom.length ? 'No matching users.' : 'No users available for a custom config.' }}</p>
+        </div>
+      </fieldset>
       <template #footer>
         <button class="btn btn-secondary" @click="customPick.open=false">Cancel</button>
-        <button class="btn btn-primary" :disabled="busy || !customPick.userId" @click="createCustom()">Create</button>
+        <button class="btn btn-primary" :disabled="busy || !customPick.userId" @click="createCustom()">Create config</button>
       </template>
     </modal>
 
         <!-- ============ RULE-PROVIDER EDIT MODAL ============ -->
-    <modal :open="provForm.open" :title="(editProv && editProv.name) ? editProv.name : 'Rule-provider'" @close="provForm.open=false">
-      <template v-if="editProv">
-        <div class="row g-3">
-          <div class="col-12">
-            <label class="form-label">Name</label>
-            <input class="form-control" v-model="editProv.name" placeholder="google-ai" @keyup.enter="provForm.open=false">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Behavior</label>
-            <select class="form-select" v-model="editProv.behavior">
+    <modal :open="provForm.open" wide title="Rule provider" @close="provForm.open=false">
+      <div v-if="editProv" class="provider-editor">
+        <section class="provider-source">
+          <h3>Rule source</h3>
+          <label class="field">Provider name<input class="form-control" v-model="editProv.name" placeholder="google-ai"></label>
+          <label class="field">Source URL<input class="form-control" type="url" v-model="editProv.url" placeholder="https://example.com/rules.mrs"></label>
+          <div class="source-options">
+            <label class="field">Behavior<select class="form-select" v-model="editProv.behavior">
               <option v-for="b in (schema?.ruleProvider?.behaviors||[])" :key="b" :value="b">{{ b }}</option>
-            </select>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Format</label>
-            <select class="form-select" v-model="editProv.format">
+            </select></label>
+            <label class="field">Format<select class="form-select" v-model="editProv.format">
               <option v-for="f in (schema?.ruleProvider?.formats||[])" :key="f" :value="f">{{ f }}</option>
-            </select>
+            </select></label>
           </div>
-          <div class="col-12">
-            <label class="form-label">Source URL</label>
-            <input class="form-control" v-model="editProv.url" placeholder="https://…">
+        </section>
+        <section class="provider-delivery">
+          <h3>Delivery</h3>
+          <div class="provider-interval">
+            <label class="form-label" for="client-refresh">Client refresh interval</label>
+            <duration-input input-id="client-refresh" v-model="editProv.interval"></duration-input>
           </div>
-          <div class="col-12">
-            <label class="form-label">Client-side ruleset auto-update</label>
-            <duration-input v-model="editProv.interval"></duration-input>
-            <div class="form-text">how often the client re-pulls the ruleset</div>
+          <label class="mirror-choice">
+            <span>Mirror through subgen</span>
+            <input class="form-check-input" type="checkbox" role="switch" v-model="editProv.mirror">
+          </label>
+          <p class="delivery-path">{{ editProv.mirror ? 'Clients download rules from subgen.' : 'Clients download rules from the source URL.' }}</p>
+          <div v-if="editProv.mirror" class="provider-interval">
+            <label class="form-label" for="mirror-refresh">Mirror refresh interval</label>
+            <duration-input input-id="mirror-refresh" v-model="editProv.mirrorInterval"></duration-input>
           </div>
-        </div>
-
-        <hr class="my-3" style="border-color:var(--bs-border-color)">
-
-        <label class="pick" :class="{on:editProv.mirror}">
-          <input class="form-check-input" type="checkbox" v-model="editProv.mirror">
-          <span class="pname">Mirror through subgen</span>
-        </label>
-        <p class="text-dim small mt-2 mb-0">subgen downloads the upstream file and serves it to clients from <code>/rules/…</code> — useful when the upstream is unreachable from the client's network.</p>
-        <div v-if="editProv.mirror" class="mt-3">
-          <label class="form-label">Mirror refresh interval</label>
-          <duration-input v-model="editProv.mirrorInterval"></duration-input>
-        </div>
-      </template>
+        </section>
+      </div>
       <template #footer><button class="btn btn-primary" @click="provForm.open=false">Done</button></template>
     </modal>
 
     <!-- ============ USER MODAL (create / edit) ============ -->
-    <modal :open="uForm.open" :title="uForm.id ? 'Edit user' : 'New user'" @close="uForm.open=false">
-      <div v-if="!uForm.id" class="mb-3">
-        <label class="form-label">Name (a-z, 0-9, _ -)</label>
-        <input class="form-control" v-model="uForm.name" maxlength="32" @keyup.enter="submitUser()">
-      </div>
-      <div v-else class="mb-3 text-dim">User <span class="fw-semibold">{{ uForm.name }}</span></div>
-
-      <div class="mb-3">
-        <label class="form-label">Description <span class="text-dim small">(optional)</span></label>
-        <textarea class="form-control" v-model="uForm.description" maxlength="500" rows="2" placeholder="Note, visible only in the admin panel"></textarea>
-      </div>
-
-      <div>
-        <label class="form-label">Inbounds</label>
-        <div class="pick-list">
-          <label v-for="o in inboundOptions" :key="o.id" class="pick" :class="{on:uForm.inbounds.includes(o.id)}">
-            <input class="form-check-input" type="checkbox" :value="o.id" v-model="uForm.inbounds">
-            <span class="pname">{{ o.label }}</span><span class="pport">:{{ o.port }}</span>
+    <modal :open="uForm.open" wide :title="uForm.id ? 'Edit user · ' + uForm.name : 'New user'" @close="uForm.open=false">
+      <div class="user-editor">
+        <section class="user-details">
+          <h3>User details</h3>
+          <label v-if="!uForm.id" class="field">Username<input class="form-control" v-model="uForm.name" maxlength="32" @keyup.enter="submitUser()"></label>
+          <label class="field">Admin note <span class="field-aside">Optional</span>
+            <textarea class="form-control" v-model="uForm.description" maxlength="500" rows="4" placeholder="Visible only to admins"></textarea>
           </label>
-          <span v-if="!inboundOptions.length" class="inb-empty">no inbounds</span>
-        </div>
+        </section>
+        <section class="user-access">
+          <div class="access-head"><h3>Inbound access</h3><span>{{ uForm.inbounds.length }} selected</span></div>
+          <div class="access-scroll">
+            <fieldset v-for="node in nodes.filter(n => n.inbounds?.length)" :key="node.id" class="access-node">
+              <legend>{{ node.name }}</legend>
+              <label v-for="inb in node.inbounds" :key="inb.id" class="access-option">
+                <input class="form-check-input" type="checkbox" :value="inb.id" v-model="uForm.inbounds">
+                <span>{{ inb.name }}</span><span class="access-port">{{ inb.port }}</span>
+              </label>
+            </fieldset>
+            <p v-if="!inboundOptions.length" class="picker-empty">Add an inbound in Nodes to grant access.</p>
+          </div>
+        </section>
       </div>
-
       <template #footer>
         <button class="btn btn-outline-secondary" @click="uForm.open=false">Cancel</button>
         <button class="btn btn-primary" :disabled="busy" @click="submitUser()">
-          <span v-if="busy" class="spin me-1"></span>{{ uForm.id ? 'Save' : 'Create' }}
+          <span v-if="busy" class="spin me-1"></span>{{ uForm.id ? 'Save changes' : 'Create user' }}
         </button>
       </template>
     </modal>
@@ -388,61 +386,103 @@
     <!-- The list of links comes entirely from the users API — nothing about which links
          exist or their titles is hardcoded here. The value is private and not shown:
          title + a copy button only. -->
-    <modal :open="subLinks.open" :title="'Subscription — ' + subLinks.name" @close="subLinks.open=false">
-      <div class="sublinks">
-        <div v-for="(l,i) in subLinks.links" :key="i" class="sublink">
-          <div class="sublink-title">{{ l.title }}</div>
-          <button class="btn btn-sm btn-outline-secondary sublink-copy" @click="copy(l.value)">Copy</button>
-        </div>
-        <div v-if="!subLinks.links.length" class="inb-empty">no links</div>
-      </div>
+    <modal :open="subLinks.open" :title="'Subscription links · ' + subLinks.name" @close="subLinks.open=false">
+      <ul v-if="subLinks.links.length" class="link-directory">
+        <li v-for="(l,i) in subLinks.links" :key="i">
+          <span class="link-glyph" aria-hidden="true">↗</span>
+          <strong>{{ l.title }}</strong>
+          <button class="btn btn-outline-secondary" :aria-label="'Copy ' + l.title + ' link'" @click="copyLink(l,i)">{{ subLinks.copied===i ? 'Copied ✓' : 'Copy link' }}</button>
+        </li>
+      </ul>
+      <p v-else class="picker-empty">No subscription links available.</p>
       <template #footer>
         <button class="btn btn-outline-secondary" @click="subLinks.open=false">Close</button>
       </template>
     </modal>
 
     <!-- ============ NODE MODAL (create / edit) ============ -->
-    <modal :open="nodeForm.open" lg :title="nodeForm.id ? 'Edit node' : 'New node'" @close="nodeForm.open=false">
-      <div class="row g-3">
-        <div class="col-md-4"><label class="form-label">Name</label><input class="form-control" v-model="nodeForm.name" placeholder="RU1"></div>
-        <div class="col-md-8"><label class="form-label">Domain (for clients)</label><input class="form-control" v-model="nodeForm.vpnHost" placeholder="ru1.example.com"></div>
-        <div class="col-md-8"><label class="form-label">3x-ui base URL</label><input class="form-control" v-model="nodeForm.panelBaseURL" placeholder="https://host:2096"></div>
-        <div class="col-md-4"><label class="form-label">base path</label><input class="form-control" v-model="nodeForm.panelBasePath" placeholder="/secret/"></div>
-        <div class="col-md-12"><label class="form-label">API token</label>
-          <input class="form-control" v-model="nodeForm.token" :placeholder="nodeForm.id ? '••••••' : ''"></div>
-      </div>
-
-      <hr class="my-3" style="border-color:var(--bs-border-color)">
-      <label class="form-label">Inbound</label>
-      <div v-for="(inb,i) in nodeForm.inbounds" :key="i" class="inb-block mb-2">
-        <div class="inb-row">
-          <input class="form-control" v-model="inb.name" placeholder="fleet-wide inbound name">
-          <input class="form-control" type="number" v-model="inb.port" placeholder="port">
-          <select class="form-select" v-model="inb.kind" style="max-width:9rem" title="Inbound kind">
-            <option value="vless">vless</option>
-            <option value="hysteria2">hysteria2</option>
-          </select>
-          <button class="btn btn-sm btn-danger-soft act" @click="nodeForm.inbounds.splice(i,1)">✕</button>
+    <modal :open="nodeForm.open" lg :title="nodeForm.id ? 'Edit node · ' + nodeForm.originalName : 'New node'" @close="nodeForm.open=false">
+      <div class="node-editor">
+        <div class="node-access">
+          <section aria-labelledby="node-identity">
+            <h3 id="node-identity">Node details</h3>
+            <label class="field">Name<input class="form-control" v-model="nodeForm.name" placeholder="RU1"></label>
+            <label class="field">Client domain<input class="form-control" v-model="nodeForm.vpnHost" placeholder="ru1.example.com"></label>
+          </section>
+          <section aria-labelledby="panel-settings">
+            <h3 id="panel-settings">3x-ui panel</h3>
+            <label class="field">Base URL<input class="form-control" v-model="nodeForm.panelBaseURL" placeholder="https://host:2096"></label>
+            <label class="field">Base path<input class="form-control" v-model="nodeForm.panelBasePath" placeholder="/secret/"></label>
+            <label class="field">API token<input class="form-control" type="password" autocomplete="new-password" v-model="nodeForm.token" :placeholder="nodeForm.id ? '••••••' : ''"></label>
+          </section>
         </div>
-        <!-- hysteria2 has no 3x-ui inbound — its client creds are stored here. Password is
-             required; SNI defaults to the node domain. Rendered as a plain hysteria2 node. -->
-        <div v-if="inb.kind==='hysteria2'" class="row g-2 mt-1 ms-1">
-          <div class="col-md-6"><input class="form-control form-control-sm" type="password" autocomplete="new-password" v-model="inb.hy2.password" :placeholder="inb.storedHy2 ? 'password (blank keeps current)' : 'password (required)'"></div>
-          <div class="col-md-3"><input class="form-control form-control-sm" v-model="inb.hy2.obfs" placeholder="obfs (salamander)"></div>
-          <div class="col-md-3"><input class="form-control form-control-sm" type="password" autocomplete="new-password" v-model="inb.hy2.obfsPassword" :placeholder="inb.storedObfs ? 'obfs password (blank keeps current)' : 'obfs password'"></div>
-          <div class="col-md-6"><input class="form-control form-control-sm" v-model="inb.hy2.sni" placeholder="sni (defaults to domain)"></div>
-          <div class="col-md-3"><input class="form-control form-control-sm" v-model="inb.hy2.up" placeholder="up (e.g. 50 Mbps)"></div>
-          <div class="col-md-3"><input class="form-control form-control-sm" v-model="inb.hy2.down" placeholder="down (e.g. 100 Mbps)"></div>
-        </div>
+        <section class="node-inbounds" aria-labelledby="inbound-settings">
+          <div class="inbounds-heading">
+            <h3 id="inbound-settings">Inbounds</h3>
+            <button class="btn btn-sm btn-outline-secondary" @click="addInbound()">+ Add inbound</button>
+          </div>
+          <div v-for="(inb,i) in nodeForm.inbounds" :key="inb.key" class="inbound-editor">
+            <div class="inbound-basics">
+              <label class="field">Inbound name<input class="form-control" v-model="inb.name" placeholder="smart"></label>
+              <label class="field">Port<input class="form-control" type="number" v-model="inb.port" placeholder="443"></label>
+              <label class="field">Protocol<select class="form-select" v-model="inb.kind">
+                <option value="vless">VLESS</option>
+                <option value="hysteria2">Hysteria2</option>
+              </select></label>
+            </div>
+            <div v-if="inb.kind==='hysteria2'" class="hy2-fields">
+              <div>
+                <label class="form-label" :for="'hy2-password-' + i">Password</label>
+                <input :id="'hy2-password-' + i" class="form-control" type="password" autocomplete="new-password" v-model="inb.hy2.password" :placeholder="inb.storedHy2 ? '••••••' : ''">
+              </div>
+              <div>
+                <label class="form-label" :for="'hy2-sni-' + i">SNI</label>
+                <input :id="'hy2-sni-' + i" class="form-control" v-model="inb.hy2.sni" placeholder="Defaults to node domain">
+              </div>
+              <div>
+                <label class="form-label" :for="'hy2-obfs-' + i">Obfuscation</label>
+                <select :id="'hy2-obfs-' + i" class="form-select" v-model="inb.hy2.obfs">
+                  <option value="">Off</option>
+                  <option value="salamander">Salamander</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" :for="'hy2-obfsPassword-' + i">Obfuscation password</label>
+                <input :id="'hy2-obfsPassword-' + i" class="form-control" type="password" autocomplete="new-password" v-model="inb.hy2.obfsPassword" :disabled="!inb.hy2.obfs" :placeholder="inb.hy2.obfs && inb.storedObfs ? '••••••' : ''">
+              </div>
+              <div>
+                <label class="form-label" :for="'hy2-up-' + i">Upload bandwidth</label>
+                <input :id="'hy2-up-' + i" class="form-control" v-model="inb.hy2.up" placeholder="50 Mbps">
+              </div>
+              <div>
+                <label class="form-label" :for="'hy2-down-' + i">Download bandwidth</label>
+                <input :id="'hy2-down-' + i" class="form-control" v-model="inb.hy2.down" placeholder="100 Mbps">
+              </div>
+            </div>
+            <div class="inbound-actions">
+              <button class="btn btn-sm btn-danger-soft" :aria-label="'Remove inbound ' + (inb.name || '')" @click="nodeForm.inbounds.splice(i,1)">Remove inbound</button>
+            </div>
+          </div>
+          <p v-if="!nodeForm.inbounds.length" class="inb-empty">Add an inbound to save this node.</p>
+        </section>
       </div>
-      <div v-if="!nodeForm.inbounds.length" class="inb-empty">add at least one inbound</div>
-      <button class="btn btn-sm btn-outline-secondary" @click="addInbound()">Add inbound</button>
 
       <template #footer>
         <button class="btn btn-outline-secondary" @click="nodeForm.open=false">Cancel</button>
         <button class="btn btn-primary" :disabled="busy" @click="saveNode()">
-          <span v-if="busy" class="spin me-1"></span>Save
+          <span v-if="busy" class="spin me-1"></span>{{ nodeForm.id ? 'Save changes' : 'Create node' }}
         </button>
+      </template>
+    </modal>
+
+    <modal :open="!!deletePrompt" :title="deletePrompt?.title" @close="answerDelete(false)">
+      <div class="delete-summary">
+        <strong>{{ deletePrompt?.name }}</strong>
+        <p>{{ deletePrompt?.effect }}</p>
+      </div>
+      <template #footer>
+        <button class="btn btn-outline-secondary" @click="answerDelete(false)">Cancel</button>
+        <button class="btn btn-danger" @click="answerDelete(true)">Delete</button>
       </template>
     </modal>
 

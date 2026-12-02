@@ -10,8 +10,8 @@ const app = createApp({
       busy: false,      // a mutation is in flight (disables actions)
       actingId: 0,      // user id whose row action is in flight (row spinner)
       toasts: [],
-      _tid: 0,
-      _uidc: 0,         // client-side uid counter (stable keys for drag-n-drop)
+      nextToastId: 0,
+      nextRowKey: 0,         // client-side uid counter (stable keys for drag-n-drop)
       users: [],
       // Users table is server-paged/filtered: the backend returns one page; these
       // drive the query (q = name substring, userInboundFilter = OR over inbound ids).
@@ -20,6 +20,7 @@ const app = createApp({
       userPage: 1,
       userPerPage: 50,
       userTotal: 0,
+      deletePrompt: null,
       inboundFilterOpen: false, // the inbound-filter popover
       _userTimer: 0,            // debounce handle for the search box
       nodes: [],
@@ -39,7 +40,7 @@ const app = createApp({
       // users that already have a custom config (for the scope selector).
       cfgScope: { kind: "base", userId: 0, name: "" },
       customs: [],
-      customPick: { open: false, userId: 0 }, // user picker for "+ custom config"
+      customPick: { open: false, userId: 0, query: "" }, // user picker for "+ custom config"
     };
   },
   computed: {
@@ -71,6 +72,10 @@ const app = createApp({
       const taken = new Set(this.customs.map((c) => c.userId));
       return this.users.filter((u) => !taken.has(u.id));
     },
+    matchingRecipients() {
+      const query = this.customPick.query.trim().toLowerCase();
+      return this.usersWithoutCustom.filter(user => user.name.toLowerCase().includes(query));
+    },
     // The provider the edit modal edits (same object ref → edits
     // flow straight back into cfg.providers).
     editProv() { return this.cfg.providers[this.provForm.idx] || null; },
@@ -92,7 +97,7 @@ const app = createApp({
     },
   },
   methods: {
-    uid() { return ++this._uidc; },
+    uid() { return ++this.nextRowKey; },
 
     go(tab) { this.tab = tab; this.navOpen = false; this.load(tab); },
     async load(tab) {
@@ -175,8 +180,13 @@ const app = createApp({
       this.loadConfig(await this.getJSON(url));
     },
     // onScopeChange handles the scope <select>: base, a custom config, or "+ new".
-    onScopeChange(val) {
-      if (val === "+new") { this.customPick = { open: true, userId: 0 }; return; }
+    onScopeChange(select) {
+      const val = select.value;
+      if (val === "+new") {
+        select.value = this.cfgScope.kind === "base" ? "base" : "user:" + this.cfgScope.userId;
+        this.customPick = { open: true, userId: 0, query: "" };
+        return;
+      }
       if (val === "base") { this.switchScope({ kind: "base", userId: 0, name: "" }); return; }
       const userId = +val.slice(5); // "user:<id>"
       const c = this.customs.find((x) => x.userId === userId);
@@ -201,7 +211,7 @@ const app = createApp({
     // deleteCustom drops the active user's custom config and returns to the base.
     async deleteCustom() {
       if (this.cfgScope.kind !== "user") return;
-      if (!confirm("Delete the custom config of user " + this.cfgScope.name + "?")) return;
+      if (!await this.confirmDelete("Delete custom config?", this.cfgScope.name, "This user will receive the base config again.")) return;
       const d = await this.post("/admin/api/config/mihomo/custom/delete", { userId: this.cfgScope.userId });
       if (!d.ok) return;
       await this.loadCustoms();
@@ -411,15 +421,18 @@ const app = createApp({
       location.assign("/admin/login");
     },
     toast(ok, msg) {
-      const id = ++this._tid;
+      const id = ++this.nextToastId;
       this.toasts.push({ id, ok, msg });
       setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); }, ok ? 2800 : 6000);
     },
-    copy(text) {
-      navigator.clipboard.writeText(text).then(
-        () => this.toast(true, "Copied"),
-        () => this.toast(false, "Failed to copy"),
-      );
+    async copyLink(link, index) {
+      const list = this.subLinks;
+      try {
+        await navigator.clipboard.writeText(link.value);
+        list.copied = index;
+      } catch {
+        this.toast(false, "Failed to copy");
+      }
     },
     hsize(b) {
       b = b || 0;
@@ -435,7 +448,7 @@ const app = createApp({
     // openSubLinks shows the subscription-links popup for a user. The list (titles +
     // values) is whatever the users API reported under sub.links — nothing is hardcoded
     // here, so new link kinds appear automatically.
-    openSubLinks(u) { this.subLinks = { open: true, name: u.name, links: (u.sub && u.sub.links) || [] }; },
+    openSubLinks(u) { this.subLinks = { open: true, name: u.name, copied: null, links: (u.sub && u.sub.links) || [] }; },
     openEdit(u) {
       this.uForm = { open: true, id: u.id, name: u.name, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
     },
@@ -448,7 +461,7 @@ const app = createApp({
       if (d.ok) { this.uForm.open = false; this.loadUsers(); }
     },
     async deleteUser(u) {
-      if (!confirm("Delete " + u.name + "?")) return;
+      if (!await this.confirmDelete("Delete user?", u.name, "This user will lose access to their subscription and inbounds.")) return;
       this.actingId = u.id;
       try { const d = await this.post("/admin/api/users/delete", { id: u.id }); if (d.ok) await this.loadUsers(); }
       finally { this.actingId = 0; }
@@ -462,14 +475,14 @@ const app = createApp({
     // ---- nodes --------------------------------------------------------------
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
-    blankInbound() { return { id: 0, name: "", port: "", kind: "vless", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" } }; },
+    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" } }; },
     openCreateNode() { this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [this.blankInbound()] }; },
     openNode(n) {
       this.nodeForm = {
-        open: true, id: n.id, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
+        open: true, id: n.id, originalName: n.name, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
         panelBasePath: n.panelBasePath, token: "",
         inbounds: (n.inbounds || []).map((i) => ({
-          id: i.id, name: i.name, port: i.port, kind: i.kind || "vless",
+          key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless",
           storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
           hy2: {
             password: "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
@@ -488,7 +501,7 @@ const app = createApp({
           const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless" };
           if (o.kind === "hysteria2") {
             o.hysteria2 = {
-              password: inb.hy2.password, obfs: inb.hy2.obfs, obfsPassword: inb.hy2.obfsPassword,
+              password: inb.hy2.password, obfs: inb.hy2.obfs, obfsPassword: inb.hy2.obfs ? inb.hy2.obfsPassword : "",
               sni: inb.hy2.sni, up: inb.hy2.up, down: inb.hy2.down,
             };
           }
@@ -501,11 +514,18 @@ const app = createApp({
       if (d.ok) { this.nodeForm.open = false; this.load("nodes"); }
     },
     async deleteNode(n) {
-      if (!confirm("Delete node " + n.name + "?")) return;
+      if (!await this.confirmDelete("Delete node?", n.name, "This removes the node and its inbounds from the registry.")) return;
       const d = await this.post("/admin/api/nodes/delete", { id: n.id });
       if (d.ok) this.load("nodes");
     },
 
+    confirmDelete(title, name, effect) {
+      return new Promise(resolve => { this.deletePrompt = { title, name, effect, resolve }; });
+    },
+    answerDelete(answer) {
+      this.deletePrompt?.resolve(answer);
+      this.deletePrompt = null;
+    },
     closeModals() { this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subLinks.open = false; this.navOpen = false; },
   },
   mounted() {
@@ -605,7 +625,7 @@ app.component("rule-node", {
 // seconds into the largest exact unit; a _self guard skips the echo so typing in one
 // unit isn't snapped to another.
 app.component("duration-input", {
-  props: { modelValue: { type: Number, default: 0 } },
+  props: { modelValue: { type: Number, default: 0 }, inputId: String },
   emits: ["update:modelValue"],
   data() { return { num: 0, unit: 1, _self: null }; },
   watch: { modelValue: { immediate: true, handler(v) { if (v !== this._self) this.sync(v || 0); } } },
@@ -624,8 +644,8 @@ app.component("duration-input", {
   },
   template: `
     <div class="dur-input">
-      <input class="form-control" type="number" min="0" v-model.number="num" @input="emit">
-      <select class="form-select" v-model.number="unit" @change="emit">
+      <input class="form-control" type="number" min="0" :id="inputId" v-model.number="num" @input="emit">
+      <select class="form-select" :aria-label="inputId + ' unit'" v-model.number="unit" @change="emit">
         <option :value="1">sec</option>
         <option :value="60">min</option>
         <option :value="3600">hour</option>
@@ -637,14 +657,41 @@ app.component("duration-input", {
 // Reusable modal: backdrop + card with a header/body/footer slot, fade+lift
 // transition, click-outside / ✕ to close (the parent owns the `open` flag).
 app.component("modal", {
-  props: { open: Boolean, title: String, lg: Boolean },
+  props: { open: Boolean, title: String, lg: Boolean, wide: Boolean },
   emits: ["close"],
+  watch: {
+    async open(open) {
+      if (open) {
+        this.opener = document.activeElement;
+        await this.$nextTick();
+        this.$refs.dialog?.focus();
+      } else {
+        this.opener?.focus();
+      }
+    },
+  },
+  methods: {
+    cycleFocus(event) {
+      const dialog = this.$refs.dialog;
+      const controls = Array.from(dialog.querySelectorAll("button, input, select, textarea, a[href], [tabindex='0']"))
+        .filter(el => !el.disabled && el.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    },
+  },
   template: `
     <transition name="modal">
       <div v-if="open" class="modal-backdrop-custom" @click.self="$emit('close')">
-        <div class="modal-card" :class="{lg}" role="dialog" aria-modal="true">
+        <div class="modal-card" :class="{lg,wide}" ref="dialog" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1"
+             @keydown.tab="cycleFocus" @keydown.esc.stop.prevent="$emit('close')">
           <div class="modal-head">
-            <h5>{{ title }}</h5>
+            <h2>{{ title }}</h2>
             <button class="icon-btn" @click="$emit('close')" aria-label="Close">✕</button>
           </div>
           <div class="modal-body"><slot></slot></div>

@@ -354,7 +354,7 @@ content (`mihomo_*`) hangs on the anchor via `config_id`. The layers:
   content repository via a narrow `cloner` contract (`routing.CloneConfig`,
   in a shared tx). A custom = a **snapshot**: after the clone it is independent, edits to the base do not reach it.
 - **`internal/repository/routing`** — the mihomo content, all reads/`SaveMihomoConfig`
-  scoped by `configID`; `AllRuleProviders` (across all configs) — for the mirror.
+  scoped by `configID`; `MirroredProviders` (across all configs) — for the mirror.
 - **Subscription** — the route `/sub/{kind}/{token}`; `kind` is validated against the renderer registry
   `map[entity.ConfigKind]sub.EngineRenderer` (assembled in `cmd/service`,
   currently mihomo is registered). The handler: token → user (`users.IDBySubID`) → its

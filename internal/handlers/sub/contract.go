@@ -11,11 +11,10 @@ import (
 // usersRepo lists the subscription IDs of service-owned users (for token
 // reverse-lookup) and resolves a matched sub_id to its user id.
 type usersRepo interface {
-	SubIDs(ctx context.Context) ([]string, error)
-	IDBySubID(ctx context.Context, subID string) (int64, error)
+	SubscriptionUsers(ctx context.Context) ([]entity.User, error)
 }
 
-// fleetService returns the current (cached) fleet snapshot.
+// fleetService returns the current fleet snapshot.
 type fleetService interface {
 	Fleet(ctx context.Context) (*entity.Fleet, error)
 }
@@ -33,7 +32,7 @@ type configsRepo interface {
 // mihomo is registered.
 type EngineRenderer interface {
 	Kind() entity.ConfigKind
-	Render(ctx context.Context, sub *entity.Subscriber, configID int64) ([]byte, RenderMeta, error)
+	Render(ctx context.Context, sub *entity.Subscriber, configID int64, username string) ([]byte, RenderMeta, error)
 }
 
 // routingRepo reads one config's mihomo content (scoped by config id) for the mihomo

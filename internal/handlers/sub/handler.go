@@ -60,30 +60,25 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 
 	// Resolve the token against service-owned users only — clients created
 	// directly on a panel are not served.
-	subIDs, err := h.users.SubIDs(ctx)
+	users, err := h.users.SubscriptionUsers(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("users.SubIDs: %w", err)
+		return nil, fmt.Errorf("users.SubscriptionUsers: %w", err)
 	}
 
-	var subID string
+	var user *entity.User
 
-	for _, id := range subIDs {
-		if token.Match(h.secret, id, params.Token) {
-			subID = id
+	for i := range users {
+		if token.Match(h.secret, users[i].SubID, params.Token) {
+			user = &users[i]
 			break
 		}
 	}
 
-	if subID == "" {
+	if user == nil {
 		return &oas.SubNotFound{Data: strings.NewReader("not found\n")}, nil
 	}
 
-	userID, err := h.users.IDBySubID(ctx, subID)
-	if err != nil {
-		return nil, fmt.Errorf("users.IDBySubID: %w", err)
-	}
-
-	configID, err := h.configID(ctx, userID, kind)
+	configID, err := h.configID(ctx, user.ID, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -93,12 +88,12 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 		return nil, fmt.Errorf("fleet.Fleet: %w", err)
 	}
 
-	sub := fleet.Sub(subID)
+	sub := fleet.Sub(user.SubID)
 	if sub == nil {
-		sub = &entity.Subscriber{SubID: subID} // provisioned clients missing; serve an empty profile
+		sub = &entity.Subscriber{SubID: user.SubID} // provisioned clients missing; serve an empty profile
 	}
 
-	body, meta, err := renderer.Render(ctx, sub, configID)
+	body, meta, err := renderer.Render(ctx, sub, configID, user.Name)
 	if err != nil {
 		return nil, fmt.Errorf("renderer.Render: %w", err)
 	}

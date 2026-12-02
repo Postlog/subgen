@@ -1774,6 +1774,10 @@ func (s *Server) handleRulesRequest(args [1]string, argsEscaped bool, w http.Res
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "config",
+					In:   "query",
+				}: params.Config,
+				{
 					Name: "file",
 					In:   "path",
 				}: params.File,

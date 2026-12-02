@@ -13,7 +13,7 @@ import (
 	"github.com/postlog/subgen/internal/repository/routing"
 )
 
-// RuleProviders reads back all rule-providers ordered by name, with the mirror flag
+// RuleProviders reads back all rule-providers in their saved order, with the mirror flag
 // round-tripped from its integer column. It can be populated by SaveMihomoConfig or
 // SetRuleProvider; here SaveMihomoConfig seeds the set.
 func TestRepository_RuleProviders(t *testing.T) {
@@ -32,7 +32,7 @@ func TestRepository_RuleProviders(t *testing.T) {
 		repo := routing.New(db)
 		cfg := dbtest.SeedConfig(t, db)
 
-		// Inserted out of name order ("zeta" before "alpha") to prove ORDER BY name.
+		// Inserted out of name order ("zeta" before "alpha") to verify the saved order.
 		want := []mihomo.RuleProvider{
 			{Name: "zeta", Behavior: "ipcidr", Format: "mrs", Mirror: false, URL: "http://z", Interval: 86400},
 			{Name: "alpha", Behavior: "domain", Format: "yaml", Mirror: true, URL: "http://a", Interval: 3600, MirrorInterval: 600},
@@ -43,18 +43,18 @@ func TestRepository_RuleProviders(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, got, 2)
 
-		// Ordered by name: alpha first.
-		assert.Equal(t, "alpha", got[0].Name)
-		assert.Equal(t, "zeta", got[1].Name)
+		// Preserve the order chosen in the editor.
+		assert.Equal(t, "zeta", got[0].Name)
+		assert.Equal(t, "alpha", got[1].Name)
 
 		// alpha round-trips every field, mirror=true. ID is assigned by the DB.
 		require.NotZero(t, got[0].ID)
 		assert.Equal(t, mihomo.RuleProvider{
-			ID:   got[0].ID,
+			ID:   got[1].ID,
 			Name: "alpha", Behavior: "domain", Format: "yaml", Mirror: true,
 			URL: "http://a", Interval: 3600, MirrorInterval: 600,
-		}, got[0])
+		}, got[1])
 		// zeta has mirror=false.
-		assert.False(t, got[1].Mirror)
+		assert.False(t, got[0].Mirror)
 	})
 }

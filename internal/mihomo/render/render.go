@@ -21,6 +21,7 @@ var generated = mihomo.GeneratedKeys()
 // store by the caller. render has no dependency on the config package. Proxy-groups
 // and routing rules are structured (typed PolicyRefs), resolved per-subscriber.
 type Options struct {
+	ConfigID       int64
 	InboundAliases map[int64]string
 	BaseYAML       string
 	Rules          []mihomo.RoutingRule

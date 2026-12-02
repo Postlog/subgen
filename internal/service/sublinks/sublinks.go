@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/mihomo"
 	"github.com/postlog/subgen/internal/token"
 )
 
@@ -133,7 +134,7 @@ func (s *Service) titlesByUser(ctx context.Context, users []entity.User) (map[in
 				title = t
 			}
 
-			out[u.ID][kind] = title
+			out[u.ID][kind] = (mihomo.Profile{Title: title}).TitleFor(u.Name)
 		}
 	}
 

@@ -6,112 +6,136 @@ package ruleset
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
+// An entry belongs to an upstream URL. Its gate coalesces concurrent refreshes.
 type entry struct {
-	data        []byte
-	contentType string
+	gate       chan struct{}
+	data       []byte
+	fetched    time.Time
+	retryAfter time.Time
+	lastError  error
 }
 
-// Mirror holds the latest copy of each mirrored provider in memory.
 type Mirror struct {
-	hc   *http.Client
-	mu   sync.RWMutex
-	data map[string]entry // keyed by "<name><ext>"
-	srcs map[string]source
+	hc      *http.Client
+	routing routingRepo
+	mu      sync.Mutex
+	entries map[string]*entry
 }
 
-type source struct {
-	url      string
-	ext      string
-	interval time.Duration
+func New(routing routingRepo) *Mirror {
+	return &Mirror{
+		hc: &http.Client{
+			Timeout:   30 * time.Second,
+			Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}},
+		},
+		routing: routing,
+		entries: make(map[string]*entry),
+	}
 }
 
-// New builds a mirror for the providers that have Mirror == true. The provider set
-// is fixed at construction (changing providers needs a restart).
-func New(providers []mihomo.RuleProvider) *Mirror {
-	m := &Mirror{
-		hc:   &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}}},
-		data: map[string]entry{},
-		srcs: map[string]source{},
+// Get resolves the current config before serving data, including cache hits.
+// A nil body means that the catalog has no matching mirror.
+func (m *Mirror) Get(ctx context.Context, file string, configID int64) ([]byte, error) {
+	e, p, err := m.lookup(ctx, file, configID)
+	if err != nil || e == nil {
+		return nil, err
 	}
 
-	for _, rp := range providers {
-		if !rp.Mirror {
-			continue
+	select {
+	case e.gate <- struct{}{}:
+		defer func() { <-e.gate }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	ttl := 24 * time.Hour
+	if p.MirrorInterval > 0 {
+		ttl = time.Duration(p.MirrorInterval) * time.Second
+	}
+
+	if e.data != nil && time.Since(e.fetched) < ttl {
+		return e.data, nil
+	}
+
+	if time.Now().Before(e.retryAfter) {
+		return e.data, e.lastError
+	}
+
+	data, err := m.download(ctx, p.URL)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
 
-		ext := extFor(rp.Format)
-
-		// MirrorInterval drives subgen's mirror refresh; the mihomo client TTL
-		// (rp.Interval) is separate. Fall back to 24h when unset.
-		interval := time.Duration(rp.MirrorInterval) * time.Second
-		if interval <= 0 {
-			interval = 24 * time.Hour
+		e.retryAfter = time.Now().Add(min(ttl, 5*time.Second))
+		if e.data != nil {
+			return e.data, nil
 		}
 
-		m.srcs[rp.Name+ext] = source{url: rp.URL, ext: ext, interval: interval}
+		e.lastError = err
+
+		return nil, err
 	}
 
-	return m
+	e.data = data
+	e.fetched = time.Now()
+	e.retryAfter = time.Time{}
+	e.lastError = nil
+
+	return data, nil
 }
 
-// Get returns the cached bytes + content type for a file.
-func (m *Mirror) Get(file string) ([]byte, string, bool) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-
-	e, ok := m.data[file]
-
-	return e.data, e.contentType, ok
-}
-
-// Run fetches every mirrored provider once, then refreshes on each one's interval
-// until ctx is cancelled. It blocks; run it in a goroutine.
-func (m *Mirror) Run(ctx context.Context) {
-	if len(m.srcs) == 0 {
-		return
-	}
-
-	for file, src := range m.srcs {
-		m.fetch(ctx, file, src) // best-effort initial load
-		go m.loop(ctx, file, src)
-	}
-
-	<-ctx.Done()
-}
-
-func (m *Mirror) loop(ctx context.Context, file string, src source) {
-	t := time.NewTicker(src.interval)
-	defer t.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			m.fetch(ctx, file, src)
-		}
-	}
-}
-
-func (m *Mirror) fetch(ctx context.Context, file string, src source) {
-	data, err := m.download(ctx, src.url)
-	if err != nil || len(data) == 0 {
-		return // keep last good copy
-	}
-
+// Serialize catalog reads with cache reconciliation so a slower lookup cannot reinsert
+// a deleted source. Downloads only hold their own entry's gate.
+func (m *Mirror) lookup(ctx context.Context, file string, configID int64) (*entry, mihomo.RuleProvider, error) {
 	m.mu.Lock()
-	m.data[file] = entry{data: data, contentType: contentTypeFor(src.ext)}
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+
+	providers, err := m.routing.MirroredProviders(ctx)
+	if err != nil {
+		return nil, mihomo.RuleProvider{}, fmt.Errorf("routing.MirroredProviders: %w", err)
+	}
+
+	active := make(map[string]bool, len(providers))
+
+	var selected *mihomo.RuleProvider
+
+	for i := range providers {
+		p := &providers[i]
+
+		active[p.URL] = true
+		if selected == nil && p.File() == file && (configID == 0 || p.ConfigID == configID) {
+			selected = p
+		}
+	}
+
+	for url := range m.entries {
+		if !active[url] {
+			delete(m.entries, url)
+		}
+	}
+
+	if selected == nil {
+		return nil, mihomo.RuleProvider{}, nil
+	}
+
+	e := m.entries[selected.URL]
+	if e == nil {
+		e = &entry{gate: make(chan struct{}, 1)}
+		m.entries[selected.URL] = e
+	}
+
+	return e, *selected, nil
 }
 
 func (m *Mirror) download(ctx context.Context, url string) ([]byte, error) {
@@ -131,27 +155,16 @@ func (m *Mirror) download(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("status %d", resp.StatusCode)
 	}
 
-	return io.ReadAll(io.LimitReader(resp.Body, 64<<20))
-}
+	const maxSize = 64 << 20
 
-func extFor(format string) string {
-	switch strings.ToLower(format) {
-	case "mrs":
-		return ".mrs"
-	case "yaml":
-		return ".yaml"
-	default:
-		return ".txt"
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("io.ReadAll: %w", err)
 	}
-}
 
-func contentTypeFor(ext string) string {
-	switch ext {
-	case ".yaml":
-		return "application/yaml; charset=utf-8"
-	case ".txt":
-		return "text/plain; charset=utf-8"
-	default:
-		return "application/octet-stream"
+	if len(body) == 0 || len(body) > maxSize {
+		return nil, errors.New("invalid mirror response size")
 	}
+
+	return body, nil
 }

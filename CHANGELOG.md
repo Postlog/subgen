@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-02 — Apply mirror changes live and personalize subscription names (#130)
+
+Mirrors follow config edits immediately and retain the last successful download. Profiles include the subscriber name. The editor prepends new items, sorts inbound lists and shows assigned inbounds in personal alias tables. [OpenSpec change](openspec/changes/archive/2026-12-02-live-provider-cache-and-profile-prefixes/).
+
 ## 2026-12-02 — Set subscription proxy names per Mihomo config (#128)
 
 Each config owns its inbound names. The editor uses those names in routing selectors and marks inbounds outside the selected user's assignments as unavailable. [OpenSpec change](openspec/changes/archive/2026-12-02-config-inbound-names/).

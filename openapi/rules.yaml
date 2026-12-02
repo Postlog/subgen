@@ -6,6 +6,12 @@ get:
   operationId: rules
   summary: Fetch a mirrored rule-provider file
   parameters:
+    - name: config
+      in: query
+      description: Owning config ID. Older unscoped subscriptions prefer the base provider.
+      schema:
+        type: integer
+        format: int64
     - name: file
       in: path
       required: true

@@ -27,7 +27,7 @@ func TestHandler_Rules(t *testing.T) {
 			name:   "success",
 			params: oas.RulesParams{File: "geosite.yaml"},
 			buildMirrorMock: func(m *MockrulesetMirror) {
-				m.EXPECT().Get("geosite.yaml").Return(data, "text/yaml", true)
+				m.EXPECT().Get(gomock.Any(), "geosite.yaml", int64(0)).Return(data, nil)
 			},
 			assertFn: func(t *testing.T, res oas.RulesRes) {
 				ok, isType := res.(*oas.RulesOKHeaders)
@@ -42,7 +42,7 @@ func TestHandler_Rules(t *testing.T) {
 			name:   "notfound.unknown_file",
 			params: oas.RulesParams{File: "missing.yaml"},
 			buildMirrorMock: func(m *MockrulesetMirror) {
-				m.EXPECT().Get("missing.yaml").Return(nil, "", false)
+				m.EXPECT().Get(gomock.Any(), "missing.yaml", int64(0)).Return(nil, nil)
 			},
 			assertFn: func(t *testing.T, res oas.RulesRes) {
 				_, isType := res.(*oas.RulesNotFound)

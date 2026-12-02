@@ -192,11 +192,11 @@
       <details class="card mb-3 inbound-aliases">
         <summary class="card-header">Custom names for inbounds</summary>
         <div class="card-body">
-          <p v-if="!configInboundOptions.length" class="text-dim mb-0">No inbounds configured.</p>
+          <p v-if="!editableAliasRows.length" class="text-dim mb-0">{{ cfgScope.kind==='user' ? 'No inbounds assigned to this user.' : 'No inbounds configured.' }}</p>
           <template v-else>
             <div class="alias-row text-dim small" aria-hidden="true"><span>Subgen name</span><span>Subscription name</span></div>
-            <label v-for="o in configInboundOptions" :key="o.id" class="alias-row">
-              <span>{{ o.original }}<small v-if="o.unavailable" class="text-dim"> · Unavailable</small></span>
+            <label v-for="o in editableAliasRows" :key="o.id" class="alias-row">
+              <span>{{ o.original }}</span>
               <input class="form-control form-control-sm" :aria-label="'Subscription name for ' + o.original"
                      v-model="cfg.inboundAliases[o.id]" :placeholder="o.original">
             </label>
@@ -209,12 +209,12 @@
         <div class="card-body">
           <div class="d-flex flex-wrap gap-3">
             <label class="flex-fill">
-              <span class="text-dim small d-block mb-1">Profile title</span>
-              <input class="form-control form-control-sm" v-model="cfg.profileTitle" placeholder="Freedom">
+              <span class="text-dim small d-block mb-1">Profile title prefix</span>
+              <input class="form-control form-control-sm" v-model="cfg.profileTitle" placeholder="Freedom for">
             </label>
             <label class="flex-fill">
-              <span class="text-dim small d-block mb-1">Filename</span>
-              <input class="form-control form-control-sm" v-model="cfg.filename" placeholder="freedom.yaml">
+              <span class="text-dim small d-block mb-1">Filename prefix</span>
+              <input class="form-control form-control-sm" v-model="cfg.filename" placeholder="freedom_for">
             </label>
             <label style="max-width:200px">
               <span class="text-dim small d-block mb-1">Update interval, h</span>
@@ -230,7 +230,7 @@
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addGroup()">Add group</button>
         </div>
         <div class="card-body">
-          <div v-sortable="{handle:'.h-grp', item:'.grp-card', end:(o,n)=>reorder(cfg.groups,o,n)}">
+          <div v-sortable="{handle:'.h-grp', item:'.grp-card', list:cfg.groups}">
             <div v-for="(g,gi) in cfg.groups" :key="g._uid" class="grp-card">
               <div class="grp-head">
                 <span class="drag h-grp" title="drag">⋮⋮</span>
@@ -245,7 +245,7 @@
                 </template>
                 <button class="btn btn-sm btn-danger-soft act" @click="delGroup(gi)" title="delete group">✕</button>
               </div>
-              <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', end:(o,n)=>reorder(g.members,o,n)}">
+              <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', list:g.members}">
                 <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row">
                   <span class="drag h-mbr" title="drag">⋮⋮</span>
                   <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
@@ -268,7 +268,7 @@
           <div v-if="cfgWarnings.length" class="cfg-warn">
             <div v-for="(w,i) in cfgWarnings" :key="i">⚠ {{ w }}</div>
           </div>
-          <div v-sortable="{handle:'.h-rule', item:'.rule-item', end:(o,n)=>reorder(cfg.rules,o,n)}">
+          <div v-sortable="{handle:'.h-rule', item:'.rule-item', list:cfg.rules}">
             <div v-for="(r,ri) in cfg.rules" :key="r._uid" class="rule-item">
               <div class="rule-row">
                 <span class="drag h-rule" title="drag">⋮⋮</span>
@@ -289,7 +289,7 @@
                 <policy-picker v-model="r.pref" :allowed="ruleDestinations(r.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
                 <button class="btn btn-sm btn-danger-soft act" @click="delRule(ri)">✕</button>
               </div>
-              <div v-if="isLogical(r.type)" class="rule-conds">
+              <div v-if="isLogical(r.type)" class="rule-conds" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:r.children}">
                 <rule-node v-for="(c,ci) in r.children" :key="c._uid" :node="c" :schema="schema" :providers="cfg.providers" @remove="r.children.splice(ci,1)"></rule-node>
                 <button class="btn btn-sm btn-outline-secondary mt-1" @click="addChild(r)">Add nested rule</button>
               </div>
@@ -304,8 +304,9 @@
         <div class="card-header">rule-providers
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addProvider()">Add provider</button>
         </div>
-        <div class="card-body">
+        <div class="card-body" v-sortable="{handle:'.h-provider', item:'.prov-item', list:cfg.providers}">
           <div v-for="(p,i) in cfg.providers" :key="p._uid" class="prov-item">
+            <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
             <span class="prov-name">{{ p.name }}</span>
             <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
             <span v-if="p.mirror" class="prov-meta" title="mirrored through subgen">· mirror</span>
@@ -379,7 +380,7 @@
           </label>
           <p class="delivery-path">{{ editProv.mirror ? 'Clients download rules from subgen.' : 'Clients download rules from the source URL.' }}</p>
           <div v-if="editProv.mirror" class="provider-interval">
-            <label class="form-label" for="mirror-refresh">Mirror refresh interval</label>
+            <label class="form-label" for="mirror-refresh">Mirror cache TTL</label>
             <duration-input input-id="mirror-refresh" v-model="editProv.mirrorInterval"></duration-input>
           </div>
         </section>
@@ -400,16 +401,15 @@
         <section class="user-access">
           <div class="access-head"><h3>Inbound access</h3><span>{{ uForm.inbounds.length }} selected</span></div>
           <div class="access-scroll">
-            <fieldset v-for="node in nodes.filter(n => n.inbounds?.length)" :key="node.id" class="access-node">
-              <legend>{{ node.name }}</legend>
-              <label v-for="inb in node.inbounds" :key="inb.id" class="access-option">
+            <div class="access-node">
+              <label v-for="inb in inboundOptions" :key="inb.id" class="access-option">
                 <input class="form-check-input" type="checkbox" :value="inb.id" v-model="uForm.inbounds">
                 <span class="access-label">
-                  <span class="access-name" :title="inb.name">{{ inb.name }}</span>
-                  <small v-if="editMissingInbounds.has(inb.id)" class="panel-client-note"><span aria-hidden="true">⚠</span> Assigned in Subgen. No client on the {{ node.name }} panel.</small>
-                </span><span class="access-port">{{ inb.port }}</span>
+                  <span class="access-name" :title="inb.label">{{ inb.label }}</span>
+                  <small v-if="editMissingInbounds.has(inb.id)" class="panel-client-note"><span aria-hidden="true">⚠</span> Assigned in Subgen. No client on the {{ inb.nodeName }} panel.</small>
+                </span><span class="access-port">{{ inb.nodeName }} · {{ inb.port }}</span>
               </label>
-            </fieldset>
+            </div>
             <p v-if="!inboundOptions.length" class="picker-empty">Add an inbound in Nodes to grant access.</p>
           </div>
         </section>

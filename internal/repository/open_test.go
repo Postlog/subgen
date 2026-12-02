@@ -43,7 +43,7 @@ func TestOpen(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, usersList)
 
-		subIDs, err := users.New(db).SubIDs(t.Context())
+		subIDs, err := users.New(db).SubscriptionUsers(t.Context())
 		require.NoError(t, err)
 		assert.Empty(t, subIDs)
 

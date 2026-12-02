@@ -6,9 +6,9 @@ import (
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
-// RuleProviders returns the config's rule-providers ordered by name.
+// RuleProviders returns the config's rule-providers in their saved order.
 func (r *Repository) RuleProviders(ctx context.Context, configID int64) ([]mihomo.RuleProvider, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id,name,behavior,format,mirror,url,interval,mirror_interval FROM mihomo_rule_providers WHERE config_id=? ORDER BY name`, configID)
+	rows, err := r.db.QueryContext(ctx, `SELECT id,name,behavior,format,mirror,url,interval,mirror_interval FROM mihomo_rule_providers WHERE config_id=? ORDER BY id`, configID)
 	if err != nil {
 		return nil, err
 	}

@@ -26,9 +26,8 @@ func (m *MihomoRenderer) Kind() entity.ConfigKind { return entity.ConfigKindMiho
 
 // Render builds the mihomo YAML for one subscriber against the given config and reads
 // the config's profile knobs (filename, title, update interval) for the response meta.
-// The knobs are served as stored — there are no code defaults; an unconfigured config
-// yields empty header values.
-func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, configID int64) ([]byte, RenderMeta, error) {
+// The title and filename combine the stored prefixes with the Subgen username.
+func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, configID int64, username string) ([]byte, RenderMeta, error) {
 	opts, err := m.options(ctx, configID)
 	if err != nil {
 		return nil, RenderMeta{}, err
@@ -46,8 +45,8 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, con
 
 	meta := RenderMeta{
 		ContentType:    "text/yaml; charset=utf-8",
-		Filename:       profile.Filename,
-		ProfileTitle:   profile.Title,
+		Filename:       profile.FilenameFor(username),
+		ProfileTitle:   profile.TitleFor(username),
 		UpdateInterval: profile.UpdateInterval,
 	}
 
@@ -82,6 +81,7 @@ func (m *MihomoRenderer) options(ctx context.Context, configID int64) (render.Op
 	}
 
 	return render.Options{
+		ConfigID:       configID,
 		InboundAliases: aliases,
 		BaseYAML:       base,
 		Rules:          rules,

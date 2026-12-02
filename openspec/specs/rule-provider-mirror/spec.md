@@ -3,9 +3,7 @@
 ## Purpose
 
 subgen can mirror upstream rule-provider files so clients fetch them from subgen instead of the
-origin. A background service fetches each mirrored provider referenced by any config (base or
-custom), refreshes it on an interval, and keeps the last good copy when a refresh fails. The
-public endpoint `GET /rules/{file}` serves the cached bytes with content-sniffing disabled.
+origin. The mirror resolves the live catalog and caches downloaded bytes by source URL.
 
 ## Requirements
 
@@ -24,26 +22,25 @@ and `404` when the file is not in the mirror.
 - **WHEN** the requested file is not in the mirror
 - **THEN** the response is `404`
 
-### Requirement: Background refresh keeps the last good copy
+### Requirement: Refresh on demand and retain the last successful download
 
-The mirror SHALL refresh each mirrored provider on its interval and MUST keep the last good copy
-when a refresh fails or returns empty, so a transient upstream outage never empties the cache.
+The mirror SHALL fetch a source on its first request and refresh on the first request after its cache TTL expires. Concurrent requests for the same source SHALL share a download.
 
-#### Scenario: Successful refresh
+#### Scenario: Upstream outage
 
-- **WHEN** a refresh fetches new content successfully
-- **THEN** the cached copy is replaced with the new bytes
-
-#### Scenario: Failed or empty refresh
-
-- **WHEN** a refresh errors or returns an empty body
-- **THEN** the previously cached copy is kept unchanged
+- **WHEN** a refresh fails or yields an empty file
+- **THEN** the mirror serves the last successful download for that source, or returns a server error if none exists
 
 ### Requirement: Mirror set covers all configs
 
-The mirror SHALL include the mirrored providers referenced by any config, base or custom.
+The mirror SHALL resolve saved config changes on the next request. Generated mirror URLs SHALL identify their config. Legacy URLs SHALL resolve the base first, then the earliest matching personal config.
 
-#### Scenario: Provider from a custom config
+#### Scenario: Replace or disable a provider on a running server
 
-- **WHEN** a custom config references a mirrored provider
-- **THEN** that provider is included in the mirror set
+- **WHEN** an operator replaces a mirror's source URL or disables mirroring
+- **THEN** its scoped URL returns the new source's bytes or a 404, respectively
+
+#### Scenario: Configs use the same filename for different sources
+
+- **WHEN** two configs publish different providers with the same filename
+- **THEN** each generated URL serves its config's source and each source has a distinct Mihomo cache path

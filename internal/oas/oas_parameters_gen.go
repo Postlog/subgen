@@ -324,11 +324,22 @@ func decodeLoginPageParams(args [0]string, argsEscaped bool, r *http.Request) (p
 
 // RulesParams is parameters of rules operation.
 type RulesParams struct {
+	// Owning config ID. Older unscoped subscriptions prefer the base provider.
+	Config OptInt64 `json:",omitempty,omitzero"`
 	// Mirror file name (<name><ext>).
 	File string
 }
 
 func unpackRulesParams(packed middleware.Parameters) (params RulesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "config",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Config = v.(OptInt64)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "file",
@@ -340,6 +351,48 @@ func unpackRulesParams(packed middleware.Parameters) (params RulesParams) {
 }
 
 func decodeRulesParams(args [1]string, argsEscaped bool, r *http.Request) (params RulesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: config.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "config",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotConfigVal int64
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt64(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotConfigVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Config.SetTo(paramsDotConfigVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "config",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode path: file.
 	if err := func() error {
 		param := args[0]

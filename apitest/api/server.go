@@ -51,11 +51,7 @@ func (sp *Server) Log() string {
 	return sp.logBuf.String()
 }
 
-// Options tunes a spawned server. The zero value is the default StartServer config (a
-// fresh temp DB). DBPath lets a test reuse a store across two boots — needed to test
-// the rule-provider MIRROR, whose served-file set is fixed at startup from the store:
-// boot once to save a mirror provider via the API, stop, then boot again on the SAME
-// DBPath so the mirror picks it up.
+// Options selects the SQLite store for a test server.
 type Options struct {
 	DBPath string // SQLite path; empty => a fresh file in t.TempDir()
 }

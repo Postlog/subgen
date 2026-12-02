@@ -46,8 +46,19 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 		}
 
 		err := batchInsert(ctx, tx, "mihomo_inbound_aliases", []string{"config_id", "inbound_id", "name"}, aliases)
-		if dberr.IsUniqueViolation(err) || dberr.IsForeignKeyViolation(err) {
-			return mihomo.ErrInboundAliasInvalid
+		if dberr.IsForeignKeyViolation(err) {
+			return mihomo.ErrInboundAliasRef
+		}
+
+		if dberr.IsUniqueViolation(err) {
+			seen := make(map[string]bool, len(aliases))
+			for _, name := range draft.InboundAliases {
+				if seen[name] {
+					return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasProxyConflict}
+				}
+
+				seen[name] = true
+			}
 		}
 
 		if err != nil {
@@ -55,38 +66,42 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 		}
 	}
 
-	var conflict bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM mihomo_inbound_name_conflicts WHERE config_id=?)`, configID).Scan(&conflict); err != nil {
-		return fmt.Errorf("tx.QueryRowContext: %w", err)
-	}
-
-	if conflict {
-		return mihomo.ErrInboundAliasInvalid
-	}
-
-	rows, err := tx.QueryContext(ctx, `SELECT name FROM mihomo_inbound_aliases WHERE config_id=?`, configID)
+	// An alias can also mask another inbound that still uses its fleet name.
+	rows, err := tx.QueryContext(ctx, `SELECT a.name, EXISTS (
+       SELECT 1 FROM node_inbounds n
+       WHERE n.name=a.name AND n.id<>a.inbound_id AND NOT EXISTS (
+         SELECT 1 FROM mihomo_inbound_aliases other WHERE other.config_id=a.config_id AND other.inbound_id=n.id
+       )
+     ) FROM mihomo_inbound_aliases a WHERE a.config_id=? ORDER BY a.inbound_id`, configID)
 	if err != nil {
 		return fmt.Errorf("tx.QueryContext: %w", err)
 	}
 	defer rows.Close()
 
-	reserved := map[string]bool{"GLOBAL": true}
+	reserved := map[string]error{"GLOBAL": mihomo.ErrAliasReserved, "COMPATIBLE": mihomo.ErrAliasReserved, "PASS-RULE": mihomo.ErrAliasReserved}
 	for _, kind := range mihomo.BuiltinPolicyKinds() {
-		reserved[strings.ToUpper(string(kind))] = true
+		reserved[strings.ToUpper(string(kind))] = mihomo.ErrAliasReserved
 	}
 
 	for _, g := range draft.Groups {
-		reserved[g.Name] = true
+		reserved[g.Name] = mihomo.ErrAliasGroupConflict
 	}
 
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var (
+			name         string
+			masksInbound bool
+		)
+		if err := rows.Scan(&name, &masksInbound); err != nil {
 			return fmt.Errorf("rows.Scan: %w", err)
 		}
 
-		if reserved[name] {
-			return mihomo.ErrInboundAliasInvalid
+		if masksInbound {
+			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasProxyConflict}
+		}
+
+		if conflict := reserved[name]; conflict != nil {
+			return mihomo.AliasConflict{Name: name, Err: conflict}
 		}
 	}
 

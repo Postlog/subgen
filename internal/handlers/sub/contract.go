@@ -39,6 +39,7 @@ type EngineRenderer interface {
 // routingRepo reads one config's mihomo content (scoped by config id) for the mihomo
 // renderer.
 type routingRepo interface {
+	InboundAliases(ctx context.Context, configID int64) (map[int64]string, error)
 	Rules(ctx context.Context, configID int64) ([]mihomo.RoutingRule, error)
 	ProxyGroups(ctx context.Context, configID int64) ([]mihomo.ProxyGroup, error)
 	RuleProviders(ctx context.Context, configID int64) ([]mihomo.RuleProvider, error)

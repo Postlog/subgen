@@ -186,6 +186,21 @@
         <span>Custom config — <b>{{ cfgScope.name }}</b></span>
         <button class="btn btn-sm btn-danger-soft ms-auto" :disabled="busy" @click="deleteCustom()">Delete</button>
       </div>
+      <template v-if="scopeReady">
+      <details class="card mb-3 inbound-aliases">
+        <summary class="card-header">Custom names for inbounds</summary>
+        <div class="card-body">
+          <p v-if="!configInboundOptions.length" class="text-dim mb-0">No inbounds configured.</p>
+          <template v-else>
+            <div class="alias-row text-dim small" aria-hidden="true"><span>Subgen name</span><span>Subscription name</span></div>
+            <label v-for="o in configInboundOptions" :key="o.id" class="alias-row">
+              <span>{{ o.original }}<small v-if="o.unavailable" class="text-dim"> · Unavailable</small></span>
+              <input class="form-control form-control-sm" :aria-label="'Subscription name for ' + o.original"
+                     v-model="cfg.inboundAliases[o.id]" :placeholder="o.original">
+            </label>
+          </template>
+        </div>
+      </details>
       <!-- subscription profile -->
       <div class="card mb-3">
         <div class="card-header">Subscription settings</div>
@@ -231,7 +246,7 @@
               <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', end:(o,n)=>reorder(g.members,o,n)}">
                 <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row">
                   <span class="drag h-mbr" title="drag">⋮⋮</span>
-                  <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="inboundOptions" :groups="cfg.groups"></policy-picker>
+                  <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
                   <button class="btn btn-sm btn-danger-soft act" @click="delMember(g,mi)">✕</button>
                 </div>
               </div>
@@ -269,7 +284,7 @@
                   <input class="form-check-input" type="checkbox" v-model="r.noResolve"><span class="form-check-label small">no-resolve</span>
                 </label>
                 <span class="arrow">→</span>
-                <policy-picker v-model="r.pref" :allowed="ruleDestinations(r.type)" :actions="schema?.actions||[]" :inbounds="inboundOptions" :groups="cfg.groups"></policy-picker>
+                <policy-picker v-model="r.pref" :allowed="ruleDestinations(r.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
                 <button class="btn btn-sm btn-danger-soft act" @click="delRule(ri)">✕</button>
               </div>
               <div v-if="isLogical(r.type)" class="rule-conds">
@@ -307,7 +322,8 @@
         </div>
       </div>
 
-      <div class="savebar"><button class="btn btn-primary" :disabled="busy" @click="saveConfig()">{{ cfgScope.kind==='user' ? ('Save config for ' + cfgScope.name) : 'Save base' }}</button></div>
+      <div class="savebar"><button class="btn btn-primary" :disabled="busy || !scopeReady" @click="saveConfig()">{{ cfgScope.kind==='user' ? ('Save config for ' + cfgScope.name) : 'Save config for All' }}</button></div>
+      </template>
     </section>
 
     <!-- ============ CUSTOM-CONFIG USER PICKER MODAL ============ -->

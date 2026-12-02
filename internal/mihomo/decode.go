@@ -47,6 +47,10 @@ type providerDTO struct {
 }
 
 type configDTO struct {
+	InboundAliases []struct {
+		InboundID int64  `json:"inboundId"`
+		Name      string `json:"name"`
+	} `json:"inboundAliases"`
 	BaseYAML              string        `json:"baseYAML"`
 	Groups                []groupDTO    `json:"groups"`
 	Rules                 []ruleDTO     `json:"rules"`
@@ -104,11 +108,29 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 		})
 	}
 
+	var aliases map[int64]string
+	if dto.InboundAliases != nil {
+		aliases = make(map[int64]string, len(dto.InboundAliases))
+		for _, a := range dto.InboundAliases {
+			name := strings.TrimSpace(a.Name)
+			if name == "" || strings.ContainsAny(name, ",\r\n") {
+				return ConfigDraft{}, ErrInboundAliasInvalid
+			}
+
+			if _, exists := aliases[a.InboundID]; exists {
+				return ConfigDraft{}, ErrInboundAliasInvalid
+			}
+
+			aliases[a.InboundID] = name
+		}
+	}
+
 	return ConfigDraft{
-		Groups:    groups,
-		Rules:     rules,
-		Providers: provs,
-		BaseYAML:  dto.BaseYAML,
+		InboundAliases: aliases,
+		Groups:         groups,
+		Rules:          rules,
+		Providers:      provs,
+		BaseYAML:       dto.BaseYAML,
 		Profile: Profile{
 			Title:          strings.TrimSpace(dto.ProfileTitle),
 			Filename:       strings.TrimSpace(dto.Filename),

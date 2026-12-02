@@ -494,6 +494,26 @@ func (s *ConfigSaveReq) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 	{
+		if s.AssignedInboundIds != nil {
+			e.FieldStart("assignedInboundIds")
+			e.ArrStart()
+			for _, elem := range s.AssignedInboundIds {
+				e.Int64(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		if s.InboundAliases != nil {
+			e.FieldStart("inboundAliases")
+			e.ArrStart()
+			for _, elem := range s.InboundAliases {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("groups")
 		e.ArrStart()
 		for _, elem := range s.Groups {
@@ -541,15 +561,17 @@ func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConfigSaveReq = [8]string{
-	0: "groups",
-	1: "rules",
-	2: "providers",
-	3: "baseYAML",
-	4: "profileTitle",
-	5: "filename",
-	6: "profileUpdateInterval",
-	7: "userId",
+var jsonFieldsNameOfConfigSaveReq = [10]string{
+	0: "assignedInboundIds",
+	1: "inboundAliases",
+	2: "groups",
+	3: "rules",
+	4: "providers",
+	5: "baseYAML",
+	6: "profileTitle",
+	7: "filename",
+	8: "profileUpdateInterval",
+	9: "userId",
 }
 
 // Decode decodes ConfigSaveReq from json.
@@ -557,12 +579,48 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ConfigSaveReq to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "assignedInboundIds":
+			if err := func() error {
+				s.AssignedInboundIds = make([]int64, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int64
+					v, err := d.Int64()
+					elem = int64(v)
+					if err != nil {
+						return err
+					}
+					s.AssignedInboundIds = append(s.AssignedInboundIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"assignedInboundIds\"")
+			}
+		case "inboundAliases":
+			if err := func() error {
+				s.InboundAliases = make([]InboundAlias, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem InboundAlias
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.InboundAliases = append(s.InboundAliases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"inboundAliases\"")
+			}
 		case "groups":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Groups = make([]MihomoGroup, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -580,7 +638,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"groups\"")
 			}
 		case "rules":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Rules = make([]MihomoRule, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -598,7 +656,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rules\"")
 			}
 		case "providers":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Providers = make([]MihomoProvider, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -616,7 +674,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"providers\"")
 			}
 		case "baseYAML":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.BaseYAML = string(v)
@@ -628,7 +686,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"baseYAML\"")
 			}
 		case "profileTitle":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.ProfileTitle = string(v)
@@ -640,7 +698,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profileTitle\"")
 			}
 		case "filename":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Filename = string(v)
@@ -652,7 +710,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"filename\"")
 			}
 		case "profileUpdateInterval":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.ProfileUpdateInterval = int(v)
@@ -682,8 +740,9 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
+	for i, mask := range [2]uint8{
+		0b11111100,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -2202,6 +2261,119 @@ func (s *ErrorResponse) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *InboundAlias) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InboundAlias) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("inboundId")
+		e.Int64(s.InboundId)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+}
+
+var jsonFieldsNameOfInboundAlias = [2]string{
+	0: "inboundId",
+	1: "name",
+}
+
+// Decode decodes InboundAlias from json.
+func (s *InboundAlias) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InboundAlias to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "inboundId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.InboundId = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"inboundId\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InboundAlias")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInboundAlias) {
+					name = jsonFieldsNameOfInboundAlias[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InboundAlias) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InboundAlias) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *LoginReq) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -2420,6 +2592,26 @@ func (s *MihomoConfig) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *MihomoConfig) encodeFields(e *jx.Encoder) {
 	{
+		if s.AssignedInboundIds != nil {
+			e.FieldStart("assignedInboundIds")
+			e.ArrStart()
+			for _, elem := range s.AssignedInboundIds {
+				e.Int64(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		if s.InboundAliases != nil {
+			e.FieldStart("inboundAliases")
+			e.ArrStart()
+			for _, elem := range s.InboundAliases {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("groups")
 		e.ArrStart()
 		for _, elem := range s.Groups {
@@ -2461,14 +2653,16 @@ func (s *MihomoConfig) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfMihomoConfig = [7]string{
-	0: "groups",
-	1: "rules",
-	2: "providers",
-	3: "baseYAML",
-	4: "profileTitle",
-	5: "filename",
-	6: "profileUpdateInterval",
+var jsonFieldsNameOfMihomoConfig = [9]string{
+	0: "assignedInboundIds",
+	1: "inboundAliases",
+	2: "groups",
+	3: "rules",
+	4: "providers",
+	5: "baseYAML",
+	6: "profileTitle",
+	7: "filename",
+	8: "profileUpdateInterval",
 }
 
 // Decode decodes MihomoConfig from json.
@@ -2476,12 +2670,48 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode MihomoConfig to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "assignedInboundIds":
+			if err := func() error {
+				s.AssignedInboundIds = make([]int64, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int64
+					v, err := d.Int64()
+					elem = int64(v)
+					if err != nil {
+						return err
+					}
+					s.AssignedInboundIds = append(s.AssignedInboundIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"assignedInboundIds\"")
+			}
+		case "inboundAliases":
+			if err := func() error {
+				s.InboundAliases = make([]InboundAlias, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem InboundAlias
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.InboundAliases = append(s.InboundAliases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"inboundAliases\"")
+			}
 		case "groups":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Groups = make([]MihomoGroup, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2499,7 +2729,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"groups\"")
 			}
 		case "rules":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Rules = make([]MihomoRule, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2517,7 +2747,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rules\"")
 			}
 		case "providers":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Providers = make([]MihomoProvider, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2535,7 +2765,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"providers\"")
 			}
 		case "baseYAML":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.BaseYAML = string(v)
@@ -2547,7 +2777,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"baseYAML\"")
 			}
 		case "profileTitle":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.ProfileTitle = string(v)
@@ -2559,7 +2789,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profileTitle\"")
 			}
 		case "filename":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Filename = string(v)
@@ -2571,7 +2801,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"filename\"")
 			}
 		case "profileUpdateInterval":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.ProfileUpdateInterval = int(v)
@@ -2591,8 +2821,9 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
+	for i, mask := range [2]uint8{
+		0b11111100,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

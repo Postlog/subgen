@@ -39,7 +39,10 @@ const app = createApp({
       // cfg: structured mihomo config. groups/rules carry a client-side _uid; a
       // policy ref is encoded as a string `pref` (direct|reject|…|smart|force:<id>|
       // group:<groupUid>) so it binds straight to a <select>.
-      cfg: { groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
+      scopeRequest: 0,
+      scopeReady: false,
+      assignedInboundIds: [],
+      cfg: { inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
 
       // Config scope: which config the editor is bound to. 'base' = the shared base
       // config; 'user' = a per-user custom config (userId/name set). customs lists the
@@ -65,6 +68,14 @@ const app = createApp({
     editMissingInbounds() {
       const row = this.users.find(user => user.id === this.uForm.id);
       return new Set((row?.inbounds || []).filter(inb => inb.missing).map(inb => inb.id));
+    },
+    configInboundOptions() {
+      const assigned = new Set(this.assignedInboundIds);
+      return this.inboundOptions.map(inbound => ({
+        id: inbound.id, original: inbound.label,
+        label: this.cfg.inboundAliases[inbound.id]?.trim() || inbound.label,
+        unavailable: this.cfgScope.kind === "user" && !assigned.has(inbound.id),
+      }));
     },
     // Total pages for the users table (at least 1, so the pager always shows "1 of 1").
     userPageCount() { return Math.max(1, Math.ceil(this.userTotal / this.userPerPage)); },
@@ -246,7 +257,16 @@ const app = createApp({
       const url = this.cfgScope.kind === "user"
         ? "/admin/api/config/mihomo?user=" + this.cfgScope.userId
         : "/admin/api/config/mihomo";
-      this.loadConfig(await this.getJSON(url));
+      const request = ++this.scopeRequest;
+      this.scopeReady = false;
+      try {
+        const config = await this.getJSON(url);
+        if (request !== this.scopeRequest) return;
+        this.loadConfig(config);
+        this.scopeReady = true;
+      } catch (error) {
+        if (request === this.scopeRequest) this.toast(false, "Could not load config.");
+      }
     },
     // onScopeChange handles the scope <select>: base, a custom config, or "+ new".
     onScopeChange(select) {
@@ -289,6 +309,8 @@ const app = createApp({
 
     // ---- config: load / encode -------------------------------------------------
     loadConfig(c) {
+      this.cfg.inboundAliases = Object.fromEntries((c.inboundAliases || []).map(a => [a.inboundId, a.name]));
+      this.assignedInboundIds = c.assignedInboundIds || [];
       const groups = (c.groups || []).map((g) => ({
         _uid: this.uid(), name: g.name, type: g.type, url: g.url || "",
         interval: g.interval || 0, tolerance: g.tolerance || 0, lazy: !!g.lazy, members: [],
@@ -448,6 +470,9 @@ const app = createApp({
       }));
 
       const payload = {
+        inboundAliases: Object.entries(this.cfg.inboundAliases)
+          .filter(([, name]) => name.trim())
+          .map(([id, name]) => ({ inboundId: Number(id), name: name.trim() })),
         baseYAML: this.cfg.baseYAML, groups, rules, providers,
         profileTitle: this.cfg.profileTitle || "",
         filename: this.cfg.filename || "",
@@ -633,7 +658,7 @@ app.component("policy-picker", {
         <option v-for="a in actions" :key="a.kind" :value="a.kind">{{ a.label }}</option>
       </optgroup>
       <optgroup label="Inbounds" v-if="has('inbounds')">
-        <option v-for="f in inbounds" :key="f.id" :value="'inbound:'+f.id">{{ f.label }}</option>
+        <option v-for="f in inbounds" :key="f.id" :value="'inbound:'+f.id" :disabled="f.unavailable">{{ f.label }}{{ f.unavailable ? ' — unavailable' : '' }}</option>
       </optgroup>
       <optgroup label="Groups" v-if="has('groups') && groups.length">
         <option v-for="(g,i) in groups" :key="g._uid" :value="'group:'+g._uid">{{ g.name || ('group '+(i+1)) }}</option>

@@ -3,6 +3,7 @@ package routing
 import (
 	"context"
 	"database/sql"
+	"fmt"
 )
 
 // CloneConfig copies all mihomo content (proxy-groups + members, routing rules,
@@ -39,6 +40,11 @@ func (r *Repository) CloneConfig(ctx context.Context, tx *sql.Tx, srcConfigID, d
 
 	if err := cloneSettings(ctx, tx, srcConfigID, dstConfigID); err != nil {
 		return err
+	}
+
+	if _, err := tx.ExecContext(ctx, `INSERT INTO mihomo_inbound_aliases(config_id,inbound_id,name)
+ SELECT ?,inbound_id,name FROM mihomo_inbound_aliases WHERE config_id=?`, dstConfigID, srcConfigID); err != nil {
+		return fmt.Errorf("tx.ExecContext: %w", err)
 	}
 
 	return cloneProfile(ctx, tx, srcConfigID, dstConfigID)

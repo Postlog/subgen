@@ -7,6 +7,8 @@ package config_get
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/mihomo"
@@ -16,12 +18,13 @@ import (
 // Handler serves a mihomo config (base or a user's custom).
 type Handler struct {
 	configs configsRepo
+	users   usersRepo
 	routing routingRepo
 }
 
 // New builds the handler.
-func New(configs configsRepo, routing routingRepo) *Handler {
-	return &Handler{configs: configs, routing: routing}
+func New(configs configsRepo, routing routingRepo, users usersRepo) *Handler {
+	return &Handler{configs: configs, routing: routing, users: users}
 }
 
 // ConfigGet implements oas.Handler.
@@ -89,6 +92,28 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 		ProfileTitle:          profile.Title,
 		Filename:              profile.Filename,
 		ProfileUpdateInterval: profile.UpdateInterval,
+	}
+
+	aliases, err := h.routing.InboundAliases(ctx, configID)
+	if err != nil {
+		slog.Error("handler config_get: read inbound aliases failed", "configID", configID, "err", err)
+		return nil, err
+	}
+
+	for _, id := range slices.Sorted(maps.Keys(aliases)) {
+		out.InboundAliases = append(out.InboundAliases, oas.InboundAlias{InboundId: id, Name: aliases[id]})
+	}
+
+	if params.User.IsSet() {
+		user, err := h.users.Get(ctx, params.User.Value)
+		if err != nil {
+			slog.Error("handler config_get: read user assignments failed", "userID", params.User.Value, "err", err)
+			return nil, err
+		}
+
+		for _, conn := range user.Connections {
+			out.AssignedInboundIds = append(out.AssignedInboundIds, conn.InboundID)
+		}
 	}
 
 	out.Groups = make([]oas.MihomoGroup, 0, len(groups))

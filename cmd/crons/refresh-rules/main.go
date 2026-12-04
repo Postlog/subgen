@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	"github.com/postlog/subgen/internal/config"
@@ -13,11 +13,13 @@ import (
 	"github.com/postlog/subgen/internal/service/ruleset"
 )
 
-func mirrorDir(dbPath string) string {
-	return filepath.Join(filepath.Dir(dbPath), "rulesets")
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
 }
 
-func refreshRules() error {
+func run() error {
 	cfg, err := config.LoadDatabase()
 	if err != nil {
 		return fmt.Errorf("database config: %w", err)
@@ -32,5 +34,5 @@ func refreshRules() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	return ruleset.New(routing.New(db), mirrorDir(cfg.DBPath)).RefreshDue(ctx)
+	return ruleset.New(routing.New(db), cfg.MirrorDir()).RefreshDue(ctx)
 }

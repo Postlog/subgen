@@ -119,7 +119,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   (Secrets `SUBGEN_SECRET` + the admin login/password, Variables for host/domain/TLS
   paths) — change them there and re-run **Deploy**. Mirror edits take effect on the next file request.
 - **Rule mirrors:** The API serves existing local files at any age, including during updates.
-  A missing file triggers a first download. The `rules-cron` service starts a separate
+  A missing file triggers a first download. The `cron` service starts a separate
   one-shot process every five minutes. It reads the active catalog, fetches due sources
   sequentially and reports failures in its container logs. Shared sources use the shortest
   configured TTL for the same URL and format. The job and API share `rulesets/` next to

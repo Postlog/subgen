@@ -8,9 +8,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode/utf8"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/postlog/subgen/internal/entity"
 )
@@ -59,7 +56,7 @@ func (c *Checker) Check(ctx context.Context, url, format string) entity.RulesetC
 		return entity.RulesetCheckResult{Outcome: entity.RulesetCheckEmpty}
 	}
 
-	if !matchesFormat(data, format) {
+	if !matchesFormat(bytes.NewReader(data), format) {
 		return entity.RulesetCheckResult{Outcome: entity.RulesetCheckFormatMismatch, Size: len(data)}
 	}
 
@@ -74,61 +71,4 @@ func netDetail(err error) string {
 	}
 
 	return msg
-}
-
-// matchesFormat reports whether data looks like the declared rule-provider format.
-func matchesFormat(data []byte, format string) bool {
-	switch strings.ToLower(format) {
-	case "mrs":
-		return isZstd(data) // .mrs is a zstd container (MRSv1 magic lives inside it)
-	case "yaml":
-		return isRuleProviderYAML(data)
-	default: // text
-		return isRuleText(data)
-	}
-}
-
-// zstdMagic is the zstd frame magic; every mihomo .mrs file is zstd-compressed.
-var zstdMagic = []byte{0x28, 0xB5, 0x2F, 0xFD}
-
-func isZstd(b []byte) bool { return len(b) >= 4 && bytes.Equal(b[:4], zstdMagic) }
-
-// isRuleProviderYAML checks the body parses as YAML with a `payload` list — the shape
-// every mihomo yaml rule-provider has.
-func isRuleProviderYAML(b []byte) bool {
-	var m map[string]any
-	if err := yaml.Unmarshal(b, &m); err != nil {
-		return false
-	}
-
-	payload, ok := m["payload"]
-	if !ok {
-		return false
-	}
-
-	_, isList := payload.([]any)
-
-	return isList
-}
-
-// isRuleText checks the body is non-empty UTF-8 text (not HTML/binary) with at least
-// one rule line.
-func isRuleText(b []byte) bool {
-	if !utf8.Valid(b) {
-		return false
-	}
-
-	s := strings.TrimSpace(string(b))
-	if s == "" || strings.HasPrefix(s, "<") { // empty or HTML/XML error page
-		return false
-	}
-
-	for _, line := range strings.Split(s, "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			return true
-		}
-	}
-
-	return false
 }

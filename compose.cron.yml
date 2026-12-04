@@ -1,6 +1,6 @@
 # Include alongside the local or production API Compose file.
 services:
-  rules-cron:
+  cron:
     image: subgen-cron:latest
     build:
       context: .

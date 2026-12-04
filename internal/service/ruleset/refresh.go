@@ -85,26 +85,22 @@ func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, path string,
 		return entity.ErrMirrorUnavailable
 	}
 
-	data, err := m.download(ctx, p)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
+	err = m.publish(ctx, p.URL, p.Format, path)
+	if err == nil {
+		return nil
+	}
 
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	if errors.Is(err, entity.ErrMirrorUnavailable) {
 		if _, writeErr := lock.WriteAt([]byte{1}, 0); writeErr != nil {
 			return errors.Join(err, writeErr)
 		}
-
-		return fmt.Errorf("%w: %w", entity.ErrMirrorUnavailable, err)
 	}
 
-	// A fixed staging name is safe under the source lock. After a crash the next
-	// successful download overwrites it before publishing.
-	if err := os.WriteFile(path+".part", data, 0o600); err != nil {
-		return err
-	}
-
-	return os.Rename(path+".part", path)
+	return err
 }
 
 func usable(path string, ttl time.Duration) (bool, error) {

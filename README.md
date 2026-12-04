@@ -173,12 +173,12 @@ mkdir -p db && sudo chown -R 65532:65532 db   # nonroot (uid 65532) writes the S
 docker compose -f docker-compose.yml -f compose.cron.yml up -d
 ```
 
-The API and `rules-cron` share `./db`. The cron container runs `/app/subgen refresh-rules`
+The API and `cron` share `./db`. Scheduled commands live under `cmd/crons/` and share the root `crontab`. The cron container runs `/app/crons/refresh-rules`
 every five minutes and needs only `SUBGEN_DB_PATH`. To inspect or trigger a run locally:
 
 ```sh
-docker compose -f docker-compose.yml -f compose.cron.yml logs rules-cron
-docker compose -f docker-compose.yml -f compose.cron.yml exec rules-cron /app/subgen refresh-rules
+docker compose -f docker-compose.yml -f compose.cron.yml logs cron
+docker compose -f docker-compose.yml -f compose.cron.yml exec cron /app/crons/refresh-rules
 ```
 
 Set `SUBGEN_LISTEN=0.0.0.0:2097` in `.env`. For TLS, point `SUBGEN_TLS_CERT/KEY` under

@@ -71,14 +71,6 @@ func main() {
 }
 
 func run() error {
-	if len(os.Args) > 1 && os.Args[1] == "refresh-rules" {
-		if len(os.Args) != 2 {
-			return fmt.Errorf("usage: subgen refresh-rules")
-		}
-
-		return refreshRules()
-	}
-
 	envFile := flag.String("env", ".env", "path to .env file (KEY=VALUE); the process environment takes precedence")
 
 	flag.Parse()
@@ -113,7 +105,7 @@ func run() error {
 	fleetSvc := fleet.New(xc, nodesRepo, usersRepo)
 	prov := provisioning.New(usersRepo, nodesRepo, xc)
 
-	mirror := ruleset.New(routingRepo, mirrorDir(cfg.DBPath))
+	mirror := ruleset.New(routingRepo, cfg.MirrorDir())
 
 	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, prov, mirror, nodesService.New(nodesRepo, xc))
 	if err != nil {

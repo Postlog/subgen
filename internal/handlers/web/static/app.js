@@ -268,8 +268,7 @@ const app = createApp({
     },
 
     // ---- config: scope (base vs per-user custom) -------------------------------
-    // loadCustoms pulls both the custom-config owners and the full id+name user list
-    // (the picker's source — kept off the paged /admin/api/users).
+    // Load every user name only when opening the new custom profile picker.
     async loadCustoms(includeUsers = false) {
       const d = await this.getJSON("/admin/api/config/mihomo/customs" + (includeUsers ? "" : "?ownersOnly=true"));
       this.customs = d.customs || [];

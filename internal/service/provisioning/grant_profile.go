@@ -111,27 +111,7 @@ func (s *Service) grantVLESSPage(ctx context.Context, t entity.GrantTarget, page
 		}
 	}
 
-	if len(create) > 0 {
-		emails, err := s.client.CreateClients(ctx, t.Panel, create, panelID)
-		if err != nil {
-			return result, fmt.Errorf("client.CreateClients: %w", err)
-		}
-
-		for _, email := range emails {
-			confirmed[email] = true
-		}
-	}
-
-	if len(attach) > 0 {
-		emails, err := s.client.AttachClients(ctx, t.Panel, attach, panelID)
-		if err != nil {
-			return result, fmt.Errorf("client.AttachClients: %w", err)
-		}
-
-		for _, email := range emails {
-			confirmed[email] = true
-		}
-	}
+	panelErr := s.applyGrantPage(ctx, t.Panel, panelID, create, attach, confirmed)
 
 	var credentials []entity.GrantCredential
 
@@ -147,10 +127,37 @@ func (s *Service) grantVLESSPage(ctx context.Context, t entity.GrantTarget, page
 	defer cancel()
 
 	if err := s.users.AcknowledgeGrants(ackCtx, t.Inbound.ID, flow, credentials); err != nil {
-		return result, fmt.Errorf("users.AcknowledgeGrants: %w", err)
+		return result, errors.Join(panelErr, fmt.Errorf("users.AcknowledgeGrants: %w", err))
 	}
 
 	result.Granted = len(credentials)
 
-	return result, nil
+	return result, panelErr
+}
+
+// Record each completed panel operation before returning an error from a later one.
+func (s *Service) applyGrantPage(ctx context.Context, panel entity.PanelTarget, panelID int, create []entity.ClientSpec, attach []string, confirmed map[string]bool) error {
+	if len(create) > 0 {
+		emails, err := s.client.CreateClients(ctx, panel, create, panelID)
+		if err != nil {
+			return fmt.Errorf("client.CreateClients: %w", err)
+		}
+
+		for _, email := range emails {
+			confirmed[email] = true
+		}
+	}
+
+	if len(attach) > 0 {
+		emails, err := s.client.AttachClients(ctx, panel, attach, panelID)
+		if err != nil {
+			return fmt.Errorf("client.AttachClients: %w", err)
+		}
+
+		for _, email := range emails {
+			confirmed[email] = true
+		}
+	}
+
+	return nil
 }

@@ -221,6 +221,14 @@ over the same TLS; session is a 12h HMAC-signed cookie. Three sections:
     (`/config/mihomo/…`), so other engines would mount parallel `/config/<engine>/…`
     routes over the same `subscription_configs` anchor.
 
+  - In **All → Inbound names and access**, each inbound shows how many base-profile
+    users have an assignment. A personal Mihomo config excludes its owner from both
+    counts. **Grant to all** adds the missing bindings for that inbound. The button
+    takes effect immediately on confirmation and preserves unsaved routing edits.
+    Rules and groups can select an inbound with partial coverage. A zero count
+    disables selection when the profile has recipients. With no recipients yet,
+    the operator can prepare the base profile before creating users.
+
 The user form (a modal) lists **one checkbox per inbound** across all nodes (≥1),
 labelled by the **inbound name**. Options render names but submit **inbound
 ids** (`node_inbounds.id`, from `/api/nodes`' per-node `inbounds[]`) — the backend

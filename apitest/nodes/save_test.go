@@ -3,6 +3,10 @@
 package nodes_test
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+
 	"github.com/postlog/subgen/apitest/api"
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
 )
@@ -87,11 +91,11 @@ func (s *NodeSuite) TestSaveTokenHandling() {
 		name := s.nodeName()
 		n := s.createNode(api.NodeSpec{
 			Name: name, VPNHost: "rep.test",
-			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: "bogus-will-be-replaced",
+			PanelBaseURL: s.Pan2().URL, PanelBasePath: "/", Token: s.Pan2().Token,
 			Inbounds: []api.InboundSpec{{Name: "probe", Port: api.N1Smart, Vless: map[string]any{"network": "tcp", "security": "none"}}},
 		})
 
-		// Replace with the real token — provisioning must now work.
+		// Move to the first panel; successful provisioning requires its token.
 		res, err := s.API().SaveNode(api.NodeSpec{
 			ID: n.ID, Name: name, VPNHost: "rep.test",
 			PanelBaseURL: s.Pan1().URL, PanelBasePath: "/", Token: s.Pan1().Token,
@@ -206,4 +210,29 @@ func (s *NodeSuite) rejected(spec api.NodeSpec, wantMsg string) {
 	s.Require().NoError(err)
 	s.Require().False(res.OK, "node must be rejected (wanted %q)", wantMsg)
 	s.Equal(wantMsg, res.Err)
+}
+
+// A manual VLESS configuration still requires a supported panel at registration.
+func (s *NodeSuite) TestRejectUnsupportedPanel() {
+	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/panel/api/server/status" {
+			s.T().Errorf("unexpected request %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+
+			return
+		}
+
+		_, _ = io.WriteString(w, `{"success":true,"obj":{"panelVersion":"v3.0.2"}}`)
+	}))
+	defer panel.Close()
+
+	spec := api.NodeSpec{Name: s.nodeName(), VPNHost: "edge.test", PanelBaseURL: panel.URL, PanelBasePath: "/", Token: "test", Inbounds: []api.InboundSpec{{Name: "legacy", Port: 7333, Vless: map[string]any{"network": "tcp", "security": "none"}}}}
+	res, err := s.API().SaveNode(spec)
+	s.Require().NoError(err)
+	s.Require().False(res.OK)
+	s.Contains(res.Err, "v3.0.2")
+	s.Contains(res.Err, "v3.1.0")
+	saved, err := s.API().FindNode(spec.Name)
+	s.Require().NoError(err)
+	s.Nil(saved)
 }

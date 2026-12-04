@@ -14,11 +14,11 @@ import (
 
 type Handler struct {
 	users        usersRepo
-	provisioning provisioningService
+	usersUseCase usersUseCase
 }
 
-func New(users usersRepo, provisioning provisioningService) *Handler {
-	return &Handler{users: users, provisioning: provisioning}
+func New(users usersRepo, usersUseCase usersUseCase) *Handler {
+	return &Handler{users: users, usersUseCase: usersUseCase}
 }
 
 func (h *Handler) ConfigAccess(ctx context.Context) (oas.ConfigAccessRes, error) {
@@ -37,7 +37,7 @@ func (h *Handler) ConfigAccess(ctx context.Context) (oas.ConfigAccessRes, error)
 }
 
 func (h *Handler) GrantConfigAccess(ctx context.Context, req *oas.GrantConfigAccessReq) (oas.GrantConfigAccessRes, error) {
-	b, err := h.provisioning.GrantProfileInbound(ctx, req.InboundId, req.After.Or(0))
+	b, err := h.usersUseCase.GrantProfileInbound(ctx, req.InboundId, req.After.Or(0))
 	if errors.Is(err, entity.ErrInboundNotFound) || errors.Is(err, entity.ErrVLESSInbound) {
 		return &oas.GrantConfigAccessBadRequest{ErrMessage: "Inbound was not found in the catalog or on its panel."}, nil
 	}

@@ -56,32 +56,32 @@ func (mr *MockusersRepoMockRecorder) ProfileCoverage(arg0, arg1 any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ProfileCoverage", reflect.TypeOf((*MockusersRepo)(nil).ProfileCoverage), arg0, arg1)
 }
 
-// MockprovisioningService is a mock of provisioningService interface.
-type MockprovisioningService struct {
+// MockusersUseCase is a mock of usersUseCase interface.
+type MockusersUseCase struct {
 	ctrl     *gomock.Controller
-	recorder *MockprovisioningServiceMockRecorder
+	recorder *MockusersUseCaseMockRecorder
 	isgomock struct{}
 }
 
-// MockprovisioningServiceMockRecorder is the mock recorder for MockprovisioningService.
-type MockprovisioningServiceMockRecorder struct {
-	mock *MockprovisioningService
+// MockusersUseCaseMockRecorder is the mock recorder for MockusersUseCase.
+type MockusersUseCaseMockRecorder struct {
+	mock *MockusersUseCase
 }
 
-// NewMockprovisioningService creates a new mock instance.
-func NewMockprovisioningService(ctrl *gomock.Controller) *MockprovisioningService {
-	mock := &MockprovisioningService{ctrl: ctrl}
-	mock.recorder = &MockprovisioningServiceMockRecorder{mock}
+// NewMockusersUseCase creates a new mock instance.
+func NewMockusersUseCase(ctrl *gomock.Controller) *MockusersUseCase {
+	mock := &MockusersUseCase{ctrl: ctrl}
+	mock.recorder = &MockusersUseCaseMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockprovisioningService) EXPECT() *MockprovisioningServiceMockRecorder {
+func (m *MockusersUseCase) EXPECT() *MockusersUseCaseMockRecorder {
 	return m.recorder
 }
 
 // GrantProfileInbound mocks base method.
-func (m *MockprovisioningService) GrantProfileInbound(arg0 context.Context, arg1, arg2 int64) (entity.GrantBatch, error) {
+func (m *MockusersUseCase) GrantProfileInbound(arg0 context.Context, arg1, arg2 int64) (entity.GrantBatch, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GrantProfileInbound", arg0, arg1, arg2)
 	ret0, _ := ret[0].(entity.GrantBatch)
@@ -90,7 +90,7 @@ func (m *MockprovisioningService) GrantProfileInbound(arg0 context.Context, arg1
 }
 
 // GrantProfileInbound indicates an expected call of GrantProfileInbound.
-func (mr *MockprovisioningServiceMockRecorder) GrantProfileInbound(arg0, arg1, arg2 any) *gomock.Call {
+func (mr *MockusersUseCaseMockRecorder) GrantProfileInbound(arg0, arg1, arg2 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GrantProfileInbound", reflect.TypeOf((*MockprovisioningService)(nil).GrantProfileInbound), arg0, arg1, arg2)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GrantProfileInbound", reflect.TypeOf((*MockusersUseCase)(nil).GrantProfileInbound), arg0, arg1, arg2)
 }

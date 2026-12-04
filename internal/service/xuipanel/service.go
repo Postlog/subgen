@@ -1,0 +1,150 @@
+// Package xuipanel executes subgen operations using the target panel's API contract.
+package xuipanel
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/postlog/subgen/internal/entity"
+)
+
+const versionTTL = 5 * time.Minute
+
+type entry struct {
+	ready   chan struct{}
+	expires time.Time
+	ops     operations
+	err     error
+}
+
+// Service shares discovery across callers to the same target, including concurrent batches.
+type Service struct {
+	client panelClient
+	mu     sync.Mutex
+	cache  map[entity.PanelTarget]*entry
+	now    func() time.Time
+}
+
+func New(client panelClient) *Service {
+	return &Service{client: client, cache: make(map[entity.PanelTarget]*entry), now: time.Now}
+}
+
+// CheckCompatibility refreshes the installed version before registering a panel.
+func (s *Service) CheckCompatibility(ctx context.Context, t entity.PanelTarget) error {
+	_, err := s.resolve(ctx, t, true)
+	return err
+}
+
+func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh bool) (operations, error) {
+	s.mu.Lock()
+	now := s.now()
+
+	e := s.cache[t]
+	if e != nil && (e.expires.IsZero() || (!refresh && now.Before(e.expires))) {
+		s.mu.Unlock()
+
+		select {
+		case <-ctx.Done():
+			return operations{}, ctx.Err()
+		case <-e.ready:
+			return e.ops, e.err
+		}
+	}
+
+	for k, v := range s.cache {
+		if !v.expires.IsZero() && !now.Before(v.expires) {
+			delete(s.cache, k)
+		}
+	}
+
+	e = &entry{ready: make(chan struct{})}
+	s.cache[t] = e
+	s.mu.Unlock()
+
+	version, err := s.client.PanelVersion(ctx, t)
+	if err != nil {
+		err = fmt.Errorf("panel.PanelVersion: %w", err)
+	} else {
+		e.ops, err = s.operationsFor(version)
+	}
+
+	s.mu.Lock()
+
+	e.err = err
+	if err != nil && !errors.Is(err, entity.ErrUnsupportedPanelVersion) {
+		delete(s.cache, t)
+	} else {
+		e.expires = s.now().Add(versionTTL)
+	}
+
+	close(e.ready)
+	s.mu.Unlock()
+
+	return e.ops, err
+}
+
+func (s *Service) ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error) {
+	ops, err := s.resolve(ctx, t, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return ops.listInbounds(ctx, t)
+}
+
+func (s *Service) InboundOptions(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error) {
+	ops, err := s.resolve(ctx, t, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return ops.inboundOptions(ctx, t)
+}
+
+func (s *Service) ClientBinding(ctx context.Context, t entity.PanelTarget, email string) (entity.PanelClient, []int, error) {
+	ops, err := s.resolve(ctx, t, false)
+	if err != nil {
+		return entity.PanelClient{}, nil, err
+	}
+
+	return ops.clientBinding(ctx, t, email)
+}
+
+func (s *Service) AddClient(ctx context.Context, t entity.PanelTarget, ids []int, cs entity.ClientSpec) error {
+	ops, err := s.resolve(ctx, t, false)
+	if err != nil {
+		return err
+	}
+
+	return ops.addClient(ctx, t, ids, cs)
+}
+
+func (s *Service) DelClient(ctx context.Context, t entity.PanelTarget, email string) error {
+	ops, err := s.resolve(ctx, t, false)
+	if err != nil {
+		return err
+	}
+
+	return ops.delClient(ctx, t, email)
+}
+
+func (s *Service) AttachClients(ctx context.Context, t entity.PanelTarget, emails []string, id int) ([]string, error) {
+	ops, err := s.resolve(ctx, t, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return ops.attachClients(ctx, t, emails, id)
+}
+
+func (s *Service) CreateClients(ctx context.Context, t entity.PanelTarget, clients []entity.ClientSpec, id int) ([]string, error) {
+	ops, err := s.resolve(ctx, t, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return ops.createClients(ctx, t, clients, id)
+}

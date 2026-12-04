@@ -46,8 +46,9 @@ Panel passwords, `SUBGEN_SECRET` (HMAC), admin creds, client UUIDs/keys and the 
 per-client configs are **not committed**. Bootstrap secrets — in `.env` (gitignored, next to
 `.env.example`); `db/` (the SQLite store) is gitignored too. Only the examples go into git.
 
-### 3x-ui API (both fleet panels are 3.2.6) — `internal/clients/xui`
+### 3x-ui API compatibility
 
+- Production panel access goes through `internal/service/xuipanel`. Its registry selects the API for each panel; HTTP methods and DTOs live in `internal/clients/xui`. See [the compatibility matrix](docs/subgen.md#panel-api-compatibility).
 - **Auth = Bearer API token.** `Authorization: Bearer <token>` (issue it: `x-ui setting
   -getApiToken` or Settings → API tokens in the panel). Token calls bypass CSRF, login/cookie
   are not needed — this is subgen's machine path. A browser login on 3.x requires a CSRF token
@@ -64,9 +65,7 @@ per-client configs are **not committed**. Bootstrap secrets — in `.env` (gitig
   not delete anything**; (b) `subId` is bound to one email — reusing a subId across two
   emails → `subId already in use`. So a user is provisioned as **one client per
   panel** (one uuid, email = nickname, shared subId), bound to all of its inbounds
-  with a **single** `add`; an edit = a re-bind of the same client (we keep the uuid). There is **no**
-  per-inbound delete route in this build (`/panel/api/inbounds/:id/delClient/:id` → 404); only
-  `del/:email`.
+  with a **single** `add`; an edit = a re-bind of the same client (we keep the uuid). The client API also exposes a separate attachment-removal endpoint.
 - `settings`/`streamSettings` arrive as **JSON objects** (on 3.x; before 3.x they were
   a JSON string inside JSON) — the client parses both via `json.RawMessage`.
 - Tags of new inbounds — `in-<port>-<net>` (e.g. `in-8443-tcp`).
@@ -302,7 +301,7 @@ The layout has already been brought to this target: clients — `internal/client
 adapter, one method — one file); repositories —
 `internal/repository/{users,nodes,routing,configs}` (one method — one file; `configs`
 — a type-agnostic config-ownership anchor, see below); services —
-`internal/service/{fleet,ruleset,provisioning}`
+`internal/service/{fleet,ruleset,xuipanel}` and `internal/usecase/users`
 (`fleet` owns the fleet TTL cache; `ruleset` — the provider mirror); handlers —
 `internal/handlers/<action>`; the TLS reloader — `internal/cert`; composition (the ogen server
 from `internal/oas` + static content on the stdlib `http.ServeMux`) — in `cmd/service`. The packages
@@ -387,7 +386,7 @@ directive. The interface describes exactly the methods this package needs (inter
 segregation), and is **named after the concrete dependency it points at** (not an abstract
 role). The name must make clear what it is: a repository → `<entity>Repo` (`usersRepo`,
 `nodesRepo`, `configsRepo`, `routingRepo`), a service → `<entity>Service` (`fleetService`,
-`provisioningService`, `sublinksService`), a client → `<entity>Client` (`panelClient`,
+`panelService`, `sublinksService`), a client → `<entity>Client` (`panelClient`,
 `itemPlatformClient`). Role names that don't reveal repo/service/client (`subLinker`,
 `configResolver`, `mihomoReader`, `creator`, `deleter`) are **forbidden** — they make the
 code harder to read.

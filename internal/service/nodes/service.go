@@ -9,6 +9,7 @@ package nodes
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/postlog/subgen/internal/entity"
 )
@@ -16,11 +17,11 @@ import (
 // Service owns node operations over the nodes repository.
 type Service struct {
 	nodes nodesRepo
-	panel panelClient
+	panel panelService
 }
 
 // New builds the service.
-func New(nodes nodesRepo, panel panelClient) *Service {
+func New(nodes nodesRepo, panel panelService) *Service {
 	return &Service{nodes: nodes, panel: panel}
 }
 
@@ -30,6 +31,18 @@ func New(nodes nodesRepo, panel panelClient) *Service {
 func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 	if err := validateNode(&n); err != nil {
 		return 0, err
+	}
+
+	if n.ID <= 0 {
+		target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token}
+		checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		err := s.panel.CheckCompatibility(checkCtx, target)
+
+		cancel()
+
+		if err != nil {
+			return 0, fmt.Errorf("%w: %w", entity.ErrPanelVersionCheck, err)
+		}
 	}
 
 	if err := s.resolveVLESS(ctx, &n); err != nil {

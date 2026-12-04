@@ -36,33 +36,48 @@ func TestService_Save(t *testing.T) {
 	panelRow := entity.PanelInbound{Port: 8443, Protocol: "vless", Stream: entity.StreamInfo{Network: "tcp", Security: "none"}}
 
 	tt := []struct {
-		name                 string
-		node                 entity.Node
-		buildNodesRepoMock   func(m *MocknodesRepo)
-		buildPanelClientMock func(*MockpanelClient)
-		wantID               int64
-		err                  error // sentinel/target to ErrorIs; nil => success
+		name                  string
+		node                  entity.Node
+		buildNodesRepoMock    func(m *MocknodesRepo)
+		buildPanelServiceMock func(*MockpanelService)
+		wantID                int64
+		err                   error // sentinel/target to ErrorIs; nil => success
 	}{
 		{
+			name: "error.unsupported_before_create", node: validNode(), err: entity.ErrUnsupportedPanelVersion,
+			buildPanelServiceMock: func(m *MockpanelService) {
+				m.EXPECT().CheckCompatibility(gomock.Any(), target).Return(entity.ErrUnsupportedPanelVersion)
+			},
+		},
+		{
 			name: "success.default_import", node: importNode(), wantID: 5,
-			buildPanelClientMock: func(m *MockpanelClient) {
+			buildPanelServiceMock: func(m *MockpanelService) {
+				m.EXPECT().CheckCompatibility(gomock.Any(), target).Return(nil)
+
 				m.EXPECT().ListInbounds(gomock.Any(), target).Return([]entity.PanelInbound{panelRow}, nil)
 			},
 			buildNodesRepoMock: func(m *MocknodesRepo) { m.EXPECT().Create(gomock.Any(), validNode()).Return(int64(5), nil) },
 		},
 		{
 			name: "error.panel_timeout", node: importNode(), err: entity.ErrVLESSImport,
-			buildPanelClientMock: func(m *MockpanelClient) {
+			buildPanelServiceMock: func(m *MockpanelService) {
+				m.EXPECT().CheckCompatibility(gomock.Any(), target).Return(nil)
+
 				m.EXPECT().ListInbounds(gomock.Any(), target).Return(nil, context.DeadlineExceeded)
 			},
 		},
 		{
 			name: "error.missing_port", node: importNode(), err: entity.ErrVLESSInbound,
-			buildPanelClientMock: func(m *MockpanelClient) { m.EXPECT().ListInbounds(gomock.Any(), target).Return(nil, nil) },
+			buildPanelServiceMock: func(m *MockpanelService) {
+				m.EXPECT().CheckCompatibility(gomock.Any(), target).Return(nil)
+				m.EXPECT().ListInbounds(gomock.Any(), target).Return(nil, nil)
+			},
 		},
 		{
 			name: "error.ambiguous_flow", node: importNode(), err: entity.ErrVLESSFlow,
-			buildPanelClientMock: func(m *MockpanelClient) {
+			buildPanelServiceMock: func(m *MockpanelService) {
+				m.EXPECT().CheckCompatibility(gomock.Any(), target).Return(nil)
+
 				r := panelRow
 				r.Clients = []entity.PanelClient{{Flow: "xtls-rprx-vision"}, {}}
 				m.EXPECT().ListInbounds(gomock.Any(), target).Return([]entity.PanelInbound{r}, nil)
@@ -75,13 +90,15 @@ func TestService_Save(t *testing.T) {
 		},
 		{
 			name: "success.create", node: validNode(), wantID: 5,
+			buildPanelServiceMock: func(m *MockpanelService) { m.EXPECT().CheckCompatibility(gomock.Any(), target).Return(nil) },
 			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Create(gomock.Any(), validNode()).Return(int64(5), nil)
 			},
 		},
 		{
 			name: "error.create_conflict", node: validNode(),
-			err: entity.ErrNodeNameTaken,
+			err:                   entity.ErrNodeNameTaken,
+			buildPanelServiceMock: func(m *MockpanelService) { m.EXPECT().CheckCompatibility(gomock.Any(), target).Return(nil) },
 			buildNodesRepoMock: func(m *MocknodesRepo) {
 				m.EXPECT().Create(gomock.Any(), validNode()).Return(int64(0), entity.ErrNodeNameTaken)
 			},
@@ -120,9 +137,9 @@ func TestService_Save(t *testing.T) {
 				tc.buildNodesRepoMock(m)
 			}
 
-			client := NewMockpanelClient(ctrl)
-			if tc.buildPanelClientMock != nil {
-				tc.buildPanelClientMock(client)
+			client := NewMockpanelService(ctrl)
+			if tc.buildPanelServiceMock != nil {
+				tc.buildPanelServiceMock(client)
 			}
 
 			id, err := New(m, client).Save(ctx, tc.node)

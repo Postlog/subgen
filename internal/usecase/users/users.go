@@ -1,7 +1,7 @@
-// Package provisioning is the service that owns subscribers and their 3x-ui
+// Package users is the service that owns subscribers and their 3x-ui
 // clients: it creates/edits/deletes users and reconciles the panel side (one
 // client per panel, email = nickname, bound to all the user's inbounds). It talks
-// to panels through a stateless xui client, resolving each node's credentials from
+// to panels through the version-aware panel service, resolving each node's credentials from
 // the node registry and passing them as the per-call target.
 //
 // All entity references are by numeric id: a user's selection is a set of
@@ -10,7 +10,7 @@
 // wire-name (the inbound name). The one port-based match is our
 // inbound_port → the EXTERNAL 3x-ui inbound (panelLookup) — the port is how 3x-ui
 // identifies its inbound, not our id.
-package provisioning
+package users
 
 import (
 	"context"
@@ -27,13 +27,13 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
-// Service provisions users into 3x-ui from the store.
-type Service struct {
+// UseCase provisions users into 3x-ui from the store.
+type UseCase struct {
 	// A bulk page must not race a user edit, deletion or panel rebind.
 	profileGrant sync.RWMutex
 	users        usersRepo
 	nodes        nodesRepo
-	client       panelClient
+	client       panelService
 
 	// Random-id sources, injected so tests can make them deterministic (defaulted in
 	// New): genID mints a subscriber id, genUUID a 3x-ui client uuid.
@@ -41,9 +41,9 @@ type Service struct {
 	genUUID func() uuid.UUID
 }
 
-// New builds the provisioning service from its dependencies.
-func New(users usersRepo, nodes nodesRepo, client panelClient) *Service {
-	return &Service{
+// New builds the users use case from its dependencies.
+func New(users usersRepo, nodes nodesRepo, client panelService) *UseCase {
+	return &UseCase{
 		users: users, nodes: nodes, client: client,
 		genID:   randID,
 		genUUID: uuid.New,
@@ -104,7 +104,7 @@ type inboundRef struct {
 }
 
 // nodeIndex loads the registry once and indexes nodes by id and inbounds by id.
-func (s *Service) nodeIndex(ctx context.Context) (byID map[int64]entity.Node, inboundByID map[int64]inboundRef, err error) {
+func (s *UseCase) nodeIndex(ctx context.Context) (byID map[int64]entity.Node, inboundByID map[int64]inboundRef, err error) {
 	nodes, err := s.nodes.List(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("nodes.List: %w", err)
@@ -128,7 +128,7 @@ func (s *Service) nodeIndex(ctx context.Context) (byID map[int64]entity.Node, in
 // must be a real (positive, existing) inbound; any number may be selected. Duplicate ids
 // are ignored. A non-positive id (the moved-from-schema minimum:1 guard) has no match and
 // so yields ErrInboundNotFound, same as any unknown id.
-func (s *Service) desiredTargets(inboundByID map[int64]inboundRef, inboundIDs []int64) ([]connTarget, error) {
+func (s *UseCase) desiredTargets(inboundByID map[int64]inboundRef, inboundIDs []int64) ([]connTarget, error) {
 	var ts []connTarget
 
 	seen := map[int64]bool{}
@@ -172,7 +172,7 @@ func (s *Service) desiredTargets(inboundByID map[int64]inboundRef, inboundIDs []
 // CreateUser validates the name, mints a sub_id, stores the user with its connections
 // (and the optional free-text description), and provisions one 3x-ui client per panel
 // (email = name).
-func (s *Service) CreateUser(ctx context.Context, p entity.UserCreateParams) (*entity.User, error) {
+func (s *UseCase) CreateUser(ctx context.Context, p entity.UserCreateParams) (*entity.User, error) {
 	s.profileGrant.RLock()
 	defer s.profileGrant.RUnlock()
 
@@ -225,7 +225,7 @@ func (s *Service) CreateUser(ctx context.Context, p entity.UserCreateParams) (*e
 // EditUser reconciles a user's inbound set to the new selection and updates the optional
 // free-text description, then re-binds the affected panels' client to match. Identity
 // (name/sub_id, and per-panel uuid where possible) is preserved.
-func (s *Service) EditUser(ctx context.Context, p entity.UserEditParams) error {
+func (s *UseCase) EditUser(ctx context.Context, p entity.UserEditParams) error {
 	s.profileGrant.RLock()
 	defer s.profileGrant.RUnlock()
 
@@ -278,7 +278,7 @@ func (s *Service) EditUser(ctx context.Context, p entity.UserEditParams) error {
 
 // DeleteUser removes the user's client from every panel it's on (best-effort, by
 // email = name), then removes the user (connections cascade in the store).
-func (s *Service) DeleteUser(ctx context.Context, id int64) error {
+func (s *UseCase) DeleteUser(ctx context.Context, id int64) error {
 	s.profileGrant.RLock()
 	defer s.profileGrant.RUnlock()
 
@@ -306,7 +306,7 @@ func (s *Service) DeleteUser(ctx context.Context, id int64) error {
 }
 
 // RecreateUser re-binds the user's client on every panel from scratch (fixes drift).
-func (s *Service) RecreateUser(ctx context.Context, id int64) error {
+func (s *UseCase) RecreateUser(ctx context.Context, id int64) error {
 	s.profileGrant.RLock()
 	defer s.profileGrant.RUnlock()
 
@@ -334,7 +334,7 @@ func (s *Service) RecreateUser(ctx context.Context, id int64) error {
 // user's current connections (for diffing which panels changed and to preserve the
 // uuid on re-bind); forceAll re-binds every panel even if unchanged (used by
 // Recreate). It deletes a client only on panels the user already owns.
-func (s *Service) syncPanels(ctx context.Context, byID map[int64]entity.Node, u *entity.User, old []entity.Connection, desired []connTarget, forceAll bool) error {
+func (s *UseCase) syncPanels(ctx context.Context, byID map[int64]entity.Node, u *entity.User, old []entity.Connection, desired []connTarget, forceAll bool) error {
 	email := u.Name
 
 	// hysteria2 inbounds have no 3x-ui client — they're rendered from stored creds, not
@@ -465,7 +465,7 @@ func (s *Service) syncPanels(ctx context.Context, byID map[int64]entity.Node, u 
 // panelLookup reads the panel's inbounds once and returns the inbound id per port
 // and the uuid per client email (settings.clients is authoritative). The port is
 // the bridge to the EXTERNAL 3x-ui inbound — that's 3x-ui's identifier, not ours.
-func (s *Service) panelLookup(ctx context.Context, t entity.PanelTarget) (idByPort map[int]int, uuidByEmail map[string]uuid.UUID, err error) {
+func (s *UseCase) panelLookup(ctx context.Context, t entity.PanelTarget) (idByPort map[int]int, uuidByEmail map[string]uuid.UUID, err error) {
 	inbs, err := s.client.ListInbounds(ctx, t)
 	if err != nil {
 		return nil, nil, err
@@ -491,7 +491,7 @@ func (s *Service) panelLookup(ctx context.Context, t entity.PanelTarget) (idByPo
 // this email (= nickname). The first that does yields PanelClientExistsError naming
 // it. Fail-closed: if a panel can't be listed, return that error rather than risk
 // provisioning over an unverified panel.
-func (s *Service) ensureEmailFree(ctx context.Context, byID map[int64]entity.Node, nodeIDList []int64, email string) error {
+func (s *UseCase) ensureEmailFree(ctx context.Context, byID map[int64]entity.Node, nodeIDList []int64, email string) error {
 	for _, nid := range nodeIDList {
 		n, ok := byID[nid]
 		if !ok {
@@ -513,7 +513,7 @@ func (s *Service) ensureEmailFree(ctx context.Context, byID map[int64]entity.Nod
 
 // emailExistsOnPanel reports whether any client with the given email is present on
 // the panel (raw settings.clients scan — independent of uuid validity).
-func (s *Service) emailExistsOnPanel(ctx context.Context, t entity.PanelTarget, email string) (bool, error) {
+func (s *UseCase) emailExistsOnPanel(ctx context.Context, t entity.PanelTarget, email string) (bool, error) {
 	inbs, err := s.client.ListInbounds(ctx, t)
 	if err != nil {
 		return false, err

@@ -1,4 +1,4 @@
-package provisioning
+package users
 
 import (
 	"context"
@@ -17,15 +17,15 @@ import (
 
 var ctx = context.Background()
 
-// Deterministic random-id sources: the test overrides Service.genID/genUUID with these so
+// Deterministic random-id sources: the test overrides UseCase.genID/genUUID with these so
 // the *entity.User and entity.ClientSpec the service builds are fully pinned (no matchers).
 const fixedSubID = "subid000000000000"
 
 var fixedClientID = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 
-// newService builds the provisioning service with its random-id sources pinned, so panel
+// newService builds the users use case with its random-id sources pinned, so panel
 // calls and users.Create can be asserted exactly.
-func newService(m *mocks) *Service {
+func newUseCase(m *mocks) *UseCase {
 	s := New(m.users, m.nodes, m.client)
 	s.genID = func(int) string { return fixedSubID }
 	s.genUUID = func() uuid.UUID { return fixedClientID }
@@ -44,14 +44,14 @@ func n1Target() entity.PanelTarget {
 type mocks struct {
 	users  *MockusersRepo
 	nodes  *MocknodesRepo
-	client *MockpanelClient
+	client *MockpanelService
 }
 
 func newMocks(ctrl *gomock.Controller) *mocks {
 	return &mocks{
 		users:  NewMockusersRepo(ctrl),
 		nodes:  NewMocknodesRepo(ctrl),
-		client: NewMockpanelClient(ctrl),
+		client: NewMockpanelService(ctrl),
 	}
 }
 
@@ -76,7 +76,7 @@ func panelInbounds() []entity.PanelInbound {
 	}
 }
 
-func TestService_CreateUser(t *testing.T) {
+func TestUseCase_CreateUser(t *testing.T) {
 	t.Parallel()
 
 	targetErr := errors.New("test")
@@ -182,7 +182,7 @@ func TestService_CreateUser(t *testing.T) {
 				tc.buildMocks(m)
 			}
 
-			svc := newService(m)
+			svc := newUseCase(m)
 			u, err := svc.CreateUser(ctx, tc.in)
 
 			if tc.err != nil {
@@ -200,7 +200,7 @@ func TestService_CreateUser(t *testing.T) {
 	}
 }
 
-func TestService_DeleteUser(t *testing.T) {
+func TestUseCase_DeleteUser(t *testing.T) {
 	t.Parallel()
 
 	user := &entity.User{ID: 7, Name: "postlog", SubID: "s", Connections: []entity.Connection{
@@ -236,13 +236,13 @@ func TestService_DeleteUser(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			m := newMocks(ctrl)
 			tc.buildMocks(m)
-			svc := newService(m)
+			svc := newUseCase(m)
 			require.NoError(t, svc.DeleteUser(ctx, 7))
 		})
 	}
 }
 
-func TestService_sameInboundIDs(t *testing.T) {
+func TestUseCase_sameInboundIDs(t *testing.T) {
 	t.Parallel()
 
 	tt := []struct {

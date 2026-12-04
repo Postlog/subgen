@@ -100,7 +100,7 @@ node registry (SQLite)  +  3x-ui /panel/api/inbounds/list  ->  BuildFleet  ->  r
 client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  ---------+--> YAML + headers
 ```
 
-- Panels (3x-ui >= 3.2) are read with `Authorization: Bearer <token>` — no login/CSRF.
+- Panels (3x-ui 3.1.x through 3.12.x) are read with `Authorization: Bearer <token>` — no login/CSRF.
 - `settings` / `streamSettings` may be JSON objects (3.x) or strings (legacy); both handled.
 - The fleet is built **fresh per request**; an unreachable panel is skipped, only a total
   outage errors.
@@ -214,7 +214,8 @@ internal/mihomo/render/ mihomo YAML generation (proxies, proxy-groups, rules; pe
 internal/config/        .env bootstrap load (env tags) + validation
 internal/clients/xui/   3x-ui API client (stateless; panel passed per call; one method per file)
 internal/repository/    SQLite: Open() -> *sql.DB; users/ nodes/ routing/ configs/ (per-entity, one method per file)
-internal/service/       fleet (fetch panels + BuildFleet + TTL cache) / ruleset (mirror) / provisioning (user CRUD + panel reconcile)
+internal/service/       fleet (fetch panels + BuildFleet + TTL cache) / ruleset (mirror) / xuipanel (versioned panel API)
+internal/usecase/users/ subscriber CRUD and panel reconciliation
 internal/oas/           ogen-generated typed server from openapi/
 internal/handlers/<action>/  one package per HTTP action (contract.go + handler.go)
 internal/handlers/api/  thin composite: forwards each ogen operation to its handler; SecurityHandler + ErrorHandler

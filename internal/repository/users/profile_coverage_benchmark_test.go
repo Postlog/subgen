@@ -12,6 +12,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/repository"
 	"github.com/postlog/subgen/internal/repository/users"
+	"github.com/postlog/subgen/migrations"
 )
 
 // BenchmarkProfileCoverage exercises both sparse and dense fleets. It intentionally
@@ -22,6 +23,7 @@ func BenchmarkProfileCoverage(b *testing.B) {
 			db, err := repository.Open(b.Context(), filepath.Join(b.TempDir(), "subgen.db"))
 			require.NoError(b, err)
 			b.Cleanup(func() { _ = db.Close() })
+			require.NoError(b, migrations.Apply(b.Context(), db))
 
 			_, err = db.ExecContext(b.Context(), `
 				INSERT INTO nodes(name,vpn_host,panel_base_url,panel_base_path,token,created_at)

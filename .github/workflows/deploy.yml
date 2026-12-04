@@ -75,8 +75,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - name: Build image (linux/amd64)
-        run: docker build --platform linux/amd64 -t subgen:latest .
+      - name: Build API and cron images (linux/amd64)
+        run: |
+          docker build --platform linux/amd64 --target api -t subgen:latest .
+          docker build --platform linux/amd64 --target cron -t subgen-cron:latest .
 
       - name: Configure SSH
         env:
@@ -89,7 +91,7 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Ship image to server
-        run: docker save subgen:latest | gzip | $SSH 'gunzip | docker load'
+        run: docker save subgen:latest subgen-cron:latest | gzip | $SSH 'gunzip | docker load'
 
       - name: Render .env + compose and push to server
         env:
@@ -117,11 +119,12 @@ jobs:
           $SSH "mkdir -p ~/$DIR/db"
           scp -i ~/.ssh/id_ed25519 -P "$PORT" deploy.env "$USER@$HOST:~/$DIR/.env"
           scp -i ~/.ssh/id_ed25519 -P "$PORT" docker-compose.prod.yml "$USER@$HOST:~/$DIR/docker-compose.yml"
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" compose.cron.yml "$USER@$HOST:~/$DIR/compose.cron.yml"
           rm -f deploy.env
 
       - name: Deploy (docker compose up)
         run: |
-          $SSH "cd ~/$DIR && docker compose up -d --remove-orphans && docker compose ps && docker image prune -f >/dev/null"
+          $SSH "cd ~/$DIR && docker compose -f docker-compose.yml -f compose.cron.yml up -d --no-build --remove-orphans && docker compose -f docker-compose.yml -f compose.cron.yml ps && docker image prune -f >/dev/null"
 
       - name: Health check
         run: |

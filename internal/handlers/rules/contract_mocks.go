@@ -11,6 +11,7 @@ package rules
 
 import (
 	context "context"
+	io "io"
 	reflect "reflect"
 
 	gomock "go.uber.org/mock/gomock"
@@ -41,10 +42,10 @@ func (m *MockrulesetMirror) EXPECT() *MockrulesetMirrorMockRecorder {
 }
 
 // Get mocks base method.
-func (m *MockrulesetMirror) Get(ctx context.Context, file string, configID int64) ([]byte, error) {
+func (m *MockrulesetMirror) Get(ctx context.Context, file string, configID int64) (io.ReadCloser, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Get", ctx, file, configID)
-	ret0, _ := ret[0].([]byte)
+	ret0, _ := ret[0].(io.ReadCloser)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

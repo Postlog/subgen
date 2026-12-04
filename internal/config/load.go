@@ -48,6 +48,11 @@ func Load(envFile string) (Config, error) {
 	return c, nil
 }
 
+// LoadDatabase reads the scheduler's single setting from its environment.
+func LoadDatabase() (Database, error) {
+	return env.ParseAs[Database]()
+}
+
 func validate(c Config) error {
 	if c.Listen == "" {
 		return fmt.Errorf("SUBGEN_LISTEN is required")

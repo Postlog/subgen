@@ -107,7 +107,7 @@ client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  -
 - On a `/sub` request subgen resolves `token → subId → user`, picks the user's custom
   config for that engine (else the base), and renders it to YAML plus the subscription
   headers (`Profile-Update-Interval`, `Profile-Title`, `Subscription-Userinfo`, filename).
-- Mirrored rule-providers are fetched on demand at `/rules/<name><ext>?config=<id>`. The first request after the mirror cache TTL expires refreshes the bytes. A failed refresh keeps the last successful copy.
+- `/rules/<name><ext>?config=<id>` streams the saved provider file regardless of age. A separate cron checks every five minutes and refreshes missing or expired files. If the file is missing, a client request can fetch the first copy. An unavailable or invalid origin yields HTTP 503 until a first copy is available.
 
 ## Quick start (local)
 
@@ -168,9 +168,17 @@ Production runs subgen as a **distroless, nonroot static** container (`Dockerfil
 multi-stage). Run it locally with compose:
 
 ```sh
-docker compose build                          # static binary → distroless image
+docker compose -f docker-compose.yml -f compose.cron.yml build
 mkdir -p db && sudo chown -R 65532:65532 db   # nonroot (uid 65532) writes the SQLite store
-docker compose up -d                          # reads ./.env, persists ./db, listens on :2097
+docker compose -f docker-compose.yml -f compose.cron.yml up -d
+```
+
+The API and `rules-cron` share `./db`. The cron container runs `/app/subgen refresh-rules`
+every five minutes and needs only `SUBGEN_DB_PATH`. To inspect or trigger a run locally:
+
+```sh
+docker compose -f docker-compose.yml -f compose.cron.yml logs rules-cron
+docker compose -f docker-compose.yml -f compose.cron.yml exec rules-cron /app/subgen refresh-rules
 ```
 
 Set `SUBGEN_LISTEN=0.0.0.0:2097` in `.env`. For TLS, point `SUBGEN_TLS_CERT/KEY` under
@@ -180,7 +188,7 @@ Set `SUBGEN_LISTEN=0.0.0.0:2097` in `.env`. For TLS, point `SUBGEN_TLS_CERT/KEY`
 
 Production deploy is a **manual GitHub Actions workflow**
 ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): tests gate the deploy,
-the image is built on the runner, streamed to the server over SSH (`docker save | ssh |
+the API and cron images are built on the runner, streamed to the server over SSH (`docker save | ssh |
 docker load`), and run with `docker compose`. The `db/` bind-mount (panel tokens, nodes,
 users) **persists across deploys**.
 

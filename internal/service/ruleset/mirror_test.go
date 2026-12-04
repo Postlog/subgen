@@ -3,8 +3,11 @@ package ruleset
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
@@ -34,7 +38,7 @@ func TestMirror_Get(t *testing.T) {
 	}
 
 	providers := func(r *MockroutingRepo, url string) {
-		r.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "yaml", URL: url}}, nil).Times(2)
+		r.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "text", URL: url}}, nil).Times(2)
 	}
 
 	tt := []testCase{
@@ -67,55 +71,25 @@ func TestMirror_Get(t *testing.T) {
 			repo := NewMockroutingRepo(ctrl)
 			tc.buildRoutingMock(repo, upstream.URL)
 
-			mirror := New(repo)
+			mirror := New(repo, t.TempDir())
 			for range 2 {
-				data, err := mirror.Get(t.Context(), "test.yaml", tc.configID)
+				data, err := mirror.Get(t.Context(), "test.txt", tc.configID)
 				if tc.wantErr {
 					require.Error(t, err)
 				} else {
 					require.ErrorIs(t, err, tc.err)
 				}
 
-				assert.Equal(t, tc.want, string(data))
+				if data != nil {
+					assert.Equal(t, tc.want, readMirror(t, data))
+				} else {
+					assert.Empty(t, tc.want)
+				}
 			}
 
 			assert.Equal(t, tc.hits, hits.Load())
 		})
 	}
-}
-
-func TestMirrorRefreshAfterTTL(t *testing.T) {
-	t.Parallel()
-
-	var hits atomic.Int32
-
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		switch hits.Add(1) {
-		case 1:
-			_, _ = w.Write([]byte("first"))
-		case 2:
-			w.WriteHeader(http.StatusBadGateway)
-		default:
-			_, _ = w.Write([]byte("second"))
-		}
-	}))
-	defer upstream.Close()
-
-	repo := NewMockroutingRepo(gomock.NewController(t))
-	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "yaml", URL: upstream.URL, MirrorInterval: 1}}, nil).AnyTimes()
-	mirror := New(repo)
-
-	for i, want := range []string{"first", "first", "second"} {
-		if i > 0 {
-			time.Sleep(time.Second)
-		}
-
-		data, err := mirror.Get(context.Background(), "test.yaml", 1)
-		require.NoError(t, err)
-		assert.Equal(t, want, string(data))
-	}
-
-	assert.EqualValues(t, 3, hits.Load())
 }
 
 func TestMirror_GetScopedSources(t *testing.T) {
@@ -128,17 +102,192 @@ func TestMirror_GetScopedSources(t *testing.T) {
 
 	repo := NewMockroutingRepo(gomock.NewController(t))
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{
-		{ConfigID: 8, Name: "local", Format: "yaml", URL: upstream.URL + "/base"},
-		{ConfigID: 5, Name: "local", Format: "yaml", URL: upstream.URL + "/personal"},
+		{ConfigID: 8, Name: "local", Format: "text", URL: upstream.URL + "/base"},
+		{ConfigID: 5, Name: "local", Format: "text", URL: upstream.URL + "/personal"},
 	}, nil).Times(3)
 
-	mirror := New(repo)
+	mirror := New(repo, t.TempDir())
 	for _, tc := range []struct {
 		configID int64
 		want     string
 	}{{5, "/personal"}, {8, "/base"}, {0, "/base"}} {
-		got, err := mirror.Get(t.Context(), "local.yaml", tc.configID)
+		got, err := mirror.Get(t.Context(), "local.txt", tc.configID)
 		require.NoError(t, err)
-		assert.Equal(t, tc.want, string(got))
+		assert.Equal(t, tc.want, readMirror(t, got))
 	}
+}
+
+func readMirror(t *testing.T, data io.ReadCloser) string {
+	t.Helper()
+
+	require.NotNil(t, data)
+	defer data.Close()
+
+	b, err := io.ReadAll(data)
+	require.NoError(t, err)
+
+	return string(b)
+}
+
+func TestMirror_ScheduledPublication(t *testing.T) {
+	t.Parallel()
+
+	var hits atomic.Int32
+
+	started, release := make(chan struct{}), make(chan struct{})
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch hits.Add(1) {
+		case 1:
+			_, _ = io.WriteString(w, "old")
+		case 2:
+			close(started)
+
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+
+			_, _ = io.WriteString(w, "new")
+		default:
+			_, _ = io.WriteString(w, "<html>upstream unavailable</html>")
+		}
+	}))
+	defer upstream.Close()
+
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+
+	p := mihomo.RuleProvider{ConfigID: 1, Name: "one", Format: "text", URL: upstream.URL}
+	duplicate := p
+	duplicate.Name = "two"
+	duplicate.MirrorInterval = 10
+	repo := NewMockroutingRepo(gomock.NewController(t))
+	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{p, duplicate}, nil).AnyTimes()
+
+	dir := t.TempDir()
+	api, cron := New(repo, dir), New(repo, dir)
+	require.NoError(t, cron.RefreshDue(t.Context()))
+	require.NoError(t, cron.RefreshDue(t.Context()))
+	assert.EqualValues(t, 1, hits.Load())
+
+	expired := time.Now().Add(-time.Minute)
+	require.NoError(t, os.Chtimes(cron.path(p), expired, expired))
+
+	old, err := api.Get(t.Context(), "two.txt", 1)
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = old.Close() })
+
+	assert.EqualValues(t, 1, hits.Load())
+
+	refreshed := make(chan error, 1)
+	go func() { refreshed <- cron.RefreshDue(t.Context()) }()
+
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("shortest TTL did not trigger a refresh")
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	during, err := api.Get(ctx, "one.txt", 1)
+	require.NoError(t, err)
+	assert.Equal(t, "old", readMirror(t, during))
+
+	unblock()
+
+	require.NoError(t, <-refreshed)
+
+	oldBytes, err := io.ReadAll(old)
+	require.NoError(t, err)
+	assert.Equal(t, "old", string(oldBytes))
+	require.NoError(t, os.Chtimes(cron.path(p), expired, expired))
+	require.ErrorIs(t, cron.RefreshDue(t.Context()), entity.ErrMirrorUnavailable)
+	after, err := New(repo, dir).Get(t.Context(), "one.txt", 1)
+	require.NoError(t, err)
+	assert.Equal(t, "new", readMirror(t, after))
+	assert.EqualValues(t, 3, hits.Load())
+}
+
+func TestMirror_ColdConcurrentFetch(t *testing.T) {
+	t.Parallel()
+
+	var hits atomic.Int32
+
+	started, release := make(chan struct{}), make(chan struct{})
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			close(started)
+		}
+
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+
+		_, _ = io.WriteString(w, "rules")
+	}))
+	defer upstream.Close()
+
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+
+	repo := NewMockroutingRepo(gomock.NewController(t))
+	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "text", URL: upstream.URL}}, nil).AnyTimes()
+
+	dir := t.TempDir()
+	cron, api := New(repo, dir), New(repo, dir)
+
+	refreshed := make(chan error, 1)
+	go func() { refreshed <- cron.RefreshDue(t.Context()) }()
+
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("download did not start")
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	_, err := api.Get(ctx, "test.txt", 1)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	unblock()
+
+	data, err := api.Get(t.Context(), "test.txt", 1)
+	require.NoError(t, err)
+	assert.Equal(t, "rules", readMirror(t, data))
+	require.NoError(t, <-refreshed)
+	assert.EqualValues(t, 1, hits.Load())
+}
+
+func TestMirror_RefreshContinuesAfterFailure(t *testing.T) {
+	t.Parallel()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/bad" {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+
+		_, _ = io.WriteString(w, "good")
+	}))
+	defer upstream.Close()
+
+	repo := NewMockroutingRepo(gomock.NewController(t))
+	good := mihomo.RuleProvider{Name: "valid", URL: upstream.URL, Format: "text"}
+	bad := mihomo.RuleProvider{Name: "broken", URL: upstream.URL + "/bad", Format: "text"}
+	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{bad, good}, nil)
+	m := New(repo, t.TempDir())
+	require.ErrorIs(t, m.RefreshDue(t.Context()), entity.ErrMirrorUnavailable)
+	b, err := os.ReadFile(m.path(good))
+	require.NoError(t, err)
+	assert.Equal(t, "good", string(b))
 }

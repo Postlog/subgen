@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-04 — Refresh persistent rule mirrors from Docker cron (#137)
+
+Serve the last saved rule file at any age, including during an origin outage. A separate cron job checks for missing or expired mirrors every five minutes. [OpenSpec change](openspec/changes/archive/2026-12-04-scheduled-rule-mirrors/).
+
 ## 2026-12-02 — Fix the VLESS deployment lint gate (#133)
 
 Apply the import grouping and statement spacing required by the deployment linter.

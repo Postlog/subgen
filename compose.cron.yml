@@ -1,0 +1,13 @@
+# Include alongside the local or production API Compose file.
+services:
+  rules-cron:
+    image: subgen-cron:latest
+    build:
+      context: .
+      target: cron
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      SUBGEN_DB_PATH: ${SUBGEN_DB_PATH:-db/subgen.db}
+    volumes:
+      - ./db:/app/db

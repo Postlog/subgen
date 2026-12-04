@@ -68,7 +68,7 @@ func TestLoad(t *testing.T) {
 				"SUBGEN_TLS_KEY":        "",
 			},
 			want: Config{
-				DBPath:        "db/subgen.db",
+				Database:      Database{DBPath: "db/subgen.db"},
 				StaticDir:     "",
 				Listen:        "0.0.0.0:2097",
 				Secret:        "s3cr3t",
@@ -87,7 +87,7 @@ func TestLoad(t *testing.T) {
 				"SUBGEN_LISTEN":         "127.0.0.1:9999",
 			},
 			want: Config{
-				DBPath:        "db/subgen.db",
+				Database:      Database{DBPath: "db/subgen.db"},
 				StaticDir:     "/srv/static",
 				Listen:        "127.0.0.1:9999",
 				TLSCert:       "/etc/cert.pem",

@@ -30,6 +30,12 @@ get:
           schema:
             type: string
             format: binary
+    '503':
+      description: no local copy and the source is unavailable or invalid
+      content:
+        text/plain:
+          schema:
+            type: string
     '404':
       description: unknown file
       content:

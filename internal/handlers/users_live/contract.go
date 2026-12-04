@@ -11,5 +11,5 @@ type usersRepo interface {
 	ListByIDs(ctx context.Context, ids []int64) ([]entity.User, error)
 }
 type fleetService interface {
-	PanelFleet(ctx context.Context) (*entity.Fleet, error)
+	PanelFleet(ctx context.Context, allowCached bool) (*entity.Fleet, error)
 }

@@ -8,5 +8,6 @@ import (
 )
 
 type routingRepo interface {
+	MirrorRevision(ctx context.Context) (int64, error)
 	MirroredProviders(ctx context.Context) ([]mihomo.RuleProvider, error)
 }

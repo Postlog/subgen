@@ -102,9 +102,8 @@ client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  -
 
 - Panels (3x-ui 3.1.x through 3.12.x) are read with `Authorization: Bearer <token>` — no login/CSRF.
 - `settings` / `streamSettings` may be JSON objects (3.x) or strings (legacy); both handled.
-- The fleet is built **fresh per request**; an unreachable panel is skipped, only a total
-  outage errors.
-- On a `/sub` request subgen resolves `token → subId → user`, picks the user's custom
+- Users reads directory assignments on every visit. Navigation shares complete panel observations for 15 seconds and partial ones for three seconds. Direct live API calls request a fresh poll.
+- On a `/sub` request subgen looks up the indexed token digest, picks the user's custom
   config for that engine (else the base), and renders it to YAML plus the subscription
   headers (`Profile-Update-Interval`, `Profile-Title`, `Subscription-Userinfo`, filename).
 - `/rules/<name><ext>?config=<id>` streams the saved provider file regardless of age. A separate cron checks every five minutes and refreshes missing or expired files. If the file is missing, a client request can fetch the first copy. An unavailable or invalid origin yields HTTP 503 until a first copy is available.

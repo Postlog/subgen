@@ -21,7 +21,7 @@ func TestRepository_ProfileCoverage(t *testing.T) {
 	ctx := t.Context()
 	nr := nodes.New(db)
 	seed := dbtest.SeedNode(t, nr)
-	r := users.New(db)
+	r := users.New(db, "test-secret")
 	check := func(total, vless, hy2 int) {
 		t.Helper()
 		c, err := r.ProfileCoverage(ctx, entity.ConfigKindMihomo)

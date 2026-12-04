@@ -42,19 +42,19 @@ func (m *MockusersRepo) EXPECT() *MockusersRepoMockRecorder {
 	return m.recorder
 }
 
-// SubscriptionUsers mocks base method.
-func (m *MockusersRepo) SubscriptionUsers(ctx context.Context) ([]entity.User, error) {
+// BySubscriptionToken mocks base method.
+func (m *MockusersRepo) BySubscriptionToken(ctx context.Context, value string) (*entity.User, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SubscriptionUsers", ctx)
-	ret0, _ := ret[0].([]entity.User)
+	ret := m.ctrl.Call(m, "BySubscriptionToken", ctx, value)
+	ret0, _ := ret[0].(*entity.User)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// SubscriptionUsers indicates an expected call of SubscriptionUsers.
-func (mr *MockusersRepoMockRecorder) SubscriptionUsers(ctx any) *gomock.Call {
+// BySubscriptionToken indicates an expected call of BySubscriptionToken.
+func (mr *MockusersRepoMockRecorder) BySubscriptionToken(ctx, value any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionUsers", reflect.TypeOf((*MockusersRepo)(nil).SubscriptionUsers), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BySubscriptionToken", reflect.TypeOf((*MockusersRepo)(nil).BySubscriptionToken), ctx, value)
 }
 
 // MockfleetService is a mock of fleetService interface.

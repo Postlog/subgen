@@ -48,7 +48,7 @@ func BenchmarkProfileCoverage(b *testing.B) {
 				END FROM pairs`, assignments)
 			require.NoError(b, err)
 
-			repo := users.New(db)
+			repo := users.New(db, "test-secret")
 			b.ReportAllocs()
 			for b.Loop() {
 				got, err := repo.ProfileCoverage(b.Context(), entity.ConfigKindMihomo)

@@ -56,7 +56,7 @@ func (s *UserSuite) TestListShape() {
 func (s *UserSuite) TestListTraffic() {
 	u := s.createUser(s.userName(), "N1")
 
-	row := s.liveUser(u.ID)
+	row := s.liveUser(u.ID, false)
 	s.Require().NotNil(row.Stats)
 	s.Zero(row.Stats.Up)
 	s.Zero(row.Stats.Down)
@@ -64,11 +64,11 @@ func (s *UserSuite) TestListTraffic() {
 
 func (s *UserSuite) TestListMissingFlag() {
 	u := s.createUser(s.userName(), "N1")
-	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
+	s.Empty(s.liveUser(u.ID, false).MissingInboundIDs)
 	s.Require().NoError(s.XC().DelClient(api.Ctx, s.Pan1().Target, u.Name))
-	s.Equal([]int64{u.Inbounds[0].ID}, s.liveUser(u.ID).MissingInboundIDs)
+	s.Equal([]int64{u.Inbounds[0].ID}, s.liveUser(u.ID, false).MissingInboundIDs)
 	s.recreateUser(u.ID)
-	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
+	s.Empty(s.liveUser(u.ID, true).MissingInboundIDs)
 }
 
 type observation struct {
@@ -77,10 +77,10 @@ type observation struct {
 	Stats             *api.UserStats
 }
 
-func (s *UserSuite) liveUser(id int64) observation {
+func (s *UserSuite) liveUser(id int64, allowCached bool) observation {
 	s.T().Helper()
 	client := s.API()
-	resp, err := client.GetURL(fmt.Sprintf("%s/admin/api/users/live?id=%d", client.BaseURL(), id))
+	resp, err := client.GetURL(fmt.Sprintf("%s/admin/api/users/live?id=%d&allowCached=%t", client.BaseURL(), id, allowCached))
 	s.Require().NoError(err)
 	s.Require().Equal(http.StatusOK, resp.Status)
 

@@ -84,7 +84,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				defer panel.Close()
 
 				db := dbtest.OpenDB(t)
-				nr, ur, rr := nodes.New(db), users.New(db), routing.New(db)
+				nr, ur, rr := nodes.New(db), users.New(db, "test-secret"), routing.New(db)
 				xc := xuipanel.New(xui.New())
 				n := entity.Node{Name: "KZ1", VPNHost: "edge.test", PanelBaseURL: panel.URL, PanelBasePath: "/", Token: "test",
 					Inbounds: []entity.Inbound{{Name: "smart", Port: 443, Kind: entity.InboundKindVLESS}}}
@@ -110,7 +110,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				stored.Token = ""
 				_, err = svc.Save(ctx, *stored)
 				require.NoError(t, err)
-				h := sub.New(ur, fleet.New(xc, nr, ur), configs.New(db, rr), map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")}, "test-secret")
+				h := sub.New(ur, fleet.New(xc, nr, ur), configs.New(db, rr), map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")})
 				res, err := h.Sub(ctx, oas.SubParams{Kind: "mihomo", Token: token.Make("test-secret", u.SubID)})
 				require.NoError(t, err)
 				response := res.(*oas.SubOKHeaders)

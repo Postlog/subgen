@@ -173,7 +173,7 @@ func seedUser(t *testing.T, db *sql.DB, name, subID string) int64 {
 	t.Helper()
 
 	u := &entity.User{Name: name, SubID: subID}
-	require.NoError(t, users.New(db).Create(t.Context(), u))
+	require.NoError(t, users.New(db, "test-secret").Create(t.Context(), u))
 
 	return u.ID
 }

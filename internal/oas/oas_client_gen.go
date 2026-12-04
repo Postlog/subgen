@@ -2028,6 +2028,23 @@ func (c *Client) sendUsersLive(ctx context.Context, params UsersLiveParams) (res
 
 	q := uri.NewQueryEncoder()
 	{
+		// Encode "allowCached" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "allowCached",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.AllowCached.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
 		// Encode "id" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "id",

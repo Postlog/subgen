@@ -31,11 +31,11 @@ func TestOpen(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, nodesList)
 
-		usersList, err := users.New(db).List(t.Context())
+		usersList, err := users.New(db, "test-secret").List(t.Context())
 		require.NoError(t, err)
 		assert.Empty(t, usersList)
 
-		subIDs, err := users.New(db).SubscriptionUsers(t.Context())
+		subIDs, err := users.New(db, "test-secret").BySubscriptionToken(t.Context(), "absent")
 		require.NoError(t, err)
 		assert.Empty(t, subIDs)
 

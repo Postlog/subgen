@@ -12,7 +12,6 @@ import (
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/oas"
-	"github.com/postlog/subgen/internal/token"
 )
 
 // RenderMeta is the engine-specific response metadata for a rendered subscription.
@@ -32,15 +31,12 @@ type Handler struct {
 	fleet     fleetService
 	configs   configsRepo
 	renderers map[entity.ConfigKind]EngineRenderer
-
-	secret string
 }
 
 // New builds the handler. renderers maps each supported engine kind to its renderer.
-func New(users usersRepo, fleet fleetService, configs configsRepo, renderers map[entity.ConfigKind]EngineRenderer, secret string) *Handler {
+func New(users usersRepo, fleet fleetService, configs configsRepo, renderers map[entity.ConfigKind]EngineRenderer) *Handler {
 	return &Handler{
 		users: users, fleet: fleet, configs: configs, renderers: renderers,
-		secret: secret,
 	}
 }
 
@@ -60,18 +56,9 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 
 	// Resolve the token against service-owned users only — clients created
 	// directly on a panel are not served.
-	users, err := h.users.SubscriptionUsers(ctx)
+	user, err := h.users.BySubscriptionToken(ctx, params.Token)
 	if err != nil {
-		return nil, fmt.Errorf("users.SubscriptionUsers: %w", err)
-	}
-
-	var user *entity.User
-
-	for i := range users {
-		if token.Match(h.secret, users[i].SubID, params.Token) {
-			user = &users[i]
-			break
-		}
+		return nil, fmt.Errorf("users.BySubscriptionToken: %w", err)
 	}
 
 	if user == nil {

@@ -8,10 +8,9 @@ import (
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
-// usersRepo lists the subscription IDs of service-owned users (for token
-// reverse-lookup) and resolves a matched sub_id to its user id.
+// usersRepo resolves service-owned subscription identities.
 type usersRepo interface {
-	SubscriptionUsers(ctx context.Context) ([]entity.User, error)
+	BySubscriptionToken(ctx context.Context, value string) (*entity.User, error)
 }
 
 // fleetService returns the current fleet snapshot.

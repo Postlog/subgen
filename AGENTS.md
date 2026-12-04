@@ -307,7 +307,7 @@ adapter, one method — one file); repositories —
 from `internal/oas` + static content on the stdlib `http.ServeMux`) — in `cmd/service`. The packages
 `internal/server`/`App`, `internal/{model,cache,ruleset}` and `config.FromStore`/seed no longer exist.
 **There is no `repository.Store` bundle either** — `repository.Open()` returns a `*sql.DB`,
-and the per-entity repositories (`users.New(db)`, …) are assembled in the composition root.
+and the per-entity repositories (`users.New(db, secret)`, …) are assembled in the composition root.
 
 **The mihomo config (routing) — structured data, not strings.** The domain types are in
 `internal/mihomo`: `RoutingRule`, `ProxyGroup`(an added element), and a single typed
@@ -356,7 +356,7 @@ content (`mihomo_*`) hangs on the anchor via `config_id`. The layers:
   scoped by `configID`; `MirroredProviders` (across all configs) — for the mirror.
 - **Subscription** — the route `/sub/{kind}/{token}`; `kind` is validated against the renderer registry
   `map[entity.ConfigKind]sub.EngineRenderer` (assembled in `cmd/service`,
-  currently mihomo is registered). The handler: token → user (`users.IDBySubID`) → its
+  currently mihomo is registered). The handler: token → user (`users.BySubscriptionToken`) → its
   custom for `kind`, otherwise the base → `EngineRenderer.Render(sub, configID)`. The reads of
   mihomo content are hidden **inside** `sub.MihomoRenderer`, the shared handler is
   engine-generic. Adding xray = a new `EngineRenderer` + `xray_*` tables +

@@ -89,7 +89,11 @@ func run() error {
 	}
 	defer db.Close()
 
-	usersRepo := users.New(db)
+	usersRepo := users.New(db, cfg.Secret)
+	if err := usersRepo.ReindexSubscriptions(ctx); err != nil {
+		return fmt.Errorf("users.ReindexSubscriptions: %w", err)
+	}
+
 	nodesRepo := nodes.New(db)
 	routingRepo := routing.New(db)
 	configsRepo := configs.New(db, routingRepo)
@@ -178,7 +182,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 
 	// Subscription-link catalog (raw sub URLs + app deeplinks) for the users list; it
 	// resolves each user's effective profile title for the deeplink name.
-	subLinksSvc := sublinks.New(cfg.Secret, cfg.PublicBase, configsRepo, routingRepo)
+	subLinksSvc := sublinks.New(cfg.Secret, cfg.PublicBase, routingRepo)
 
 	// The login handler serves both the sign-in action (POST /admin/api/login) and the
 	// login PAGE (GET /admin/login).
@@ -189,7 +193,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 	composite := api.New(sess, api.Handlers{
 		Healthz: healthz.New(),
 		Sub: sub.New(
-			usersRepo, fleetSvc, configsRepo, renderers, cfg.Secret,
+			usersRepo, fleetSvc, configsRepo, renderers,
 		),
 		Rules:      rules.New(mirror),
 		Login:      loginHandler,
@@ -216,7 +220,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		ProviderCheck: providerCheckHandler.New(ruleset.NewChecker()),
 	})
 
-	oasSrv, err := oas.NewServer(composite, composite, oas.WithErrorHandler(composite.ErrorHandler))
+	oasSrv, err := oas.NewServer(composite, composite, oas.WithErrorHandler(composite.ErrorHandler), oas.WithMiddleware(invalidatePanelObservations(fleetSvc.InvalidateObservations)))
 	if err != nil {
 		return nil, fmt.Errorf("oas server: %w", err)
 	}

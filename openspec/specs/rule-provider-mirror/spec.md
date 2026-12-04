@@ -3,7 +3,11 @@
 ## Purpose
 
 subgen can mirror upstream rule-provider files so clients fetch them from subgen instead of the
+<<<<<<< HEAD
 origin. The mirror resolves the live catalog and keeps a local file per source URL and format.
+=======
+origin. The mirror resolves the live catalog and caches downloaded bytes by source URL.
+>>>>>>> 1e9f472 (Index subscription reads and share current admin panel observations)
 ## Requirements
 ### Requirement: Serve mirrored files
 
@@ -48,6 +52,7 @@ The mirror SHALL resolve saved config changes on the next request. Generated mir
 - **WHEN** two configs publish different providers with the same filename
 - **THEN** each generated URL serves its config's source and each source has a distinct Mihomo cache path
 
+<<<<<<< HEAD
 ### Requirement: Scheduled mirror refresh
 
 A separate Docker cron service SHALL invoke a one-shot refresh every five minutes. Each run SHALL check only enabled mirrors, prefetch missing files and refresh files whose configured TTL has expired. A failed refresh SHALL retain the previous file and allow other sources to refresh.
@@ -61,3 +66,13 @@ A separate Docker cron service SHALL invoke a one-shot refresh every five minute
 
 - **WHEN** cron runs and every active mirror is within its TTL
 - **THEN** the job finishes without contacting any origin
+=======
+### Requirement: Reuse a committed mirror catalog
+
+A warm mirror lookup SHALL check a committed revision independently of catalog size. Catalog reloads SHALL preserve scope, legacy precedence and bytes of sources still referenced.
+
+#### Scenario: Remove the last reference
+
+- **WHEN** a provider or its owning config is removed
+- **THEN** the next lookup sees the committed catalog and the removed source is evicted
+>>>>>>> 1e9f472 (Index subscription reads and share current admin panel observations)

@@ -60,7 +60,7 @@ func TestRepository_ReplaceConnections(t *testing.T) {
 			t.Parallel()
 			db := dbtest.OpenDB(t)
 			seed := dbtest.SeedNode(t, nodes.New(db))
-			repo := users.New(db)
+			repo := users.New(db, "test-secret")
 
 			// Start every case from a user bound to exactly "smart".
 			u := &entity.User{Name: "alice", SubID: "sub-alice",

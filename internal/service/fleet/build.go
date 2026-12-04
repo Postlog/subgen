@@ -10,23 +10,38 @@ type panelSnapshot struct {
 	inbounds []entity.PanelInbound
 }
 
+type panelView int
+
+const (
+	subscriptionProxies panelView = iota
+	trafficAndPresence
+)
+
 // buildFleet turns panel snapshots into the normalized fleet. For each configured
 // node inbound it matches the panel inbound by port and emits one Proxy per
 // enabled client, grouped under that client's subId. The proxy name is the inbound
 // name (unique across the fleet).
-func buildFleet(snaps []panelSnapshot) *entity.Fleet {
+func buildFleet(snaps []panelSnapshot, view panelView) *entity.Fleet {
 	fleet := &entity.Fleet{
 		Subs:             map[string]*entity.Subscriber{},
 		ClientsByInbound: map[int64]map[string]bool{},
 	}
 
 	for _, s := range snaps {
+		byPort := make(map[int]*entity.PanelInbound, len(s.inbounds))
+		for i := range s.inbounds {
+			in := &s.inbounds[i]
+			if byPort[in.Port] == nil {
+				byPort[in.Port] = in
+			}
+		}
+
 		for _, cfg := range s.node.Inbounds {
 			if cfg.IsHysteria2() {
 				continue
 			}
 
-			pi := findByPort(s.inbounds, cfg.Port)
+			pi := byPort[cfg.Port]
 
 			// Record raw settings.clients presence for every inbound of this (reachable)
 			// node — even disabled / not-on-panel ones — so health matches the prior
@@ -48,13 +63,18 @@ func buildFleet(snaps []panelSnapshot) *entity.Fleet {
 				continue
 			}
 
-			base := streamToProxy(cfg.Name, s.node.VPNHost, pi.Port, pi.Stream)
-			base.InboundID = cfg.ID
+			var (
+				base        entity.Proxy
+				flowByEmail map[string]string
+			)
 
-			// flow lives on the client, not the stream — index it by email.
-			flowByEmail := map[string]string{}
-			for _, c := range pi.Clients {
-				flowByEmail[c.Email] = c.Flow
+			if view == subscriptionProxies {
+				base = streamToProxy(cfg.Name, s.node.VPNHost, pi.Port, pi.Stream)
+
+				flowByEmail = make(map[string]string, len(pi.Clients))
+				for _, c := range pi.Clients {
+					flowByEmail[c.Email] = c.Flow
+				}
 			}
 
 			for _, cs := range pi.Stats {
@@ -62,20 +82,19 @@ func buildFleet(snaps []panelSnapshot) *entity.Fleet {
 					continue
 				}
 
-				// per-client copy of the VLESS params — uuid/flow differ per client.
-				v := *base.VLESS
-				v.UUID = cs.UUID
-				v.Flow = flowByEmail[cs.Email]
-				p := entity.Proxy{Name: base.Name, InboundID: base.InboundID, VLESS: &v}
-
 				sub := fleet.Subs[cs.SubID]
 				if sub == nil {
 					sub = &entity.Subscriber{SubID: cs.SubID}
 					fleet.Subs[cs.SubID] = sub
 				}
 
-				sub.AddEmail(cs.Email)
-				sub.Proxies = append(sub.Proxies, p)
+				if view == subscriptionProxies {
+					v := *base.VLESS
+					v.UUID, v.Flow = cs.UUID, flowByEmail[cs.Email]
+					sub.AddEmail(cs.Email)
+					sub.Proxies = append(sub.Proxies, entity.Proxy{Name: base.Name, InboundID: cfg.ID, VLESS: &v})
+				}
+
 				sub.Up += cs.Up
 				sub.Down += cs.Down
 
@@ -142,16 +161,6 @@ func hysteria2Proxy(n entity.Node, in entity.Inbound) entity.Proxy {
 			SNI: sni, Up: h.Up, Down: h.Down,
 		},
 	}
-}
-
-func findByPort(inbounds []entity.PanelInbound, port int) *entity.PanelInbound {
-	for i := range inbounds {
-		if inbounds[i].Port == port {
-			return &inbounds[i]
-		}
-	}
-
-	return nil
 }
 
 // streamToProxy maps an inbound's decoded stream info onto a VLESS proxy template.

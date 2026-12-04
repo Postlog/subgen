@@ -32,7 +32,7 @@ func TestRepository_Get(t *testing.T) {
 			t.Parallel()
 			db := dbtest.OpenDB(t)
 			seed := dbtest.SeedNode(t, nodes.New(db))
-			repo := users.New(db)
+			repo := users.New(db, "test-secret")
 
 			var id int64 = 4242 // a non-existent id for the not-found case
 

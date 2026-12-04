@@ -14,11 +14,13 @@ import (
 
 // Service fetches every node's inbounds and assembles the fleet.
 type Service struct {
-	client  panelService
-	nodes   nodesRepo
-	conns   connsRepo
-	usageMu sync.RWMutex
-	usage   map[string]usageCounters
+	client      panelService
+	nodes       nodesRepo
+	conns       connsRepo
+	mu          sync.RWMutex
+	observation *observation
+
+	usage map[string]usageCounters
 }
 
 // New builds the fleet service.
@@ -28,7 +30,7 @@ func New(client panelService, nodes nodesRepo, conns connsRepo) *Service {
 
 // Fleet lists every node's inbounds and assembles the fleet, fresh on every call.
 func (s *Service) Fleet(ctx context.Context) (*entity.Fleet, error) {
-	fleet, nodes, err := s.panels(ctx)
+	fleet, nodes, err := s.panels(ctx, subscriptionProxies)
 	if err != nil {
 		return nil, err
 	}
@@ -50,33 +52,16 @@ func (s *Service) Fleet(ctx context.Context) (*entity.Fleet, error) {
 	return fleet, nil
 }
 
-// PanelFleet returns live counters and presence, including partial or empty observations.
-func (s *Service) PanelFleet(ctx context.Context) (*entity.Fleet, error) {
-	fleet, _, err := s.panels(ctx)
-	if err == nil && len(fleet.UnreachableNodes) == 0 {
-		usage := make(map[string]usageCounters, len(fleet.Subs))
-		for id, sub := range fleet.Subs {
-			usage[id] = usageCounters{sub.Up, sub.Down, sub.Total, sub.Expiry}
-		}
-
-		s.usageMu.Lock()
-		s.usage = usage
-		s.usageMu.Unlock()
-	}
-
-	return fleet, err
-}
-
-func (s *Service) panels(ctx context.Context) (*entity.Fleet, []entity.Node, error) {
+func (s *Service) panels(ctx context.Context, view panelView) (*entity.Fleet, []entity.Node, error) {
 	nodes, err := s.nodes.List(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("nodes.List: %w", err)
 	}
 
-	return readPanels(ctx, s.client, nodes), nodes, ctx.Err()
+	return readPanels(ctx, s.client, nodes, view), nodes, ctx.Err()
 }
 
-func readPanels(ctx context.Context, client panelService, nodes []entity.Node) *entity.Fleet {
+func readPanels(ctx context.Context, client panelService, nodes []entity.Node, view panelView) *entity.Fleet {
 	// Each worker owns a slot. Collect results in registry order to keep proxy order stable.
 	results := make([]panelSnapshot, len(nodes))
 	failures := make([]error, len(nodes))
@@ -112,7 +97,7 @@ func readPanels(ctx context.Context, client panelService, nodes []entity.Node) *
 		snaps = append(snaps, result)
 	}
 
-	fleet := buildFleet(snaps)
+	fleet := buildFleet(snaps, view)
 	fleet.UnreachableNodes = unreachable
 
 	return fleet

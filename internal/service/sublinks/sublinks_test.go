@@ -11,7 +11,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/postlog/subgen/internal/entity"
-	"github.com/postlog/subgen/internal/mihomo"
 	"github.com/postlog/subgen/internal/token"
 )
 
@@ -34,11 +33,11 @@ func TestService_Links(t *testing.T) {
 	}
 
 	tt := []struct {
-		name      string
-		users     []entity.User
-		buildMock func(m *MockconfigsRepo, p *MockroutingRepo)
-		result    map[int64][]entity.SubLink
-		err       error
+		name             string
+		users            []entity.User
+		buildRoutingMock func(p *MockroutingRepo)
+		result           map[int64][]entity.SubLink
+		err              error
 	}{
 		{
 			name:   "empty",
@@ -48,10 +47,8 @@ func TestService_Links(t *testing.T) {
 		{
 			name:  "success.base_only",
 			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
-			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
-				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(100), true, nil)
-				p.EXPECT().Profile(gomock.Any(), int64(100)).Return(mihomo.Profile{Title: "Freedom"}, nil)
-				m.EXPECT().UserConfigUserIDs(gomock.Any(), entity.ConfigKindMihomo).Return(nil, nil)
+			buildRoutingMock: func(p *MockroutingRepo) {
+				p.EXPECT().ProfileTitles(gomock.Any(), entity.ConfigKindMihomo, []int64{7}).Return(map[int64]string{0: "Freedom"}, nil)
 			},
 			result: map[int64][]entity.SubLink{
 				7: {
@@ -63,12 +60,8 @@ func TestService_Links(t *testing.T) {
 		{
 			name:  "success.custom_overrides_title",
 			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}, {ID: 8, Name: "bob", SubID: "s8"}},
-			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
-				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(100), true, nil)
-				p.EXPECT().Profile(gomock.Any(), int64(100)).Return(mihomo.Profile{Title: "Freedom"}, nil)
-				m.EXPECT().UserConfigUserIDs(gomock.Any(), entity.ConfigKindMihomo).Return([]int64{7}, nil)
-				m.EXPECT().UserConfigID(gomock.Any(), int64(7), entity.ConfigKindMihomo).Return(int64(200), true, nil)
-				p.EXPECT().Profile(gomock.Any(), int64(200)).Return(mihomo.Profile{Title: "Freedom Pro"}, nil)
+			buildRoutingMock: func(p *MockroutingRepo) {
+				p.EXPECT().ProfileTitles(gomock.Any(), entity.ConfigKindMihomo, []int64{7, 8}).Return(map[int64]string{0: "Freedom", 7: "Freedom Pro"}, nil)
 			},
 			result: map[int64][]entity.SubLink{
 				7: {
@@ -84,9 +77,8 @@ func TestService_Links(t *testing.T) {
 		{
 			name:  "success.no_base_config",
 			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
-			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
-				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(0), false, nil)
-				m.EXPECT().UserConfigUserIDs(gomock.Any(), entity.ConfigKindMihomo).Return(nil, nil)
+			buildRoutingMock: func(p *MockroutingRepo) {
+				p.EXPECT().ProfileTitles(gomock.Any(), entity.ConfigKindMihomo, []int64{7}).Return(nil, nil)
 			},
 			result: map[int64][]entity.SubLink{
 				7: {
@@ -96,19 +88,10 @@ func TestService_Links(t *testing.T) {
 			},
 		},
 		{
-			name:  "error.base_config",
+			name:  "error.profile_titles",
 			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
-			buildMock: func(m *MockconfigsRepo, _ *MockroutingRepo) {
-				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(0), false, targetErr)
-			},
-			err: targetErr,
-		},
-		{
-			name:  "error.profile",
-			users: []entity.User{{ID: 7, Name: "alice", SubID: "s7"}},
-			buildMock: func(m *MockconfigsRepo, p *MockroutingRepo) {
-				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(100), true, nil)
-				p.EXPECT().Profile(gomock.Any(), int64(100)).Return(mihomo.Profile{}, targetErr)
+			buildRoutingMock: func(p *MockroutingRepo) {
+				p.EXPECT().ProfileTitles(gomock.Any(), entity.ConfigKindMihomo, []int64{7}).Return(nil, targetErr)
 			},
 			err: targetErr,
 		},
@@ -121,14 +104,12 @@ func TestService_Links(t *testing.T) {
 			t.Parallel()
 			ctrl := gomock.NewController(t)
 
-			cfgs := NewMockconfigsRepo(ctrl)
-
 			profiles := NewMockroutingRepo(ctrl)
-			if tc.buildMock != nil {
-				tc.buildMock(cfgs, profiles)
+			if tc.buildRoutingMock != nil {
+				tc.buildRoutingMock(profiles)
 			}
 
-			res, err := New(secret, base, cfgs, profiles).Links(context.Background(), tc.users)
+			res, err := New(secret, base, profiles).Links(context.Background(), tc.users)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.result, res)

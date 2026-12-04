@@ -188,6 +188,9 @@ const app = createApp({
     // ---- users: server-paged list ----------------------------------------------
     // loadUsers fetches the current page with the active search/inbound filter. If a
     // page ends up past the end (e.g. after deletes), it steps back and refetches.
+    onVisibilityChange() {
+      if (document.visibilityState === "visible" && this.tab === "users") this.loadUsers();
+    },
     async loadUsers() {
       const p = new URLSearchParams();
       const q = this.userSearch.trim();
@@ -221,6 +224,7 @@ const app = createApp({
         }
 
         const ids = new URLSearchParams(this.users.map(user => ["id", user.id]));
+        ids.set("allowCached", "true");
         const live = await this.getJSON("/admin/api/users/live?" + ids, request.signal);
         if (request.signal.aborted) return;
         this.unreachableNodes = live.unreachableNodes || [];
@@ -328,6 +332,7 @@ const app = createApp({
           this.grantStatus = row.original + ": granted " + granted + (failures ? ", failed " + failures + " (" + examples.join(", ") + ")" : "") + ".";
         } while (after);
       } finally {
+        if (this.tab === "users") await this.loadUsers();
         if (this.cfgScope.kind === "base") await this.refreshCoverage(this.scopeRequest);
         this.granting = false;
       }
@@ -717,8 +722,10 @@ const app = createApp({
   },
   mounted() {
     this.load(this.tab);
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeModals(); });
   },
+  beforeUnmount() { document.removeEventListener("visibilitychange", this.onVisibilityChange); },
 });
 
 // Sortable moves DOM nodes during a drag. Restore the original position before

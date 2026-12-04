@@ -54,3 +54,15 @@ func TestRepository_Profile(t *testing.T) {
 		})
 	}
 }
+
+func TestRepository_ProfileTitles(t *testing.T) {
+	t.Parallel()
+	db := dbtest.OpenDB(t)
+	_, err := db.Exec(`INSERT INTO users(id,name,sub_id,created_at) VALUES (10,'a','a',0),(20,'b','b',0),(30,'c','c',0);
+      INSERT INTO subscription_configs(id,user_id,kind,created_at) VALUES (1,NULL,'mihomo',0),(2,10,'mihomo',0),(3,20,'mihomo',0),(4,30,'mihomo',0);
+      INSERT INTO mihomo_profile(config_id,title,filename,update_interval) VALUES (1,'base','',0),(3,'custom','',0),(4,'other page','',0)`)
+	require.NoError(t, err)
+	got, err := routing.New(db).ProfileTitles(t.Context(), "mihomo", []int64{10, 20, 40})
+	require.NoError(t, err)
+	require.Equal(t, map[int64]string{0: "base", 10: "", 20: "custom"}, got)
+}

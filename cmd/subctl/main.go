@@ -61,7 +61,7 @@ func run() error {
 
 	nodesRepo := nodes.New(db)
 	routingRepo := routing.New(db)
-	usersRepo := users.New(db)
+	usersRepo := users.New(db, cfg.Secret)
 	configsRepo := configs.New(db, routingRepo)
 
 	fleets := fleet.New(xuipanel.New(xui.New()), nodesRepo, usersRepo)

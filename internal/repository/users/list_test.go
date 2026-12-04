@@ -21,7 +21,7 @@ func TestRepository_List(t *testing.T) {
 	t.Parallel()
 	db := dbtest.OpenDB(t)
 	seed := dbtest.SeedNode(t, nodes.New(db))
-	repo := users.New(db)
+	repo := users.New(db, "test-secret")
 
 	// Empty store first: List returns nothing.
 	empty, err := repo.List(t.Context())

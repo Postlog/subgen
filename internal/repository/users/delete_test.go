@@ -23,7 +23,7 @@ func TestRepository_Delete(t *testing.T) {
 	db := dbtest.OpenDB(t)
 	nodeRepo := nodes.New(db)
 	seed := dbtest.SeedNode(t, nodeRepo)
-	repo := users.New(db)
+	repo := users.New(db, "test-secret")
 
 	u := &entity.User{Name: "alice", SubID: "sub-alice",
 		Connections: []entity.Connection{{InboundID: seed.Smart.ID}, {InboundID: seed.Force.ID}}}

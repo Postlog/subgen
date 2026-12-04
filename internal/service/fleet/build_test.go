@@ -40,7 +40,7 @@ func TestBuildFleet_ClientsByInbound(t *testing.T) {
 		},
 	}}
 
-	f := buildFleet(snaps)
+	f := buildFleet(snaps, subscriptionProxies)
 
 	// Presence index: enabled-with-clients, on-panel-absent (empty), disabled (still recorded).
 	require.Equal(t, map[string]bool{"amy": true, "zoe": true}, f.ClientsByInbound[1])

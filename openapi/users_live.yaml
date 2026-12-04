@@ -4,6 +4,11 @@ get:
   security:
     - adminSession: []
   parameters:
+    - name: allowCached
+      in: query
+      description: Reuse a recent panel observation during directory navigation. Omit for a live poll.
+      schema:
+        type: boolean
     - name: id
       in: query
       required: true

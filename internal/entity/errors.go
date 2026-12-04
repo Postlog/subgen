@@ -9,6 +9,7 @@ import "errors"
 var (
 	ErrMirrorUnavailable     = errors.New("mirror source unavailable")
 	ErrInvalidUserName       = errors.New("invalid name")
+	ErrPanelClientNotFound   = errors.New("panel client not found")
 	ErrNameTaken             = errors.New("name already taken")
 	ErrNodeNameTaken         = errors.New("node name already taken")
 	ErrInboundDuplicate      = errors.New("inbound name or port already used on node")

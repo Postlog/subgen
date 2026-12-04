@@ -25,7 +25,22 @@ func New(configs configsRepo, users usersRepo) *Handler {
 }
 
 // ConfigCustoms implements oas.Handler.
-func (h *Handler) ConfigCustoms(ctx context.Context) (oas.ConfigCustomsRes, error) {
+func (h *Handler) ConfigCustoms(ctx context.Context, params oas.ConfigCustomsParams) (oas.ConfigCustomsRes, error) {
+	if params.OwnersOnly.Or(false) {
+		owners, err := h.configs.CustomOwners(ctx, entity.ConfigKindMihomo)
+		if err != nil {
+			slog.ErrorContext(ctx, "read custom owners", "err", err)
+			return nil, err
+		}
+
+		out := &oas.ConfigCustomsOK{Users: []oas.ConfigCustomsOKUsersItem{}, Customs: make([]oas.ConfigCustomsOKCustomsItem, 0, len(owners))}
+		for _, u := range owners {
+			out.Customs = append(out.Customs, oas.ConfigCustomsOKCustomsItem{UserId: u.ID, Name: u.Name})
+		}
+
+		return out, nil
+	}
+
 	ids, err := h.configs.UserConfigUserIDs(ctx, entity.ConfigKindMihomo)
 	if err != nil {
 		slog.Error("handler config_customs: list custom-config owners failed", "err", err)

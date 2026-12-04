@@ -194,6 +194,71 @@ func decodeAdminShellViewParams(args [1]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
+// ConfigCustomsParams is parameters of configCustoms operation.
+type ConfigCustomsParams struct {
+	// Return only custom profile owners for the scope selector.
+	OwnersOnly OptBool `json:",omitempty,omitzero"`
+}
+
+func unpackConfigCustomsParams(packed middleware.Parameters) (params ConfigCustomsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "ownersOnly",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OwnersOnly = v.(OptBool)
+		}
+	}
+	return params
+}
+
+func decodeConfigCustomsParams(args [0]string, argsEscaped bool, r *http.Request) (params ConfigCustomsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: ownersOnly.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ownersOnly",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOwnersOnlyVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOwnersOnlyVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OwnersOnly.SetTo(paramsDotOwnersOnlyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ownersOnly",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ConfigGetParams is parameters of configGet operation.
 type ConfigGetParams struct {
 	// User id whose custom config to read; omit for the base config.

@@ -215,15 +215,20 @@
       <div class="card mb-3 inbound-aliases">
         <div class="card-header">
           <button type="button" class="alias-disclosure" :aria-expanded="aliasesExpanded"
-                  aria-controls="config-aliases" @click="toggleAliases()">Custom names for inbounds</button>
+                  aria-controls="config-aliases" @click="toggleAliases()">{{ cfgScope.kind==='base' ? 'Inbound names and access' : 'Custom names for inbounds' }}</button>
           <section-select v-if="aliasesExpanded" label="inbound aliases" :active="activeSections.has('aliases')" @toggle="toggleSection('aliases')"></section-select>
         </div>
+        <div v-if="grantStatus && cfgScope.kind==='base'" class="card-body pb-0" role="status">{{ grantStatus }}</div>
         <div id="config-aliases" v-show="aliasesExpanded" class="card-body">
           <p v-if="!editableAliasRows.length" class="text-dim mb-0">{{ cfgScope.kind==='user' ? 'No inbounds assigned to this user.' : 'No inbounds configured.' }}</p>
           <template v-else>
             <div class="alias-row text-dim small" aria-hidden="true"><span>Subgen name</span><span>Subscription name</span></div>
             <div v-for="o in editableAliasRows" :key="o.id" class="alias-row">
-              <span><input v-if="activeSections.has('aliases')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('aliases:'+o.id)" @click="selectBlock('aliases',o.id,$event)" :aria-label="'Select alias '+o.original" title="Shift-click to select a range">{{ o.original }}</span>
+              <span><input v-if="activeSections.has('aliases')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('aliases:'+o.id)" @click="selectBlock('aliases',o.id,$event)" :aria-label="'Select alias '+o.original" title="Shift-click to select a range">{{ o.original }}
+                <span v-if="o.count != null" class="d-block text-dim small">{{ o.count }} of {{ coverage.total }} users
+                  <button v-if="o.count < coverage.total" type="button" class="btn btn-link btn-sm"
+                          :aria-label="'Grant '+o.original+' to all profile users'" :disabled="granting || busy" @click="grantPrompt=o">Grant to all</button>
+                </span></span>
               <input class="form-control form-control-sm" :aria-label="'Subscription name for ' + o.original"
                      v-model="cfg.inboundAliases[o.id]" :placeholder="o.original">
             </div>
@@ -281,7 +286,7 @@
               <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', list:g.members}">
                 <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row">
                   <span class="drag h-mbr" title="drag">⋮⋮</span>
-                  <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
+                  <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :total="coverage?.total" :groups="cfg.groups"></policy-picker>
                   <button class="btn btn-sm btn-danger-soft act" @click="confirmBlockRemoval('group member', () => g.members.splice(mi,1))">✕</button>
                 </div>
               </div>
@@ -322,7 +327,7 @@
                   <input class="form-check-input" type="checkbox" v-model="r.noResolve"><span class="form-check-label small">no-resolve</span>
                 </label>
                 <span class="arrow">→</span>
-                <policy-picker v-model="r.pref" :allowed="ruleDestinations(r.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
+                <policy-picker v-model="r.pref" :allowed="ruleDestinations(r.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :total="coverage?.total" :groups="cfg.groups"></policy-picker>
                 <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['rules:'+r._uid])" title="Delete rule" :aria-label="'Delete rule '+(ri+1)">✕</button>
               </div>
               <div v-if="isLogical(r.type)" class="rule-conds" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:r.children}">
@@ -603,6 +608,11 @@
       </template>
     </modal>
 
+    <modal :open="!!grantPrompt" title="Grant inbound access?" @close="grantPrompt=null">
+      <p v-if="grantPrompt && coverage">Grant <strong>{{ grantPrompt.original }}</strong> to the remaining {{ coverage.total - grantPrompt.count }} users of the All profile?</p>
+      <template #footer><button class="btn btn-outline-secondary" @click="grantPrompt=null">Cancel</button>
+        <button class="btn btn-primary" @click="grantAccess()">Grant access</button></template>
+    </modal>
     <modal :open="!!deletePrompt" :title="deletePrompt?.title" @close="answerDelete(false)">
       <div class="delete-summary">
         <strong>{{ deletePrompt?.name }}</strong>

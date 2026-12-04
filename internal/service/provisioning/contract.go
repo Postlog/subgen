@@ -11,6 +11,9 @@ import (
 
 // usersRepo is the users repository subset provisioning needs.
 type usersRepo interface {
+	GrantRecipients(context.Context, entity.ConfigKind, entity.GrantTarget, int64, int) ([]entity.GrantRecipient, error)
+	GrantHysteria(context.Context, entity.ConfigKind, int64) (int64, error)
+	AcknowledgeGrants(context.Context, int64, string, []entity.GrantCredential) error
 	Get(ctx context.Context, id int64) (*entity.User, error)
 	Create(ctx context.Context, u *entity.User) error
 	ReplaceConnections(ctx context.Context, userID int64, inboundIDs []int64) error
@@ -21,12 +24,17 @@ type usersRepo interface {
 
 // nodesRepo lists the node registry.
 type nodesRepo interface {
+	GrantTarget(context.Context, int64) (entity.GrantTarget, error)
 	List(ctx context.Context) ([]entity.Node, error)
 }
 
 // panelClient is the 3x-ui client: stateless, the panel is a per-call target
 // (different nodes carry different credentials).
 type panelClient interface {
+	InboundOptions(context.Context, entity.PanelTarget) ([]entity.PanelInbound, error)
+	ClientBinding(context.Context, entity.PanelTarget, string) (entity.PanelClient, []int, error)
+	AttachClients(context.Context, entity.PanelTarget, []string, int) ([]string, error)
+	CreateClients(context.Context, entity.PanelTarget, []entity.ClientSpec, int) ([]string, error)
 	ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error)
 	AddClient(ctx context.Context, t entity.PanelTarget, inboundIDs []int, cs entity.ClientSpec) error
 	DelClient(ctx context.Context, t entity.PanelTarget, email string) error

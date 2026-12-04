@@ -10,7 +10,11 @@ import (
 // inbounds in one call — 3x-ui's native multi-inbound client. This is what makes
 // del-by-email and edits unambiguous: one identity, many inbound bindings.
 func (c *Client) AddClient(ctx context.Context, t entity.PanelTarget, inboundIDs []int, cs entity.ClientSpec) error {
-	body := map[string]any{
+	return c.postJSON(ctx, t, "/panel/api/clients/add", clientPayload(inboundIDs, cs))
+}
+
+func clientPayload(inboundIDs []int, cs entity.ClientSpec) map[string]any {
+	return map[string]any{
 		"client": map[string]any{
 			"id":         cs.ID,
 			"email":      cs.Email,
@@ -26,6 +30,4 @@ func (c *Client) AddClient(ctx context.Context, t entity.PanelTarget, inboundIDs
 		},
 		"inboundIds": inboundIDs,
 	}
-
-	return c.postJSON(ctx, t, "/panel/api/clients/add", body)
 }

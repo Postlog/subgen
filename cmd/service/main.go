@@ -27,6 +27,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 	adminShellHandler "github.com/postlog/subgen/internal/handlers/admin_shell"
 	"github.com/postlog/subgen/internal/handlers/api"
+	configAccessHandler "github.com/postlog/subgen/internal/handlers/config_access"
 	configCustomsHandler "github.com/postlog/subgen/internal/handlers/config_customs"
 	configGetHandler "github.com/postlog/subgen/internal/handlers/config_get"
 	configSaveHandler "github.com/postlog/subgen/internal/handlers/config_save"
@@ -204,6 +205,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		NodeSave:     nodeSaveHandler.New(nodesSvc),
 		NodeDelete:   nodeDeleteHandler.New(nodesSvc),
 
+		ConfigAccess:  configAccessHandler.New(usersRepo, prov),
 		ConfigGet:     configGetHandler.New(configsRepo, routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),
 		ConfigCustoms: configCustomsHandler.New(configsRepo, usersRepo),

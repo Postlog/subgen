@@ -5,6 +5,12 @@ get:
   summary: Custom-config owners + the full user list
   security:
     - adminSession: []
+  parameters:
+    - name: ownersOnly
+      in: query
+      description: Return only custom profile owners for the scope selector.
+      schema:
+        type: boolean
   responses:
     '200':
       description: customs + users

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/postlog/subgen/apitest/api"
 )
@@ -56,7 +57,7 @@ func (s *UserSuite) TestListShape() {
 func (s *UserSuite) TestListTraffic() {
 	u := s.createUser(s.userName(), "N1")
 
-	row := s.liveUser(u.ID, false)
+	row := s.liveUser(u.ID)
 	s.Require().NotNil(row.Stats)
 	s.Zero(row.Stats.Up)
 	s.Zero(row.Stats.Down)
@@ -64,11 +65,21 @@ func (s *UserSuite) TestListTraffic() {
 
 func (s *UserSuite) TestListMissingFlag() {
 	u := s.createUser(s.userName(), "N1")
-	s.Empty(s.liveUser(u.ID, false).MissingInboundIDs)
+	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
 	s.Require().NoError(s.XC().DelClient(api.Ctx, s.Pan1().Target, u.Name))
-	s.Equal([]int64{u.Inbounds[0].ID}, s.liveUser(u.ID, false).MissingInboundIDs)
+	// Direct panel changes become visible on the first read after the complete observation expires.
+	deadline := time.Now().Add(25 * time.Second)
+
+	row := s.liveUser(u.ID)
+	for len(row.MissingInboundIDs) == 0 && time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
+
+		row = s.liveUser(u.ID)
+	}
+
+	s.Require().Equal([]int64{u.Inbounds[0].ID}, row.MissingInboundIDs)
 	s.recreateUser(u.ID)
-	s.Empty(s.liveUser(u.ID, true).MissingInboundIDs)
+	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
 }
 
 type observation struct {
@@ -77,10 +88,10 @@ type observation struct {
 	Stats             *api.UserStats
 }
 
-func (s *UserSuite) liveUser(id int64, allowCached bool) observation {
+func (s *UserSuite) liveUser(id int64) observation {
 	s.T().Helper()
 	client := s.API()
-	resp, err := client.GetURL(fmt.Sprintf("%s/admin/api/users/live?id=%d&allowCached=%t", client.BaseURL(), id, allowCached))
+	resp, err := client.GetURL(fmt.Sprintf("%s/admin/api/users/live?id=%d", client.BaseURL(), id))
 	s.Require().NoError(err)
 	s.Require().Equal(http.StatusOK, resp.Status)
 

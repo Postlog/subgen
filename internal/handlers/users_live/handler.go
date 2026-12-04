@@ -27,7 +27,7 @@ func (h *Handler) UsersLive(ctx context.Context, params oas.UsersLiveParams) (oa
 		return out, nil
 	}
 
-	fleet, err := h.fleet.PanelFleet(ctx, params.AllowCached.Or(false))
+	fleet, err := h.fleet.PanelFleet(ctx)
 	if err != nil {
 		slog.Error("handler users_live: read panels failed", "err", err)
 		return nil, err

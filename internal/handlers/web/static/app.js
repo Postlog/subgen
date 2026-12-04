@@ -224,7 +224,6 @@ const app = createApp({
         }
 
         const ids = new URLSearchParams(this.users.map(user => ["id", user.id]));
-        ids.set("allowCached", "true");
         const live = await this.getJSON("/admin/api/users/live?" + ids, request.signal);
         if (request.signal.aborted) return;
         this.unreachableNodes = live.unreachableNodes || [];

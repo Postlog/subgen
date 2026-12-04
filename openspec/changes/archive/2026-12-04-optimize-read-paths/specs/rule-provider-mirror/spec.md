@@ -7,4 +7,4 @@ A warm mirror lookup SHALL check a committed revision independently of catalog s
 #### Scenario: Remove the last reference
 
 - **WHEN** a provider or its owning config is removed
-- **THEN** the next lookup sees the committed catalog and the removed source is evicted
+- **THEN** the next lookup sees the committed catalog and the removed mapping returns 404

@@ -7,7 +7,10 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
-const observationTTL = 15 * time.Second
+const (
+	observationTTL        = 15 * time.Second
+	partialObservationTTL = 3 * time.Second
+)
 
 type observation struct {
 	ready   chan struct{}
@@ -16,8 +19,8 @@ type observation struct {
 	expires time.Time
 }
 
-// PanelFleet coalesces overlapping reads. Explicit callers can bypass a completed observation.
-func (s *Service) PanelFleet(ctx context.Context, allowCached bool) (*entity.Fleet, error) {
+// PanelFleet shares a recent observation or starts one poll for all waiting readers.
+func (s *Service) PanelFleet(ctx context.Context) (*entity.Fleet, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -25,7 +28,7 @@ func (s *Service) PanelFleet(ctx context.Context, allowCached bool) (*entity.Fle
 	s.mu.Lock()
 
 	o := s.observation
-	if o == nil || (!o.expires.IsZero() && (!allowCached || !time.Now().Before(o.expires))) {
+	if o == nil || (!o.expires.IsZero() && !time.Now().Before(o.expires)) {
 		o = &observation{ready: make(chan struct{})}
 		s.observation = o
 		// Navigating away cancels one waiter. Other readers still need the same observation.
@@ -41,7 +44,7 @@ func (s *Service) PanelFleet(ctx context.Context, allowCached bool) (*entity.Fle
 	}
 }
 
-// InvalidateObservations detaches any in-flight read before a subsequent admin request.
+// InvalidateObservations makes the next reader poll again. An older poll can no longer publish counters.
 func (s *Service) InvalidateObservations() {
 	s.mu.Lock()
 	s.observation = nil
@@ -71,7 +74,7 @@ func (s *Service) observe(parent context.Context, o *observation) {
 		case err != nil:
 			s.observation = nil
 		case usage == nil:
-			o.expires = time.Now().Add(3 * time.Second)
+			o.expires = time.Now().Add(partialObservationTTL)
 		default:
 			s.usage = usage
 			o.expires = time.Now().Add(observationTTL)

@@ -56,7 +56,7 @@ func testParallelPanels(t *testing.T) {
 		close(release)
 	}()
 
-	f, err := New(client, nodes, nil).PanelFleet(t.Context(), false)
+	f, err := New(client, nodes, nil).PanelFleet(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []string{"RU", "NL"}, f.UnreachableNodes)
 }
@@ -91,13 +91,13 @@ func testLateReply(t *testing.T) {
 	panel.EXPECT().ListInbounds(gomock.Any(), entity.PanelTarget{}).Return(sample(0), nil)
 
 	go func() {
-		_, err := s.PanelFleet(t.Context(), true)
+		_, err := s.PanelFleet(t.Context())
 		done <- err
 	}()
 
 	<-started
 	s.InvalidateObservations()
-	fresh, err := s.PanelFleet(t.Context(), true)
+	fresh, err := s.PanelFleet(t.Context())
 	require.NoError(t, err)
 	require.EqualValues(t, 200, fresh.Sub("sub").Up)
 	close(release)
@@ -108,11 +108,12 @@ func testLateReply(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, hasUsage)
 	require.EqualValues(t, 200, sub.Up)
-	cached, err := s.PanelFleet(t.Context(), true)
+	cached, err := s.PanelFleet(t.Context())
 	require.NoError(t, err)
 	require.Same(t, fresh, cached)
 	// An actual counter reset on a later poll is authoritative.
-	reset, err := s.PanelFleet(t.Context(), false)
+	s.InvalidateObservations()
+	reset, err := s.PanelFleet(t.Context())
 	require.NoError(t, err)
 	require.Zero(t, reset.Sub("sub").Up)
 }
@@ -145,7 +146,7 @@ func testSharedObservation(t *testing.T) {
 		done := make(chan error, 1)
 
 		go func() {
-			_, err := s.PanelFleet(ctx, true)
+			_, err := s.PanelFleet(ctx)
 			done <- err
 		}()
 
@@ -154,7 +155,7 @@ func testSharedObservation(t *testing.T) {
 		second := make(chan error, 1)
 
 		go func() {
-			_, err := s.PanelFleet(t.Context(), false)
+			_, err := s.PanelFleet(t.Context())
 			second <- err
 		}()
 
@@ -164,7 +165,7 @@ func testSharedObservation(t *testing.T) {
 		close(release)
 		require.NoError(t, <-second)
 
-		_, err := s.PanelFleet(t.Context(), true)
+		_, err := s.PanelFleet(t.Context())
 		require.NoError(t, err)
 	})
 }
@@ -189,7 +190,7 @@ func testObservationExpiry(t *testing.T) {
 		} {
 			time.Sleep(tc.after)
 
-			f, err := s.PanelFleet(t.Context(), true)
+			f, err := s.PanelFleet(t.Context())
 			require.NoError(t, err)
 			require.Len(t, f.UnreachableNodes, tc.unreachable)
 		}

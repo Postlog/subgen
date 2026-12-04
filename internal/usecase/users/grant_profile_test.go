@@ -33,6 +33,7 @@ func TestUseCase_GrantProfileInbound(t *testing.T) {
 		target         entity.GrantTarget
 		buildUsersMock func(*MockusersRepo)
 		buildPanelMock func(*MockpanelService)
+		invalidates    bool
 		result         entity.GrantBatch
 		err            error
 	}{
@@ -42,7 +43,7 @@ func TestUseCase_GrantProfileInbound(t *testing.T) {
 		{name: "success.static", target: hy, buildUsersMock: func(m *MockusersRepo) {
 			m.EXPECT().GrantHysteria(gomock.Any(), entity.ConfigKindMihomo, int64(14)).Return(int64(8000), nil)
 		}, result: entity.GrantBatch{Granted: 8000}},
-		{name: "success.recover_unacknowledged_panel_write", target: vl, buildUsersMock: func(m *MockusersRepo) {
+		{name: "success.recover_unacknowledged_panel_write", target: vl, invalidates: true, buildUsersMock: func(m *MockusersRepo) {
 			recipients(m)
 			m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", []entity.GrantCredential{{UserID: 3, UUID: fixedClientID}}).Return(nil)
 		}, buildPanelMock: func(m *MockpanelService) {
@@ -67,7 +68,7 @@ func TestUseCase_GrantProfileInbound(t *testing.T) {
 			m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{Email: "alice", SubID: "foreign", UUID: uuid.New()}, []int{8}, nil)
 		}, result: entity.GrantBatch{Failed: []string{"alice"}}},
 		{
-			name: "error.attach_after_create", target: vl,
+			name: "error.attach_after_create", target: vl, invalidates: true,
 			buildUsersMock: func(m *MockusersRepo) {
 				m.EXPECT().GrantRecipients(gomock.Any(), entity.ConfigKindMihomo, vl, int64(0), 33).Return([]entity.GrantRecipient{alice, bob}, nil)
 				m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", []entity.GrantCredential{{UserID: alice.ID, UUID: fixedClientID}}).Return(nil)
@@ -81,7 +82,7 @@ func TestUseCase_GrantProfileInbound(t *testing.T) {
 			}, result: entity.GrantBatch{Granted: 1, Failed: []string{"bob"}}, err: broken,
 		},
 		{
-			name: "error.partial_individual_create", target: vl,
+			name: "error.partial_individual_create", target: vl, invalidates: true,
 			buildUsersMock: func(m *MockusersRepo) {
 				m.EXPECT().GrantRecipients(gomock.Any(), entity.ConfigKindMihomo, vl, int64(0), 33).Return([]entity.GrantRecipient{alice, {ID: 4, Name: "bob", SubID: "sub-b"}}, nil)
 				m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", []entity.GrantCredential{{UserID: alice.ID, UUID: fixedClientID}}).Return(nil)
@@ -116,7 +117,12 @@ func TestUseCase_GrantProfileInbound(t *testing.T) {
 				tc.buildPanelMock(panel)
 			}
 
-			svc := New(users, nodes, panel)
+			fleet := NewMockfleetService(ctrl)
+			if tc.invalidates {
+				fleet.EXPECT().InvalidateObservations()
+			}
+
+			svc := New(users, nodes, panel, fleet)
 			svc.genUUID = func() uuid.UUID { return fixedClientID }
 			got, err := svc.GrantProfileInbound(context.Background(), 14, 0)
 			require.ErrorIs(t, err, tc.err)

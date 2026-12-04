@@ -81,16 +81,16 @@ func (m *MockfleetService) EXPECT() *MockfleetServiceMockRecorder {
 }
 
 // PanelFleet mocks base method.
-func (m *MockfleetService) PanelFleet(ctx context.Context, allowCached bool) (*entity.Fleet, error) {
+func (m *MockfleetService) PanelFleet(ctx context.Context) (*entity.Fleet, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PanelFleet", ctx, allowCached)
+	ret := m.ctrl.Call(m, "PanelFleet", ctx)
 	ret0, _ := ret[0].(*entity.Fleet)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // PanelFleet indicates an expected call of PanelFleet.
-func (mr *MockfleetServiceMockRecorder) PanelFleet(ctx, allowCached any) *gomock.Call {
+func (mr *MockfleetServiceMockRecorder) PanelFleet(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PanelFleet", reflect.TypeOf((*MockfleetService)(nil).PanelFleet), ctx, allowCached)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PanelFleet", reflect.TypeOf((*MockfleetService)(nil).PanelFleet), ctx)
 }

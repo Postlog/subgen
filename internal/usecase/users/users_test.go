@@ -26,7 +26,7 @@ var fixedClientID = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 // newService builds the users use case with its random-id sources pinned, so panel
 // calls and users.Create can be asserted exactly.
 func newUseCase(m *mocks) *UseCase {
-	s := New(m.users, m.nodes, m.client)
+	s := New(m.users, m.nodes, m.client, m.fleet)
 	s.genID = func(int) string { return fixedSubID }
 	s.genUUID = func() uuid.UUID { return fixedClientID }
 
@@ -45,6 +45,7 @@ type mocks struct {
 	users  *MockusersRepo
 	nodes  *MocknodesRepo
 	client *MockpanelService
+	fleet  *MockfleetService
 }
 
 func newMocks(ctrl *gomock.Controller) *mocks {
@@ -52,6 +53,7 @@ func newMocks(ctrl *gomock.Controller) *mocks {
 		users:  NewMockusersRepo(ctrl),
 		nodes:  NewMocknodesRepo(ctrl),
 		client: NewMockpanelService(ctrl),
+		fleet:  NewMockfleetService(ctrl),
 	}
 }
 
@@ -168,6 +170,7 @@ func TestUseCase_CreateUser(t *testing.T) {
 				m.users.EXPECT().SetVLESSCredentials(gomock.Any(), int64(0), []int64{10, 11}, fixedClientID, "").Return(nil)
 				// one panel, two inbounds (4433+8443) → single add with both 3x-ui ids.
 				m.client.EXPECT().AddClient(gomock.Any(), n1Target(), []int{1, 2}, entity.ClientSpec{ID: fixedClientID, Email: "postlog", Flow: "", SubID: fixedSubID}).Return(nil)
+				m.fleet.EXPECT().InvalidateObservations()
 			},
 		},
 	}
@@ -217,6 +220,7 @@ func TestUseCase_DeleteUser(t *testing.T) {
 				m.users.EXPECT().Get(gomock.Any(), int64(7)).Return(user, nil)
 				m.nodes.EXPECT().List(gomock.Any()).Return(n1(), nil)
 				m.client.EXPECT().DelClient(gomock.Any(), n1Target(), "postlog").Return(nil)
+				m.fleet.EXPECT().InvalidateObservations()
 				m.users.EXPECT().Delete(gomock.Any(), int64(7)).Return(nil)
 			},
 		},

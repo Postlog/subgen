@@ -352,3 +352,39 @@ func (mr *MockpanelServiceMockRecorder) ListInbounds(ctx, t any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListInbounds", reflect.TypeOf((*MockpanelService)(nil).ListInbounds), ctx, t)
 }
+
+// MockfleetService is a mock of fleetService interface.
+type MockfleetService struct {
+	ctrl     *gomock.Controller
+	recorder *MockfleetServiceMockRecorder
+	isgomock struct{}
+}
+
+// MockfleetServiceMockRecorder is the mock recorder for MockfleetService.
+type MockfleetServiceMockRecorder struct {
+	mock *MockfleetService
+}
+
+// NewMockfleetService creates a new mock instance.
+func NewMockfleetService(ctrl *gomock.Controller) *MockfleetService {
+	mock := &MockfleetService{ctrl: ctrl}
+	mock.recorder = &MockfleetServiceMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockfleetService) EXPECT() *MockfleetServiceMockRecorder {
+	return m.recorder
+}
+
+// InvalidateObservations mocks base method.
+func (m *MockfleetService) InvalidateObservations() {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "InvalidateObservations")
+}
+
+// InvalidateObservations indicates an expected call of InvalidateObservations.
+func (mr *MockfleetServiceMockRecorder) InvalidateObservations() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InvalidateObservations", reflect.TypeOf((*MockfleetService)(nil).InvalidateObservations))
+}

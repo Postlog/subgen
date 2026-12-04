@@ -102,7 +102,7 @@ client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  -
 
 - Panels (3x-ui 3.1.x through 3.12.x) are read with `Authorization: Bearer <token>` — no login/CSRF.
 - `settings` / `streamSettings` may be JSON objects (3.x) or strings (legacy); both handled.
-- Users reads directory assignments on every visit. Navigation shares complete panel observations for 15 seconds and partial ones for three seconds. Direct live API calls request a fresh poll.
+- Users reads directory assignments on every visit. All callers share one panel observation on the server for 15 seconds, or three seconds if a panel was unreachable. The first request after expiry refreshes it. Node changes and panel writes through subgen invalidate it immediately.
 - On a `/sub` request subgen looks up the indexed token digest, picks the user's custom
   config for that engine (else the base), and renders it to YAML plus the subscription
   headers (`Profile-Update-Interval`, `Profile-Title`, `Subscription-Userinfo`, filename).

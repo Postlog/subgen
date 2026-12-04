@@ -2,7 +2,12 @@
 
 ### Requirement: Bounded panel observations for directory navigation
 
-The Users page SHALL revalidate directory assignments on navigation. Requests opting into cached panel observations SHALL share a complete observation for up to 15 seconds or a partial one for up to three seconds. Explicit live reads SHALL bypass completed observations.
+The Users page SHALL revalidate directory assignments on navigation. All readers SHALL share a complete panel observation for up to 15 seconds or a partial one for up to three seconds. The first read after expiry or explicit invalidation SHALL start a new poll. Concurrent readers SHALL share that poll.
+
+#### Scenario: A client is removed directly in 3x-ui
+
+- **WHEN** a panel client is removed outside subgen after a complete observation
+- **THEN** the next Users read after the 15-second window reports the missing binding if the panel is reachable
 
 #### Scenario: Return after a profile grant
 

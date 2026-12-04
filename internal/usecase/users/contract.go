@@ -38,3 +38,7 @@ type panelService interface {
 	AddClient(ctx context.Context, t entity.PanelTarget, inboundIDs []int, cs entity.ClientSpec) error
 	DelClient(ctx context.Context, t entity.PanelTarget, email string) error
 }
+
+type fleetService interface {
+	InvalidateObservations()
+}

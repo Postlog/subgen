@@ -92,7 +92,8 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 					n.Inbounds[0].VLESS = &tc.settings
 				}
 				ctx := t.Context()
-				svc := nodeService.New(nr, xc)
+				fleetSvc := fleet.New(xc, nr, ur)
+				svc := nodeService.New(nr, xc, fleetSvc)
 				id, err := svc.Save(ctx, n)
 				require.NoError(t, err)
 				if mode == "manual" {
@@ -103,14 +104,14 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				stored, err := nr.Get(ctx, id)
 				require.NoError(t, err)
 				in := stored.Inbounds[0]
-				u, err := userUseCase.New(ur, nr, xc).CreateUser(ctx, entity.UserCreateParams{Name: "test", InboundIDs: []int64{in.ID}})
+				u, err := userUseCase.New(ur, nr, xc, fleetSvc).CreateUser(ctx, entity.UserCreateParams{Name: "test", InboundIDs: []int64{in.ID}})
 				require.NoError(t, err)
 				offline.Store(true)
 				stored.Inbounds[0].VLESS = nil
 				stored.Token = ""
 				_, err = svc.Save(ctx, *stored)
 				require.NoError(t, err)
-				h := sub.New(ur, fleet.New(xc, nr, ur), configs.New(db, rr), map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")})
+				h := sub.New(ur, fleetSvc, configs.New(db, rr), map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")})
 				res, err := h.Sub(ctx, oas.SubParams{Kind: "mihomo", Token: token.Make("test-secret", u.SubID)})
 				require.NoError(t, err)
 				response := res.(*oas.SubOKHeaders)

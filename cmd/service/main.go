@@ -101,11 +101,11 @@ func run() error {
 	// Wiring: clients → services → handlers (data flows bottom-up).
 	panels := xuipanel.New(xui.New())
 	fleetSvc := fleet.New(panels, nodesRepo, usersRepo)
-	userOps := userUseCase.New(usersRepo, nodesRepo, panels)
+	userOps := userUseCase.New(usersRepo, nodesRepo, panels, fleetSvc)
 
 	mirror := ruleset.New(routingRepo, cfg.MirrorDir())
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels))
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels, fleetSvc))
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -220,7 +220,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		ProviderCheck: providerCheckHandler.New(ruleset.NewChecker()),
 	})
 
-	oasSrv, err := oas.NewServer(composite, composite, oas.WithErrorHandler(composite.ErrorHandler), oas.WithMiddleware(invalidatePanelObservations(fleetSvc.InvalidateObservations)))
+	oasSrv, err := oas.NewServer(composite, composite, oas.WithErrorHandler(composite.ErrorHandler))
 	if err != nil {
 		return nil, fmt.Errorf("oas server: %w", err)
 	}

@@ -34,6 +34,7 @@ type UseCase struct {
 	users        usersRepo
 	nodes        nodesRepo
 	client       panelService
+	fleet        fleetService
 
 	// Random-id sources, injected so tests can make them deterministic (defaulted in
 	// New): genID mints a subscriber id, genUUID a 3x-ui client uuid.
@@ -42,9 +43,9 @@ type UseCase struct {
 }
 
 // New builds the users use case from its dependencies.
-func New(users usersRepo, nodes nodesRepo, client panelService) *UseCase {
+func New(users usersRepo, nodes nodesRepo, client panelService, fleet fleetService) *UseCase {
 	return &UseCase{
-		users: users, nodes: nodes, client: client,
+		users: users, nodes: nodes, client: client, fleet: fleet,
 		genID:   randID,
 		genUUID: uuid.New,
 	}
@@ -295,6 +296,7 @@ func (s *UseCase) DeleteUser(ctx context.Context, id int64) error {
 	for _, nid := range connNodeIDs(u.Connections) {
 		if n, ok := byID[nid]; ok {
 			_ = s.client.DelClient(ctx, target(n), u.Name) // best-effort
+			s.fleet.InvalidateObservations()
 		}
 	}
 
@@ -389,7 +391,10 @@ func (s *UseCase) syncPanels(ctx context.Context, byID map[int64]entity.Node, u 
 
 		if len(want) == 0 {
 			// user no longer on this panel — drop the whole client
-			if err := s.client.DelClient(ctx, t, email); err != nil {
+			err := s.client.DelClient(ctx, t, email)
+			s.fleet.InvalidateObservations()
+
+			if err != nil {
 				failures = append(failures, fmt.Sprintf("%s: DelClient: %v", n.Name, err))
 			}
 
@@ -443,9 +448,13 @@ func (s *UseCase) syncPanels(ctx context.Context, byID map[int64]entity.Node, u 
 			}
 
 			_ = s.client.DelClient(ctx, t, email) // our own client; ignore "not found"
+			s.fleet.InvalidateObservations()
 		}
 
-		if err := s.client.AddClient(ctx, t, ids, entity.ClientSpec{ID: cid, Email: email, Flow: want[0].Flow, SubID: u.SubID}); err != nil {
+		err = s.client.AddClient(ctx, t, ids, entity.ClientSpec{ID: cid, Email: email, Flow: want[0].Flow, SubID: u.SubID})
+		s.fleet.InvalidateObservations()
+
+		if err != nil {
 			failures = append(failures, fmt.Sprintf("%s: AddClient: %v", n.Name, err))
 			continue
 		}

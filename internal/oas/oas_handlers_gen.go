@@ -2902,10 +2902,6 @@ func (s *Server) handleUsersLiveRequest(args [0]string, argsEscaped bool, w http
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
-					Name: "allowCached",
-					In:   "query",
-				}: params.AllowCached,
-				{
 					Name: "id",
 					In:   "query",
 				}: params.ID,

@@ -18,11 +18,12 @@ import (
 type Service struct {
 	nodes nodesRepo
 	panel panelService
+	fleet fleetService
 }
 
 // New builds the service.
-func New(nodes nodesRepo, panel panelService) *Service {
-	return &Service{nodes: nodes, panel: panel}
+func New(nodes nodesRepo, panel panelService, fleet fleetService) *Service {
+	return &Service{nodes: nodes, panel: panel, fleet: fleet}
 }
 
 // Save validates a node and persists it: create when n.ID == 0, else update. Returns the
@@ -55,12 +56,16 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 			return 0, fmt.Errorf("nodes.Create: %w", err)
 		}
 
+		s.fleet.InvalidateObservations()
+
 		return id, nil
 	}
 
 	if err := s.nodes.Update(ctx, n.ID, n, n.Token != ""); err != nil {
 		return 0, fmt.Errorf("nodes.Update: %w", err)
 	}
+
+	s.fleet.InvalidateObservations()
 
 	return n.ID, nil
 }
@@ -71,6 +76,8 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	if err := s.nodes.Delete(ctx, id); err != nil {
 		return fmt.Errorf("nodes.Delete: %w", err)
 	}
+
+	s.fleet.InvalidateObservations()
 
 	return nil
 }

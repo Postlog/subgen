@@ -142,7 +142,12 @@ func TestService_Save(t *testing.T) {
 				tc.buildPanelServiceMock(client)
 			}
 
-			id, err := New(m, client).Save(ctx, tc.node)
+			fleet := NewMockfleetService(ctrl)
+			if tc.err == nil {
+				fleet.EXPECT().InvalidateObservations()
+			}
+
+			id, err := New(m, client, fleet).Save(ctx, tc.node)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.wantID, id)
@@ -199,7 +204,12 @@ func TestService_Delete(t *testing.T) {
 				tc.buildNodesRepoMock(m)
 			}
 
-			err := New(m, nil).Delete(ctx, 7)
+			fleet := NewMockfleetService(ctrl)
+			if tc.err == nil {
+				fleet.EXPECT().InvalidateObservations()
+			}
+
+			err := New(m, nil, fleet).Delete(ctx, 7)
 
 			require.ErrorIs(t, err, tc.err)
 		})

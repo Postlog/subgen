@@ -160,7 +160,7 @@ func TestMirror_GetScopedSources(t *testing.T) {
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{
 		{ConfigID: 8, Name: "local", Format: "text", URL: upstream.URL + "/base"},
 		{ConfigID: 5, Name: "local", Format: "text", URL: upstream.URL + "/personal"},
-	}, nil).Times(3)
+	}, nil)
 
 	mirror := New(repo, t.TempDir())
 	for _, tc := range []struct {

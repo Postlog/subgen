@@ -849,21 +849,10 @@ func decodeUsersGetParams(args [0]string, argsEscaped bool, r *http.Request) (pa
 
 // UsersLiveParams is parameters of usersLive operation.
 type UsersLiveParams struct {
-	// Reuse a recent panel observation during directory navigation. Omit for a live poll.
-	AllowCached OptBool `json:",omitempty,omitzero"`
-	ID          []int64 `json:",omitempty"`
+	ID []int64 `json:",omitempty"`
 }
 
 func unpackUsersLiveParams(packed middleware.Parameters) (params UsersLiveParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "allowCached",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.AllowCached = v.(OptBool)
-		}
-	}
 	{
 		key := middleware.ParameterKey{
 			Name: "id",
@@ -876,47 +865,6 @@ func unpackUsersLiveParams(packed middleware.Parameters) (params UsersLiveParams
 
 func decodeUsersLiveParams(args [0]string, argsEscaped bool, r *http.Request) (params UsersLiveParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode query: allowCached.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "allowCached",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotAllowCachedVal bool
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToBool(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotAllowCachedVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.AllowCached.SetTo(paramsDotAllowCachedVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "allowCached",
-			In:   "query",
-			Err:  err,
-		}
-	}
 	// Decode query: id.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{

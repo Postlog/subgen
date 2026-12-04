@@ -111,6 +111,11 @@ func (s *UseCase) grantVLESSPage(ctx context.Context, t entity.GrantTarget, page
 		}
 	}
 
+	// A page may recover an existing binding or partially change the panel before failing.
+	if len(confirmed) > 0 || len(create) > 0 || len(attach) > 0 {
+		defer s.fleet.InvalidateObservations()
+	}
+
 	panelErr := s.applyGrantPage(ctx, t.Panel, panelID, create, attach, confirmed)
 
 	var credentials []entity.GrantCredential

@@ -121,7 +121,7 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 			reported = "not reported"
 		}
 
-		return bad(fmt.Sprintf("Unsupported 3x-ui version (%s). A stable release >= %s and < %s is required.", reported, versionErr.Minimum, versionErr.Before))
+		return bad(fmt.Sprintf("Unsupported 3x-ui version (%s). A stable release of %s or later is required.", reported, versionErr.Minimum))
 	case errors.Is(err, entity.ErrPanelVersionCheck):
 		return &oas.NodeSaveBadGateway{ErrMessage: MsgPanelVersionCheck}, nil
 	case errors.Is(err, entity.ErrVLESSImport):

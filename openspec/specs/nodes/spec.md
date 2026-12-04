@@ -125,4 +125,4 @@ Creating a node SHALL refresh the installed panel version and validate it with t
 
 - **WHEN** a new node has an unsupported version or the authenticated version check fails
 - **THEN** the API rejects registration and the node is absent from the registry
-- **AND** an unsupported version reports the detected version when available and the supported range
+- **AND** an unsupported version reports the detected version when available and the required minimum version

@@ -11,9 +11,8 @@ import (
 
 const (
 	// MinimumVersion is the first 3x-ui release with multi-inbound client identities.
-	MinimumVersion      = "v3.1.0"
-	bulkVersion         = "v3.2.0"
-	nextUnverifiedMinor = "v3.13.0"
+	MinimumVersion = "v3.1.0"
+	bulkVersion    = "v3.2.0"
 )
 
 // Each field is the implementation of one subgen operation for this panel API.
@@ -33,8 +32,8 @@ func (s *Service) operationsFor(version string) (operations, error) {
 	v := "v" + strings.TrimPrefix(version, "v")
 
 	validRelease := semver.IsValid(v) && semver.Prerelease(v) == "" && semver.Canonical(v) == strings.TrimSuffix(v, semver.Build(v))
-	if !validRelease || semver.Compare(v, MinimumVersion) < 0 || semver.Compare(v, nextUnverifiedMinor) >= 0 {
-		return operations{}, &entity.PanelVersionError{Reported: version, Minimum: MinimumVersion, Before: nextUnverifiedMinor}
+	if !validRelease || semver.Compare(v, MinimumVersion) < 0 {
+		return operations{}, &entity.PanelVersionError{Reported: version, Minimum: MinimumVersion}
 	}
 
 	ops := operations{

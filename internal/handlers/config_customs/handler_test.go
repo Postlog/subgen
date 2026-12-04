@@ -80,7 +80,7 @@ func TestHandler_ConfigCustoms(t *testing.T) {
 				tc.buildUsersMock(users)
 			}
 
-			res, err := New(configs, users).ConfigCustoms(context.Background())
+			res, err := New(configs, users).ConfigCustoms(context.Background(), oas.ConfigCustomsParams{})
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.result, res)

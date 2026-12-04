@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-04 — Show and grant inbound access in the base profile (#134)
+
+Show assignment counts in the All editor, disable unused inbounds for nonempty audiences and grant access to existing profile recipients in one action. [OpenSpec change](openspec/changes/archive/2026-12-04-profile-inbound-access/).
+
 ## 2026-12-02 — Fix the VLESS deployment lint gate (#133)
 
 Apply the import grouping and statement spacing required by the deployment linter.

@@ -31,12 +31,21 @@ func (UnimplementedHandler) AdminShellView(ctx context.Context, params AdminShel
 	return r, ht.ErrNotImplemented
 }
 
+// ConfigAccess implements configAccess operation.
+//
+// Inbound assignment counts for users of the base Mihomo profile.
+//
+// GET /admin/api/config/mihomo/access
+func (UnimplementedHandler) ConfigAccess(ctx context.Context) (r ConfigAccessRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ConfigCustoms implements configCustoms operation.
 //
 // Custom-config owners + the full user list.
 //
 // GET /admin/api/config/mihomo/customs
-func (UnimplementedHandler) ConfigCustoms(ctx context.Context) (r ConfigCustomsRes, _ error) {
+func (UnimplementedHandler) ConfigCustoms(ctx context.Context, params ConfigCustomsParams) (r ConfigCustomsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -82,6 +91,15 @@ func (UnimplementedHandler) CustomCreate(ctx context.Context, req *CustomCreateR
 //
 // POST /admin/api/config/mihomo/custom/delete
 func (UnimplementedHandler) CustomDelete(ctx context.Context, req *CustomDeleteReq) (r CustomDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GrantConfigAccess implements grantConfigAccess operation.
+//
+// Grant one inbound to current base-profile users.
+//
+// POST /admin/api/config/mihomo/access
+func (UnimplementedHandler) GrantConfigAccess(ctx context.Context, req *GrantConfigAccessReq) (r GrantConfigAccessRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -9,6 +9,7 @@ import (
 
 // configsRepo lists the user ids that have a custom config for an engine.
 type configsRepo interface {
+	CustomOwners(context.Context, entity.ConfigKind) ([]entity.User, error)
 	UserConfigUserIDs(ctx context.Context, kind entity.ConfigKind) ([]int64, error)
 }
 

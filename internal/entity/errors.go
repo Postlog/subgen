@@ -8,6 +8,7 @@ import "errors"
 // handler layer maps each sentinel to user-facing text.
 var (
 	ErrInvalidUserName       = errors.New("invalid name")
+	ErrPanelClientNotFound   = errors.New("panel client not found")
 	ErrNameTaken             = errors.New("name already taken")
 	ErrNodeNameTaken         = errors.New("node name already taken")
 	ErrInboundDuplicate      = errors.New("inbound name or port already used on node")

@@ -100,7 +100,7 @@ node registry (SQLite)  +  3x-ui /panel/api/inbounds/list  ->  BuildFleet  ->  r
 client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  ---------+--> YAML + headers
 ```
 
-- Panels (3x-ui 3.1.x through 3.12.x) are read with `Authorization: Bearer <token>` — no login/CSRF.
+- Panels (3x-ui 3.1.0 or later) are read with `Authorization: Bearer <token>` — no login/CSRF.
 - `settings` / `streamSettings` may be JSON objects (3.x) or strings (legacy); both handled.
 - The fleet is built **fresh per request**; an unreachable panel is skipped, only a total
   outage errors.

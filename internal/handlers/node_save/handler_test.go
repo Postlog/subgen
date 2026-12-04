@@ -39,7 +39,7 @@ func TestHandler_NodeSave(t *testing.T) {
 		err     error
 	}{
 		{name: "success", result: &oas.MessageResponse{Message: "Node saved: RU1"}},
-		{name: "error.version", saveErr: &entity.PanelVersionError{Reported: "3.0.2", Minimum: "v3.1.0", Before: "v3.13.0"}, result: &oas.NodeSaveBadRequest{ErrMessage: "Unsupported 3x-ui version (3.0.2). A stable release >= v3.1.0 and < v3.13.0 is required."}},
+		{name: "error.version", saveErr: &entity.PanelVersionError{Reported: "3.0.2", Minimum: "v3.1.0"}, result: &oas.NodeSaveBadRequest{ErrMessage: "Unsupported 3x-ui version (3.0.2). A stable release of v3.1.0 or later is required."}},
 		{name: "error.version_unreachable", saveErr: entity.ErrPanelVersionCheck, result: &oas.NodeSaveBadGateway{ErrMessage: MsgPanelVersionCheck}},
 		{name: "error.name_taken", saveErr: entity.ErrNodeNameTaken, result: &oas.NodeSaveConflict{ErrMessage: MsgNodeNameTaken}},
 		{name: "error.inbound_duplicate", saveErr: entity.ErrInboundDuplicate, result: &oas.NodeSaveConflict{ErrMessage: MsgInboundDuplicate}},

@@ -8,7 +8,7 @@ the service is not released, deploy is continuous.
 
 ## 2026-12-04 — Select panel operations by installed 3x-ui version (#134)
 
-Support mixed 3x-ui releases from 3.1.0 through 3.12.x in the server and CLI. Validate the installed panel version during node registration. Preserve confirmed grants on partial individual and bulk writes. [OpenSpec change](openspec/changes/archive/2026-12-04-panel-compatibility/).
+Support mixed 3x-ui releases starting at 3.1.0 in the server and CLI. Validate the installed panel version during node registration. Preserve confirmed grants on partial individual and bulk writes. [OpenSpec change](openspec/changes/archive/2026-12-04-panel-compatibility/).
 
 ## 2026-12-04 — Show and grant inbound access in the base profile ([4741423](https://github.com/Postlog/subgen/commit/4741423))
 

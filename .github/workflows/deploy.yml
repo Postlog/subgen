@@ -75,8 +75,9 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - name: Build API and cron images (linux/amd64)
+      - name: Build migration, API and cron images (linux/amd64)
         run: |
+          docker build --platform linux/amd64 --target migrate -t subgen-migrate:latest .
           docker build --platform linux/amd64 --target api -t subgen:latest .
           docker build --platform linux/amd64 --target cron -t subgen-cron:latest .
 
@@ -91,7 +92,7 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Ship image to server
-        run: docker save subgen:latest subgen-cron:latest | gzip | $SSH 'gunzip | docker load'
+        run: docker save subgen:latest subgen-cron:latest subgen-migrate:latest | gzip | $SSH 'gunzip | docker load'
 
       - name: Render .env + compose and push to server
         env:
@@ -122,9 +123,14 @@ jobs:
           scp -i ~/.ssh/id_ed25519 -P "$PORT" compose.cron.yml "$USER@$HOST:~/$DIR/compose.cron.yml"
           rm -f deploy.env
 
-      - name: Deploy (docker compose up)
+      - name: Stop consumers, migrate and start services
         run: |
-          $SSH "cd ~/$DIR && docker compose -f docker-compose.yml -f compose.cron.yml up -d --no-build --remove-orphans && docker compose -f docker-compose.yml -f compose.cron.yml ps && docker image prune -f >/dev/null"
+          $SSH "cd ~/$DIR &&
+            export COMPOSE_FILE=docker-compose.yml:compose.cron.yml &&
+            docker compose stop subgen cron &&
+            docker compose up -d --no-build --remove-orphans &&
+            docker compose ps --all &&
+            docker image prune -f >/dev/null"
 
       - name: Health check
         run: |

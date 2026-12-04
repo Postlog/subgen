@@ -2,7 +2,7 @@
 #
 # subgen container image. Multi-stage: build a fully static, pure-Go binary
 # (modernc sqlite → CGO off), then ship it on distroless/static (no shell, runs as
-# nonroot). Templates, static assets and the SQL schema are embedded in the binary
+# nonroot). Templates and assets are embedded in the API and the SQL schema in the migration binary
 # (go:embed), so the runtime image needs nothing else.
 #
 # RU1 has little RAM (~376 MB, no swap) — build the image locally / in CI, not on
@@ -17,6 +17,9 @@ COPY . .
 
 FROM build AS build-api
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/subgen ./cmd/service
+
+FROM build AS build-migrate
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
 
 FROM build AS build-crons
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/crons/ ./cmd/crons/...
@@ -37,6 +40,11 @@ COPY --from=scheduler --chmod=0555 /supercronic /usr/local/bin/supercronic
 COPY crontab /app/crontab
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/supercronic", "/app/crontab"]
+
+FROM gcr.io/distroless/static-debian12:nonroot AS migrate
+WORKDIR /app
+COPY --from=build-migrate /out/migrate /app/migrate
+ENTRYPOINT ["/app/migrate"]
 
 FROM gcr.io/distroless/static-debian12:nonroot AS api
 WORKDIR /app

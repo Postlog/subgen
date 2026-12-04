@@ -90,12 +90,6 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   present? content matches the declared format? — `.mrs` is detected by the **zstd**
   frame magic `28 B5 2F FD` (an `.mrs` is a zstd container, so no zstd dependency is
   pulled in), `yaml` by a parsed `payload:` list, `text` by non-HTML UTF-8 rule lines.
-  **Manual prod migrations** (no in-code migrations):
-  `ALTER TABLE mihomo_rule_providers ADD COLUMN mirror_interval INTEGER NOT NULL DEFAULT 0;`
-  and, for per-user custom configs, the one-off rebuild script
-  `migrations/per_user_configs.manual.sql` (adds `subscription_configs`, scopes the
-  `mihomo_*` tables by `config_id`; run once on a pre-feature DB, back up first — it sets
-  `legacy_alter_table=ON` so the table rebuilds don't repoint FKs).
 - **Resilience:** the fleet is built fresh per request (no cache), tolerating a
   partial panel outage — an unreachable node is skipped, only a total outage errors;
   rule-provider files are mirrored from GitHub and served from
@@ -105,7 +99,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
 
 ## Operations
 
-- **Where:** runs on RU1 as two Docker services from `~/subgen`
+- **Where:** runs on RU1 as two long-lived Docker services from `~/subgen`
   (`docker-compose.yml`, `compose.cron.yml` and `.env` shipped by the Deploy workflow, store bind-mounted
   from `db/`, TLS via the acme cert mounted read-only, public port `2097/tcp`). The
   legacy systemd unit is stopped/disabled (its `systemd/` dir was removed from the repo).
@@ -130,13 +124,13 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   manual `workflow_dispatch`): `lint + unit + integration` gate, then build the
   `linux/amd64` images on the runner, stream it over SSH (`docker save | ssh | docker
   load`), render `.env` from Secrets/Variables, ship `docker-compose.prod.yml` and `compose.cron.yml`,
-  start both services with Compose, `/healthz` check. Build is off-node (RU1 can't compile); the
+  stop the old consumers, run the one-shot `migrate` service and start the API and cron after success, `/healthz` check. Build is off-node (RU1 can't compile); the
   `db/` bind-mount persists across deploys. The one-time GitHub/server setup (Secrets,
   Variables, deploy key, cert perms) is in `README.md`.
 - **Debug:** `go run ./cmd/subctl -dump-fleet` (lists every subId, its token and proxies);
   `-print <subId>` (renders one config to stdout). Both read `./.env`.
 - **Run locally:** `cp .env.example .env`, set `SUBGEN_SECRET`,
-  leave TLS empty, `go run ./cmd/service` → http://127.0.0.1:2097/admin.
+  leave TLS empty, run `go run ./cmd/migrate`, then `go run ./cmd/service` → http://127.0.0.1:2097/admin.
 - **API tests:** `make -C apitest test` spins up two clean 3x-ui panels in
   docker, runs the create/edit/delete/recreate scenarios against them, and tears
   down — turnkey, no risk to prod. See `apitest/README.md` (the scenario

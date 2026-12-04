@@ -20,19 +20,19 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.LoadDatabase()
+	cfg, err := config.LoadDatabase("")
 	if err != nil {
 		return fmt.Errorf("database config: %w", err)
 	}
 
-	db, err := repository.OpenReadOnly(cfg.DBPath)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	db, err := repository.Open(ctx, cfg.DBPath)
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 	defer db.Close()
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	return ruleset.New(routing.New(db), cfg.MirrorDir()).RefreshDue(ctx)
 }

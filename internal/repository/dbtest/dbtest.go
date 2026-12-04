@@ -5,11 +5,6 @@
 // and seeds common fixtures, so each per-method test file under
 // internal/repository/{nodes,users,routing} can spin up an isolated store and the
 // referenced rows it needs.
-//
-// It is built only under -tags integration. No import cycle: repository.Open imports
-// only the migrations; the per-entity repositories (nodes/users/routing) import dberr,
-// not repository — so dbtest may import all four, and the external *_test packages
-// (nodes_test, users_test, …) may import dbtest.
 package dbtest
 
 import (
@@ -24,6 +19,7 @@ import (
 	"github.com/postlog/subgen/internal/repository"
 	"github.com/postlog/subgen/internal/repository/nodes"
 	"github.com/postlog/subgen/internal/utils"
+	"github.com/postlog/subgen/migrations"
 )
 
 // OpenDB opens a brand-new SQLite database in the test's own temp dir (schema
@@ -38,6 +34,7 @@ func OpenDB(t *testing.T) *sql.DB {
 	db, err := repository.Open(t.Context(), filepath.Join(t.TempDir(), "subgen.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, migrations.Apply(t.Context(), db))
 
 	return db
 }

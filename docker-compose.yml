@@ -11,12 +11,28 @@
 # ./db first.
 
 services:
+  migrate:
+    image: subgen-migrate:latest
+    build:
+      context: .
+      target: migrate
+    restart: "no"
+    environment:
+      SUBGEN_DB_PATH: ${SUBGEN_DB_PATH:-db/subgen.db}
+    volumes:
+      - ./db:/app/db
+
   subgen:
     build: .
     image: subgen:latest
     container_name: subgen
     restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     env_file: .env
+    environment:
+      SUBGEN_DB_PATH: ${SUBGEN_DB_PATH:-db/subgen.db}
     ports:
       - "2097:2097"
     volumes:

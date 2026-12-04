@@ -117,7 +117,8 @@ config; you only need a panel to provision real users.
 ```sh
 cp .env.example .env           # then set SUBGEN_SECRET (openssl rand -hex 32)
                                # and SUBGEN_ADMIN_PASSWORD; leave SUBGEN_TLS_* empty → plain HTTP
-go run ./cmd/service           # reads ./.env, creates db/subgen.db, listens on 127.0.0.1:2097
+go run ./cmd/migrate           # reads ./.env, creates or upgrades db/subgen.db
+go run ./cmd/service           # starts the API with the prepared database
 ```
 
 Open <http://127.0.0.1:2097/admin> and sign in (`admin` / your `SUBGEN_ADMIN_PASSWORD`).
@@ -173,7 +174,7 @@ mkdir -p db && sudo chown -R 65532:65532 db   # nonroot (uid 65532) writes the S
 docker compose -f docker-compose.yml -f compose.cron.yml up -d
 ```
 
-The API and `cron` share `./db`. Scheduled commands live under `cmd/crons/` and share the root `crontab`. The cron container runs `/app/crons/refresh-rules`
+Compose runs `migrate` once against `./db`. The API and `cron` start after it exits successfully. Scheduled commands live under `cmd/crons/` and share the root `crontab`. The cron container runs `/app/crons/refresh-rules`
 every five minutes and needs only `SUBGEN_DB_PATH`. To inspect or trigger a run locally:
 
 ```sh
@@ -188,9 +189,9 @@ Set `SUBGEN_LISTEN=0.0.0.0:2097` in `.env`. For TLS, point `SUBGEN_TLS_CERT/KEY`
 
 Production deploy is a **manual GitHub Actions workflow**
 ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): tests gate the deploy,
-the API and cron images are built on the runner, streamed to the server over SSH (`docker save | ssh |
+the migration, API and cron images are built on the runner, streamed to the server over SSH (`docker save | ssh |
 docker load`), and run with `docker compose`. The `db/` bind-mount (panel tokens, nodes,
-users) **persists across deploys**.
+users) **persists across deploys**. The workflow stops the previous API and cron before migration. If migration fails, inspect `docker compose logs migrate` and retry the deployment after correcting the cause.
 
 ```sh
 gh workflow run deploy.yml -f ref=main     # or: Actions → Deploy → Run workflow
@@ -205,7 +206,8 @@ documented in [`docs/subgen.md`](docs/subgen.md).
 cmd/service/            composition root: load config, wire services, ogen server + static, TLS, shutdown
 cmd/subctl/             CLI utility: -dump-fleet / -print <subId>
 migrations/0001-init.sql baseline schema (first migration; embedded)
-migrations/NNNN-*.sql    ordered migrations, run in filename order by migrations.Apply on open
+cmd/migrate/            one-shot command applying pending migrations before startup
+migrations/NNNN-*.sql    ordered migrations, tracked in schema_migrations
 internal/entity/        kernel domain types + sentinel errors (User, Node, Inbound, Fleet, Subscriber, Proxy, …)
 internal/mihomo/        mihomo-config subdomain: schema (RoutingRule, ProxyGroup, PolicyRef, RuleProvider) + decode/validate
 internal/mihomo/render/ mihomo YAML generation (proxies, proxy-groups, rules; per-subscriber PolicyRef resolver)

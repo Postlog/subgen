@@ -1,6 +1,6 @@
 ## Context
 
-The public API and refresh job run in separate containers on the same host and share the database directory. The API owns migrations. The scheduler needs read access to the catalog and write access to the mirror directory.
+The public API and refresh job run in separate containers on the same host and share the database directory. A one-shot deployment step owns migrations. The scheduler needs read access to the catalog and write access to the mirror directory.
 
 ## Decision
 

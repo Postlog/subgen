@@ -10,7 +10,7 @@ package migrations
 import "embed"
 
 // files holds every migration (NNNN-*.sql), embedded so they ship in the binary and are
-// applied on store open by Apply.
+// applied by the migration command.
 //
 //go:embed *.sql
 var files embed.FS

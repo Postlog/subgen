@@ -14,7 +14,7 @@ import (
 
 // Service fetches every node's inbounds and assembles the fleet.
 type Service struct {
-	client  panelClient
+	client  panelService
 	nodes   nodesRepo
 	conns   connsRepo
 	usageMu sync.RWMutex
@@ -22,7 +22,7 @@ type Service struct {
 }
 
 // New builds the fleet service.
-func New(client panelClient, nodes nodesRepo, conns connsRepo) *Service {
+func New(client panelService, nodes nodesRepo, conns connsRepo) *Service {
 	return &Service{client: client, nodes: nodes, conns: conns}
 }
 
@@ -76,7 +76,7 @@ func (s *Service) panels(ctx context.Context) (*entity.Fleet, []entity.Node, err
 	return readPanels(ctx, s.client, nodes), nodes, ctx.Err()
 }
 
-func readPanels(ctx context.Context, client panelClient, nodes []entity.Node) *entity.Fleet {
+func readPanels(ctx context.Context, client panelService, nodes []entity.Node) *entity.Fleet {
 	// Each worker owns a slot. Collect results in registry order to keep proxy order stable.
 	results := make([]panelSnapshot, len(nodes))
 	failures := make([]error, len(nodes))

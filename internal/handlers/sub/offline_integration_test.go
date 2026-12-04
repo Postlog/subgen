@@ -26,8 +26,9 @@ import (
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
 	nodeService "github.com/postlog/subgen/internal/service/nodes"
-	"github.com/postlog/subgen/internal/service/provisioning"
+	"github.com/postlog/subgen/internal/service/xuipanel"
 	"github.com/postlog/subgen/internal/token"
+	userUseCase "github.com/postlog/subgen/internal/usecase/users"
 )
 
 func TestSubscriptionAfterPanelOutage(t *testing.T) {
@@ -56,6 +57,8 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 						return
 					}
 					switch r.URL.Path {
+					case "/panel/api/server/status":
+						_, _ = io.WriteString(w, `{"success":true,"obj":{"panelVersion":"v3.2.6"}}`)
 					case "/panel/api/inbounds/list":
 						reads.Add(1)
 						_, _ = io.WriteString(w, tc.panel)
@@ -82,7 +85,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 
 				db := dbtest.OpenDB(t)
 				nr, ur, rr := nodes.New(db), users.New(db), routing.New(db)
-				xc := xui.New()
+				xc := xuipanel.New(xui.New())
 				n := entity.Node{Name: "KZ1", VPNHost: "edge.test", PanelBaseURL: panel.URL, PanelBasePath: "/", Token: "test",
 					Inbounds: []entity.Inbound{{Name: "smart", Port: 443, Kind: entity.InboundKindVLESS}}}
 				if mode == "manual" {
@@ -100,7 +103,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				stored, err := nr.Get(ctx, id)
 				require.NoError(t, err)
 				in := stored.Inbounds[0]
-				u, err := provisioning.New(ur, nr, xc).CreateUser(ctx, entity.UserCreateParams{Name: "test", InboundIDs: []int64{in.ID}})
+				u, err := userUseCase.New(ur, nr, xc).CreateUser(ctx, entity.UserCreateParams{Name: "test", InboundIDs: []int64{in.ID}})
 				require.NoError(t, err)
 				offline.Store(true)
 				stored.Inbounds[0].VLESS = nil

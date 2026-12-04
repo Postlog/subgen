@@ -71,32 +71,32 @@ func (mr *MocknodesRepoMockRecorder) SubscriptionInbounds(ctx, userID any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionInbounds", reflect.TypeOf((*MocknodesRepo)(nil).SubscriptionInbounds), ctx, userID)
 }
 
-// MockpanelClient is a mock of panelClient interface.
-type MockpanelClient struct {
+// MockpanelService is a mock of panelService interface.
+type MockpanelService struct {
 	ctrl     *gomock.Controller
-	recorder *MockpanelClientMockRecorder
+	recorder *MockpanelServiceMockRecorder
 	isgomock struct{}
 }
 
-// MockpanelClientMockRecorder is the mock recorder for MockpanelClient.
-type MockpanelClientMockRecorder struct {
-	mock *MockpanelClient
+// MockpanelServiceMockRecorder is the mock recorder for MockpanelService.
+type MockpanelServiceMockRecorder struct {
+	mock *MockpanelService
 }
 
-// NewMockpanelClient creates a new mock instance.
-func NewMockpanelClient(ctrl *gomock.Controller) *MockpanelClient {
-	mock := &MockpanelClient{ctrl: ctrl}
-	mock.recorder = &MockpanelClientMockRecorder{mock}
+// NewMockpanelService creates a new mock instance.
+func NewMockpanelService(ctrl *gomock.Controller) *MockpanelService {
+	mock := &MockpanelService{ctrl: ctrl}
+	mock.recorder = &MockpanelServiceMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockpanelClient) EXPECT() *MockpanelClientMockRecorder {
+func (m *MockpanelService) EXPECT() *MockpanelServiceMockRecorder {
 	return m.recorder
 }
 
 // ListInbounds mocks base method.
-func (m *MockpanelClient) ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error) {
+func (m *MockpanelService) ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListInbounds", ctx, t)
 	ret0, _ := ret[0].([]entity.PanelInbound)
@@ -105,9 +105,9 @@ func (m *MockpanelClient) ListInbounds(ctx context.Context, t entity.PanelTarget
 }
 
 // ListInbounds indicates an expected call of ListInbounds.
-func (mr *MockpanelClientMockRecorder) ListInbounds(ctx, t any) *gomock.Call {
+func (mr *MockpanelServiceMockRecorder) ListInbounds(ctx, t any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListInbounds", reflect.TypeOf((*MockpanelClient)(nil).ListInbounds), ctx, t)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListInbounds", reflect.TypeOf((*MockpanelService)(nil).ListInbounds), ctx, t)
 }
 
 // MockconnsRepo is a mock of connsRepo interface.

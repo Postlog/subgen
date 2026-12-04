@@ -16,7 +16,7 @@ func TestService_PanelFleet(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
 	nodes := NewMocknodesRepo(ctrl)
-	client := NewMockpanelClient(ctrl)
+	client := NewMockpanelService(ctrl)
 
 	nodes.EXPECT().List(gomock.Any()).Return([]entity.Node{{Name: "RU"}, {Name: "NL"}}, nil)
 

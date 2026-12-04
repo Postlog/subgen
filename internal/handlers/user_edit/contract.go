@@ -7,8 +7,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
-// provisioningService updates a user's connections and description (the provisioning service
-// satisfies it).
-type provisioningService interface {
+// usersUseCase updates a user's connections and description.
+type usersUseCase interface {
 	EditUser(ctx context.Context, p entity.UserEditParams) error
 }

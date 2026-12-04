@@ -17,32 +17,32 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MockprovisioningService is a mock of provisioningService interface.
-type MockprovisioningService struct {
+// MockusersUseCase is a mock of usersUseCase interface.
+type MockusersUseCase struct {
 	ctrl     *gomock.Controller
-	recorder *MockprovisioningServiceMockRecorder
+	recorder *MockusersUseCaseMockRecorder
 	isgomock struct{}
 }
 
-// MockprovisioningServiceMockRecorder is the mock recorder for MockprovisioningService.
-type MockprovisioningServiceMockRecorder struct {
-	mock *MockprovisioningService
+// MockusersUseCaseMockRecorder is the mock recorder for MockusersUseCase.
+type MockusersUseCaseMockRecorder struct {
+	mock *MockusersUseCase
 }
 
-// NewMockprovisioningService creates a new mock instance.
-func NewMockprovisioningService(ctrl *gomock.Controller) *MockprovisioningService {
-	mock := &MockprovisioningService{ctrl: ctrl}
-	mock.recorder = &MockprovisioningServiceMockRecorder{mock}
+// NewMockusersUseCase creates a new mock instance.
+func NewMockusersUseCase(ctrl *gomock.Controller) *MockusersUseCase {
+	mock := &MockusersUseCase{ctrl: ctrl}
+	mock.recorder = &MockusersUseCaseMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockprovisioningService) EXPECT() *MockprovisioningServiceMockRecorder {
+func (m *MockusersUseCase) EXPECT() *MockusersUseCaseMockRecorder {
 	return m.recorder
 }
 
 // CreateUser mocks base method.
-func (m *MockprovisioningService) CreateUser(ctx context.Context, p entity.UserCreateParams) (*entity.User, error) {
+func (m *MockusersUseCase) CreateUser(ctx context.Context, p entity.UserCreateParams) (*entity.User, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateUser", ctx, p)
 	ret0, _ := ret[0].(*entity.User)
@@ -51,7 +51,7 @@ func (m *MockprovisioningService) CreateUser(ctx context.Context, p entity.UserC
 }
 
 // CreateUser indicates an expected call of CreateUser.
-func (mr *MockprovisioningServiceMockRecorder) CreateUser(ctx, p any) *gomock.Call {
+func (mr *MockusersUseCaseMockRecorder) CreateUser(ctx, p any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateUser", reflect.TypeOf((*MockprovisioningService)(nil).CreateUser), ctx, p)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateUser", reflect.TypeOf((*MockusersUseCase)(nil).CreateUser), ctx, p)
 }

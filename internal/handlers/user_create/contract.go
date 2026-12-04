@@ -7,7 +7,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
-// provisioningService provisions a new user (the provisioning service satisfies it).
-type provisioningService interface {
+// usersUseCase provisions a new user.
+type usersUseCase interface {
 	CreateUser(ctx context.Context, p entity.UserCreateParams) (*entity.User, error)
 }

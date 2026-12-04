@@ -60,9 +60,10 @@ import (
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
 	nodesService "github.com/postlog/subgen/internal/service/nodes"
-	"github.com/postlog/subgen/internal/service/provisioning"
 	"github.com/postlog/subgen/internal/service/ruleset"
 	"github.com/postlog/subgen/internal/service/sublinks"
+	"github.com/postlog/subgen/internal/service/xuipanel"
+	userUseCase "github.com/postlog/subgen/internal/usecase/users"
 )
 
 func main() {
@@ -102,13 +103,13 @@ func run() error {
 	configsRepo := configs.New(db, routingRepo)
 
 	// Wiring: clients → services → handlers (data flows bottom-up).
-	xc := xui.New()
-	fleetSvc := fleet.New(xc, nodesRepo, usersRepo)
-	prov := provisioning.New(usersRepo, nodesRepo, xc)
+	panels := xuipanel.New(xui.New())
+	fleetSvc := fleet.New(panels, nodesRepo, usersRepo)
+	userOps := userUseCase.New(usersRepo, nodesRepo, panels)
 
 	mirror := ruleset.New(routingRepo)
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, prov, mirror, nodesService.New(nodesRepo, xc))
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels))
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -174,7 +175,7 @@ func serve(cfg config.Config, srv *http.Server) error {
 // root handler. The only thing mounted alongside it is the static-asset tree
 // (/admin/static/*), a plain filesystem handler — not a typed API — as ogen's
 // static-router guidance recommends. No third-party mux.
-func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, prov *provisioning.Service, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
+func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
 	// Per-engine subscription renderers, keyed by config kind. Adding an engine = a
 	// new engineRenderer + one entry here; the route and handler don't change.
 	renderers := map[entity.ConfigKind]sub.EngineRenderer{
@@ -205,15 +206,15 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 
 		UsersGet:     usersGetHandler.New(usersRepo, subLinksSvc),
 		UsersLive:    usersLiveHandler.New(usersRepo, fleetSvc),
-		UserCreate:   userCreateHandler.New(prov),
-		UserEdit:     userEditHandler.New(prov),
-		UserDelete:   userDeleteHandler.New(prov),
-		UserRecreate: userRecreateHandler.New(prov),
+		UserCreate:   userCreateHandler.New(userOps),
+		UserEdit:     userEditHandler.New(userOps),
+		UserDelete:   userDeleteHandler.New(userOps),
+		UserRecreate: userRecreateHandler.New(userOps),
 		NodesGet:     nodesGetHandler.New(nodesRepo),
 		NodeSave:     nodeSaveHandler.New(nodesSvc),
 		NodeDelete:   nodeDeleteHandler.New(nodesSvc),
 
-		ConfigAccess:  configAccessHandler.New(usersRepo, prov),
+		ConfigAccess:  configAccessHandler.New(usersRepo, userOps),
 		ConfigGet:     configGetHandler.New(configsRepo, routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),
 		ConfigCustoms: configCustomsHandler.New(configsRepo, usersRepo),

@@ -13,8 +13,8 @@ type nodesRepo interface {
 	List(ctx context.Context) ([]entity.Node, error)
 }
 
-// panelClient reads inbounds from a 3x-ui panel (the xui client satisfies it).
-type panelClient interface {
+// panelService reads inbounds from a 3x-ui panel.
+type panelService interface {
 	ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error)
 }
 

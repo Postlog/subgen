@@ -101,7 +101,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
 
 Both the server and `subctl` use `internal/service/xuipanel`. The user use case owns subscriber identity, inbound selection, and local persistence. The panel service selects the implementation for each external operation. All paths below are relative to `/panel/api`.
 
-| Operation | 3.1.x | 3.2.x through 3.12.x |
+| Operation | 3.1.x | 3.2.0 and later |
 | --- | --- | --- |
 | Discover installed panel version | GET `server/status`, field `obj.panelVersion` | Same |
 | List full inbounds | GET `inbounds/list` | Same |
@@ -116,7 +116,7 @@ Both the server and `subctl` use `internal/service/xuipanel`. The user use case 
 
 Grants require the panel-reported VLESS flow to match the requested flow. Each grant records the identities confirmed by the panel, including successes before a later error. On retry the grant reads client ownership and attachments again. The 3.12 async selection form is a separate API contract; explicit email requests return a synchronous result. [3.2.7 flow lookup](https://github.com/MHSanaei/3x-ui/blob/v3.2.7/web/controller/client.go#L86-L105) · [3.12.0 attach handler](https://github.com/MHSanaei/3x-ui/blob/v3.12.0/internal/web/controller/client.go#L451-L475).
 
-Node registration refreshes the installed version before saving any node, including manually configured and static-only nodes. A compatibility failure returns HTTP 400; a failed authenticated status request returns HTTP 502. Discovery for normal operations is shared per target for five minutes. Connection and authentication errors are retried on the next operation. Stable releases in the documented range use the registry. Other versions return a compatibility error before dispatch. To extend support, run the API suites against the candidate image and review both the response and side effects of each operation. Alternative implementations must preserve client identity, access and confirmed results.
+Node registration refreshes the installed version before saving any node, including manually configured and static-only nodes. A compatibility failure returns HTTP 400; a failed authenticated status request returns HTTP 502. Discovery for normal operations is shared per target for five minutes. Connection and authentication errors are retried on the next operation. The registry accepts stable releases starting at 3.1.0. Newer releases automatically use the latest applicable implementation for each operation. When adding an API variant, run the API suites against the candidate image and review the response and side effects. Alternative implementations must preserve client identity, access and confirmed results.
 
 ## Operations
 

@@ -10,14 +10,13 @@ var (
 	ErrPanelVersionCheck       = errors.New("could not check panel version")
 )
 
-// PanelVersionError reports the release observed and the supported half-open range.
+// PanelVersionError reports the release observed and the required minimum.
 type PanelVersionError struct {
 	Reported string
 	Minimum  string
-	Before   string
 }
 
 func (e *PanelVersionError) Error() string {
-	return fmt.Sprintf("%v: %q (>= %s, < %s)", ErrUnsupportedPanelVersion, e.Reported, e.Minimum, e.Before)
+	return fmt.Sprintf("%v: %q (minimum %s)", ErrUnsupportedPanelVersion, e.Reported, e.Minimum)
 }
 func (e *PanelVersionError) Unwrap() error { return ErrUnsupportedPanelVersion }

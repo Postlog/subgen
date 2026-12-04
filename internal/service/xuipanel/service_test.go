@@ -30,7 +30,7 @@ func TestService_ListInbounds(t *testing.T) {
 		{"error.unknown", "dev", entity.ErrUnsupportedPanelVersion},
 		{"error.incomplete", "3.2", entity.ErrUnsupportedPanelVersion},
 		{"error.empty", "", entity.ErrUnsupportedPanelVersion},
-		{"error.next_minor", "3.13.0", entity.ErrUnsupportedPanelVersion},
+		{"success.newer_minor", "3.13.0", nil},
 		{"error.prerelease", "v3.12.0-rc.1", entity.ErrUnsupportedPanelVersion},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -244,6 +244,6 @@ func TestService_CheckCompatibility(t *testing.T) {
 
 	var detail *entity.PanelVersionError
 	require.ErrorAs(t, err, &detail)
-	require.Equal(t, &entity.PanelVersionError{Reported: "3.0.2", Minimum: "v3.1.0", Before: "v3.13.0"}, detail)
+	require.Equal(t, &entity.PanelVersionError{Reported: "3.0.2", Minimum: "v3.1.0"}, detail)
 	require.ErrorIs(t, svc.DelClient(t.Context(), target, "alice"), entity.ErrUnsupportedPanelVersion)
 }

@@ -100,7 +100,7 @@ node registry (SQLite)  +  3x-ui /panel/api/inbounds/list  ->  BuildFleet  ->  r
 client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  ---------+--> YAML + headers
 ```
 
-- Panels (3x-ui 3.1.x through 3.12.x) are read with `Authorization: Bearer <token>` — no login/CSRF.
+- Panels (3x-ui 3.1.0 or later) are read with `Authorization: Bearer <token>` — no login/CSRF.
 - `settings` / `streamSettings` may be JSON objects (3.x) or strings (legacy); both handled.
 - Users reads directory assignments on every visit. All callers share one panel observation on the server for 15 seconds, or three seconds if a panel was unreachable. The first request after expiry refreshes it. Node changes and panel writes through subgen invalidate it immediately.
 - On a `/sub` request subgen looks up the indexed token digest, picks the user's custom

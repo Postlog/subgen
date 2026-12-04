@@ -3,7 +3,7 @@ package user_delete
 
 import "context"
 
-// provisioningService removes a user (the provisioning service satisfies it).
-type provisioningService interface {
+// usersUseCase removes a user.
+type usersUseCase interface {
 	DeleteUser(ctx context.Context, id int64) error
 }

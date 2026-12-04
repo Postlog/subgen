@@ -49,7 +49,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   UUIDs, REALITY keys), read via the Bearer API. subgen's store owns *who/how
   routes* (nodes, proxy-groups, routing rules, users) and provisions clients into
   3x-ui from it.
-- **Auth:** Bearer API token per panel (3x-ui >= 3.2). `Authorization: Bearer
+- **Auth:** Bearer API token per panel. `Authorization: Bearer
   <token>` — no login/cookie/CSRF. Issue with `x-ui setting -getApiToken`.
 - **Routing is operator-defined, typed, per-subscriber:** the operator builds
   mihomo **proxy-groups** (e.g. a `select` switcher `🎯 Proxy`) and **routing
@@ -102,6 +102,27 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   `/rules/<name><ext>?config=<id>` (RU networks often can't reach GitHub). The xui client uses
   the default system resolver — RU1's flaky host DNS was fixed at the host level, so
   the old custom-resolver workaround is gone.
+
+## Panel API compatibility
+
+Both the server and `subctl` use `internal/service/xuipanel`. The user use case owns subscriber identity, inbound selection, and local persistence. The panel service selects the implementation for each external operation. All paths below are relative to `/panel/api`.
+
+| Operation | 3.1.x | 3.2.x through 3.12.x |
+| --- | --- | --- |
+| Discover installed panel version | GET `server/status`, field `obj.panelVersion` | Same |
+| List full inbounds | GET `inbounds/list` | Same |
+| List inbound options | GET `inbounds/options` | Same |
+| Read client and inbound IDs | GET `clients/get/:email` | Same fields; since 3.2.7 the panel reports the effective flow across attachments |
+| Create client on specified inbounds | POST `clients/add` | Same |
+| Delete client | POST `clients/del/:email` | Same |
+| Create a page of clients | POST `clients/add` per identity | POST `clients/bulkCreate` |
+| Attach a page to one inbound | POST `clients/:email/attach` per identity | POST `clients/bulkAttach` with explicit emails |
+
+3.1.0 introduced separate client identities with multiple inbound attachments. 3.0.2 used inbound-local management. See the [3.0.2 API router](https://github.com/MHSanaei/3x-ui/blob/v3.0.2/web/controller/api.go), [3.1.0 client routes](https://github.com/MHSanaei/3x-ui/blob/v3.1.0/web/controller/client.go) and [3.2.0 bulk APIs](https://github.com/MHSanaei/3x-ui/blob/v3.2.0/web/controller/client.go).
+
+Grants require the panel-reported VLESS flow to match the requested flow. Each grant records the identities confirmed by the panel, including successes before a later error. On retry the grant reads client ownership and attachments again. The 3.12 async selection form is a separate API contract; explicit email requests return a synchronous result. [3.2.7 flow lookup](https://github.com/MHSanaei/3x-ui/blob/v3.2.7/web/controller/client.go#L86-L105) · [3.12.0 attach handler](https://github.com/MHSanaei/3x-ui/blob/v3.12.0/internal/web/controller/client.go#L451-L475).
+
+Node registration refreshes the installed version before saving any node, including manually configured and static-only nodes. A compatibility failure returns HTTP 400; a failed authenticated status request returns HTTP 502. Discovery for normal operations is shared per target for five minutes. Connection and authentication errors are retried on the next operation. Stable releases in the documented range use the registry. Other versions return a compatibility error before dispatch. To extend support, run the API suites against the candidate image and review both the response and side effects of each operation. Alternative implementations must preserve client identity, access and confirmed results.
 
 ## Operations
 

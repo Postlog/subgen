@@ -103,7 +103,7 @@ func TestNodes_EditHysteria2Passwords(t *testing.T) {
 		Inbounds: []entity.Inbound{{Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,
 			Hysteria2: &entity.Hysteria2Settings{Password: "first", Obfs: "salamander", ObfsPassword: "second"}}},
 	}
-	id, err := svc.Save(t.Context(), n)
+	id, err := repo.Create(t.Context(), n)
 	require.NoError(t, err)
 	saved, err := repo.Get(t.Context(), id)
 	require.NoError(t, err)

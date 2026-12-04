@@ -17,6 +17,7 @@ type nodesRepo interface {
 	Delete(ctx context.Context, id int64) error
 }
 
-type panelClient interface {
+type panelService interface {
+	CheckCompatibility(context.Context, entity.PanelTarget) error
 	ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error)
 }

@@ -27,7 +27,7 @@ func TestService_Subscriber(t *testing.T) {
 	for _, tc := range []struct {
 		name                 string
 		rows                 []entity.SubscriptionInbound
-		buildPanelClientMock func(*MockpanelClient)
+		buildPanelClientMock func(*MockpanelService)
 		want                 []string
 		hasUsage             bool
 	}{
@@ -36,13 +36,13 @@ func TestService_Subscriber(t *testing.T) {
 		{name: "success.local", rows: []entity.SubscriptionInbound{local}, want: []string{"stored"}},
 		{
 			name: "success.mixed_outage", rows: []entity.SubscriptionInbound{legacy, local}, want: []string{"stored"},
-			buildPanelClientMock: func(m *MockpanelClient) {
+			buildPanelClientMock: func(m *MockpanelService) {
 				m.EXPECT().ListInbounds(gomock.Any(), target).Return(nil, context.DeadlineExceeded)
 			},
 		},
 		{
 			name: "success.legacy", rows: []entity.SubscriptionInbound{legacy}, want: []string{"old"}, hasUsage: true,
-			buildPanelClientMock: func(m *MockpanelClient) {
+			buildPanelClientMock: func(m *MockpanelService) {
 				m.EXPECT().ListInbounds(gomock.Any(), target).Return([]entity.PanelInbound{{Port: 443, Enable: true, Stats: []entity.PanelClientStat{{Enable: true, UUID: id, SubID: u.SubID}}}}, nil)
 			},
 		},
@@ -53,7 +53,7 @@ func TestService_Subscriber(t *testing.T) {
 			nodes := NewMocknodesRepo(ctrl)
 			nodes.EXPECT().SubscriptionInbounds(gomock.Any(), u.ID).Return(tc.rows, nil)
 
-			panel := NewMockpanelClient(ctrl)
+			panel := NewMockpanelService(ctrl)
 			if tc.buildPanelClientMock != nil {
 				tc.buildPanelClientMock(panel)
 			}

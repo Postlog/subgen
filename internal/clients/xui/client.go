@@ -1,4 +1,4 @@
-// Package xui is a thin, stateless adapter to the 3x-ui panel HTTP API (>= 3.2),
+// Package xui is a thin, stateless adapter to the 3x-ui panel HTTP API,
 // authenticating with a Bearer API token (no session/CSRF needed). It holds only a
 // shared http.Client; the panel to talk to (base URL + token) is passed per call
 // as an entity.PanelTarget, so one Client serves the whole fleet — no per-node

@@ -23,6 +23,7 @@ import (
 	"github.com/postlog/subgen/internal/repository/routing"
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
+	"github.com/postlog/subgen/internal/service/xuipanel"
 	"github.com/postlog/subgen/internal/token"
 )
 
@@ -63,7 +64,7 @@ func run() error {
 	usersRepo := users.New(db)
 	configsRepo := configs.New(db, routingRepo)
 
-	fleets := fleet.New(xui.New(), nodesRepo, usersRepo)
+	fleets := fleet.New(xuipanel.New(xui.New()), nodesRepo, usersRepo)
 	if *printSub != "" {
 		return printOne(ctx, cfg, usersRepo, configsRepo, routingRepo, fleets, *printSub)
 	}

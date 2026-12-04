@@ -1,5 +1,5 @@
-//go:generate go tool mockgen -source=contract.go -destination contract_mocks.go -package provisioning
-package provisioning
+//go:generate go tool mockgen -source=contract.go -destination contract_mocks.go -package users
+package users
 
 import (
 	"context"
@@ -28,9 +28,8 @@ type nodesRepo interface {
 	List(ctx context.Context) ([]entity.Node, error)
 }
 
-// panelClient is the 3x-ui client: stateless, the panel is a per-call target
-// (different nodes carry different credentials).
-type panelClient interface {
+// panelService manages the external clients and inbounds for one target at a time.
+type panelService interface {
 	InboundOptions(context.Context, entity.PanelTarget) ([]entity.PanelInbound, error)
 	ClientBinding(context.Context, entity.PanelTarget, string) (entity.PanelClient, []int, error)
 	AttachClients(context.Context, entity.PanelTarget, []string, int) ([]string, error)

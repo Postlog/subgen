@@ -10,6 +10,6 @@ import (
 type usersRepo interface {
 	ProfileCoverage(context.Context, entity.ConfigKind) (entity.ProfileCoverage, error)
 }
-type provisioningService interface {
+type usersUseCase interface {
 	GrantProfileInbound(context.Context, int64, int64) (entity.GrantBatch, error)
 }

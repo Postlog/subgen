@@ -1,4 +1,4 @@
-package provisioning
+package users
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
-func TestService_GrantProfileInbound(t *testing.T) {
+func TestUseCase_GrantProfileInbound(t *testing.T) {
 	t.Parallel()
 
 	broken := errors.New("panel unavailable")
@@ -24,7 +24,7 @@ func TestService_GrantProfileInbound(t *testing.T) {
 	recipients := func(m *MockusersRepo) {
 		m.EXPECT().GrantRecipients(gomock.Any(), entity.ConfigKindMihomo, vl, int64(0), 33).Return([]entity.GrantRecipient{alice}, nil)
 	}
-	options := func(m *MockpanelClient) {
+	options := func(m *MockpanelService) {
 		m.EXPECT().InboundOptions(gomock.Any(), vl.Panel).Return([]entity.PanelInbound{{Port: 443, ID: 8, Protocol: "vless"}}, nil)
 	}
 
@@ -32,7 +32,7 @@ func TestService_GrantProfileInbound(t *testing.T) {
 		name           string
 		target         entity.GrantTarget
 		buildUsersMock func(*MockusersRepo)
-		buildPanelMock func(*MockpanelClient)
+		buildPanelMock func(*MockpanelService)
 		result         entity.GrantBatch
 		err            error
 	}{
@@ -45,14 +45,24 @@ func TestService_GrantProfileInbound(t *testing.T) {
 		{name: "success.recover_unacknowledged_panel_write", target: vl, buildUsersMock: func(m *MockusersRepo) {
 			recipients(m)
 			m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", []entity.GrantCredential{{UserID: 3, UUID: fixedClientID}}).Return(nil)
-		}, buildPanelMock: func(m *MockpanelClient) {
+		}, buildPanelMock: func(m *MockpanelService) {
 			options(m)
 			m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(panelIdentity, []int{8}, nil)
 		}, result: entity.GrantBatch{Granted: 1}},
+		{name: "error.incompatible_reported_flow", target: vl, buildUsersMock: func(m *MockusersRepo) {
+			recipients(m)
+			m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", gomock.Nil()).Return(nil)
+		}, buildPanelMock: func(m *MockpanelService) {
+			options(m)
+
+			client := panelIdentity
+			client.Flow = "xtls-rprx-vision"
+			m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(client, []int{1}, nil)
+		}, result: entity.GrantBatch{Failed: []string{"alice"}}},
 		{name: "error.foreign_identity", target: vl, buildUsersMock: func(m *MockusersRepo) {
 			recipients(m)
 			m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", gomock.Nil()).Return(nil)
-		}, buildPanelMock: func(m *MockpanelClient) {
+		}, buildPanelMock: func(m *MockpanelService) {
 			options(m)
 			m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{Email: "alice", SubID: "foreign", UUID: uuid.New()}, []int{8}, nil)
 		}, result: entity.GrantBatch{Failed: []string{"alice"}}},
@@ -62,7 +72,7 @@ func TestService_GrantProfileInbound(t *testing.T) {
 				m.EXPECT().GrantRecipients(gomock.Any(), entity.ConfigKindMihomo, vl, int64(0), 33).Return([]entity.GrantRecipient{alice, bob}, nil)
 				m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", []entity.GrantCredential{{UserID: alice.ID, UUID: fixedClientID}}).Return(nil)
 			},
-			buildPanelMock: func(m *MockpanelClient) {
+			buildPanelMock: func(m *MockpanelService) {
 				options(m)
 				m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{}, nil, entity.ErrPanelClientNotFound)
 				m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "bob").Return(entity.PanelClient{Email: "bob", SubID: "sub-b", UUID: uuid.New()}, []int{1}, nil)
@@ -70,7 +80,21 @@ func TestService_GrantProfileInbound(t *testing.T) {
 				m.EXPECT().AttachClients(gomock.Any(), vl.Panel, []string{"bob"}, 8).Return(nil, broken)
 			}, result: entity.GrantBatch{Granted: 1, Failed: []string{"bob"}}, err: broken,
 		},
-		{name: "error.lookup", target: vl, buildUsersMock: recipients, buildPanelMock: func(m *MockpanelClient) {
+		{
+			name: "error.partial_individual_create", target: vl,
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().GrantRecipients(gomock.Any(), entity.ConfigKindMihomo, vl, int64(0), 33).Return([]entity.GrantRecipient{alice, {ID: 4, Name: "bob", SubID: "sub-b"}}, nil)
+				m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", []entity.GrantCredential{{UserID: alice.ID, UUID: fixedClientID}}).Return(nil)
+			},
+			buildPanelMock: func(m *MockpanelService) {
+				options(m)
+				m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{}, nil, entity.ErrPanelClientNotFound)
+				m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "bob").Return(entity.PanelClient{}, nil, entity.ErrPanelClientNotFound)
+				m.EXPECT().CreateClients(gomock.Any(), vl.Panel, []entity.ClientSpec{{ID: fixedClientID, Email: "alice", SubID: "s"}, {ID: fixedClientID, Email: "bob", SubID: "sub-b"}}, 8).Return([]string{"alice"}, broken)
+			},
+			result: entity.GrantBatch{Granted: 1, Failed: []string{"bob"}}, err: broken,
+		},
+		{name: "error.lookup", target: vl, buildUsersMock: recipients, buildPanelMock: func(m *MockpanelService) {
 			options(m)
 			m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{}, nil, broken)
 		}, err: broken},
@@ -87,7 +111,7 @@ func TestService_GrantProfileInbound(t *testing.T) {
 				tc.buildUsersMock(users)
 			}
 
-			panel := NewMockpanelClient(ctrl)
+			panel := NewMockpanelService(ctrl)
 			if tc.buildPanelMock != nil {
 				tc.buildPanelMock(panel)
 			}

@@ -80,7 +80,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   (see AGENTS.md “Client identity model”). Editing re-binds that client,
   preserving its uuid; subgen tracks per-inbound health.
 - **Tokens:** `token = HMAC-SHA256(secret, subId)`, so proxy UUIDs never appear in
-  the URL. SQLite indexes a digest of the token. Startup updates existing digests for the configured secret. Rotating `SUBGEN_SECRET` invalidates all old links.
+  the URL. SQLite indexes the SHA-256 digest of the URL token. Subgen writes it when creating a user. After upgrading through migration 0010, populate `users.subscription_digest` manually for existing users. Their URLs return 404 until populated, then work with the same secret. Rotating `SUBGEN_SECRET` invalidates old URLs and requires a manual digest update for existing users before their new URLs work.
 - **Auto-propagation:** `Profile-Update-Interval` header drives client refresh. A
   rule-provider has **two independent TTLs**: `interval` (the mihomo client's ruleset
   auto-update, always rendered into the YAML) and `mirror_interval` (subgen's mirror

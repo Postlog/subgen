@@ -106,6 +106,7 @@ client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  -
 - On a `/sub` request subgen looks up the indexed token digest, picks the user's custom
   config for that engine (else the base), and renders it to YAML plus the subscription
   headers (`Profile-Update-Interval`, `Profile-Title`, `Subscription-Userinfo`, filename).
+  After upgrading through migration 0010, manually populate existing users' token digests to restore their URLs. New users receive a digest on creation.
 - `/rules/<name><ext>?config=<id>` streams the saved provider file regardless of age. A separate cron checks every five minutes and refreshes missing or expired files. If the file is missing, a client request can fetch the first copy. An unavailable or invalid origin yields HTTP 503 until a first copy is available.
 
 ## Quick start (local)
@@ -132,8 +133,7 @@ go run ./cmd/subctl -print <subId>     # render one config to stdout
 ```
 
 Node, user and routing-config edits take effect immediately — the next `/sub` request reads
-the store live. The mirror also reads the current catalog on each request, so adding,
-editing or disabling a mirrored rule-provider takes effect immediately.
+the store live. The mirror checks the catalog revision on each request and reloads the mapping after a committed provider change.
 
 ## Configuration
 

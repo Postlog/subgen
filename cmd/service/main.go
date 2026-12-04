@@ -90,10 +90,6 @@ func run() error {
 	defer db.Close()
 
 	usersRepo := users.New(db, cfg.Secret)
-	if err := usersRepo.ReindexSubscriptions(ctx); err != nil {
-		return fmt.Errorf("users.ReindexSubscriptions: %w", err)
-	}
-
 	nodesRepo := nodes.New(db)
 	routingRepo := routing.New(db)
 	configsRepo := configs.New(db, routingRepo)

@@ -1,10 +1,6 @@
 //go:build integration
 
-// Package repository_test holds the integration test for the Open bootstrap. It runs
-// against a REAL temporary SQLite database (no external services): each subtest opens
-// its own fresh file under t.TempDir() via repository.Open, which runs the embedded
-// migrations and turns foreign_keys ON. Open is exported, so this is a black-box test;
-// the shared open/seed helpers live in the dbtest support package.
+// Package repository_test exercises SQLite connections and explicit schema migrations.
 //
 // Run: go test -tags integration ./internal/repository/...
 package repository_test
@@ -23,10 +19,6 @@ import (
 	"github.com/postlog/subgen/migrations"
 )
 
-// TestOpen exercises the bootstrap: a freshly opened db has the schema applied (so
-// every repository read succeeds and returns nothing — no defaults are seeded),
-// foreign_keys is ON (a constraint-violating write is rejected by the engine), and a
-// re-open of the same path is idempotent and keeps the data.
 func TestOpen(t *testing.T) {
 	t.Parallel()
 
@@ -68,7 +60,7 @@ func TestOpen(t *testing.T) {
 
 	t.Run("migrations.recorded", func(t *testing.T) {
 		t.Parallel()
-		// The runner records each applied migration in schema_migrations, so a fresh open
+		// The runner records each applied migration in schema_migrations, so a migrated store
 		// has at least the baseline ("0001-init.sql") tracked.
 		db := dbtest.OpenDB(t)
 
@@ -118,13 +110,15 @@ func TestOpen(t *testing.T) {
 
 	t.Run("idempotent.reopen_same_file", func(t *testing.T) {
 		t.Parallel()
-		// Opening the same path twice is idempotent: the second Open finds every migration
-		// already recorded in schema_migrations and skips it, so it must not error and must
-		// keep the data written via the first.
 		path := t.TempDir() + "/subgen.db"
 
 		db1, err := repository.Open(t.Context(), path)
 		require.NoError(t, err)
+
+		var tables int
+		require.NoError(t, db1.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table'").Scan(&tables))
+		require.Zero(t, tables, "opening SQLite must leave schema creation to the migration step")
+		require.NoError(t, migrations.Apply(t.Context(), db1))
 
 		_, err = db1.Exec(`INSERT INTO subscription_configs(id,user_id,kind,created_at) VALUES(1,NULL,'mihomo',0)`)
 		require.NoError(t, err)
@@ -135,6 +129,7 @@ func TestOpen(t *testing.T) {
 		db2, err := repository.Open(t.Context(), path)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = db2.Close() })
+		require.NoError(t, migrations.Apply(t.Context(), db2))
 
 		var got string
 		require.NoError(t, db2.QueryRow(`SELECT value FROM mihomo_settings WHERE config_id=1 AND key='base_yaml'`).Scan(&got))

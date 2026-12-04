@@ -92,7 +92,7 @@ RAM-starved — Go/registry are not needed on the node), shipped over SSH (`dock
 `.env` is rendered from the `production` Environment secrets, `docker compose up -d`. Details —
 `README.md` / `docs/subgen.md`. The legacy systemd deploy has been removed (it was `systemd/`). There is no SIGHUP reload —
 the config flows bottom-up from the store on every request. **DB migrations — an ordered runner
-on start** (`migrations.Apply`: the `0001-init.sql` baseline + `NNNN-*.sql` by name, tracked in
+in a one-shot Compose service before API and cron startup** (`migrations.Apply`: the `0001-init.sql` baseline + `NNNN-*.sql` by name, tracked in
 `schema_migrations`).
 
 ## Target rules (layer inversion)
@@ -367,7 +367,7 @@ content (`mihomo_*`) hangs on the anchor via `config_id`. The layers:
   a custom banner with «Delete». The engine URL is in the path (`/config/mihomo/*`).
 
 **DB migrations — an ordered runner, not by hand.** `migrations.Apply(ctx, db)` (the package
-`migrations`: `embed.go` + `run.go`) is called from `repository.Open` on start: `0001-init.sql`
+`migrations`: `embed.go` + `run.go`) is called by `cmd/migrate` before the API and scheduled jobs start: `0001-init.sql`
 — an immutable **baseline**, then `0002-*.sql`, …; all files are `NNNN-`-prefixed, so
 an ordinary name sort = the apply order (without special logic). Each file is applied exactly
 once (tracked in `schema_migrations`), in its own transaction; on error — `slog` + crash

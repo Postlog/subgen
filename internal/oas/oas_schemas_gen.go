@@ -2255,6 +2255,22 @@ func (s *RulesOKHeaders) SetResponse(val RulesOK) {
 
 func (*RulesOKHeaders) rulesRes() {}
 
+type RulesServiceUnavailable struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s RulesServiceUnavailable) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*RulesServiceUnavailable) rulesRes() {}
+
 type SubNotFound struct {
 	Data io.Reader
 }

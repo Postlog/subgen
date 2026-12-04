@@ -15,6 +15,7 @@ checks, code generation, and the project conventions.
 ```sh
 cp .env.example .env           # set SUBGEN_SECRET (openssl rand -hex 32) and SUBGEN_ADMIN_PASSWORD
                                # leave SUBGEN_TLS_* empty → plain HTTP
+go run ./cmd/migrate           # prepare the SQLite schema
 go run ./cmd/service           # http://127.0.0.1:2097/admin
 ```
 

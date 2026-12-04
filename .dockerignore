@@ -1,5 +1,7 @@
 # Keep the build context small and free of secrets/state.
 .git
+.lintcache/
+.worktrees/
 .env
 db/
 *.db

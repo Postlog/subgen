@@ -7,6 +7,7 @@ import "errors"
 // interpolated values — identifying data is already in the caller's context. The
 // handler layer maps each sentinel to user-facing text.
 var (
+	ErrMirrorUnavailable     = errors.New("mirror source unavailable")
 	ErrInvalidUserName       = errors.New("invalid name")
 	ErrNameTaken             = errors.New("name already taken")
 	ErrNodeNameTaken         = errors.New("node name already taken")

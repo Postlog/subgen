@@ -107,7 +107,7 @@ client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  -
 - On a `/sub` request subgen resolves `token → subId → user`, picks the user's custom
   config for that engine (else the base), and renders it to YAML plus the subscription
   headers (`Profile-Update-Interval`, `Profile-Title`, `Subscription-Userinfo`, filename).
-- Mirrored rule-providers are fetched on demand at `/rules/<name><ext>?config=<id>`. The first request after the mirror cache TTL expires refreshes the bytes. A failed refresh keeps the last successful copy.
+- `/rules/<name><ext>?config=<id>` streams the saved provider file regardless of age. A separate cron checks every five minutes and refreshes missing or expired files. If the file is missing, a client request can fetch the first copy. An unavailable or invalid origin yields HTTP 503 until a first copy is available.
 
 ## Quick start (local)
 
@@ -117,7 +117,8 @@ config; you only need a panel to provision real users.
 ```sh
 cp .env.example .env           # then set SUBGEN_SECRET (openssl rand -hex 32)
                                # and SUBGEN_ADMIN_PASSWORD; leave SUBGEN_TLS_* empty → plain HTTP
-go run ./cmd/service           # reads ./.env, creates db/subgen.db, listens on 127.0.0.1:2097
+go run ./cmd/migrate           # reads ./.env, creates or upgrades db/subgen.db
+go run ./cmd/service           # starts the API with the prepared database
 ```
 
 Open <http://127.0.0.1:2097/admin> and sign in (`admin` / your `SUBGEN_ADMIN_PASSWORD`).
@@ -168,9 +169,17 @@ Production runs subgen as a **distroless, nonroot static** container (`Dockerfil
 multi-stage). Run it locally with compose:
 
 ```sh
-docker compose build                          # static binary → distroless image
+docker compose -f docker-compose.yml -f compose.cron.yml build
 mkdir -p db && sudo chown -R 65532:65532 db   # nonroot (uid 65532) writes the SQLite store
-docker compose up -d                          # reads ./.env, persists ./db, listens on :2097
+docker compose -f docker-compose.yml -f compose.cron.yml up -d
+```
+
+Compose runs `migrate` once against `./db`. The API and `cron` start after it exits successfully. Scheduled commands live under `cmd/crons/` and share the root `crontab`. The cron container runs `/app/crons/refresh-rules`
+every five minutes and needs only `SUBGEN_DB_PATH`. To inspect or trigger a run locally:
+
+```sh
+docker compose -f docker-compose.yml -f compose.cron.yml logs cron
+docker compose -f docker-compose.yml -f compose.cron.yml exec cron /app/crons/refresh-rules
 ```
 
 Set `SUBGEN_LISTEN=0.0.0.0:2097` in `.env`. For TLS, point `SUBGEN_TLS_CERT/KEY` under
@@ -180,9 +189,9 @@ Set `SUBGEN_LISTEN=0.0.0.0:2097` in `.env`. For TLS, point `SUBGEN_TLS_CERT/KEY`
 
 Production deploy is a **manual GitHub Actions workflow**
 ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): tests gate the deploy,
-the image is built on the runner, streamed to the server over SSH (`docker save | ssh |
+the migration, API and cron images are built on the runner, streamed to the server over SSH (`docker save | ssh |
 docker load`), and run with `docker compose`. The `db/` bind-mount (panel tokens, nodes,
-users) **persists across deploys**.
+users) **persists across deploys**. The workflow stops the previous API and cron before migration. If migration fails, inspect `docker compose logs migrate` and retry the deployment after correcting the cause.
 
 ```sh
 gh workflow run deploy.yml -f ref=main     # or: Actions → Deploy → Run workflow
@@ -197,7 +206,8 @@ documented in [`docs/subgen.md`](docs/subgen.md).
 cmd/service/            composition root: load config, wire services, ogen server + static, TLS, shutdown
 cmd/subctl/             CLI utility: -dump-fleet / -print <subId>
 migrations/0001-init.sql baseline schema (first migration; embedded)
-migrations/NNNN-*.sql    ordered migrations, run in filename order by migrations.Apply on open
+cmd/migrate/            one-shot command applying pending migrations before startup
+migrations/NNNN-*.sql    ordered migrations, tracked in schema_migrations
 internal/entity/        kernel domain types + sentinel errors (User, Node, Inbound, Fleet, Subscriber, Proxy, …)
 internal/mihomo/        mihomo-config subdomain: schema (RoutingRule, ProxyGroup, PolicyRef, RuleProvider) + decode/validate
 internal/mihomo/render/ mihomo YAML generation (proxies, proxy-groups, rules; per-subscriber PolicyRef resolver)

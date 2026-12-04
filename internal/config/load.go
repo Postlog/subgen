@@ -30,10 +30,8 @@ import (
 // Subscription-profile knobs (title, filename, update interval) are NOT here — they are
 // per-config operational data, edited in the admin "Config" tab and stored in mihomo_profile.
 func Load(envFile string) (Config, error) {
-	if envFile != "" {
-		if err := loadDotenv(envFile); err != nil {
-			return Config{}, err
-		}
+	if err := loadDotenv(envFile); err != nil {
+		return Config{}, err
 	}
 
 	var c Config
@@ -46,6 +44,15 @@ func Load(envFile string) (Config, error) {
 	}
 
 	return c, nil
+}
+
+// LoadDatabase loads the database path for standalone commands.
+func LoadDatabase(envFile string) (Database, error) {
+	if err := loadDotenv(envFile); err != nil {
+		return Database{}, err
+	}
+
+	return env.ParseAs[Database]()
 }
 
 func validate(c Config) error {
@@ -71,6 +78,10 @@ func validate(c Config) error {
 // loadDotenv parses a minimal .env file (KEY=VALUE per line, # comments, optional
 // surrounding quotes) and sets any variable not already present in the environment.
 func loadDotenv(path string) error {
+	if path == "" {
+		return nil
+	}
+
 	f, err := os.Open(path) //nolint:gosec // path is the operator-supplied -env flag
 	if err != nil {
 		if os.IsNotExist(err) {

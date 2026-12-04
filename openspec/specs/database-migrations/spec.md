@@ -2,15 +2,12 @@
 
 ## Purpose
 
-The SQLite store evolves through an ordered, forward-only migration runner invoked on startup.
+The SQLite store evolves through an ordered, forward-only migration runner run by a one-shot deployment container before the API and cron start.
 Files are `NNNN-*.sql`, so a plain name sort is the apply order: `0001-init.sql` is the immutable
 baseline (`CREATE … IF NOT EXISTS`), later files add changes. Each file is applied exactly once,
-tracked in `schema_migrations`, in its own transaction; on error the service crashes rather than
-running on a half-migrated schema. Migrations are pure DDL — connection PRAGMAs live in the DSN.
+tracked in `schema_migrations`, in its own transaction; a migration error stops deployment before consumers start. Migrations are pure DDL — connection PRAGMAs live in the DSN.
 Constraint violations surface to the repositories as typed codes, never string matches.
-
 ## Requirements
-
 ### Requirement: Ordered, apply-once migrations
 
 The runner SHALL apply each migration file exactly once, in filename order, tracking applied
@@ -60,3 +57,18 @@ code, never by error text, and translate them to domain sentinel errors.
 
 - **WHEN** a delete violates a foreign-key constraint (code 787)
 - **THEN** the repository returns `entity.ErrInboundReferenced`
+
+### Requirement: Explicit deployment migration
+
+Compose SHALL run a one-shot migration service against the same database as the API and cron. Both long-lived services SHALL start only after the migration service exits successfully. Opening a repository connection SHALL NOT apply schema migrations.
+
+#### Scenario: Successful deployment
+
+- **WHEN** a deployment starts with an empty database or with pending migrations
+- **THEN** the migration service applies the pending files before the API and cron start
+
+#### Scenario: Failed migration and retry
+
+- **WHEN** a migration fails
+- **THEN** the deployment returns a failure and neither the API nor cron starts
+- **AND** a later successful deployment resumes using the recorded migration history

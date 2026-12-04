@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/oas"
 )
 
@@ -27,7 +29,7 @@ func TestHandler_Rules(t *testing.T) {
 			name:   "success",
 			params: oas.RulesParams{File: "geosite.yaml"},
 			buildMirrorMock: func(m *MockrulesetMirror) {
-				m.EXPECT().Get(gomock.Any(), "geosite.yaml", int64(0)).Return(data, nil)
+				m.EXPECT().Get(gomock.Any(), "geosite.yaml", int64(0)).Return(io.NopCloser(bytes.NewReader(data)), nil)
 			},
 			assertFn: func(t *testing.T, res oas.RulesRes) {
 				ok, isType := res.(*oas.RulesOKHeaders)
@@ -37,6 +39,14 @@ func TestHandler_Rules(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, data, got)
 			},
+		},
+		{
+			name:   "unavailable.cold_origin",
+			params: oas.RulesParams{File: "test.txt"},
+			buildMirrorMock: func(m *MockrulesetMirror) {
+				m.EXPECT().Get(gomock.Any(), "test.txt", int64(0)).Return(nil, entity.ErrMirrorUnavailable)
+			},
+			assertFn: func(t *testing.T, res oas.RulesRes) { assert.IsType(t, &oas.RulesServiceUnavailable{}, res) },
 		},
 		{
 			name:   "notfound.unknown_file",

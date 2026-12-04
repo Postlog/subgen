@@ -2,15 +2,16 @@
 package rules
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 
+	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/oas"
 )
 
-// Handler serves mirrored rule-provider files from memory.
+// Handler serves mirrored rule-provider files from disk.
 type Handler struct {
 	mirror rulesetMirror
 }
@@ -29,6 +30,10 @@ func (h *Handler) Rules(ctx context.Context, params oas.RulesParams) (oas.RulesR
 	}
 
 	data, err := h.mirror.Get(ctx, params.File, params.Config.Or(0))
+	if errors.Is(err, entity.ErrMirrorUnavailable) {
+		return &oas.RulesServiceUnavailable{Data: strings.NewReader("mirror temporarily unavailable\n")}, nil
+	}
+
 	if err != nil {
 		slog.Error("handler rules: mirror read failed", "file", params.File, "err", err)
 		return nil, err
@@ -40,6 +45,6 @@ func (h *Handler) Rules(ctx context.Context, params oas.RulesParams) (oas.RulesR
 
 	return &oas.RulesOKHeaders{
 		XContentTypeOptions: oas.NewOptString("nosniff"),
-		Response:            oas.RulesOK{Data: bytes.NewReader(data)},
+		Response:            oas.RulesOK{Data: data},
 	}, nil
 }

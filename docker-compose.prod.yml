@@ -6,12 +6,26 @@
 #
 # For LOCAL development use docker-compose.yml (build: .) instead.
 services:
+  migrate:
+    image: subgen-migrate:latest
+    pull_policy: never
+    restart: "no"
+    environment:
+      SUBGEN_DB_PATH: ${SUBGEN_DB_PATH:-db/subgen.db}
+    volumes:
+      - ./db:/app/db
+
   subgen:
     image: subgen:latest
     pull_policy: never # loaded locally over SSH; never reach for a registry
     container_name: subgen
     restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     env_file: .env
+    environment:
+      SUBGEN_DB_PATH: ${SUBGEN_DB_PATH:-db/subgen.db}
     ports:
       - "2097:2097"
     volumes:

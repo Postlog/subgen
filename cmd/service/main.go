@@ -17,9 +17,7 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
-	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -80,12 +78,6 @@ func run() error {
 		return fmt.Errorf("config: %w", err)
 	}
 
-	if dir := filepath.Dir(cfg.DBPath); dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return fmt.Errorf("db dir: %w", err)
-		}
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -105,7 +97,7 @@ func run() error {
 	fleetSvc := fleet.New(xc, nodesRepo, usersRepo)
 	prov := provisioning.New(usersRepo, nodesRepo, xc)
 
-	mirror := ruleset.New(routingRepo)
+	mirror := ruleset.New(routingRepo, cfg.MirrorDir())
 
 	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, prov, mirror, nodesService.New(nodesRepo, xc))
 	if err != nil {

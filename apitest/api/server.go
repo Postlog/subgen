@@ -76,9 +76,9 @@ func StartServer(t *testing.T) *Server {
 func StartServerWith(t *testing.T, opts Options) *Server {
 	t.Helper()
 
-	bin := filepath.Join(t.TempDir(), "subgen")
+	binDir := t.TempDir()
 
-	build := exec.Command("go", "build", "-o", bin, "./cmd/service")
+	build := exec.Command("go", "build", "-o", binDir, "./cmd/migrate", "./cmd/service")
 
 	build.Dir = moduleRoot(t)
 	if out, err := build.CombinedOutput(); err != nil {
@@ -94,9 +94,16 @@ func StartServerWith(t *testing.T, opts Options) *Server {
 		dbPath = filepath.Join(t.TempDir(), "subgen.db")
 	}
 
+	migrate := exec.Command(filepath.Join(binDir, "migrate"), "-env", os.DevNull)
+
+	migrate.Env = append(os.Environ(), "SUBGEN_DB_PATH="+dbPath)
+	if out, err := migrate.CombinedOutput(); err != nil {
+		t.Fatalf("migrate test database: %v\n%s", err, out)
+	}
+
 	logBuf := &bytes.Buffer{}
 
-	cmd := exec.Command(bin, "-env", os.DevNull) //nolint:gosec // bin is our own freshly built binary
+	cmd := exec.Command(filepath.Join(binDir, "service"), "-env", os.DevNull) //nolint:gosec // bin is our own freshly built binary
 	cmd.Dir = t.TempDir()
 
 	cmd.Env = append(os.Environ(),
@@ -161,7 +168,7 @@ func waitHealthy(c *Client, timeout time.Duration) bool {
 }
 
 // moduleRoot walks up from the test's working dir to the directory holding go.mod
-// (the subgen module root), where `go build ./cmd/service` runs. Each area test
+// (the subgen module root), where the test binaries are built. Each area test
 // package runs from apitest/<area>/, so the root is two-plus levels up — walking to
 // go.mod is robust to that nesting.
 func moduleRoot(t *testing.T) string {

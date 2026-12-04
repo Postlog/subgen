@@ -3,10 +3,8 @@
 ## Purpose
 
 subgen can mirror upstream rule-provider files so clients fetch them from subgen instead of the
-origin. The mirror resolves the live catalog and caches downloaded bytes by source URL.
-
+origin. The mirror resolves the live catalog and keeps a local file per source URL and format.
 ## Requirements
-
 ### Requirement: Serve mirrored files
 
 `GET /rules/{file}` SHALL return a mirrored file's bytes with `X-Content-Type-Options: nosniff`,
@@ -24,12 +22,17 @@ and `404` when the file is not in the mirror.
 
 ### Requirement: Refresh on demand and retain the last successful download
 
-The mirror SHALL fetch a source on its first request and refresh on the first request after its cache TTL expires. Concurrent requests for the same source SHALL share a download.
+For an enabled mapping the API SHALL immediately serve the local file regardless of its age. Only a missing copy SHALL trigger an on-demand download. Concurrent writers for the same source and format SHALL share a download and publish only a complete, format-checked file. Successful copies SHALL survive process restarts.
 
-#### Scenario: Upstream outage
+#### Scenario: Serve a stale file during refresh or an outage
 
-- **WHEN** a refresh fails or yields an empty file
-- **THEN** the mirror serves the last successful download for that source, or returns a server error if none exists
+- **WHEN** a local file exists and the origin is slow, invalid or unavailable
+- **THEN** the API returns the last published bytes without waiting for or contacting the origin
+
+#### Scenario: No usable first download
+
+- **WHEN** an enabled provider has no local copy and its first download fails validation or the origin is unavailable
+- **THEN** the API returns 503 and concurrent callers share a short retry backoff
 
 ### Requirement: Mirror set covers all configs
 
@@ -44,3 +47,17 @@ The mirror SHALL resolve saved config changes on the next request. Generated mir
 
 - **WHEN** two configs publish different providers with the same filename
 - **THEN** each generated URL serves its config's source and each source has a distinct Mihomo cache path
+
+### Requirement: Scheduled mirror refresh
+
+A separate Docker cron service SHALL invoke a one-shot refresh every five minutes. Each run SHALL check only enabled mirrors, prefetch missing files and refresh files whose configured TTL has expired. A failed refresh SHALL retain the previous file and allow other sources to refresh.
+
+#### Scenario: A provider is missing or due
+
+- **WHEN** cron runs and a shared source is missing or due under its shortest configured TTL
+- **THEN** it fetches the source once and publishes valid contents atomically
+
+#### Scenario: All files are fresh
+
+- **WHEN** cron runs and every active mirror is within its TTL
+- **THEN** the job finishes without contacting any origin

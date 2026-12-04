@@ -55,7 +55,7 @@ func (s *SubSuite) TestRulesMirroredPresent() {
 	// per-file Content-Type is no longer echoed — but the nosniff guard is still set.
 	s.Equal("nosniff", resp.Headers.Get("X-Content-Type-Options"))
 
-	replacement := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("replacement")) }))
+	replacement := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("payload: [replacement]\n")) }))
 	defer replacement.Close()
 
 	cfg.Providers[0].URL = replacement.URL
@@ -65,7 +65,7 @@ func (s *SubSuite) TestRulesMirroredPresent() {
 	resp, err = s.api.Get("/rules/" + providerName + ".yaml")
 	s.Require().NoError(err)
 	s.Require().Equal(http.StatusOK, resp.Status)
-	s.Equal("replacement", string(resp.Body))
+	s.Equal("payload: [replacement]\n", string(resp.Body))
 
 	cfg.Providers[0].Mirror = false
 	save, err = s.api.SaveConfig(cfg)

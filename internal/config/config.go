@@ -6,9 +6,21 @@
 // concrete primitive fields each component needs.
 package config
 
+import "path/filepath"
+
+// Database is the bootstrap configuration shared by the API and refresh command.
+type Database struct {
+	DBPath string `env:"SUBGEN_DB_PATH" envDefault:"db/subgen.db"`
+}
+
+// MirrorDir is the shared directory for published rule files.
+func (db Database) MirrorDir() string {
+	return filepath.Join(filepath.Dir(db.DBPath), "rulesets")
+}
+
 // Config is subgen's resolved bootstrap configuration.
 type Config struct {
-	DBPath        string `env:"SUBGEN_DB_PATH" envDefault:"db/subgen.db"`
+	Database
 	StaticDir     string `env:"SUBGEN_STATIC_DIR"`
 	Listen        string `env:"SUBGEN_LISTEN" envDefault:"0.0.0.0:2097"`
 	TLSCert       string `env:"SUBGEN_TLS_CERT"`

@@ -19,6 +19,7 @@ func TestService_GrantProfileInbound(t *testing.T) {
 	hy := entity.GrantTarget{Inbound: entity.Inbound{ID: 14, Kind: entity.InboundKindHysteria2}}
 	vl := entity.GrantTarget{Inbound: entity.Inbound{ID: 14, Port: 443, Kind: entity.InboundKindVLESS}}
 	alice := entity.GrantRecipient{ID: 3, Name: "alice", SubID: "s"}
+	bob := entity.GrantRecipient{ID: 4, Name: "bob", SubID: "sub-b", OnPanel: true}
 	panelIdentity := entity.PanelClient{Email: "alice", SubID: "s", UUID: fixedClientID}
 	recipients := func(m *MockusersRepo) {
 		m.EXPECT().GrantRecipients(gomock.Any(), entity.ConfigKindMihomo, vl, int64(0), 33).Return([]entity.GrantRecipient{alice}, nil)
@@ -55,6 +56,20 @@ func TestService_GrantProfileInbound(t *testing.T) {
 			options(m)
 			m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{Email: "alice", SubID: "foreign", UUID: uuid.New()}, []int{8}, nil)
 		}, result: entity.GrantBatch{Failed: []string{"alice"}}},
+		{
+			name: "error.attach_after_create", target: vl,
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().GrantRecipients(gomock.Any(), entity.ConfigKindMihomo, vl, int64(0), 33).Return([]entity.GrantRecipient{alice, bob}, nil)
+				m.EXPECT().AcknowledgeGrants(gomock.Any(), int64(14), "", []entity.GrantCredential{{UserID: alice.ID, UUID: fixedClientID}}).Return(nil)
+			},
+			buildPanelMock: func(m *MockpanelClient) {
+				options(m)
+				m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{}, nil, entity.ErrPanelClientNotFound)
+				m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "bob").Return(entity.PanelClient{Email: "bob", SubID: "sub-b", UUID: uuid.New()}, []int{1}, nil)
+				m.EXPECT().CreateClients(gomock.Any(), vl.Panel, []entity.ClientSpec{{ID: fixedClientID, Email: "alice", SubID: "s"}}, 8).Return([]string{"alice"}, nil)
+				m.EXPECT().AttachClients(gomock.Any(), vl.Panel, []string{"bob"}, 8).Return(nil, broken)
+			}, result: entity.GrantBatch{Granted: 1, Failed: []string{"bob"}}, err: broken,
+		},
 		{name: "error.lookup", target: vl, buildUsersMock: recipients, buildPanelMock: func(m *MockpanelClient) {
 			options(m)
 			m.EXPECT().ClientBinding(gomock.Any(), vl.Panel, "alice").Return(entity.PanelClient{}, nil, broken)
@@ -77,7 +92,9 @@ func TestService_GrantProfileInbound(t *testing.T) {
 				tc.buildPanelMock(panel)
 			}
 
-			got, err := New(users, nodes, panel).GrantProfileInbound(context.Background(), 14, 0)
+			svc := New(users, nodes, panel)
+			svc.genUUID = func() uuid.UUID { return fixedClientID }
+			got, err := svc.GrantProfileInbound(context.Background(), 14, 0)
 			require.ErrorIs(t, err, tc.err)
 			require.Equal(t, tc.result, got)
 		})

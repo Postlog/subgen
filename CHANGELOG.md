@@ -6,6 +6,18 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-04 — Index public reads and share admin panel observations (#136)
+
+Index subscription digests and preserve immediate mirror edits while removing catalog scans on warm reads. Existing subscriptions require a manual digest backfill on upgrade. Coalesce panel observations across Users pages and prevent late polls from overwriting newer counters. [OpenSpec change](openspec/changes/archive/2026-12-04-optimize-read-paths/).
+
+## 2026-12-04 — Select panel operations by installed 3x-ui version (#134)
+
+Support mixed 3x-ui releases from 3.1.0 through 3.12.x in the server and CLI. Validate the installed panel version during node registration. Preserve confirmed grants on partial individual and bulk writes. [OpenSpec change](openspec/changes/archive/2026-12-04-panel-compatibility/).
+
+## 2026-12-04 — Show and grant inbound access in the base profile ([4741423](https://github.com/Postlog/subgen/commit/4741423))
+
+Show assignment counts in the All editor, disable unused inbounds for nonempty audiences and grant access to existing profile recipients in one action. [OpenSpec change](openspec/changes/archive/2026-12-04-profile-inbound-access/).
+
 ## 2026-12-04 — Refresh persistent rule mirrors from Docker cron (#137)
 
 Serve the last saved rule file at any age, including during an origin outage. A separate cron job checks for missing or expired mirrors every five minutes. Compose applies pending database migrations before starting the API and cron. [Mirror design](openspec/changes/archive/2026-12-04-scheduled-rule-mirrors/) and [migration design](openspec/changes/archive/2026-12-04-docker-migration-step/).

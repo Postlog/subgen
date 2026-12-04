@@ -1,4 +1,4 @@
-// Package xui is a thin, stateless adapter to the 3x-ui panel HTTP API (>= 3.2),
+// Package xui is a thin, stateless adapter to the 3x-ui panel HTTP API,
 // authenticating with a Bearer API token (no session/CSRF needed). It holds only a
 // shared http.Client; the panel to talk to (base URL + token) is passed per call
 // as an entity.PanelTarget, so one Client serves the whole fleet — no per-node
@@ -75,6 +75,10 @@ func (c *Client) get(ctx context.Context, t entity.PanelTarget, path string) ([]
 
 // postJSON performs an authenticated POST and checks the {success,msg} envelope.
 func (c *Client) postJSON(ctx context.Context, t entity.PanelTarget, path string, body any) error {
+	return c.postResult(ctx, t, path, body, nil)
+}
+
+func (c *Client) postResult(ctx context.Context, t entity.PanelTarget, path string, body, result any) error {
 	var rd io.Reader
 
 	if body != nil {
@@ -108,6 +112,7 @@ func (c *Client) postJSON(ctx context.Context, t entity.PanelTarget, path string
 	}
 
 	var r struct {
+		Obj     json.RawMessage
 		Success bool   `json:"success"`
 		Msg     string `json:"msg"`
 	}
@@ -118,6 +123,10 @@ func (c *Client) postJSON(ctx context.Context, t entity.PanelTarget, path string
 
 	if !r.Success {
 		return fmt.Errorf("POST %s: %s", path, strings.TrimSpace(r.Msg))
+	}
+
+	if result != nil {
+		return json.Unmarshal(r.Obj, result)
 	}
 
 	return nil

@@ -2,14 +2,12 @@
 
 ## Purpose
 
-The live view of the fleet, built fresh from the panels (no global snapshot). For each node the
+The live view of the fleet, assembled from panel observations. For each node the
 service lists the panel's inbounds, matches them to configured inbounds by port, and collects the
 enabled clients into per-subscriber proxy sets keyed by `subId`. Configuration data flows
 bottom-up on every request; one unreachable panel is tolerated so a single bad node does not take
 down subscriptions for everyone.
-
 ## Requirements
-
 ### Requirement: Match configured inbounds to panel inbounds by port
 
 Fleet assembly SHALL resolve each configured inbound against the panel by its port, since the
@@ -70,3 +68,12 @@ with no clients is distinct from an inbound that is missing on the panel.
 
 - **WHEN** an inbound is not present on the panel at all
 - **THEN** it has no client-set entry (distinct from an empty set)
+
+### Requirement: Publish observations in order
+
+Overlapping readers SHALL share a poll. A poll superseded by a management write SHALL NOT replace a newer snapshot. A partial observation SHALL NOT replace complete subscription counters.
+
+#### Scenario: Old poll completes last
+
+- **WHEN** an invalidated poll completes after its replacement
+- **THEN** the newer counters remain visible, including legitimate counter resets

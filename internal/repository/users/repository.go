@@ -7,8 +7,9 @@ import "database/sql"
 
 // Repository accesses the users + user_connections tables.
 type Repository struct {
-	db *sql.DB
+	db     *sql.DB
+	secret string
 }
 
 // New builds a users repository over the given database handle.
-func New(db *sql.DB) *Repository { return &Repository{db: db} }
+func New(db *sql.DB, secret string) *Repository { return &Repository{db: db, secret: secret} }

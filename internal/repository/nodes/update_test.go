@@ -118,7 +118,7 @@ func TestRepository_Update(t *testing.T) {
 					Name: "bob", SubID: "sub-bob",
 					Connections: []entity.Connection{{InboundID: seed.Force.ID}},
 				}
-				require.NoError(t, users.New(db).Create(t.Context(), u))
+				require.NoError(t, users.New(db, "test-secret").Create(t.Context(), u))
 			},
 			mutate: func(seed dbtest.SeededNode) (entity.Node, bool) {
 				return entity.Node{

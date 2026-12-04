@@ -76,7 +76,7 @@ func TestRepository_Create(t *testing.T) {
 			t.Parallel()
 			db := dbtest.OpenDB(t)
 			seed := dbtest.SeedNode(t, nodes.New(db))
-			repo := users.New(db)
+			repo := users.New(db, "test-secret")
 
 			if tc.seedDup != nil {
 				require.NoError(t, repo.Create(t.Context(), tc.seedDup(seed)))

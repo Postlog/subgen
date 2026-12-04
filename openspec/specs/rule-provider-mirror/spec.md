@@ -61,3 +61,12 @@ A separate Docker cron service SHALL invoke a one-shot refresh every five minute
 
 - **WHEN** cron runs and every active mirror is within its TTL
 - **THEN** the job finishes without contacting any origin
+
+### Requirement: Reuse a committed mirror catalog
+
+A warm mirror lookup SHALL check a committed revision independently of catalog size. Catalog reloads SHALL preserve scope, legacy precedence and bytes of sources still referenced.
+
+#### Scenario: Remove the last reference
+
+- **WHEN** a provider or its owning config is removed
+- **THEN** the next lookup sees the committed catalog and the removed mapping returns 404

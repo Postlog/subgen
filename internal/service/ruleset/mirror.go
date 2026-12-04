@@ -12,14 +12,24 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/postlog/subgen/internal/mihomo"
 )
+
+type mirrorKey struct {
+	configID int64
+	file     string
+}
 
 type Mirror struct {
 	hc      *http.Client
 	routing routingRepo
 	dir     string
+
+	catalogMu sync.Mutex
+	revision  int64
+	catalog   map[mirrorKey]mihomo.RuleProvider
 }
 
 func New(routing routingRepo, dir string) *Mirror {
@@ -40,38 +50,66 @@ func (m *Mirror) path(p mihomo.RuleProvider) string {
 // Get resolves the live mapping and streams the last publication. A nil reader
 // means the file is absent from the catalog. The caller owns the returned reader.
 func (m *Mirror) Get(ctx context.Context, file string, configID int64) (io.ReadCloser, error) {
-	providers, err := m.routing.MirroredProviders(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list mirrored providers: %w", err)
+	p, ok, err := m.lookup(ctx, mirrorKey{configID: configID, file: file})
+	if err != nil || !ok {
+		return nil, err
 	}
 
-	for _, p := range providers {
-		if p.File() != file || (configID != 0 && p.ConfigID != configID) {
-			continue
-		}
+	path := m.path(p)
 
-		path := m.path(p)
-
-		f, err := os.Open(path) //nolint:gosec // name is a local content-source digest
-		if err == nil {
-			return f, nil
-		}
-
-		if !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-
-		if err := m.update(ctx, p, path, 0); err != nil {
-			return nil, err
-		}
-
-		f, err = os.Open(path) //nolint:gosec // same local digest
-		if err != nil {
-			return nil, err
-		}
-
+	f, err := os.Open(path) //nolint:gosec // name is a local content-source digest
+	if err == nil {
 		return f, nil
 	}
 
-	return nil, nil
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+
+	if err := m.update(ctx, p, path, 0); err != nil {
+		return nil, err
+	}
+
+	f, err = os.Open(path) //nolint:gosec // same local digest
+	if err != nil {
+		return nil, err
+	}
+
+	return f, nil
+}
+
+// lookup reads a single revision on warm requests. Only committed catalog
+// changes require loading the provider list again.
+func (m *Mirror) lookup(ctx context.Context, key mirrorKey) (mihomo.RuleProvider, bool, error) {
+	revision, err := m.routing.MirrorRevision(ctx)
+	if err != nil {
+		return mihomo.RuleProvider{}, false, fmt.Errorf("read mirror catalog revision: %w", err)
+	}
+
+	m.catalogMu.Lock()
+	defer m.catalogMu.Unlock()
+
+	if m.catalog == nil || revision > m.revision {
+		providers, err := m.routing.MirroredProviders(ctx)
+		if err != nil {
+			return mihomo.RuleProvider{}, false, fmt.Errorf("list mirrored providers: %w", err)
+		}
+
+		catalog := make(map[mirrorKey]mihomo.RuleProvider, 2*len(providers))
+		for _, p := range providers {
+			file := p.File()
+			catalog[mirrorKey{configID: p.ConfigID, file: file}] = p
+
+			legacy := mirrorKey{file: file}
+			if _, exists := catalog[legacy]; !exists {
+				catalog[legacy] = p
+			}
+		}
+
+		m.catalog, m.revision = catalog, revision
+	}
+
+	p, ok := m.catalog[key]
+
+	return p, ok, nil
 }

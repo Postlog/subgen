@@ -42,7 +42,7 @@ func TestRepository_Delete(t *testing.T) {
 					Name: "alice", SubID: "sub-alice",
 					Connections: []entity.Connection{{InboundID: seed.Smart.ID}},
 				}
-				require.NoError(t, users.New(db).Create(t.Context(), u))
+				require.NoError(t, users.New(db, "test-secret").Create(t.Context(), u))
 			},
 			wantErr: true, // FK from user_connections RESTRICTs the cascade delete
 		},

@@ -3,7 +3,7 @@ package user_recreate
 
 import "context"
 
-// provisioningService re-provisions a user's panel clients (the provisioning service satisfies it).
-type provisioningService interface {
+// usersUseCase re-provisions a user's panel clients.
+type usersUseCase interface {
 	RecreateUser(ctx context.Context, id int64) error
 }

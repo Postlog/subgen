@@ -9,6 +9,7 @@ package nodes
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/postlog/subgen/internal/entity"
 )
@@ -16,12 +17,13 @@ import (
 // Service owns node operations over the nodes repository.
 type Service struct {
 	nodes nodesRepo
-	panel panelClient
+	panel panelService
+	fleet fleetService
 }
 
 // New builds the service.
-func New(nodes nodesRepo, panel panelClient) *Service {
-	return &Service{nodes: nodes, panel: panel}
+func New(nodes nodesRepo, panel panelService, fleet fleetService) *Service {
+	return &Service{nodes: nodes, panel: panel, fleet: fleet}
 }
 
 // Save validates a node and persists it: create when n.ID == 0, else update. Returns the
@@ -30,6 +32,18 @@ func New(nodes nodesRepo, panel panelClient) *Service {
 func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 	if err := validateNode(&n); err != nil {
 		return 0, err
+	}
+
+	if n.ID <= 0 {
+		target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token}
+		checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		err := s.panel.CheckCompatibility(checkCtx, target)
+
+		cancel()
+
+		if err != nil {
+			return 0, fmt.Errorf("%w: %w", entity.ErrPanelVersionCheck, err)
+		}
 	}
 
 	if err := s.resolveVLESS(ctx, &n); err != nil {
@@ -42,12 +56,16 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 			return 0, fmt.Errorf("nodes.Create: %w", err)
 		}
 
+		s.fleet.InvalidateObservations()
+
 		return id, nil
 	}
 
 	if err := s.nodes.Update(ctx, n.ID, n, n.Token != ""); err != nil {
 		return 0, fmt.Errorf("nodes.Update: %w", err)
 	}
+
+	s.fleet.InvalidateObservations()
 
 	return n.ID, nil
 }
@@ -58,6 +76,8 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	if err := s.nodes.Delete(ctx, id); err != nil {
 		return fmt.Errorf("nodes.Delete: %w", err)
 	}
+
+	s.fleet.InvalidateObservations()
 
 	return nil
 }

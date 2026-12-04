@@ -23,7 +23,7 @@ func TestRepository_InboundAliases(t *testing.T) {
 	base := dbtest.SeedConfig(t, db)
 	n := dbtest.SeedNode(t, nodes.New(db))
 	u := &entity.User{Name: "alice", SubID: "alice-sub"}
-	require.NoError(t, users.New(db).Create(t.Context(), u))
+	require.NoError(t, users.New(db, "test-secret").Create(t.Context(), u))
 	custom, err := configs.New(db, r).CreateUserConfig(t.Context(), u.ID, entity.ConfigKindMihomo)
 	require.NoError(t, err)
 	for _, tc := range []struct {

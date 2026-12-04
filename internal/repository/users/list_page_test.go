@@ -21,7 +21,7 @@ func TestRepository_ListPage(t *testing.T) {
 	t.Parallel()
 	db := dbtest.OpenDB(t)
 	seed := dbtest.SeedNode(t, nodes.New(db))
-	repo := users.New(db)
+	repo := users.New(db, "test-secret")
 
 	// Seed (inserted out of name order). Ordered by name (BINARY): a_b, amy, axb, bob, zoe.
 	// "a_b"/"axb" exist to prove the '_' wildcard is escaped to a literal.

@@ -18,13 +18,6 @@ import (
 
 const testSecret = "hmac-secret"
 
-type mocks struct {
-	users    *MockusersRepo
-	fleet    *MockfleetService
-	configs  *MockconfigsRepo
-	renderer *MockEngineRenderer
-}
-
 func TestHandler_Sub(t *testing.T) {
 	internalErr := errors.New("db down")
 
@@ -34,7 +27,10 @@ func TestHandler_Sub(t *testing.T) {
 		name   string
 		params oas.SubParams
 
-		buildMocks func(m *mocks)
+		buildUsersMock    func(m *MockusersRepo)
+		buildConfigsMock  func(m *MockconfigsRepo)
+		buildFleetMock    func(m *MockfleetService)
+		buildRendererMock func(m *MockEngineRenderer)
 
 		err error
 
@@ -51,8 +47,8 @@ func TestHandler_Sub(t *testing.T) {
 		{
 			name:   "notfound.unmatched_token",
 			params: oas.SubParams{Kind: "mihomo", Token: "deadbeefdeadbeefdeadbeef"},
-			buildMocks: func(m *mocks) {
-				m.users.EXPECT().SubscriptionUsers(gomock.Any()).Return([]entity.User{{ID: 7, Name: "alice", SubID: "sub1"}}, nil)
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), "deadbeefdeadbeefdeadbeef").Return(nil, nil)
 			},
 			assertRes: func(t *testing.T, res oas.SubRes) {
 				_, ok := res.(*oas.SubNotFound)
@@ -62,12 +58,18 @@ func TestHandler_Sub(t *testing.T) {
 		{
 			name:   "success",
 			params: oas.SubParams{Kind: "mihomo", Token: matchingToken},
-			buildMocks: func(m *mocks) {
-				m.users.EXPECT().SubscriptionUsers(gomock.Any()).Return([]entity.User{{ID: 7, Name: "alice", SubID: "sub1"}}, nil)
-				m.configs.EXPECT().UserConfigID(gomock.Any(), int64(7), entity.ConfigKindMihomo).Return(int64(0), false, nil)
-				m.configs.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(3), true, nil)
-				m.fleet.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(&entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, true, nil)
-				m.renderer.EXPECT().
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildConfigsMock: func(m *MockconfigsRepo) {
+				m.EXPECT().UserConfigID(gomock.Any(), int64(7), entity.ConfigKindMihomo).Return(int64(0), false, nil)
+				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(3), true, nil)
+			},
+			buildFleetMock: func(m *MockfleetService) {
+				m.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(&entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, true, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().
 					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(3), "alice").
 					Return([]byte("yaml"), RenderMeta{Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)
 			},
@@ -86,10 +88,10 @@ func TestHandler_Sub(t *testing.T) {
 			},
 		},
 		{
-			name:   "error.subscription_users",
+			name:   "error.token_lookup",
 			params: oas.SubParams{Kind: "mihomo", Token: matchingToken},
-			buildMocks: func(m *mocks) {
-				m.users.EXPECT().SubscriptionUsers(gomock.Any()).Return(nil, internalErr)
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(nil, internalErr)
 			},
 			err: internalErr,
 		},
@@ -102,19 +104,29 @@ func TestHandler_Sub(t *testing.T) {
 			t.Parallel()
 			ctrl := gomock.NewController(t)
 
-			m := &mocks{
-				users:    NewMockusersRepo(ctrl),
-				fleet:    NewMockfleetService(ctrl),
-				configs:  NewMockconfigsRepo(ctrl),
-				renderer: NewMockEngineRenderer(ctrl),
-			}
-			if tc.buildMocks != nil {
-				tc.buildMocks(m)
+			users := NewMockusersRepo(ctrl)
+			if tc.buildUsersMock != nil {
+				tc.buildUsersMock(users)
 			}
 
-			renderers := map[entity.ConfigKind]EngineRenderer{entity.ConfigKindMihomo: m.renderer}
+			configs := NewMockconfigsRepo(ctrl)
+			if tc.buildConfigsMock != nil {
+				tc.buildConfigsMock(configs)
+			}
 
-			res, err := New(m.users, m.fleet, m.configs, renderers, testSecret).
+			fleet := NewMockfleetService(ctrl)
+			if tc.buildFleetMock != nil {
+				tc.buildFleetMock(fleet)
+			}
+
+			renderer := NewMockEngineRenderer(ctrl)
+			if tc.buildRendererMock != nil {
+				tc.buildRendererMock(renderer)
+			}
+
+			renderers := map[entity.ConfigKind]EngineRenderer{entity.ConfigKindMihomo: renderer}
+
+			res, err := New(users, fleet, configs, renderers).
 				Sub(context.Background(), tc.params)
 
 			require.ErrorIs(t, err, tc.err)

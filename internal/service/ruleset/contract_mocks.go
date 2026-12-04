@@ -41,6 +41,21 @@ func (m *MockroutingRepo) EXPECT() *MockroutingRepoMockRecorder {
 	return m.recorder
 }
 
+// MirrorRevision mocks base method.
+func (m *MockroutingRepo) MirrorRevision(ctx context.Context) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MirrorRevision", ctx)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MirrorRevision indicates an expected call of MirrorRevision.
+func (mr *MockroutingRepoMockRecorder) MirrorRevision(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MirrorRevision", reflect.TypeOf((*MockroutingRepo)(nil).MirrorRevision), ctx)
+}
+
 // MirroredProviders mocks base method.
 func (m *MockroutingRepo) MirroredProviders(ctx context.Context) ([]mihomo.RuleProvider, error) {
 	m.ctrl.T.Helper()

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/postlog/subgen/apitest/api"
 )
@@ -66,7 +67,17 @@ func (s *UserSuite) TestListMissingFlag() {
 	u := s.createUser(s.userName(), "N1")
 	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
 	s.Require().NoError(s.XC().DelClient(api.Ctx, s.Pan1().Target, u.Name))
-	s.Equal([]int64{u.Inbounds[0].ID}, s.liveUser(u.ID).MissingInboundIDs)
+	// Direct panel changes become visible on the first read after the complete observation expires.
+	deadline := time.Now().Add(25 * time.Second)
+
+	row := s.liveUser(u.ID)
+	for len(row.MissingInboundIDs) == 0 && time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
+
+		row = s.liveUser(u.ID)
+	}
+
+	s.Require().Equal([]int64{u.Inbounds[0].ID}, row.MissingInboundIDs)
 	s.recreateUser(u.ID)
 	s.Empty(s.liveUser(u.ID).MissingInboundIDs)
 }

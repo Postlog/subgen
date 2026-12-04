@@ -6,6 +6,7 @@ package node_save
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -17,8 +18,9 @@ import (
 // nodes service returns (400), and the FK refusal when an update drops a still-referenced
 // inbound (400). Exported so apitest can assert against them without duplicating the text.
 const (
-	MsgNodeNameTaken    = "A node with this name already exists"
-	MsgInboundDuplicate = "Inbound name already used in the fleet or port already used on this node"
+	MsgPanelVersionCheck = "Could not read the 3x-ui version. Check the panel URL, base path and API token."
+	MsgNodeNameTaken     = "A node with this name already exists"
+	MsgInboundDuplicate  = "Inbound name already used in the fleet or port already used on this node"
 
 	MsgNodeName          = "Node name: allowed characters are a-z, 0-9, -, space and country flags"
 	MsgHost              = "VPN host address is invalid — expected a host or IP (no scheme or port)"
@@ -111,7 +113,17 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 		return &oas.NodeSaveBadRequest{ErrMessage: msg}, nil
 	}
 
+	var versionErr *entity.PanelVersionError
 	switch {
+	case errors.As(err, &versionErr):
+		reported := versionErr.Reported
+		if reported == "" {
+			reported = "not reported"
+		}
+
+		return bad(fmt.Sprintf("Unsupported 3x-ui version (%s). A stable release >= %s and < %s is required.", reported, versionErr.Minimum, versionErr.Before))
+	case errors.Is(err, entity.ErrPanelVersionCheck):
+		return &oas.NodeSaveBadGateway{ErrMessage: MsgPanelVersionCheck}, nil
 	case errors.Is(err, entity.ErrVLESSImport):
 		slog.Warn("handler node_save: panel import failed", "node", name, "err", err)
 		return &oas.NodeSaveBadGateway{ErrMessage: "Could not read VLESS settings from the panel. Check the URL and API token, or enter settings manually."}, nil

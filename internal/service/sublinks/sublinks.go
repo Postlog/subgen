@@ -50,17 +50,15 @@ func clashmiDeeplink(subURL, profileTitle string) string {
 type Service struct {
 	secret   string
 	base     string
-	configs  configsRepo
 	profiles routingRepo
 }
 
 // New builds the service. base is the public base URL (trailing slash trimmed); secret is
 // the HMAC secret behind the subscription token.
-func New(secret, base string, configs configsRepo, profiles routingRepo) *Service {
+func New(secret, base string, profiles routingRepo) *Service {
 	return &Service{
 		secret:   secret,
 		base:     strings.TrimRight(base, "/"),
-		configs:  configs,
 		profiles: profiles,
 	}
 }
@@ -75,9 +73,19 @@ func (s *Service) Links(ctx context.Context, users []entity.User) (map[int64][]e
 		return map[int64][]entity.SubLink{}, nil
 	}
 
-	titles, err := s.titlesByUser(ctx, users)
-	if err != nil {
-		return nil, err
+	ids := make([]int64, len(users))
+	for i, u := range users {
+		ids[i] = u.ID
+	}
+
+	titles := make(map[entity.ConfigKind]map[int64]string, len(catalogKinds))
+	for _, kind := range catalogKinds {
+		byOwner, err := s.profiles.ProfileTitles(ctx, kind, ids)
+		if err != nil {
+			return nil, fmt.Errorf("profiles.ProfileTitles: %w", err)
+		}
+
+		titles[kind] = byOwner
 	}
 
 	out := make(map[int64][]entity.SubLink, len(users))
@@ -85,12 +93,21 @@ func (s *Service) Links(ctx context.Context, users []entity.User) (map[int64][]e
 	for i := range users {
 		u := &users[i]
 
+		value := token.Make(s.secret, u.SubID)
+
 		links := make([]entity.SubLink, 0, len(catalog))
 		for _, spec := range catalog {
-			subURL := s.base + "/sub/" + string(spec.kind) + "/" + token.Make(s.secret, u.SubID)
+			subURL := s.base + "/sub/" + string(spec.kind) + "/" + value
+			byOwner := titles[spec.kind]
+
+			title, ok := byOwner[u.ID]
+			if !ok {
+				title = byOwner[0]
+			}
+
 			links = append(links, entity.SubLink{
 				Title: spec.title,
-				Value: spec.build(subURL, titles[u.ID][spec.kind]),
+				Value: spec.build(subURL, (mihomo.Profile{Title: title}).TitleFor(u.Name)),
 			})
 		}
 
@@ -98,100 +115,6 @@ func (s *Service) Links(ctx context.Context, users []entity.User) (map[int64][]e
 	}
 
 	return out, nil
-}
-
-// titlesByUser resolves each user's effective profile title for every engine the catalog
-// references: the base title (read once per engine) unless the user has a custom config
-// for that engine, whose title is read individually. Returns userID → kind → title.
-func (s *Service) titlesByUser(ctx context.Context, users []entity.User) (map[int64]map[entity.ConfigKind]string, error) {
-	out := make(map[int64]map[entity.ConfigKind]string, len(users))
-	for i := range users {
-		out[users[i].ID] = make(map[entity.ConfigKind]string)
-	}
-
-	for _, kind := range catalogKinds {
-		baseTitle, err := s.baseTitle(ctx, kind)
-		if err != nil {
-			return nil, err
-		}
-
-		custom, err := s.customUsers(ctx, kind)
-		if err != nil {
-			return nil, err
-		}
-
-		for i := range users {
-			u := &users[i]
-
-			title := baseTitle
-
-			if _, ok := custom[u.ID]; ok {
-				t, err := s.userTitle(ctx, u.ID, kind)
-				if err != nil {
-					return nil, err
-				}
-
-				title = t
-			}
-
-			out[u.ID][kind] = (mihomo.Profile{Title: title}).TitleFor(u.Name)
-		}
-	}
-
-	return out, nil
-}
-
-// customUsers is the set of user ids that have a custom config for the engine.
-func (s *Service) customUsers(ctx context.Context, kind entity.ConfigKind) (map[int64]struct{}, error) {
-	ids, err := s.configs.UserConfigUserIDs(ctx, kind)
-	if err != nil {
-		return nil, fmt.Errorf("configs.UserConfigUserIDs: %w", err)
-	}
-
-	set := make(map[int64]struct{}, len(ids))
-	for _, id := range ids {
-		set[id] = struct{}{}
-	}
-
-	return set, nil
-}
-
-// baseTitle reads the engine's base-config profile title, or "" if there is no base yet.
-func (s *Service) baseTitle(ctx context.Context, kind entity.ConfigKind) (string, error) {
-	id, ok, err := s.configs.BaseConfigID(ctx, kind)
-	if err != nil {
-		return "", fmt.Errorf("configs.BaseConfigID: %w", err)
-	}
-
-	if !ok {
-		return "", nil
-	}
-
-	return s.title(ctx, id)
-}
-
-// userTitle reads a user's custom-config profile title for the engine, or "" if none.
-func (s *Service) userTitle(ctx context.Context, userID int64, kind entity.ConfigKind) (string, error) {
-	id, ok, err := s.configs.UserConfigID(ctx, userID, kind)
-	if err != nil {
-		return "", fmt.Errorf("configs.UserConfigID: %w", err)
-	}
-
-	if !ok {
-		return "", nil
-	}
-
-	return s.title(ctx, id)
-}
-
-// title reads a config's profile title. A config with no profile row yields "".
-func (s *Service) title(ctx context.Context, configID int64) (string, error) {
-	p, err := s.profiles.Profile(ctx, configID)
-	if err != nil {
-		return "", fmt.Errorf("profiles.Profile: %w", err)
-	}
-
-	return p.Title, nil
 }
 
 // catalogKinds is the distinct engine kinds referenced by the catalog, in first-seen

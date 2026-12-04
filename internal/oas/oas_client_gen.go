@@ -33,12 +33,18 @@ type Invoker interface {
 	//
 	// GET /admin/{view}
 	AdminShellView(ctx context.Context, params AdminShellViewParams) (AdminShellViewRes, error)
+	// ConfigAccess invokes configAccess operation.
+	//
+	// Inbound assignment counts for users of the base Mihomo profile.
+	//
+	// GET /admin/api/config/mihomo/access
+	ConfigAccess(ctx context.Context) (ConfigAccessRes, error)
 	// ConfigCustoms invokes configCustoms operation.
 	//
 	// Custom-config owners + the full user list.
 	//
 	// GET /admin/api/config/mihomo/customs
-	ConfigCustoms(ctx context.Context) (ConfigCustomsRes, error)
+	ConfigCustoms(ctx context.Context, params ConfigCustomsParams) (ConfigCustomsRes, error)
 	// ConfigGet invokes configGet operation.
 	//
 	// Read the mihomo config (base or a user's custom).
@@ -69,6 +75,12 @@ type Invoker interface {
 	//
 	// POST /admin/api/config/mihomo/custom/delete
 	CustomDelete(ctx context.Context, request *CustomDeleteReq) (CustomDeleteRes, error)
+	// GrantConfigAccess invokes grantConfigAccess operation.
+	//
+	// Grant one inbound to current base-profile users.
+	//
+	// POST /admin/api/config/mihomo/access
+	GrantConfigAccess(ctx context.Context, request *GrantConfigAccessReq) (GrantConfigAccessRes, error)
 	// Healthz invokes healthz operation.
 	//
 	// Liveness probe.
@@ -336,22 +348,112 @@ func (c *Client) sendAdminShellView(ctx context.Context, params AdminShellViewPa
 	return result, nil
 }
 
+// ConfigAccess invokes configAccess operation.
+//
+// Inbound assignment counts for users of the base Mihomo profile.
+//
+// GET /admin/api/config/mihomo/access
+func (c *Client) ConfigAccess(ctx context.Context) (ConfigAccessRes, error) {
+	res, err := c.sendConfigAccess(ctx)
+	return res, err
+}
+
+func (c *Client) sendConfigAccess(ctx context.Context) (res ConfigAccessRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/config/mihomo/access"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, ConfigAccessOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeConfigAccessResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ConfigCustoms invokes configCustoms operation.
 //
 // Custom-config owners + the full user list.
 //
 // GET /admin/api/config/mihomo/customs
-func (c *Client) ConfigCustoms(ctx context.Context) (ConfigCustomsRes, error) {
-	res, err := c.sendConfigCustoms(ctx)
+func (c *Client) ConfigCustoms(ctx context.Context, params ConfigCustomsParams) (ConfigCustomsRes, error) {
+	res, err := c.sendConfigCustoms(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendConfigCustoms(ctx context.Context) (res ConfigCustomsRes, err error) {
+func (c *Client) sendConfigCustoms(ctx context.Context, params ConfigCustomsParams) (res ConfigCustomsRes, err error) {
 
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
 	pathParts[0] = "/admin/api/config/mihomo/customs"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "ownersOnly" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "ownersOnly",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.OwnersOnly.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
@@ -778,6 +880,79 @@ func (c *Client) sendCustomDelete(ctx context.Context, request *CustomDeleteReq)
 	defer body.Close()
 
 	result, err := decodeCustomDeleteResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GrantConfigAccess invokes grantConfigAccess operation.
+//
+// Grant one inbound to current base-profile users.
+//
+// POST /admin/api/config/mihomo/access
+func (c *Client) GrantConfigAccess(ctx context.Context, request *GrantConfigAccessReq) (GrantConfigAccessRes, error) {
+	res, err := c.sendGrantConfigAccess(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendGrantConfigAccess(ctx context.Context, request *GrantConfigAccessReq) (res GrantConfigAccessRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/config/mihomo/access"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeGrantConfigAccessRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, GrantConfigAccessOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeGrantConfigAccessResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

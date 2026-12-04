@@ -2,7 +2,7 @@
 
 Integration tests that drive the **real subgen server** through its HTTP API and
 check both the API responses and the actual state of clients on the inbounds of **real**
-3x-ui 3.2.6 panels brought up in docker.
+3x-ui 3.1.0 and 3.12.0 panels brought up in docker.
 
 This is an honest black box: the test builds the subgen binary (`go build`), starts it as a
 **separate process** (a temporary SQLite DB, test admin creds, a free

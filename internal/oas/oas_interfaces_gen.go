@@ -9,6 +9,10 @@ type AdminShellViewRes interface {
 	adminShellViewRes()
 }
 
+type ConfigAccessRes interface {
+	configAccessRes()
+}
+
 type ConfigCustomsRes interface {
 	configCustomsRes()
 }
@@ -31,6 +35,10 @@ type CustomCreateRes interface {
 
 type CustomDeleteRes interface {
 	customDeleteRes()
+}
+
+type GrantConfigAccessRes interface {
+	grantConfigAccessRes()
 }
 
 type LoginPageRes interface {

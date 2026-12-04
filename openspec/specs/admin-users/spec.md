@@ -7,9 +7,7 @@ creating, editing, deleting, and recreating users, plus exposing each user's rea
 subscription links. Value validation lives in the service and surfaces as typed `4xx`
 responses; uniqueness conflicts surface as `409`. This capability owns the HTTP contract;
 the cross-panel client lifecycle it triggers is specified in `user-provisioning`.
-
 ## Requirements
-
 ### Requirement: List users with filters and pagination
 
 `GET /admin/api/users` SHALL return a page of users with their connections and subscription
@@ -150,3 +148,17 @@ The Users page SHALL display stored users before loading live traffic, poll pane
 
 - **WHEN** the operator opens the user deletion dialog
 - **THEN** deletion requires entering the exact username
+
+### Requirement: Bounded panel observations for directory navigation
+
+The Users page SHALL revalidate directory assignments on navigation. All readers SHALL share a complete panel observation for up to 15 seconds or a partial one for up to three seconds. The first read after expiry or explicit invalidation SHALL start a new poll. Concurrent readers SHALL share that poll.
+
+#### Scenario: A client is removed directly in 3x-ui
+
+- **WHEN** a panel client is removed outside subgen after a complete observation
+- **THEN** the next Users read after the 15-second window reports the missing binding if the panel is reachable
+
+#### Scenario: Return after a profile grant
+
+- **WHEN** an administrator returns to Users after an inbound grant or a partially successful user write
+- **THEN** the directory reads current assignments and its panel observation is refreshed

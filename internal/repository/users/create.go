@@ -2,10 +2,12 @@ package users
 
 import (
 	"context"
+	"crypto/sha256"
 	"time"
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/repository/dberr"
+	"github.com/postlog/subgen/internal/token"
 )
 
 // Create inserts the user and its connections (by inbound_id) in one transaction.
@@ -20,7 +22,9 @@ func (r *Repository) Create(ctx context.Context, u *entity.User) error {
 
 	now := time.Now().Unix()
 
-	res, err := tx.ExecContext(ctx, `INSERT INTO users(name,sub_id,description,created_at) VALUES(?,?,?,?)`, u.Name, u.SubID, u.Description, now)
+	digest := sha256.Sum256([]byte(token.Make(r.secret, u.SubID)))
+
+	res, err := tx.ExecContext(ctx, `INSERT INTO users(name,sub_id,description,created_at,subscription_digest) VALUES(?,?,?,?,?)`, u.Name, u.SubID, u.Description, now, digest[:])
 	if err != nil {
 		if dberr.IsUniqueViolation(err) {
 			return entity.ErrNameTaken

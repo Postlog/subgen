@@ -19,6 +19,8 @@ CURL    := curl -fsS --noproxy '*'
 
 .PHONY: test up down wait tokens
 
+
+# Suites share live panels and register the same fixture ports. Run packages serially.
 test:
 	@$(COMPOSE) up -d
 	@$(MAKE) -s wait
@@ -29,7 +31,7 @@ test:
 	 ( cd .. && \
 	   SUBGEN_APITEST_PANEL1_URL=$(P1_URL) SUBGEN_APITEST_PANEL1_TOKEN=$$P1 \
 	   SUBGEN_APITEST_PANEL2_URL=$(P2_URL) SUBGEN_APITEST_PANEL2_TOKEN=$$P2 \
-	   go test -tags apitest -count=1 ./apitest/... ); \
+	   go test -p 1 -tags apitest -count=1 ./apitest/... ); \
 	 status=$$?; \
 	 $(COMPOSE) down -v >/dev/null 2>&1 || true; \
 	 exit $$status

@@ -49,7 +49,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   UUIDs, REALITY keys), read via the Bearer API. subgen's store owns *who/how
   routes* (nodes, proxy-groups, routing rules, users) and provisions clients into
   3x-ui from it.
-- **Auth:** Bearer API token per panel (3x-ui >= 3.2). `Authorization: Bearer
+- **Auth:** Bearer API token per panel. `Authorization: Bearer
   <token>` — no login/cookie/CSRF. Issue with `x-ui setting -getApiToken`.
 - **Routing is operator-defined, typed, per-subscriber:** the operator builds
   mihomo **proxy-groups** (e.g. a `select` switcher `🎯 Proxy`) and **routing
@@ -80,7 +80,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   (see AGENTS.md “Client identity model”). Editing re-binds that client,
   preserving its uuid; subgen tracks per-inbound health.
 - **Tokens:** `token = HMAC-SHA256(secret, subId)`, so proxy UUIDs never appear in
-  the URL. Rotating `SUBGEN_SECRET` invalidates all links.
+  the URL. SQLite indexes the SHA-256 digest of the URL token. Subgen writes it when creating a user. After upgrading through migration 0010, populate `users.subscription_digest` manually for existing users. Their URLs return 404 until populated, then work with the same secret. Rotating `SUBGEN_SECRET` invalidates old URLs and requires a manual digest update for existing users before their new URLs work.
 - **Auto-propagation:** `Profile-Update-Interval` header drives client refresh. A
   rule-provider has **two independent TTLs**: `interval` (the mihomo client's ruleset
   auto-update, always rendered into the YAML) and `mirror_interval` (subgen's mirror
@@ -90,12 +90,33 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   present? content matches the declared format? — `.mrs` is detected by the **zstd**
   frame magic `28 B5 2F FD` (an `.mrs` is a zstd container, so no zstd dependency is
   pulled in), `yaml` by a parsed `payload:` list, `text` by non-HTML UTF-8 rule lines.
-- **Resilience:** the fleet is built fresh per request (no cache), tolerating a
-  partial panel outage — an unreachable node is skipped, only a total outage errors;
+- **Resilience:** the Users directory reads current assignments from SQLite. All Users API clients reuse a complete panel observation for 15 seconds and a partial one for three seconds. The first request after expiry starts a single poll shared by concurrent readers. An idle service sends no observation polls. Direct edits in 3x-ui, traffic increments or resets, and changes in reachability become visible on that poll. Subgen explicitly drops the observation after node changes, client writes (including ambiguous errors) and grants that change or recover a panel binding.
+
   rule-provider files are mirrored from GitHub and served from
   `/rules/<name><ext>?config=<id>` (RU networks often can't reach GitHub). The xui client uses
   the default system resolver — RU1's flaky host DNS was fixed at the host level, so
   the old custom-resolver workaround is gone.
+
+## Panel API compatibility
+
+Both the server and `subctl` use `internal/service/xuipanel`. The user use case owns subscriber identity, inbound selection, and local persistence. The panel service selects the implementation for each external operation. All paths below are relative to `/panel/api`.
+
+| Operation | 3.1.x | 3.2.x through 3.12.x |
+| --- | --- | --- |
+| Discover installed panel version | GET `server/status`, field `obj.panelVersion` | Same |
+| List full inbounds | GET `inbounds/list` | Same |
+| List inbound options | GET `inbounds/options` | Same |
+| Read client and inbound IDs | GET `clients/get/:email` | Same fields; since 3.2.7 the panel reports the effective flow across attachments |
+| Create client on specified inbounds | POST `clients/add` | Same |
+| Delete client | POST `clients/del/:email` | Same |
+| Create a page of clients | POST `clients/add` per identity | POST `clients/bulkCreate` |
+| Attach a page to one inbound | POST `clients/:email/attach` per identity | POST `clients/bulkAttach` with explicit emails |
+
+3.1.0 introduced separate client identities with multiple inbound attachments. 3.0.2 used inbound-local management. See the [3.0.2 API router](https://github.com/MHSanaei/3x-ui/blob/v3.0.2/web/controller/api.go), [3.1.0 client routes](https://github.com/MHSanaei/3x-ui/blob/v3.1.0/web/controller/client.go) and [3.2.0 bulk APIs](https://github.com/MHSanaei/3x-ui/blob/v3.2.0/web/controller/client.go).
+
+Grants require the panel-reported VLESS flow to match the requested flow. Each grant records the identities confirmed by the panel, including successes before a later error. On retry the grant reads client ownership and attachments again. The 3.12 async selection form is a separate API contract; explicit email requests return a synchronous result. [3.2.7 flow lookup](https://github.com/MHSanaei/3x-ui/blob/v3.2.7/web/controller/client.go#L86-L105) · [3.12.0 attach handler](https://github.com/MHSanaei/3x-ui/blob/v3.12.0/internal/web/controller/client.go#L451-L475).
+
+Node registration refreshes the installed version before saving any node, including manually configured and static-only nodes. A compatibility failure returns HTTP 400; a failed authenticated status request returns HTTP 502. Discovery for normal operations is shared per target for five minutes. Connection and authentication errors are retried on the next operation. Stable releases in the documented range use the registry. Other versions return a compatibility error before dispatch. To extend support, run the API suites against the candidate image and review both the response and side effects of each operation. Alternative implementations must preserve client identity, access and confirmed results.
 
 ## Operations
 
@@ -220,6 +241,14 @@ over the same TLS; session is a 12h HMAC-signed cookie. Three sections:
     config), `…/custom/create`, `…/custom/delete`. The engine is the URL segment
     (`/config/mihomo/…`), so other engines would mount parallel `/config/<engine>/…`
     routes over the same `subscription_configs` anchor.
+
+  - In **All → Inbound names and access**, each inbound shows how many base-profile
+    users have an assignment. A personal Mihomo config excludes its owner from both
+    counts. **Grant to all** adds the missing bindings for that inbound. The button
+    takes effect immediately on confirmation and preserves unsaved routing edits.
+    Rules and groups can select an inbound with partial coverage. A zero count
+    disables selection when the profile has recipients. With no recipients yet,
+    the operator can prepare the base profile before creating users.
 
 The user form (a modal) lists **one checkbox per inbound** across all nodes (≥1),
 labelled by the **inbound name**. Options render names but submit **inbound

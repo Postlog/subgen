@@ -20,7 +20,7 @@ func TestRepository_ListNames(t *testing.T) {
 	t.Parallel()
 	db := dbtest.OpenDB(t)
 	seed := dbtest.SeedNode(t, nodes.New(db))
-	repo := users.New(db)
+	repo := users.New(db, "test-secret")
 
 	empty, err := repo.ListNames(t.Context())
 	require.NoError(t, err)

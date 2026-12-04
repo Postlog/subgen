@@ -27,6 +27,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 	adminShellHandler "github.com/postlog/subgen/internal/handlers/admin_shell"
 	"github.com/postlog/subgen/internal/handlers/api"
+	configAccessHandler "github.com/postlog/subgen/internal/handlers/config_access"
 	configCustomsHandler "github.com/postlog/subgen/internal/handlers/config_customs"
 	configGetHandler "github.com/postlog/subgen/internal/handlers/config_get"
 	configSaveHandler "github.com/postlog/subgen/internal/handlers/config_save"
@@ -57,9 +58,10 @@ import (
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
 	nodesService "github.com/postlog/subgen/internal/service/nodes"
-	"github.com/postlog/subgen/internal/service/provisioning"
 	"github.com/postlog/subgen/internal/service/ruleset"
 	"github.com/postlog/subgen/internal/service/sublinks"
+	"github.com/postlog/subgen/internal/service/xuipanel"
+	userUseCase "github.com/postlog/subgen/internal/usecase/users"
 )
 
 func main() {
@@ -87,19 +89,19 @@ func run() error {
 	}
 	defer db.Close()
 
-	usersRepo := users.New(db)
+	usersRepo := users.New(db, cfg.Secret)
 	nodesRepo := nodes.New(db)
 	routingRepo := routing.New(db)
 	configsRepo := configs.New(db, routingRepo)
 
 	// Wiring: clients → services → handlers (data flows bottom-up).
-	xc := xui.New()
-	fleetSvc := fleet.New(xc, nodesRepo, usersRepo)
-	prov := provisioning.New(usersRepo, nodesRepo, xc)
+	panels := xuipanel.New(xui.New())
+	fleetSvc := fleet.New(panels, nodesRepo, usersRepo)
+	userOps := userUseCase.New(usersRepo, nodesRepo, panels, fleetSvc)
 
 	mirror := ruleset.New(routingRepo, cfg.MirrorDir())
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, prov, mirror, nodesService.New(nodesRepo, xc))
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels, fleetSvc))
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -165,7 +167,7 @@ func serve(cfg config.Config, srv *http.Server) error {
 // root handler. The only thing mounted alongside it is the static-asset tree
 // (/admin/static/*), a plain filesystem handler — not a typed API — as ogen's
 // static-router guidance recommends. No third-party mux.
-func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, prov *provisioning.Service, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
+func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
 	// Per-engine subscription renderers, keyed by config kind. Adding an engine = a
 	// new engineRenderer + one entry here; the route and handler don't change.
 	renderers := map[entity.ConfigKind]sub.EngineRenderer{
@@ -176,7 +178,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 
 	// Subscription-link catalog (raw sub URLs + app deeplinks) for the users list; it
 	// resolves each user's effective profile title for the deeplink name.
-	subLinksSvc := sublinks.New(cfg.Secret, cfg.PublicBase, configsRepo, routingRepo)
+	subLinksSvc := sublinks.New(cfg.Secret, cfg.PublicBase, routingRepo)
 
 	// The login handler serves both the sign-in action (POST /admin/api/login) and the
 	// login PAGE (GET /admin/login).
@@ -187,7 +189,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 	composite := api.New(sess, api.Handlers{
 		Healthz: healthz.New(),
 		Sub: sub.New(
-			usersRepo, fleetSvc, configsRepo, renderers, cfg.Secret,
+			usersRepo, fleetSvc, configsRepo, renderers,
 		),
 		Rules:      rules.New(mirror),
 		Login:      loginHandler,
@@ -196,14 +198,15 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 
 		UsersGet:     usersGetHandler.New(usersRepo, subLinksSvc),
 		UsersLive:    usersLiveHandler.New(usersRepo, fleetSvc),
-		UserCreate:   userCreateHandler.New(prov),
-		UserEdit:     userEditHandler.New(prov),
-		UserDelete:   userDeleteHandler.New(prov),
-		UserRecreate: userRecreateHandler.New(prov),
+		UserCreate:   userCreateHandler.New(userOps),
+		UserEdit:     userEditHandler.New(userOps),
+		UserDelete:   userDeleteHandler.New(userOps),
+		UserRecreate: userRecreateHandler.New(userOps),
 		NodesGet:     nodesGetHandler.New(nodesRepo),
 		NodeSave:     nodeSaveHandler.New(nodesSvc),
 		NodeDelete:   nodeDeleteHandler.New(nodesSvc),
 
+		ConfigAccess:  configAccessHandler.New(usersRepo, userOps),
 		ConfigGet:     configGetHandler.New(configsRepo, routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),
 		ConfigCustoms: configCustomsHandler.New(configsRepo, usersRepo),

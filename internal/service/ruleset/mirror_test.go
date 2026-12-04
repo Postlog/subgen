@@ -42,14 +42,14 @@ func TestMirror_Get(t *testing.T) {
 	}
 
 	providers := func(r *MockroutingRepo, url string) {
-		r.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "text", URL: url}}, nil).Times(2)
+		r.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "text", URL: url}}, nil)
 	}
 
 	tt := []testCase{
 		{
 			name: "success.large_mrs", status: 200, file: "large.mrs", hits: 1, wantSize: 4 + (65 << 20),
 			buildRoutingMock: func(r *MockroutingRepo, url string) {
-				r.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "large", Format: "mrs", URL: url}}, nil).Times(2)
+				r.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "large", Format: "mrs", URL: url}}, nil)
 			},
 			writeBody: func(w http.ResponseWriter) {
 				_, _ = w.Write([]byte{0x28, 0xB5, 0x2F, 0xFD})
@@ -68,7 +68,7 @@ func TestMirror_Get(t *testing.T) {
 			},
 		},
 		{name: "unknown", buildRoutingMock: func(r *MockroutingRepo, _ string) {
-			r.EXPECT().MirroredProviders(gomock.Any()).Return(nil, nil).Times(2)
+			r.EXPECT().MirroredProviders(gomock.Any()).Return(nil, nil)
 		}},
 		{name: "catalog_error", err: dbErr, buildRoutingMock: func(r *MockroutingRepo, _ string) {
 			r.EXPECT().MirroredProviders(gomock.Any()).Return(nil, dbErr).Times(2)
@@ -100,6 +100,7 @@ func TestMirror_Get(t *testing.T) {
 
 			ctrl := gomock.NewController(t)
 			repo := NewMockroutingRepo(ctrl)
+			repo.EXPECT().MirrorRevision(gomock.Any()).Return(int64(1), nil).Times(2)
 			tc.buildRoutingMock(repo, upstream.URL)
 
 			dir := t.TempDir()
@@ -155,10 +156,11 @@ func TestMirror_GetScopedSources(t *testing.T) {
 	defer upstream.Close()
 
 	repo := NewMockroutingRepo(gomock.NewController(t))
+	repo.EXPECT().MirrorRevision(gomock.Any()).Return(int64(1), nil).Times(3)
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{
 		{ConfigID: 8, Name: "local", Format: "text", URL: upstream.URL + "/base"},
 		{ConfigID: 5, Name: "local", Format: "text", URL: upstream.URL + "/personal"},
-	}, nil).Times(3)
+	}, nil)
 
 	mirror := New(repo, t.TempDir())
 	for _, tc := range []struct {
@@ -219,6 +221,7 @@ func TestMirror_ScheduledPublication(t *testing.T) {
 	duplicate.Name = "two"
 	duplicate.MirrorInterval = 10
 	repo := NewMockroutingRepo(gomock.NewController(t))
+	repo.EXPECT().MirrorRevision(gomock.Any()).Return(int64(1), nil).AnyTimes()
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{p, duplicate}, nil).AnyTimes()
 
 	dir := t.TempDir()
@@ -294,6 +297,7 @@ func TestMirror_ColdConcurrentFetch(t *testing.T) {
 	defer unblock()
 
 	repo := NewMockroutingRepo(gomock.NewController(t))
+	repo.EXPECT().MirrorRevision(gomock.Any()).Return(int64(1), nil).AnyTimes()
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "text", URL: upstream.URL}}, nil).AnyTimes()
 
 	dir := t.TempDir()
@@ -345,4 +349,54 @@ func TestMirror_RefreshContinuesAfterFailure(t *testing.T) {
 	b, err := os.ReadFile(m.path(good))
 	require.NoError(t, err)
 	assert.Equal(t, "good", string(b))
+}
+
+func TestMirror_GetAfterCatalogChange(t *testing.T) {
+	t.Parallel()
+
+	var hits atomic.Int32
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+
+		_, _ = w.Write([]byte(r.URL.Path))
+	}))
+	defer upstream.Close()
+
+	repo := NewMockroutingRepo(gomock.NewController(t))
+	base := mihomo.RuleProvider{ConfigID: 1, Name: "test", Format: "text", URL: upstream.URL + "/first"}
+	custom := base
+	custom.ConfigID = 2
+	moved := base
+	moved.URL = upstream.URL + "/second"
+
+	m := New(repo, t.TempDir())
+	for i, step := range []struct {
+		providers            []mihomo.RuleProvider
+		base, custom, legacy string
+		hits                 int32
+	}{
+		{[]mihomo.RuleProvider{base, custom}, "/first", "/first", "/first", 1},
+		{[]mihomo.RuleProvider{moved, custom}, "/second", "/first", "/second", 2},
+		{[]mihomo.RuleProvider{custom}, "", "/first", "/first", 2},
+		{nil, "", "", "", 2},
+		{[]mihomo.RuleProvider{base}, "/first", "", "/first", 2},
+	} {
+		repo.EXPECT().MirrorRevision(gomock.Any()).Return(int64(i+1), nil).Times(3)
+		repo.EXPECT().MirroredProviders(gomock.Any()).Return(step.providers, nil)
+
+		for id, want := range []string{step.legacy, step.base, step.custom} {
+			got, err := m.Get(t.Context(), "test.txt", int64(id))
+			require.NoError(t, err)
+
+			if want == "" {
+				require.Nil(t, got)
+				continue
+			}
+
+			require.Equal(t, want, readMirror(t, got))
+		}
+
+		require.Equal(t, step.hits, hits.Load())
+	}
 }

@@ -56,12 +56,12 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 		}
 	}
 
-	s.usageMu.RLock()
+	s.mu.RLock()
 	usage, hasUsage := s.usage[user.SubID]
-	s.usageMu.RUnlock()
+	s.mu.RUnlock()
 
 	if len(legacy) > 0 {
-		f := readPanels(ctx, s.client, legacy)
+		f := readPanels(ctx, s.client, legacy, subscriptionProxies)
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
 		}

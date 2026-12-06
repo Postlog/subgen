@@ -1,1 +1,0 @@
-The All editor edits aliases and routing for the configured inbounds. User bindings remain managed by individual user operations. Remove the profile access HTTP operations and the code that counts and grants assignments. A forward SQLite migration drops the index used by those operations. Existing bindings remain in the database with their credentials.

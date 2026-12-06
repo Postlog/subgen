@@ -51,8 +51,6 @@ paths:
 
   /admin/api/config/mihomo:
     $ref: './config_get.yaml'
-  /admin/api/config/mihomo/access:
-    $ref: './config_access.yaml'
   /admin/api/config/mihomo/schema:
     $ref: './config_schema.yaml'
   /admin/api/config/mihomo/customs:

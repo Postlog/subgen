@@ -20,12 +20,6 @@ type Handler interface {
 	//
 	// GET /admin/{view}
 	AdminShellView(ctx context.Context, params AdminShellViewParams) (AdminShellViewRes, error)
-	// ConfigAccess implements configAccess operation.
-	//
-	// Inbound assignment counts for users of the base Mihomo profile.
-	//
-	// GET /admin/api/config/mihomo/access
-	ConfigAccess(ctx context.Context) (ConfigAccessRes, error)
 	// ConfigCustoms implements configCustoms operation.
 	//
 	// Custom-config owners + the full user list.
@@ -62,12 +56,6 @@ type Handler interface {
 	//
 	// POST /admin/api/config/mihomo/custom/delete
 	CustomDelete(ctx context.Context, req *CustomDeleteReq) (CustomDeleteRes, error)
-	// GrantConfigAccess implements grantConfigAccess operation.
-	//
-	// Grant one inbound to current base-profile users.
-	//
-	// POST /admin/api/config/mihomo/access
-	GrantConfigAccess(ctx context.Context, req *GrantConfigAccessReq) (GrantConfigAccessRes, error)
 	// Healthz implements healthz operation.
 	//
 	// Liveness probe.

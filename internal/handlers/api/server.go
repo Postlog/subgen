@@ -20,7 +20,6 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 
 	adminShellHandler "github.com/postlog/subgen/internal/handlers/admin_shell"
-	configAccessHandler "github.com/postlog/subgen/internal/handlers/config_access"
 	configCustomsHandler "github.com/postlog/subgen/internal/handlers/config_customs"
 	configGetHandler "github.com/postlog/subgen/internal/handlers/config_get"
 	configSaveHandler "github.com/postlog/subgen/internal/handlers/config_save"
@@ -53,8 +52,7 @@ var errUnauthorized = errors.New("unauthorized")
 // Handlers bundles every per-action handler the composite forwards to. main builds it
 // in the composition root; it grows as operations are migrated.
 type Handlers struct {
-	ConfigAccess *configAccessHandler.Handler
-	Healthz      *healthz.Handler
+	Healthz *healthz.Handler
 
 	Sub   *sub.Handler
 	Rules *rules.Handler
@@ -165,14 +163,6 @@ func (s *Server) NodeDelete(ctx context.Context, req *oas.NodeDeleteReq) (oas.No
 
 func (s *Server) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oas.ConfigGetRes, error) {
 	return s.h.ConfigGet.ConfigGet(ctx, params)
-}
-
-func (s *Server) ConfigAccess(ctx context.Context) (oas.ConfigAccessRes, error) {
-	return s.h.ConfigAccess.ConfigAccess(ctx)
-}
-
-func (s *Server) GrantConfigAccess(ctx context.Context, req *oas.GrantConfigAccessReq) (oas.GrantConfigAccessRes, error) {
-	return s.h.ConfigAccess.GrantConfigAccess(ctx, req)
 }
 
 func (s *Server) ConfigSchema(ctx context.Context) (oas.ConfigSchemaRes, error) {

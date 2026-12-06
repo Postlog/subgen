@@ -13,7 +13,7 @@ const draftState = cfg => JSON.stringify({
 // Resolve explicit copies separately from implicit rule/group dependencies.
 // Named dependencies reuse the destination definition. Explicit copies stay
 // independently editable even when a destination already has the same name.
-function transferRows(source, selected, dest, editor, checkAccess = false) {
+function transferRows(source, selected, dest, editor) {
   const groups = [], providers = [], groupMap = new Map(), providerMap = new Map(), visiting = new Set();
   const named = (rows, uid, kind) => {
     const row = rows.find(row => row._uid === uid);
@@ -47,10 +47,6 @@ function transferRows(source, selected, dest, editor, checkAccess = false) {
     if (pref.startsWith("group:")) return "group:" + resolveGroup(Number(pref.slice(6)));
     if (pref.startsWith("inbound:") && !editor.inboundOptions.some(o => o.id === Number(pref.slice(8)))) {
       throw Error("An inbound referenced by the block no longer exists.");
-    }
-    if (checkAccess && pref.startsWith("inbound:") && editor.cfgScope.kind === "base" &&
-        editor.coverage?.total > 0 && !editor.coverage.counts.has(Number(pref.slice(8)))) {
-      throw Error("Grant access to the inbound before adding it to this profile.");
     }
     return pref;
   };
@@ -216,7 +212,7 @@ const configEditor = {
         if (clip.format !== blockFormat || clip.origin !== location.origin) throw Error("Copy blocks from this Subgen instance.");
         const selected = Object.fromEntries(["rules", "groups", "providers"].map(kind =>
           [kind, this.acceptsSection(kind) ? clip.selected[kind] : []]));
-        const rows = transferRows(clip, selected, this.cfg, this, true);
+        const rows = transferRows(clip, selected, this.cfg, this);
         const catchAll = rows.rules.find(r => this.isMatch(r.type)), existing = this.cfg.rules.find(r => this.isMatch(r.type));
         if (catchAll && existing && catchAll.pref !== existing.pref) throw Error("This config already has a different MATCH target.");
         const available = new Set(this.editableAliasRows.map(row => row.id));

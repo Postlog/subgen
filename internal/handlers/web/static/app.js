@@ -47,10 +47,6 @@ const app = createApp({
       scopeRequest: 0,
       scopeReady: false,
       assignedInboundIds: [],
-      coverage: null,
-      grantPrompt: null,
-      granting: false,
-      grantStatus: "",
       cfg: { inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
 
       // Config scope: which config the editor is bound to. 'base' = the shared base
@@ -80,15 +76,13 @@ const app = createApp({
     },
     aliasRows() {
       const assigned = new Set(this.assignedInboundIds);
-      const base = this.cfgScope.kind === "base";
       return this.inboundOptions.map(inbound => ({
         id: inbound.id, original: inbound.label,
         label: this.cfg.inboundAliases[inbound.id]?.trim() || inbound.label,
-        count: base && this.coverage ? this.coverage.counts.get(inbound.id) || 0 : null,
-        unavailable: base ? this.coverage?.total > 0 && !this.coverage.counts.has(inbound.id) : !assigned.has(inbound.id),
+        unavailable: this.cfgScope.kind === "user" && !assigned.has(inbound.id),
       }));
     },
-    editableAliasRows() { return this.cfgScope.kind === "base" ? this.aliasRows : this.aliasRows.filter(inbound => !inbound.unavailable); },
+    editableAliasRows() { return this.aliasRows.filter(inbound => !inbound.unavailable); },
     configInboundOptions() {
       return [...this.aliasRows].sort((a, b) => compareInboundNames(a.label, b.label));
     },
@@ -287,53 +281,13 @@ const app = createApp({
       const request = ++this.scopeRequest;
       this.scopeReady = false;
       try {
-        const [config] = await Promise.all([this.getJSON(url), scope ? null : this.refreshCoverage(request)]);
+        const config = await this.getJSON(url);
         if (request !== this.scopeRequest) return;
         this.loadConfig(config);
         this.restoreDraft(scope);
         this.scopeReady = true;
       } catch (error) {
         if (request === this.scopeRequest) this.toast(false, "Could not load config.");
-      }
-    },
-    async refreshCoverage(request) {
-      try {
-        const data = await this.getJSON("/admin/api/config/mihomo/access");
-        if (request === this.scopeRequest) {
-          this.coverage = { total: data.total, counts: new Map(data.inbounds.filter(i => i.assigned > 0).map(i => [i.inboundId, i.assigned])) };
-        }
-      } catch {
-        if (request === this.scopeRequest) {
-          this.coverage = null;
-          this.toast(false, "Could not load inbound access counts.");
-        }
-      }
-    },
-    async grantAccess() {
-      const row = this.grantPrompt;
-      this.grantPrompt = null;
-      if (!row || this.granting || this.cfgScope.kind !== "base") return;
-      this.granting = true;
-      let granted = 0, failures = 0, after = 0;
-      const examples = [];
-      this.grantStatus = "Granting " + row.original + "…";
-      try {
-        do {
-          const res = await this.post("/admin/api/config/mihomo/access", { inboundId: row.id, after }, false);
-          if (!res.ok) {
-            this.grantStatus = "Grant interrupted. Confirmed in completed batches: " + granted + ". Retry to continue.";
-            return;
-          }
-          granted += res.data.granted;
-          failures += res.data.failed.length;
-          examples.push(...res.data.failed.slice(0, 5 - examples.length));
-          after = res.data.next;
-          this.grantStatus = row.original + ": granted " + granted + (failures ? ", failed " + failures + " (" + examples.join(", ") + ")" : "") + ".";
-        } while (after);
-      } finally {
-        if (this.tab === "users") await this.loadUsers();
-        if (this.cfgScope.kind === "base") await this.refreshCoverage(this.scopeRequest);
-        this.granting = false;
       }
     },
     // onScopeChange handles the scope <select>: base, a custom config, or "+ new".
@@ -565,7 +519,7 @@ const app = createApp({
     // post sends a JSON mutation and normalises the API's idiomatic contract — 2xx with
     // {message}, 4xx with {errMessage}, or 204 (no body) — into a {ok, msg, data} shape
     // the callers use. A 401/403 bounces to the login page.
-    async post(url, body, notifySuccess = true) {
+    async post(url, body) {
       this.busy = true;
       try {
         const r = await fetch(url, {
@@ -577,7 +531,7 @@ const app = createApp({
         const d = r.status === 204 ? {} : await r.json().catch(() => ({}));
         const ok = r.ok;
         const msg = ok ? (d.message || "Done") : (d.errMessage || "Error");
-        if (!ok || notifySuccess) this.toast(ok, msg);
+        this.toast(ok, msg);
         return { ok, msg, data: d };
       } catch (e) { this.toast(false, "Network: " + e); return { ok: false }; }
       finally { this.busy = false; }
@@ -753,7 +707,7 @@ app.directive("sortable", {
 // the taxonomy is hardcoded here. v-model is the encoded `pref` string
 // (<kind> / inbound:<id> / group:<uid>).
 app.component("policy-picker", {
-  props: { modelValue: String, allowed: Array, actions: Array, inbounds: Array, groups: Array, total: Number },
+  props: { modelValue: String, allowed: Array, actions: Array, inbounds: Array, groups: Array },
   emits: ["update:modelValue"],
   methods: { has(cat) { return (this.allowed || []).includes(cat); } },
   template: `
@@ -762,7 +716,7 @@ app.component("policy-picker", {
         <option v-for="a in actions" :key="a.kind" :value="a.kind">{{ a.label }}</option>
       </optgroup>
       <optgroup label="Inbounds" v-if="has('inbounds')">
-        <option v-for="f in inbounds" :key="f.id" :value="'inbound:'+f.id" :disabled="f.unavailable">{{ f.label }}{{ f.count != null ? ' · ' + f.count + '/' + total : '' }}{{ f.unavailable ? ' — unavailable' : '' }}</option>
+        <option v-for="f in inbounds" :key="f.id" :value="'inbound:'+f.id" :disabled="f.unavailable">{{ f.label }}{{ f.unavailable ? ' — unavailable' : '' }}</option>
       </optgroup>
       <optgroup label="Groups" v-if="has('groups') && groups.length">
         <option v-for="(g,i) in groups" :key="g._uid" :value="'group:'+g._uid">{{ g.name || ('group '+(i+1)) }}</option>

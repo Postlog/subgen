@@ -81,6 +81,7 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 			udp := true
 			ib.UDP = &udp
 		}
+
 		ib.ImportVLESS = in.ImportVless.Or(false)
 		if v, ok := in.Vless.Get(); ok {
 			ib.VLESS = &entity.VLESSSettings{Flow: v.Flow.Or(""), StreamInfo: entity.StreamInfo{

@@ -105,6 +105,7 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 	if err == nil {
 		err = mihomo.ValidateUDPGuards(draft)
 	}
+
 	if err == nil {
 		err = mihomo.ValidateProfile(draft.Profile)
 	}

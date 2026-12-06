@@ -92,7 +92,7 @@ func buildFleet(snaps []panelSnapshot, view panelView) *entity.Fleet {
 					v := *base.VLESS
 					v.UUID, v.Flow = cs.UUID, flowByEmail[cs.Email]
 					sub.AddEmail(cs.Email)
-					sub.Proxies = append(sub.Proxies, entity.Proxy{Name: base.Name, InboundID: cfg.ID, VLESS: &v})
+					sub.Proxies = append(sub.Proxies, entity.Proxy{Name: base.Name, InboundID: cfg.ID, UDPDisabled: cfg.UDP != nil && !*cfg.UDP, VLESS: &v})
 				}
 
 				sub.Up += cs.Up

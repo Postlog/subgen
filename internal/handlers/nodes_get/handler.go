@@ -33,6 +33,7 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 		for _, in := range n.Inbounds {
 			item := oas.NodesGetOKNodesItemInboundsItem{
 				ID: in.ID, Name: in.Name, Port: in.Port,
+				UDP:  oas.NewOptBool(in.UDP == nil || *in.UDP),
 				Kind: oas.NewOptString(in.Kind), // always explicit
 			}
 			// Return the non-secret hysteria2 params so the edit form prefills them; the

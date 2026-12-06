@@ -72,7 +72,12 @@
           <thead><tr><th>Name</th><th>Connections</th><th>Traffic</th><th>Subscription</th><th></th></tr></thead>
           <tbody>
             <tr v-for="u in users" :key="u.id" :class="{acting:actingId===u.id}">
-              <td class="uname">{{ u.name }}<span v-if="u.description" class="udesc" tabindex="0"><svg class="udesc-ic" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".16"></circle><circle cx="8" cy="4.7" r="1" fill="currentColor"></circle><rect x="7" y="6.7" width="2" height="5" rx="1" fill="currentColor"></rect></svg><span class="udesc-pop"><strong>Admin note</strong>{{ u.description }}</span></span></td>
+              <td class="uname">
+                {{ u.name }}<span v-if="u.description" class="udesc option-help" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'user-note-' + u.id }">
+                  <button type="button" class="help-icon" aria-label="Admin note" :aria-describedby="'user-note-' + u.id" @click="toggleTouchHelp($event, 'user-note-' + u.id)"><svg class="udesc-ic" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".16"></circle><circle cx="8" cy="4.7" r="1" fill="currentColor"></circle><rect x="7" y="6.7" width="2" height="5" rx="1" fill="currentColor"></rect></svg></button>
+                  <span class="udesc-pop" role="tooltip" :id="'user-note-' + u.id"><strong>Admin note</strong>{{ u.description }}</span>
+                </span>
+              </td>
               <td data-label="Connections">
                 <div v-if="u.inbounds.length" class="connection-details">
                 <div class="conn" :tabindex="u.inbounds.length>1 ? 0 : null">
@@ -299,7 +304,14 @@
           <section-select label="rules" :active="activeSections.has('rules')" @toggle="toggleSection('rules')"></section-select>
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addRule()">Add rule</button>
         </div>
-        <div class="card-body">
+        <div class="card-body rules-body">
+          <div class="udp-option">
+            <label class="form-check"><input type="checkbox" class="form-check-input" v-model="cfg.blockUnsupportedUDP"><span>Generate rules to block UDP on unsupported outbounds</span></label>
+            <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'rules-udp-help' }">
+              <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'rules-udp-help')" aria-label="About generated UDP rules" aria-describedby="rules-udp-help">?</button>
+              <span class="udesc-pop" role="tooltip" id="rules-udp-help"><strong>Generated UDP rules</strong>Adds fallback rules to the subscription. If the selected outbound cannot carry UDP, the next rule rejects the packet before it can take another route. DIRECT always supports UDP.</span>
+            </span>
+          </div>
           <div v-if="cfgWarnings.length" class="cfg-warn">
             <div v-for="(w,i) in cfgWarnings" :key="i">⚠ {{ w }}</div>
           </div>
@@ -508,6 +520,13 @@
                 <option value="vless">VLESS</option>
                 <option value="hysteria2">Hysteria2</option>
               </select></label>
+            </div>
+            <div class="udp-option">
+              <label class="form-check"><input class="form-check-input" type="checkbox" :checked="inb.kind === 'hysteria2' || inb.udp" :disabled="inb.kind === 'hysteria2'" @change="inb.udp = $event.target.checked"><span>Supports UDP</span></label>
+              <span class="option-help" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-udp-help-' + inb.key }">
+                <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'inbound-udp-help-' + inb.key)" aria-label="About Supports UDP" :aria-describedby="'inbound-udp-help-' + inb.key">?</button>
+                <span class="udesc-pop" role="tooltip" :id="'inbound-udp-help-' + inb.key"><strong>UDP support</strong>Routing rules can use this setting to decide whether to send UDP traffic through this inbound. Hysteria2 always supports UDP.</span>
+              </span>
             </div>
             <div v-if="inb.kind==='vless'" class="inbound-connection-fields">
               <label class="field">Connection settings<select class="form-select" v-model="inb.source">

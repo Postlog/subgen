@@ -43,6 +43,8 @@ get:
                             type: string
                           port:
                             type: integer
+                          udp:
+                            type: boolean
                           kind:
                             type: string
                             description: '"vless" (panel-managed) or "hysteria2".'

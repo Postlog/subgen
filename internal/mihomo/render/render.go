@@ -21,13 +21,14 @@ var generated = mihomo.GeneratedKeys()
 // store by the caller. render has no dependency on the config package. Proxy-groups
 // and routing rules are structured (typed PolicyRefs), resolved per-subscriber.
 type Options struct {
-	ConfigID       int64
-	InboundAliases map[int64]string
-	BaseYAML       string
-	Rules          []mihomo.RoutingRule
-	Groups         []mihomo.ProxyGroup
-	Providers      []mihomo.RuleProvider
-	PublicBase     string
+	BlockUnsupportedUDP bool
+	ConfigID            int64
+	InboundAliases      map[int64]string
+	BaseYAML            string
+	Rules               []mihomo.RoutingRule
+	Groups              []mihomo.ProxyGroup
+	Providers           []mihomo.RuleProvider
+	PublicBase          string
 }
 
 // Render produces the mihomo YAML bytes for one subscriber.
@@ -61,7 +62,12 @@ func Render(sub *entity.Subscriber, o Options) ([]byte, error) {
 
 	base["proxies"] = proxies
 	base["proxy-groups"] = buildGroups(o.Groups, res)
-	base["rules"] = buildRules(o.Rules, res)
+	rules, subRules := buildRules(o.Rules, res, o.BlockUnsupportedUDP)
+
+	base["rules"] = rules
+	if len(subRules) > 0 {
+		base["sub-rules"] = subRules
+	}
 
 	if rp := ruleProviders(o); rp != nil {
 		base["rule-providers"] = rp

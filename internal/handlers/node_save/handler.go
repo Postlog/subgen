@@ -73,6 +73,15 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 			ib.Kind = string(k)
 		}
 
+		if udp, ok := in.UDP.Get(); ok {
+			ib.UDP = &udp
+		}
+
+		if ib.IsHysteria2() && ib.UDP == nil {
+			udp := true
+			ib.UDP = &udp
+		}
+
 		ib.ImportVLESS = in.ImportVless.Or(false)
 		if v, ok := in.Vless.Get(); ok {
 			ib.VLESS = &entity.VLESSSettings{Flow: v.Flow.Or(""), StreamInfo: entity.StreamInfo{
@@ -160,6 +169,8 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 		return bad(MsgInboundNameUq)
 	case errors.Is(err, entity.ErrValidationInboundPortUq):
 		return bad(MsgInboundPortUq)
+	case errors.Is(err, entity.ErrValidationHysteria2UDP):
+		return bad("Hysteria2 requires UDP support.")
 	case errors.Is(err, entity.ErrValidationHysteria2Pass):
 		return bad(MsgHysteria2Pass)
 	case errors.Is(err, entity.ErrValidationInboundKind):

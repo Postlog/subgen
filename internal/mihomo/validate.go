@@ -134,6 +134,45 @@ func validateRule(r RuleDraft, top bool, numGroups, numProviders int) error {
 	return nil
 }
 
+// ValidateUDPGuards checks a validated rule/group graph. A selected PASS skips
+// its rule even for supported UDP, so an adjacent rejection would shadow PASS.
+func ValidateUDPGuards(d ConfigDraft) error {
+	if !d.Profile.BlockUnsupportedUDP {
+		return nil
+	}
+
+	seen := make(map[int]bool)
+
+	var visit func(RefDraft) bool
+
+	visit = func(ref RefDraft) bool {
+		if ref.Kind == PolicyPass {
+			return true
+		}
+
+		if ref.GroupIdx == nil || seen[*ref.GroupIdx] {
+			return false
+		}
+
+		seen[*ref.GroupIdx] = true
+		for _, member := range d.Groups[*ref.GroupIdx].Members {
+			if visit(member) {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	for _, rule := range d.Rules {
+		if rule.Target != nil && rule.Target.Kind == PolicyGroup && visit(*rule.Target) {
+			return ErrUDPGuardPass
+		}
+	}
+
+	return nil
+}
+
 // ValidateRuleProviders checks each provider has a non-empty name, a known behavior
 // and format, and a URL. Name uniqueness is NOT checked here — it is enforced by the
 // table's PK and translated to entity.ErrRuleProviderNameTaken in the repository.

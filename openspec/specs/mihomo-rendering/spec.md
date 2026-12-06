@@ -62,3 +62,12 @@ Rendering SHALL keep the operator's base YAML preamble and append the generated 
 
 - **WHEN** a config with a base YAML preamble is rendered
 - **THEN** the output contains the base YAML plus the generated sections, with no generated key duplicated in the base
+
+### Requirement: Generated UDP rejection rules
+
+Each proxy SHALL include an explicit UDP flag. A config MAY request generated rejection rules for UDP skipped by group and inbound targets. Rules SHALL retain order, per-subscriber filtering and no-resolve semantics.
+
+#### Scenario: Generated UDP rejection rules
+
+- **WHEN** a selector chooses a TCP-only VLESS proxy
+- **THEN** matching UDP is rejected before the next operator rule. Choosing DIRECT or Hysteria2 permits UDP.

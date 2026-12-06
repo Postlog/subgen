@@ -190,6 +190,7 @@ func (*ConfigSaveBadRequest) configSaveRes() {}
 
 // Merged schema.
 type ConfigSaveReq struct {
+	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
 	// Per-config subscription names. An empty list clears all overrides.
@@ -202,6 +203,11 @@ type ConfigSaveReq struct {
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
 	UserId                OptInt64         `json:"userId"`
+}
+
+// GetBlockUnsupportedUDP returns the value of BlockUnsupportedUDP.
+func (s *ConfigSaveReq) GetBlockUnsupportedUDP() OptBool {
+	return s.BlockUnsupportedUDP
 }
 
 // GetAssignedInboundIds returns the value of AssignedInboundIds.
@@ -252,6 +258,11 @@ func (s *ConfigSaveReq) GetProfileUpdateInterval() int {
 // GetUserId returns the value of UserId.
 func (s *ConfigSaveReq) GetUserId() OptInt64 {
 	return s.UserId
+}
+
+// SetBlockUnsupportedUDP sets the value of BlockUnsupportedUDP.
+func (s *ConfigSaveReq) SetBlockUnsupportedUDP(val OptBool) {
+	s.BlockUnsupportedUDP = val
 }
 
 // SetAssignedInboundIds sets the value of AssignedInboundIds.
@@ -798,6 +809,7 @@ func (*MessageResponseHeaders) loginRes() {}
 
 // Ref: #/components/schemas/MihomoConfig
 type MihomoConfig struct {
+	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
 	// Per-config subscription names. An empty list clears all overrides.
@@ -809,6 +821,11 @@ type MihomoConfig struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+}
+
+// GetBlockUnsupportedUDP returns the value of BlockUnsupportedUDP.
+func (s *MihomoConfig) GetBlockUnsupportedUDP() OptBool {
+	return s.BlockUnsupportedUDP
 }
 
 // GetAssignedInboundIds returns the value of AssignedInboundIds.
@@ -854,6 +871,11 @@ func (s *MihomoConfig) GetFilename() string {
 // GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
 func (s *MihomoConfig) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
+}
+
+// SetBlockUnsupportedUDP sets the value of BlockUnsupportedUDP.
+func (s *MihomoConfig) SetBlockUnsupportedUDP(val OptBool) {
+	s.BlockUnsupportedUDP = val
 }
 
 // SetAssignedInboundIds sets the value of AssignedInboundIds.
@@ -1256,6 +1278,7 @@ type NodeSaveReqInboundsItem struct {
 	ID   OptInt64 `json:"id"`
 	Name string   `json:"name"`
 	Port int      `json:"port"`
+	UDP  OptBool  `json:"udp"`
 	// Inbound kind. "vless" (default) is panel-managed (a real 3x-ui inbound). "hysteria2" is rendered
 	// straight from the creds below — Xray has no hysteria2, so it has no 3x-ui inbound and is not
 	// provisioned on a panel.
@@ -1281,6 +1304,11 @@ func (s *NodeSaveReqInboundsItem) GetName() string {
 // GetPort returns the value of Port.
 func (s *NodeSaveReqInboundsItem) GetPort() int {
 	return s.Port
+}
+
+// GetUDP returns the value of UDP.
+func (s *NodeSaveReqInboundsItem) GetUDP() OptBool {
+	return s.UDP
 }
 
 // GetKind returns the value of Kind.
@@ -1316,6 +1344,11 @@ func (s *NodeSaveReqInboundsItem) SetName(val string) {
 // SetPort sets the value of Port.
 func (s *NodeSaveReqInboundsItem) SetPort(val int) {
 	s.Port = val
+}
+
+// SetUDP sets the value of UDP.
+func (s *NodeSaveReqInboundsItem) SetUDP(val OptBool) {
+	s.UDP = val
 }
 
 // SetKind sets the value of Kind.
@@ -1547,9 +1580,10 @@ func (s *NodesGetOKNodesItem) SetInbounds(val []NodesGetOKNodesItemInboundsItem)
 }
 
 type NodesGetOKNodesItemInboundsItem struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	Port int    `json:"port"`
+	ID   int64   `json:"id"`
+	Name string  `json:"name"`
+	Port int     `json:"port"`
+	UDP  OptBool `json:"udp"`
 	// "vless" (panel-managed) or "hysteria2".
 	Kind  OptString        `json:"kind"`
 	Vless OptVlessSettings `json:"vless"`
@@ -1571,6 +1605,11 @@ func (s *NodesGetOKNodesItemInboundsItem) GetName() string {
 // GetPort returns the value of Port.
 func (s *NodesGetOKNodesItemInboundsItem) GetPort() int {
 	return s.Port
+}
+
+// GetUDP returns the value of UDP.
+func (s *NodesGetOKNodesItemInboundsItem) GetUDP() OptBool {
+	return s.UDP
 }
 
 // GetKind returns the value of Kind.
@@ -1601,6 +1640,11 @@ func (s *NodesGetOKNodesItemInboundsItem) SetName(val string) {
 // SetPort sets the value of Port.
 func (s *NodesGetOKNodesItemInboundsItem) SetPort(val int) {
 	s.Port = val
+}
+
+// SetUDP sets the value of UDP.
+func (s *NodesGetOKNodesItemInboundsItem) SetUDP(val OptBool) {
+	s.UDP = val
 }
 
 // SetKind sets the value of Kind.

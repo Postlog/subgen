@@ -10,6 +10,7 @@ const app = createApp({
   data() {
     return {
       tab: ({ "/admin/nodes": "nodes", "/admin/config": "config" })[location.pathname] || "users",
+      openTouchHelp: null,
       navOpen: false,   // mobile hamburger menu open state
       busy: false,      // a mutation is in flight (disables actions)
       actingId: 0,      // user id whose row action is in flight (row spinner)
@@ -47,7 +48,7 @@ const app = createApp({
       scopeRequest: 0,
       scopeReady: false,
       assignedInboundIds: [],
-      cfg: { inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
+      cfg: { blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
 
       // Config scope: which config the editor is bound to. 'base' = the shared base
       // config; 'user' = a per-user custom config (userId/name set). customs lists the
@@ -334,6 +335,7 @@ const app = createApp({
 
     // ---- config: load / encode -------------------------------------------------
     loadConfig(c) {
+      this.cfg.blockUnsupportedUDP = !!c.blockUnsupportedUDP;
       this.cfg.inboundAliases = Object.fromEntries((c.inboundAliases || []).map(a => [a.inboundId, a.name]));
       this.assignedInboundIds = c.assignedInboundIds || [];
       const groups = (c.groups || []).map((g) => ({
@@ -494,7 +496,7 @@ const app = createApp({
         inboundAliases: Object.entries(this.cfg.inboundAliases)
           .filter(([, name]) => name.trim())
           .map(([id, name]) => ({ inboundId: Number(id), name: name.trim() })),
-        baseYAML: this.cfg.baseYAML, groups, rules, providers,
+        blockUnsupportedUDP: this.cfg.blockUnsupportedUDP, baseYAML: this.cfg.baseYAML, groups, rules, providers,
         profileTitle: this.cfg.profileTitle || "",
         filename: this.cfg.filename || "",
         profileUpdateInterval: Number(this.cfg.profileUpdateInterval) || 0,
@@ -597,14 +599,14 @@ const app = createApp({
     // ---- nodes --------------------------------------------------------------
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
-    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", source: "panel", vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" } }; },
+    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", udp: true, source: "panel", vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" } }; },
     openCreateNode() { this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [this.blankInbound()] }; },
     openNode(n) {
       this.nodeForm = {
         open: true, id: n.id, originalName: n.name, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
         panelBasePath: n.panelBasePath, token: "",
         inbounds: (n.inbounds || []).map((i) => ({
-          key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless",
+          key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless", udp: i.udp !== false,
           hasSavedVless: !!i.vless, originalKind: i.kind, originalPort: i.port, source: i.kind === "vless" ? "keep" : "panel",
           vless: {network: "tcp", security: "none", flow:"", ...i.vless, xhttpMode: i.vless?.xhttpMode || "auto"}, alpn: (i.vless?.alpn || []).join(", "),
           storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
@@ -638,7 +640,7 @@ const app = createApp({
       const inbounds = f.inbounds
         .filter((inb) => inb.port)
         .map((inb) => {
-          const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless" };
+          const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless", udp: inb.kind === "hysteria2" || inb.udp };
           if (o.kind === "vless") {
             if (inb.source === "manual") o.vless = this.manualVless(inb);
             else if (inb.source === "panel" || inb.originalKind !== o.kind || Number(inb.originalPort) !== o.port) o.importVless = true;
@@ -671,14 +673,39 @@ const app = createApp({
       this.deletePrompt?.resolve(answer);
       this.deletePrompt = null;
     },
-    closeModals() { this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subLinks.open = false; this.navOpen = false; },
+    positionHelp(event) {
+      const help = event.currentTarget;
+      const icon = help.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      const gutter = 12;
+      const gap = 5;
+      const available = help.classList.contains("help-left")
+        ? icon.left - gutter - gap
+        : viewportWidth - icon.right - gutter - gap;
+      const minimum = Math.min(160, viewportWidth - 2 * gutter);
+      help.style.setProperty("--help-width", Math.max(available, minimum) + "px");
+      help.style.setProperty("--help-offset", (gap - Math.max(minimum - available, 0)) + "px");
+    },
+    toggleTouchHelp(event, id) {
+      if (event.pointerType === "touch" || (event.detail && window.matchMedia("(hover: none)").matches)) {
+        this.openTouchHelp = this.openTouchHelp === id ? null : id;
+      }
+    },
+    dismissTouchHelp(event) {
+      if (!event.target.closest(".option-help")) this.openTouchHelp = null;
+    },
+    closeModals() { this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subLinks.open = false; this.navOpen = false; },
   },
   mounted() {
     this.load(this.tab);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
+    document.addEventListener("pointerdown", this.dismissTouchHelp);
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeModals(); });
   },
-  beforeUnmount() { document.removeEventListener("visibilitychange", this.onVisibilityChange); },
+  beforeUnmount() {
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    document.removeEventListener("pointerdown", this.dismissTouchHelp);
+  },
 });
 
 // Sortable moves DOM nodes during a drag. Restore the original position before

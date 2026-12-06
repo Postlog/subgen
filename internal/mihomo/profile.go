@@ -8,9 +8,10 @@ import "strings"
 // hours (Profile-Update-Interval). The values are operator-set and validated on save;
 // there are no code defaults — an unconfigured config carries a zero Profile.
 type Profile struct {
-	Title          string
-	Filename       string
-	UpdateInterval int // hours
+	BlockUnsupportedUDP bool
+	Title               string
+	Filename            string
+	UpdateInterval      int // hours
 }
 
 // TitleFor is shared by the subscription header and the installation deeplink.

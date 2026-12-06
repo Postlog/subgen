@@ -11,6 +11,7 @@ import (
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/oas"
+	"github.com/postlog/subgen/internal/utils"
 )
 
 func nodeReq() *oas.NodeSaveReq {
@@ -88,7 +89,7 @@ func TestHandler_NodeSave_Hysteria2(t *testing.T) {
 			{Name: "smart", Port: 12466}, // plain vless (no kind)
 			{
 				Name: "hy2", Port: 443,
-				Kind: oas.NewOptNodeSaveReqInboundsItemKind(oas.NodeSaveReqInboundsItemKindHysteria2),
+				UDP: oas.NewOptBool(true), Kind: oas.NewOptNodeSaveReqInboundsItemKind(oas.NodeSaveReqInboundsItemKindHysteria2),
 				Hysteria2: oas.NewOptNodeSaveReqInboundsItemHysteria2(oas.NodeSaveReqInboundsItemHysteria2{
 					Password:     oas.NewOptString("pw"),
 					Obfs:         oas.NewOptString("salamander"),
@@ -103,7 +104,7 @@ func TestHandler_NodeSave_Hysteria2(t *testing.T) {
 		Name: "RU1", VPNHost: "ru1.example", PanelBaseURL: "https://p.example:8443", PanelBasePath: "/",
 		Inbounds: []entity.Inbound{
 			{Name: "smart", Port: 12466, Kind: entity.InboundKindVLESS},
-			{Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2, Hysteria2: &entity.Hysteria2Settings{
+			{Name: "hy2", Port: 443, UDP: utils.Ptr(true), Kind: entity.InboundKindHysteria2, Hysteria2: &entity.Hysteria2Settings{
 				Password: "pw", Obfs: "salamander", ObfsPassword: "ob", Up: "50 Mbps",
 			}},
 		},

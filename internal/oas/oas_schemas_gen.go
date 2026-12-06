@@ -99,58 +99,6 @@ func (s AdminShellViewOK) Read(p []byte) (n int, err error) {
 
 func (*AdminShellViewOK) adminShellViewRes() {}
 
-type ConfigAccessOK struct {
-	Total    int                          `json:"total"`
-	Inbounds []ConfigAccessOKInboundsItem `json:"inbounds"`
-}
-
-// GetTotal returns the value of Total.
-func (s *ConfigAccessOK) GetTotal() int {
-	return s.Total
-}
-
-// GetInbounds returns the value of Inbounds.
-func (s *ConfigAccessOK) GetInbounds() []ConfigAccessOKInboundsItem {
-	return s.Inbounds
-}
-
-// SetTotal sets the value of Total.
-func (s *ConfigAccessOK) SetTotal(val int) {
-	s.Total = val
-}
-
-// SetInbounds sets the value of Inbounds.
-func (s *ConfigAccessOK) SetInbounds(val []ConfigAccessOKInboundsItem) {
-	s.Inbounds = val
-}
-
-func (*ConfigAccessOK) configAccessRes() {}
-
-type ConfigAccessOKInboundsItem struct {
-	InboundId int64 `json:"inboundId"`
-	Assigned  int   `json:"assigned"`
-}
-
-// GetInboundId returns the value of InboundId.
-func (s *ConfigAccessOKInboundsItem) GetInboundId() int64 {
-	return s.InboundId
-}
-
-// GetAssigned returns the value of Assigned.
-func (s *ConfigAccessOKInboundsItem) GetAssigned() int {
-	return s.Assigned
-}
-
-// SetInboundId sets the value of InboundId.
-func (s *ConfigAccessOKInboundsItem) SetInboundId(val int64) {
-	s.InboundId = val
-}
-
-// SetAssigned sets the value of Assigned.
-func (s *ConfigAccessOKInboundsItem) SetAssigned(val int) {
-	s.Assigned = val
-}
-
 type ConfigCustomsOK struct {
 	Customs []ConfigCustomsOKCustomsItem `json:"customs"`
 	Users   []ConfigCustomsOKUsersItem   `json:"users"`
@@ -674,84 +622,12 @@ func (s *ErrorResponse) SetErrMessage(val string) {
 	s.ErrMessage = val
 }
 
-func (*ErrorResponse) configAccessRes()  {}
 func (*ErrorResponse) configCustomsRes() {}
 func (*ErrorResponse) configSchemaRes()  {}
 func (*ErrorResponse) loginRes()         {}
 func (*ErrorResponse) nodesGetRes()      {}
 func (*ErrorResponse) usersGetRes()      {}
 func (*ErrorResponse) usersLiveRes()     {}
-
-type GrantConfigAccessBadRequest ErrorResponse
-
-func (*GrantConfigAccessBadRequest) grantConfigAccessRes() {}
-
-type GrantConfigAccessOK struct {
-	Granted int      `json:"granted"`
-	Failed  []string `json:"failed"`
-	Next    int64    `json:"next"`
-}
-
-// GetGranted returns the value of Granted.
-func (s *GrantConfigAccessOK) GetGranted() int {
-	return s.Granted
-}
-
-// GetFailed returns the value of Failed.
-func (s *GrantConfigAccessOK) GetFailed() []string {
-	return s.Failed
-}
-
-// GetNext returns the value of Next.
-func (s *GrantConfigAccessOK) GetNext() int64 {
-	return s.Next
-}
-
-// SetGranted sets the value of Granted.
-func (s *GrantConfigAccessOK) SetGranted(val int) {
-	s.Granted = val
-}
-
-// SetFailed sets the value of Failed.
-func (s *GrantConfigAccessOK) SetFailed(val []string) {
-	s.Failed = val
-}
-
-// SetNext sets the value of Next.
-func (s *GrantConfigAccessOK) SetNext(val int64) {
-	s.Next = val
-}
-
-func (*GrantConfigAccessOK) grantConfigAccessRes() {}
-
-type GrantConfigAccessReq struct {
-	InboundId int64    `json:"inboundId"`
-	After     OptInt64 `json:"after"`
-}
-
-// GetInboundId returns the value of InboundId.
-func (s *GrantConfigAccessReq) GetInboundId() int64 {
-	return s.InboundId
-}
-
-// GetAfter returns the value of After.
-func (s *GrantConfigAccessReq) GetAfter() OptInt64 {
-	return s.After
-}
-
-// SetInboundId sets the value of InboundId.
-func (s *GrantConfigAccessReq) SetInboundId(val int64) {
-	s.InboundId = val
-}
-
-// SetAfter sets the value of After.
-func (s *GrantConfigAccessReq) SetAfter(val OptInt64) {
-	s.After = val
-}
-
-type GrantConfigAccessUnauthorized ErrorResponse
-
-func (*GrantConfigAccessUnauthorized) grantConfigAccessRes() {}
 
 type HealthzOK struct {
 	Data io.Reader

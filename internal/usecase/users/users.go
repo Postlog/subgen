@@ -19,7 +19,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -29,12 +28,10 @@ import (
 
 // UseCase provisions users into 3x-ui from the store.
 type UseCase struct {
-	// A bulk page must not race a user edit, deletion or panel rebind.
-	profileGrant sync.RWMutex
-	users        usersRepo
-	nodes        nodesRepo
-	client       panelService
-	fleet        fleetService
+	users  usersRepo
+	nodes  nodesRepo
+	client panelService
+	fleet  fleetService
 
 	// Random-id sources, injected so tests can make them deterministic (defaulted in
 	// New): genID mints a subscriber id, genUUID a 3x-ui client uuid.
@@ -174,9 +171,6 @@ func (s *UseCase) desiredTargets(inboundByID map[int64]inboundRef, inboundIDs []
 // (and the optional free-text description), and provisions one 3x-ui client per panel
 // (email = name).
 func (s *UseCase) CreateUser(ctx context.Context, p entity.UserCreateParams) (*entity.User, error) {
-	s.profileGrant.RLock()
-	defer s.profileGrant.RUnlock()
-
 	name, err := validateName(p.Name)
 	if err != nil {
 		return nil, err
@@ -227,9 +221,6 @@ func (s *UseCase) CreateUser(ctx context.Context, p entity.UserCreateParams) (*e
 // free-text description, then re-binds the affected panels' client to match. Identity
 // (name/sub_id, and per-panel uuid where possible) is preserved.
 func (s *UseCase) EditUser(ctx context.Context, p entity.UserEditParams) error {
-	s.profileGrant.RLock()
-	defer s.profileGrant.RUnlock()
-
 	if len(p.InboundIDs) == 0 {
 		return entity.ErrNoConnectionSelected
 	}
@@ -280,9 +271,6 @@ func (s *UseCase) EditUser(ctx context.Context, p entity.UserEditParams) error {
 // DeleteUser removes the user's client from every panel it's on (best-effort, by
 // email = name), then removes the user (connections cascade in the store).
 func (s *UseCase) DeleteUser(ctx context.Context, id int64) error {
-	s.profileGrant.RLock()
-	defer s.profileGrant.RUnlock()
-
 	u, err := s.users.Get(ctx, id)
 	if err != nil {
 		return fmt.Errorf("users.Get: %w", err)
@@ -309,9 +297,6 @@ func (s *UseCase) DeleteUser(ctx context.Context, id int64) error {
 
 // RecreateUser re-binds the user's client on every panel from scratch (fixes drift).
 func (s *UseCase) RecreateUser(ctx context.Context, id int64) error {
-	s.profileGrant.RLock()
-	defer s.profileGrant.RUnlock()
-
 	u, err := s.users.Get(ctx, id)
 	if err != nil {
 		return fmt.Errorf("users.Get: %w", err)

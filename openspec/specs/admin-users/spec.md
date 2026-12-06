@@ -158,7 +158,7 @@ The Users page SHALL revalidate directory assignments on navigation. All readers
 - **WHEN** a panel client is removed outside subgen after a complete observation
 - **THEN** the next Users read after the 15-second window reports the missing binding if the panel is reachable
 
-#### Scenario: Return after a profile grant
+#### Scenario: Return after a panel write
 
-- **WHEN** an administrator returns to Users after an inbound grant or a partially successful user write
+- **WHEN** an administrator returns to Users after a user write that attempted to change a panel
 - **THEN** the directory reads current assignments and its panel observation is refreshed

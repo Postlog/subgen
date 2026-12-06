@@ -42,20 +42,6 @@ func (m *MockusersRepo) EXPECT() *MockusersRepoMockRecorder {
 	return m.recorder
 }
 
-// AcknowledgeGrants mocks base method.
-func (m *MockusersRepo) AcknowledgeGrants(arg0 context.Context, arg1 int64, arg2 string, arg3 []entity.GrantCredential) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AcknowledgeGrants", arg0, arg1, arg2, arg3)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// AcknowledgeGrants indicates an expected call of AcknowledgeGrants.
-func (mr *MockusersRepoMockRecorder) AcknowledgeGrants(arg0, arg1, arg2, arg3 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AcknowledgeGrants", reflect.TypeOf((*MockusersRepo)(nil).AcknowledgeGrants), arg0, arg1, arg2, arg3)
-}
-
 // Create mocks base method.
 func (m *MockusersRepo) Create(ctx context.Context, u *entity.User) error {
 	m.ctrl.T.Helper()
@@ -97,36 +83,6 @@ func (m *MockusersRepo) Get(ctx context.Context, id int64) (*entity.User, error)
 func (mr *MockusersRepoMockRecorder) Get(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockusersRepo)(nil).Get), ctx, id)
-}
-
-// GrantHysteria mocks base method.
-func (m *MockusersRepo) GrantHysteria(arg0 context.Context, arg1 entity.ConfigKind, arg2 int64) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GrantHysteria", arg0, arg1, arg2)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GrantHysteria indicates an expected call of GrantHysteria.
-func (mr *MockusersRepoMockRecorder) GrantHysteria(arg0, arg1, arg2 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GrantHysteria", reflect.TypeOf((*MockusersRepo)(nil).GrantHysteria), arg0, arg1, arg2)
-}
-
-// GrantRecipients mocks base method.
-func (m *MockusersRepo) GrantRecipients(arg0 context.Context, arg1 entity.ConfigKind, arg2 entity.GrantTarget, arg3 int64, arg4 int) ([]entity.GrantRecipient, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GrantRecipients", arg0, arg1, arg2, arg3, arg4)
-	ret0, _ := ret[0].([]entity.GrantRecipient)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GrantRecipients indicates an expected call of GrantRecipients.
-func (mr *MockusersRepoMockRecorder) GrantRecipients(arg0, arg1, arg2, arg3, arg4 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GrantRecipients", reflect.TypeOf((*MockusersRepo)(nil).GrantRecipients), arg0, arg1, arg2, arg3, arg4)
 }
 
 // ReplaceConnections mocks base method.
@@ -195,21 +151,6 @@ func (m *MocknodesRepo) EXPECT() *MocknodesRepoMockRecorder {
 	return m.recorder
 }
 
-// GrantTarget mocks base method.
-func (m *MocknodesRepo) GrantTarget(arg0 context.Context, arg1 int64) (entity.GrantTarget, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GrantTarget", arg0, arg1)
-	ret0, _ := ret[0].(entity.GrantTarget)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GrantTarget indicates an expected call of GrantTarget.
-func (mr *MocknodesRepoMockRecorder) GrantTarget(arg0, arg1 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GrantTarget", reflect.TypeOf((*MocknodesRepo)(nil).GrantTarget), arg0, arg1)
-}
-
 // List mocks base method.
 func (m *MocknodesRepo) List(ctx context.Context) ([]entity.Node, error) {
 	m.ctrl.T.Helper()
@@ -263,52 +204,6 @@ func (mr *MockpanelServiceMockRecorder) AddClient(ctx, t, inboundIDs, cs any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddClient", reflect.TypeOf((*MockpanelService)(nil).AddClient), ctx, t, inboundIDs, cs)
 }
 
-// AttachClients mocks base method.
-func (m *MockpanelService) AttachClients(arg0 context.Context, arg1 entity.PanelTarget, arg2 []string, arg3 int) ([]string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AttachClients", arg0, arg1, arg2, arg3)
-	ret0, _ := ret[0].([]string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// AttachClients indicates an expected call of AttachClients.
-func (mr *MockpanelServiceMockRecorder) AttachClients(arg0, arg1, arg2, arg3 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AttachClients", reflect.TypeOf((*MockpanelService)(nil).AttachClients), arg0, arg1, arg2, arg3)
-}
-
-// ClientBinding mocks base method.
-func (m *MockpanelService) ClientBinding(arg0 context.Context, arg1 entity.PanelTarget, arg2 string) (entity.PanelClient, []int, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ClientBinding", arg0, arg1, arg2)
-	ret0, _ := ret[0].(entity.PanelClient)
-	ret1, _ := ret[1].([]int)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// ClientBinding indicates an expected call of ClientBinding.
-func (mr *MockpanelServiceMockRecorder) ClientBinding(arg0, arg1, arg2 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClientBinding", reflect.TypeOf((*MockpanelService)(nil).ClientBinding), arg0, arg1, arg2)
-}
-
-// CreateClients mocks base method.
-func (m *MockpanelService) CreateClients(arg0 context.Context, arg1 entity.PanelTarget, arg2 []entity.ClientSpec, arg3 int) ([]string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateClients", arg0, arg1, arg2, arg3)
-	ret0, _ := ret[0].([]string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateClients indicates an expected call of CreateClients.
-func (mr *MockpanelServiceMockRecorder) CreateClients(arg0, arg1, arg2, arg3 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateClients", reflect.TypeOf((*MockpanelService)(nil).CreateClients), arg0, arg1, arg2, arg3)
-}
-
 // DelClient mocks base method.
 func (m *MockpanelService) DelClient(ctx context.Context, t entity.PanelTarget, email string) error {
 	m.ctrl.T.Helper()
@@ -321,21 +216,6 @@ func (m *MockpanelService) DelClient(ctx context.Context, t entity.PanelTarget, 
 func (mr *MockpanelServiceMockRecorder) DelClient(ctx, t, email any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DelClient", reflect.TypeOf((*MockpanelService)(nil).DelClient), ctx, t, email)
-}
-
-// InboundOptions mocks base method.
-func (m *MockpanelService) InboundOptions(arg0 context.Context, arg1 entity.PanelTarget) ([]entity.PanelInbound, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InboundOptions", arg0, arg1)
-	ret0, _ := ret[0].([]entity.PanelInbound)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// InboundOptions indicates an expected call of InboundOptions.
-func (mr *MockpanelServiceMockRecorder) InboundOptions(arg0, arg1 any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InboundOptions", reflect.TypeOf((*MockpanelService)(nil).InboundOptions), arg0, arg1)
 }
 
 // ListInbounds mocks base method.

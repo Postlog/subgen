@@ -38,6 +38,7 @@ type Inbound struct {
 	Port int
 	Kind string // InboundKindVLESS | InboundKindHysteria2 — always explicit (never empty)
 
+	UDP         *bool // Omitted on older requests: keep existing value, default enabled on create.
 	VLESS       *VLESSSettings
 	ImportVLESS bool // explicit refresh on an existing inbound
 	Hysteria2   *Hysteria2Settings

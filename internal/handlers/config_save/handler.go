@@ -103,6 +103,9 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 	}
 
 	if err == nil {
+		err = mihomo.ValidateUDPGuards(draft)
+	}
+	if err == nil {
 		err = mihomo.ValidateProfile(draft.Profile)
 	}
 
@@ -183,6 +186,8 @@ func validationMessage(err error) (string, bool) {
 		return MsgGroupCycle, true
 	case errors.Is(err, mihomo.ErrGroupFieldNotAllowed):
 		return MsgGroupFieldNA, true
+	case errors.Is(err, mihomo.ErrUDPGuardPass):
+		return "Generated UDP rules require routing groups without PASS members. Use PASS as a rule target instead.", true
 	case errors.Is(err, mihomo.ErrBadRef):
 		return MsgBadRef, true
 	case errors.Is(err, mihomo.ErrGroupRefRange):

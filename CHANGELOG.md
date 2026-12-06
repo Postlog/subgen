@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-06 — Configure inbound UDP support and generated rejection rules
+
+Set UDP support per VLESS inbound and optionally generate UDP rejection rules per subscription config. [OpenSpec change](openspec/changes/archive/2026-12-06-inbound-udp-policy/).
+
 ## 2026-12-04 — Enforce only the minimum 3x-ui version (#135)
 
 Keep 3.1.0 as the minimum stable release and select operation implementations for later versions without an upper bound. [OpenSpec change](openspec/changes/archive/2026-12-04-panel-compatibility/).

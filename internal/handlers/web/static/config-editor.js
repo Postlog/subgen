@@ -6,7 +6,7 @@ const blockFormat = "subgen/mihomo-blocks/1";
 const blockLabel = n => n + (n === 1 ? " block" : " blocks");
 const blockKey = (kind, id) => kind + ":" + id;
 const draftState = cfg => JSON.stringify({
-  groups: cfg.groups, providers: cfg.providers, rules: cfg.rules, inboundAliases: cfg.inboundAliases,
+  blockUnsupportedUDP: !!cfg.blockUnsupportedUDP, groups: cfg.groups, providers: cfg.providers, rules: cfg.rules, inboundAliases: cfg.inboundAliases,
   profileTitle: cfg.profileTitle, filename: cfg.filename, profileUpdateInterval: cfg.profileUpdateInterval,
 }, (k, v) => k === "_checking" ? undefined : v);
 

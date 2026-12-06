@@ -327,6 +327,7 @@ rule-providers:
 mode: rule
 proxies:
   - name: RU1-hy2
+    udp: true
     type: hysteria2
     server: ru1.example
     port: 443
@@ -339,6 +340,30 @@ proxies:
 proxy-groups: []
 rules:
   - MATCH,DIRECT
+`,
+		},
+		{
+			name: "success.guard_unsupported_udp",
+			sub:  &entity.Subscriber{Proxies: []entity.Proxy{{Name: "node", InboundID: 1, UDPDisabled: true, VLESS: &entity.VLESSProxy{}}}},
+			opts: Options{BlockUnsupportedUDP: true, Rules: []mihomo.RoutingRule{
+				{Type: mihomo.RuleIPCIDR, Value: utils.Ptr("10.0.0.0/8"), NoResolve: utils.Ptr(true), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](1)}},
+				{Type: mihomo.RuleDomain, Value: utils.Ptr("example.org"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](1)}},
+				{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](1)}},
+			}},
+			wantYAML: `
+proxies:
+  - {name: node, type: vless, udp: false, uuid: "00000000-0000-0000-0000-000000000000", server: "", port: 0, network: tcp}
+proxy-groups: []
+rules:
+  - IP-CIDR,10.0.0.0/8,node,no-resolve
+  - SUB-RULE,(NETWORK,UDP),udp-guard-1
+  - DOMAIN,example.org,node
+  - AND,((NETWORK,UDP),(DOMAIN,example.org)),REJECT
+  - MATCH,node
+  - NETWORK,UDP,REJECT
+sub-rules:
+  udp-guard-1:
+    - IP-CIDR,10.0.0.0/8,REJECT,no-resolve
 `,
 		},
 		{

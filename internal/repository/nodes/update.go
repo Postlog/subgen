@@ -81,8 +81,8 @@ func (r *Repository) Update(ctx context.Context, id int64, n entity.Node, setTok
 
 		if in.ID > 0 {
 			if _, err := tx.ExecContext(ctx, `UPDATE node_inbounds SET name=?,inbound_port=?,kind=?3,
-                settings=CASE WHEN kind=?3 AND kind=?5 THEN COALESCE(?4,settings) ELSE ?4 END WHERE id=? AND node_id=?`,
-				in.Name, in.Port, kind, settings, entity.InboundKindVLESS, in.ID, id); err != nil {
+                settings=CASE WHEN kind=?3 AND kind=?5 THEN COALESCE(?4,settings) ELSE ?4 END,udp=COALESCE(?,udp) WHERE id=? AND node_id=?`,
+				in.Name, in.Port, kind, settings, entity.InboundKindVLESS, in.UDP, in.ID, id); err != nil {
 				if dberr.IsUniqueViolation(err) {
 					return entity.ErrInboundDuplicate
 				}
@@ -93,8 +93,8 @@ func (r *Repository) Update(ctx context.Context, id int64, n entity.Node, setTok
 			continue
 		}
 
-		if _, err := tx.ExecContext(ctx, `INSERT INTO node_inbounds(node_id,name,inbound_port,kind,settings) VALUES(?,?,?,?,?)`,
-			id, in.Name, in.Port, kind, settings); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO node_inbounds(node_id,name,inbound_port,kind,settings,udp) VALUES(?,?,?,?,?,COALESCE(?,1))`,
+			id, in.Name, in.Port, kind, settings, in.UDP); err != nil {
 			if dberr.IsUniqueViolation(err) {
 				return entity.ErrInboundDuplicate
 			}

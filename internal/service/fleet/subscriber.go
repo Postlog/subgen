@@ -91,6 +91,7 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 	for _, r := range rows {
 		if p, ok := proxies[r.Inbound.ID]; ok {
 			p.InboundID = r.Inbound.ID
+			p.UDPDisabled = r.Inbound.UDP != nil && !*r.Inbound.UDP
 			sub.Proxies = append(sub.Proxies, p)
 		}
 	}

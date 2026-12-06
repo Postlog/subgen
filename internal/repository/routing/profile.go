@@ -15,8 +15,8 @@ func (r *Repository) Profile(ctx context.Context, configID int64) (mihomo.Profil
 	var p mihomo.Profile
 
 	err := r.db.QueryRowContext(ctx,
-		`SELECT title,filename,update_interval FROM mihomo_profile WHERE config_id=?`, configID).
-		Scan(&p.Title, &p.Filename, &p.UpdateInterval)
+		`SELECT title,filename,block_unsupported_udp,update_interval FROM mihomo_profile WHERE config_id=?`, configID).
+		Scan(&p.Title, &p.Filename, &p.BlockUnsupportedUDP, &p.UpdateInterval)
 	if errors.Is(err, sql.ErrNoRows) {
 		return mihomo.Profile{}, nil
 	}

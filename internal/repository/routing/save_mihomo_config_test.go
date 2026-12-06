@@ -54,7 +54,7 @@ func TestRepository_SaveMihomoConfig(t *testing.T) {
 		}
 
 		require.NoError(t, repo.SaveMihomoConfig(t.Context(), cfg, dbtest.Draft(rules, groups, nil, "mixed-port: 7890",
-			mihomo.Profile{Title: "My VPN", Filename: "vpn.yaml", UpdateInterval: 3})))
+			mihomo.Profile{BlockUnsupportedUDP: true, Title: "My VPN", Filename: "vpn.yaml", UpdateInterval: 3})))
 
 		// Read groups back: ids are now real; the group member's GroupID was rewritten
 		// from index 0 to the persisted id of "exit".
@@ -103,7 +103,7 @@ func TestRepository_SaveMihomoConfig(t *testing.T) {
 		// the profile row round-trips.
 		prof, err := repo.Profile(t.Context(), cfg)
 		require.NoError(t, err)
-		assert.Equal(t, mihomo.Profile{Title: "My VPN", Filename: "vpn.yaml", UpdateInterval: 3}, prof)
+		assert.Equal(t, mihomo.Profile{BlockUnsupportedUDP: true, Title: "My VPN", Filename: "vpn.yaml", UpdateInterval: 3}, prof)
 	})
 
 	t.Run("success.replaces_previous", func(t *testing.T) {

@@ -17,7 +17,7 @@ func (r *Repository) Get(ctx context.Context, id int64) (*entity.Node, error) {
 		return nil, err
 	}
 
-	rows, err := r.db.QueryContext(ctx, `SELECT id,name,inbound_port,kind,settings FROM node_inbounds WHERE node_id=? ORDER BY name`, id)
+	rows, err := r.db.QueryContext(ctx, `SELECT id,name,inbound_port,kind,udp,settings FROM node_inbounds WHERE node_id=? ORDER BY name`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (r *Repository) Get(ctx context.Context, id int64) (*entity.Node, error) {
 			settings sql.NullString
 		)
 
-		if err := rows.Scan(&in.ID, &in.Name, &in.Port, &kind, &settings); err != nil {
+		if err := rows.Scan(&in.ID, &in.Name, &in.Port, &kind, &in.UDP, &settings); err != nil {
 			return nil, err
 		}
 

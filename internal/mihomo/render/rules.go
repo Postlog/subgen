@@ -2,6 +2,7 @@ package render
 
 import (
 	"log/slog"
+	"strconv"
 	"strings"
 
 	"github.com/postlog/subgen/internal/mihomo"
@@ -18,7 +19,8 @@ import (
 // logical rule) means stored config that validation should have made impossible: it is
 // logged at Error with context, then the rule is dropped so the subscription still
 // renders.
-func buildRules(rules []mihomo.RoutingRule, res entityNameResolver) []string {
+func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, blockUDP bool) ([]string, map[string][]string) {
+	subRules := make(map[string][]string)
 	out := make([]string, 0, len(rules))
 
 	for _, rule := range rules {
@@ -50,9 +52,25 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver) []string {
 		}
 
 		out = append(out, line)
+
+		if !blockUDP || (rule.Target.Kind != mihomo.PolicyInbound && rule.Target.Kind != mihomo.PolicyGroup) {
+			continue
+		}
+
+		switch {
+		case rule.Type.IsMatch():
+			out = append(out, "NETWORK,UDP,REJECT")
+		case rule.NoResolve != nil && *rule.NoResolve:
+			// Mihomo ignores no-resolve on AND. Keep it on the IP/provider matcher itself.
+			name := "udp-guard-" + strconv.Itoa(len(subRules)+1)
+			subRules[name] = []string{matcher + ",REJECT,no-resolve"}
+			out = append(out, "SUB-RULE,(NETWORK,UDP),"+name)
+		default:
+			out = append(out, "AND,((NETWORK,UDP),("+matcher+")),REJECT")
+		}
 	}
 
-	return out
+	return out, subRules
 }
 
 // renderMatcher renders a rule's (or a sub-rule's) matcher WITHOUT the target: "MATCH"

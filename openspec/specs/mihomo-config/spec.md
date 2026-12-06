@@ -213,3 +213,12 @@ The Mihomo editor SHALL support selection, copy, paste, confirmed deletion and u
 - **WHEN** the operator presses Delete with rows selected
 - **THEN** Escape cancels and preserves the selection, and Enter confirms while keeping selection mode active
 - **AND** undo can restore the deleted rows before saving
+
+### Requirement: Generate UDP rejection rules
+
+The rules editor SHALL expose one opt-in setting per config. It defaults to off and is copied into newly cloned configurations.
+
+#### Scenario: Generate UDP rejection rules
+
+- **WHEN** saving a guarded config targeting a group with a reachable PASS member
+- **THEN** the API reports a validation error. A standalone PASS rule remains valid.

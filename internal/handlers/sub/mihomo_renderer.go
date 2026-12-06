@@ -33,12 +33,14 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, con
 		return nil, RenderMeta{}, err
 	}
 
-	body, err := render.Render(sub, opts)
+	profile, err := m.routing.Profile(ctx, configID)
 	if err != nil {
 		return nil, RenderMeta{}, err
 	}
 
-	profile, err := m.routing.Profile(ctx, configID)
+	opts.BlockUnsupportedUDP = profile.BlockUnsupportedUDP
+
+	body, err := render.Render(sub, opts)
 	if err != nil {
 		return nil, RenderMeta{}, err
 	}

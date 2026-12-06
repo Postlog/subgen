@@ -6,6 +6,7 @@ import "github.com/google/uuid"
 // the renderer switches on it — so there is no shared "fat" struct mixing VLESS and
 // hysteria2 fields.
 type Proxy struct {
+	UDPDisabled bool
 	// Name is the inbound name — the proxy name, and the key the
 	// renderer resolves an inbound PolicyRef to by id.
 	Name string

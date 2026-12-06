@@ -47,7 +47,8 @@ type providerDTO struct {
 }
 
 type configDTO struct {
-	InboundAliases []struct {
+	BlockUnsupportedUDP bool `json:"blockUnsupportedUDP"`
+	InboundAliases      []struct {
 		InboundID int64  `json:"inboundId"`
 		Name      string `json:"name"`
 	} `json:"inboundAliases"`
@@ -132,9 +133,10 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 		Providers:      provs,
 		BaseYAML:       dto.BaseYAML,
 		Profile: Profile{
-			Title:          strings.TrimSpace(dto.ProfileTitle),
-			Filename:       strings.TrimSpace(dto.Filename),
-			UpdateInterval: dto.ProfileUpdateInterval,
+			BlockUnsupportedUDP: dto.BlockUnsupportedUDP,
+			Title:               strings.TrimSpace(dto.ProfileTitle),
+			Filename:            strings.TrimSpace(dto.Filename),
+			UpdateInterval:      dto.ProfileUpdateInterval,
 		},
 	}, nil
 }

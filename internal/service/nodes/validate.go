@@ -77,6 +77,10 @@ func validateInboundKind(in entity.Inbound, editing bool) error {
 
 		return nil
 	case entity.InboundKindHysteria2:
+		if in.UDP != nil && !*in.UDP {
+			return entity.ErrValidationHysteria2UDP
+		}
+
 		return validateHysteria2(in.Hysteria2, editing)
 	default:
 		return entity.ErrValidationInboundKind

@@ -56,9 +56,10 @@ func TestHandler_ConfigGet(t *testing.T) {
 				m.EXPECT().RuleProviders(gomock.Any(), int64(7)).Return(nil, nil)
 				m.EXPECT().Setting(gomock.Any(), int64(7), "base_yaml").Return("mode: rule\n", nil)
 				m.EXPECT().InboundAliases(gomock.Any(), int64(7)).Return(nil, nil)
-				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{Title: "X", Filename: "x.yaml", UpdateInterval: 12}, nil)
+				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{BlockUnsupportedUDP: true, Title: "X", Filename: "x.yaml", UpdateInterval: 12}, nil)
 			},
 			result: &oas.MihomoConfig{
+				BlockUnsupportedUDP:   oas.NewOptBool(true),
 				BaseYAML:              "mode: rule\n",
 				Groups:                []oas.MihomoGroup{},
 				Rules:                 []oas.MihomoRule{{Type: "MATCH", Target: oas.NewOptPolicyRef(oas.PolicyRef{Kind: "direct"})}},
@@ -94,7 +95,8 @@ func TestHandler_ConfigGet(t *testing.T) {
 				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{}, nil)
 			},
 			result: &oas.MihomoConfig{
-				Groups: []oas.MihomoGroup{},
+				BlockUnsupportedUDP: oas.NewOptBool(false),
+				Groups:              []oas.MihomoGroup{},
 				Rules: []oas.MihomoRule{
 					{Type: "AND", Target: oas.NewOptPolicyRef(oas.PolicyRef{Kind: "reject-drop"}), Children: []oas.MihomoRule{
 						{Type: "NETWORK", Value: oas.NewOptString("UDP")},

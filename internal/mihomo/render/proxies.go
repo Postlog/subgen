@@ -9,7 +9,10 @@ func proxyToMap(p entity.Proxy) map[string]any {
 		return hysteria2ToMap(p.Name, p.Hysteria2)
 	}
 
-	return vlessToMap(p.Name, p.VLESS)
+	m := vlessToMap(p.Name, p.VLESS)
+	m["udp"] = !p.UDPDisabled
+
+	return m
 }
 
 // vlessToMap renders a VLESS proxy. Only relevant keys are set.
@@ -20,7 +23,6 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 		"server": v.Server,
 		"port":   v.Port,
 		"uuid":   v.UUID.String(),
-		"udp":    true,
 	}
 
 	network := v.Network
@@ -110,6 +112,7 @@ func hysteria2ToMap(name string, h *entity.Hysteria2Proxy) map[string]any {
 	m := map[string]any{
 		"name":     name,
 		"type":     "hysteria2",
+		"udp":      true,
 		"server":   h.Server,
 		"port":     h.Port,
 		"password": h.Password,

@@ -18,6 +18,7 @@ var (
 	ErrValidationInboundPortUq = errors.New("duplicate inbound port")
 
 	// Inbound kind + hysteria2 creds.
+	ErrValidationHysteria2UDP    = errors.New("hysteria2 requires UDP support")
 	ErrValidationInboundKind     = errors.New("invalid inbound kind")
 	ErrValidationInboundSettings = errors.New("inbound settings do not match its kind")
 	ErrValidationHysteria2Pass   = errors.New("hysteria2 inbound requires a password")

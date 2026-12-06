@@ -140,6 +140,15 @@ func TestValidateNode(t *testing.T) {
 			err: entity.ErrValidationInboundSettings,
 		},
 		{
+			name: "error.hysteria2_udp_disabled",
+			mutate: func(n *entity.Node) {
+				disabled := false
+				n.Inbounds = []entity.Inbound{hy2(nil)}
+				n.Inbounds[0].UDP = &disabled
+			},
+			err: entity.ErrValidationHysteria2UDP,
+		},
+		{
 			name: "error.hysteria2_no_password",
 			mutate: func(n *entity.Node) {
 				n.Inbounds = []entity.Inbound{hy2(func(s *entity.Hysteria2Settings) { s.Password = "  " })}

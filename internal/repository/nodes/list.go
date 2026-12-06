@@ -37,7 +37,7 @@ func (r *Repository) List(ctx context.Context) ([]entity.Node, error) {
 		byID[nodes[i].ID] = &nodes[i]
 	}
 
-	inb, err := r.db.QueryContext(ctx, `SELECT id,node_id,name,inbound_port,kind,settings FROM node_inbounds`)
+	inb, err := r.db.QueryContext(ctx, `SELECT id,node_id,name,inbound_port,kind,udp,settings FROM node_inbounds`)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (r *Repository) List(ctx context.Context) ([]entity.Node, error) {
 			settings sql.NullString
 		)
 
-		if err := inb.Scan(&in.ID, &nid, &in.Name, &in.Port, &kind, &settings); err != nil {
+		if err := inb.Scan(&in.ID, &nid, &in.Name, &in.Port, &kind, &in.UDP, &settings); err != nil {
 			return nil, err
 		}
 

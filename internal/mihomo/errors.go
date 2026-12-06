@@ -7,6 +7,7 @@ import "errors"
 // messages (see web.UserMessage). Lower layers return these; never interpolate a
 // name/value into the error text.
 var (
+	ErrUDPGuardPass        = errors.New("UDP guard cannot distinguish selected PASS from an unsupported outbound")
 	ErrInboundAliasInvalid = errors.New("invalid inbound alias")
 	ErrInboundAliasRef     = errors.New("invalid inbound alias reference")
 	ErrAliasProxyConflict  = errors.New("duplicate proxy name")

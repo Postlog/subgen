@@ -41,6 +41,8 @@ post:
                     type: string
                   port:
                     type: integer
+                  udp:
+                    type: boolean
                   kind:
                     type: string
                     enum: [vless, hysteria2]

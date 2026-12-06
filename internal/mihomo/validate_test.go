@@ -399,3 +399,30 @@ func TestValidateProfile(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateUDPGuards(t *testing.T) {
+	t.Parallel()
+
+	first, nested := 0, 1
+	group := RefDraft{Kind: PolicyGroup, GroupIdx: &first}
+
+	pass := RefDraft{Kind: PolicyPass}
+	for _, tc := range []struct {
+		name    string
+		enabled bool
+		target  RefDraft
+		err     error
+	}{
+		{"off", false, group, nil}, {"direct_pass", true, pass, nil}, {"nested_pass", true, group, ErrUDPGuardPass},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := ConfigDraft{
+				Profile: Profile{BlockUnsupportedUDP: tc.enabled}, Rules: []RuleDraft{{Target: &tc.target}},
+				Groups: []GroupDraft{{Members: []RefDraft{{Kind: PolicyGroup, GroupIdx: &nested}}}, {Members: []RefDraft{pass}}},
+			}
+			require.ErrorIs(t, ValidateUDPGuards(d), tc.err)
+		})
+	}
+}

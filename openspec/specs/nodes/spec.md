@@ -126,3 +126,17 @@ Creating a node SHALL refresh the installed panel version and validate it with t
 - **WHEN** a new node has an unsupported version or the authenticated version check fails
 - **THEN** the API rejects registration and the node is absent from the registry
 - **AND** an unsupported version reports the detected version when available and the required minimum version
+
+### Requirement: Inbound UDP support
+
+VLESS inbounds SHALL default to UDP enabled and allow operators to change that value. Hysteria2 SHALL always use UDP enabled.
+
+#### Scenario: Inbound UDP support
+
+- **WHEN** an older client omits UDP on a VLESS update
+- **THEN** the stored value is preserved.
+
+#### Scenario: Explicitly disabled UDP on Hysteria2
+
+- **WHEN** a node save requests `udp: false` for Hysteria2
+- **THEN** the API returns HTTP 400 before persisting the node

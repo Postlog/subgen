@@ -140,12 +140,24 @@ type Handler interface {
 	//
 	// POST /admin/api/users/recreate
 	UserRecreate(ctx context.Context, req *UserRecreateReq) (UserRecreateRes, error)
+	// UserSubscriptionClientDelete implements userSubscriptionClientDelete operation.
+	//
+	// Delete one subscription client observation.
+	//
+	// POST /admin/api/users/{id}/subscription-clients/delete
+	UserSubscriptionClientDelete(ctx context.Context, req *UserSubscriptionClientDeleteReq, params UserSubscriptionClientDeleteParams) (UserSubscriptionClientDeleteRes, error)
 	// UserSubscriptionClients implements userSubscriptionClients operation.
 	//
 	// Show clients observed fetching this user's subscription.
 	//
 	// GET /admin/api/users/{id}/subscription-clients
 	UserSubscriptionClients(ctx context.Context, params UserSubscriptionClientsParams) (UserSubscriptionClientsRes, error)
+	// UserSubscriptionClientsClear implements userSubscriptionClientsClear operation.
+	//
+	// Clear this user's subscription client observations.
+	//
+	// POST /admin/api/users/{id}/subscription-clients/clear
+	UserSubscriptionClientsClear(ctx context.Context, params UserSubscriptionClientsClearParams) (UserSubscriptionClientsClearRes, error)
 	// UsersGet implements usersGet operation.
 	//
 	// List users (paged, searchable, filterable).

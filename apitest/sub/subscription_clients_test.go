@@ -144,4 +144,45 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	h = read(alice.ID)
 	s.False(h.Personal)
 	s.False(h.Clients[2].Current)
+
+	recordPath := path(alice.ID) + "/delete"
+	clearPath := path(alice.ID) + "/clear"
+
+	guest := api.New(s.API().BaseURL())
+	for _, endpoint := range []string{recordPath, clearPath} {
+		res, err := guest.PostRaw(endpoint, "application/json", []byte(`{"userAgent":"","hwid":""}`))
+		s.Require().NoError(err)
+		s.Equal(http.StatusUnauthorized, res.Status)
+	}
+
+	post := func(endpoint, body string, status int) {
+		res, err := s.API().PostRaw(endpoint, "application/json", []byte(body))
+		s.Require().NoError(err)
+		s.Require().Equal(status, res.Status, string(res.Body))
+	}
+	post(recordPath, `{"userAgent":""}`, http.StatusBadRequest)
+	s.Require().Len(read(alice.ID).Clients, 5)
+	post(recordPath, `{"userAgent":"","hwid":""}`, http.StatusOK)
+	post(recordPath, `{"userAgent":"","hwid":""}`, http.StatusOK)
+	s.Require().Len(read(alice.ID).Clients, 4)
+
+	pair, err := json.Marshal(map[string]string{"userAgent": ua, "hwid": "abc"})
+	s.Require().NoError(err)
+	post(recordPath, string(pair), http.StatusOK)
+
+	h = read(alice.ID)
+	s.Require().Len(h.Clients, 3)
+
+	for _, c := range h.Clients {
+		s.False(c.UserAgent == ua && c.Hwid == "abc")
+	}
+
+	post(path(bob.ID)+"/clear", "", http.StatusOK)
+	s.Require().Len(read(alice.ID).Clients, 3)
+	post(clearPath, "", http.StatusOK)
+	post(clearPath, "", http.StatusOK)
+	s.Empty(read(alice.ID).Clients)
+	checkCounts(alice, 0, 0)
+	fetch(ua, "abc")
+	checkCounts(alice, 1, 1)
 }

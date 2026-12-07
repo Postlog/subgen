@@ -39,7 +39,9 @@ import (
 	userDeleteHandler "github.com/postlog/subgen/internal/handlers/user_delete"
 	userEditHandler "github.com/postlog/subgen/internal/handlers/user_edit"
 	userRecreateHandler "github.com/postlog/subgen/internal/handlers/user_recreate"
+	userSubscriptionClientDeleteHandler "github.com/postlog/subgen/internal/handlers/user_subscription_client_delete"
 	userSubscriptionClientsHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients"
+	userSubscriptionClientsClearHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients_clear"
 	usersGetHandler "github.com/postlog/subgen/internal/handlers/users_get"
 	usersLiveHandler "github.com/postlog/subgen/internal/handlers/users_live"
 	"github.com/postlog/subgen/internal/handlers/web"
@@ -62,13 +64,15 @@ type Handlers struct {
 	Logout     *logout.Handler
 	AdminShell *adminShellHandler.Handler // GET /admin and /admin/{view}
 
-	UserSubscriptionClients *userSubscriptionClientsHandler.Handler
-	UsersGet                *usersGetHandler.Handler
-	UsersLive               *usersLiveHandler.Handler
-	UserCreate              *userCreateHandler.Handler
-	UserEdit                *userEditHandler.Handler
-	UserDelete              *userDeleteHandler.Handler
-	UserRecreate            *userRecreateHandler.Handler
+	UserSubscriptionClientDelete *userSubscriptionClientDeleteHandler.Handler
+	UserSubscriptionClientsClear *userSubscriptionClientsClearHandler.Handler
+	UserSubscriptionClients      *userSubscriptionClientsHandler.Handler
+	UsersGet                     *usersGetHandler.Handler
+	UsersLive                    *usersLiveHandler.Handler
+	UserCreate                   *userCreateHandler.Handler
+	UserEdit                     *userEditHandler.Handler
+	UserDelete                   *userDeleteHandler.Handler
+	UserRecreate                 *userRecreateHandler.Handler
 
 	NodesGet   *nodesGetHandler.Handler
 	NodeSave   *nodeSaveHandler.Handler
@@ -125,6 +129,14 @@ func (s *Server) AdminShell(ctx context.Context, params oas.AdminShellParams) (o
 
 func (s *Server) AdminShellView(ctx context.Context, params oas.AdminShellViewParams) (oas.AdminShellViewRes, error) {
 	return s.h.AdminShell.AdminShellView(ctx, params)
+}
+
+func (s *Server) UserSubscriptionClientDelete(ctx context.Context, req *oas.UserSubscriptionClientDeleteReq, params oas.UserSubscriptionClientDeleteParams) (oas.UserSubscriptionClientDeleteRes, error) {
+	return s.h.UserSubscriptionClientDelete.UserSubscriptionClientDelete(ctx, req, params)
+}
+
+func (s *Server) UserSubscriptionClientsClear(ctx context.Context, params oas.UserSubscriptionClientsClearParams) (oas.UserSubscriptionClientsClearRes, error) {
+	return s.h.UserSubscriptionClientsClear.UserSubscriptionClientsClear(ctx, params)
 }
 
 func (s *Server) UserSubscriptionClients(ctx context.Context, params oas.UserSubscriptionClientsParams) (oas.UserSubscriptionClientsRes, error) {

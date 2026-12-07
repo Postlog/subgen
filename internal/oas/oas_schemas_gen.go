@@ -656,12 +656,14 @@ func (s *ErrorResponse) SetErrMessage(val string) {
 	s.ErrMessage = val
 }
 
-func (*ErrorResponse) configCustomsRes() {}
-func (*ErrorResponse) configSchemaRes()  {}
-func (*ErrorResponse) loginRes()         {}
-func (*ErrorResponse) nodesGetRes()      {}
-func (*ErrorResponse) usersGetRes()      {}
-func (*ErrorResponse) usersLiveRes()     {}
+func (*ErrorResponse) configCustomsRes()                {}
+func (*ErrorResponse) configSchemaRes()                 {}
+func (*ErrorResponse) loginRes()                        {}
+func (*ErrorResponse) nodesGetRes()                     {}
+func (*ErrorResponse) userSubscriptionClientDeleteRes() {}
+func (*ErrorResponse) userSubscriptionClientsClearRes() {}
+func (*ErrorResponse) usersGetRes()                     {}
+func (*ErrorResponse) usersLiveRes()                    {}
 
 type HealthzOK struct {
 	Data io.Reader
@@ -791,16 +793,18 @@ func (s *MessageResponse) SetMessage(val string) {
 	s.Message = val
 }
 
-func (*MessageResponse) configSaveRes()    {}
-func (*MessageResponse) customCreateRes()  {}
-func (*MessageResponse) customDeleteRes()  {}
-func (*MessageResponse) nodeDeleteRes()    {}
-func (*MessageResponse) nodeSaveRes()      {}
-func (*MessageResponse) providerCheckRes() {}
-func (*MessageResponse) userCreateRes()    {}
-func (*MessageResponse) userDeleteRes()    {}
-func (*MessageResponse) userEditRes()      {}
-func (*MessageResponse) userRecreateRes()  {}
+func (*MessageResponse) configSaveRes()                   {}
+func (*MessageResponse) customCreateRes()                 {}
+func (*MessageResponse) customDeleteRes()                 {}
+func (*MessageResponse) nodeDeleteRes()                   {}
+func (*MessageResponse) nodeSaveRes()                     {}
+func (*MessageResponse) providerCheckRes()                {}
+func (*MessageResponse) userCreateRes()                   {}
+func (*MessageResponse) userDeleteRes()                   {}
+func (*MessageResponse) userEditRes()                     {}
+func (*MessageResponse) userRecreateRes()                 {}
+func (*MessageResponse) userSubscriptionClientDeleteRes() {}
+func (*MessageResponse) userSubscriptionClientsClearRes() {}
 
 // MessageResponseHeaders wraps MessageResponse with response headers.
 type MessageResponseHeaders struct {
@@ -2638,6 +2642,31 @@ func (s *UserRecreateReq) SetID(val int64) {
 type UserRecreateUnauthorized ErrorResponse
 
 func (*UserRecreateUnauthorized) userRecreateRes() {}
+
+type UserSubscriptionClientDeleteReq struct {
+	UserAgent string `json:"userAgent"`
+	Hwid      string `json:"hwid"`
+}
+
+// GetUserAgent returns the value of UserAgent.
+func (s *UserSubscriptionClientDeleteReq) GetUserAgent() string {
+	return s.UserAgent
+}
+
+// GetHwid returns the value of Hwid.
+func (s *UserSubscriptionClientDeleteReq) GetHwid() string {
+	return s.Hwid
+}
+
+// SetUserAgent sets the value of UserAgent.
+func (s *UserSubscriptionClientDeleteReq) SetUserAgent(val string) {
+	s.UserAgent = val
+}
+
+// SetHwid sets the value of Hwid.
+func (s *UserSubscriptionClientDeleteReq) SetHwid(val string) {
+	s.Hwid = val
+}
 
 type UserSubscriptionClientsNotFound ErrorResponse
 

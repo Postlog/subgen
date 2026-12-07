@@ -747,13 +747,16 @@ td.user-actions{text-align:right;}
 .subscription-dialog h3{margin:0;font-size:1.08rem;font-weight:600;}
 @media(max-width:640px){.subscription-dialog{padding:0 1rem 1rem;}}
 .clients-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;}
+.client-actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;}
 .raw-ua-toggle{min-height:2rem;padding:.25rem .7rem;border:1px solid var(--divider);border-radius:6px;color:var(--bs-body-color);background:transparent;font:inherit;font-size:.8rem;}
 .raw-ua-toggle:hover,.raw-ua-toggle[aria-pressed=true]{color:#8fbdff;border-color:#416ba3;background:rgba(22,104,220,.12);}
 .clients-table{width:100%;margin-top:1rem;border-collapse:collapse;table-layout:fixed;text-align:left;}
 .clients-table th{color:#afb4be;font-size:.78rem;font-weight:500;padding:.4rem .8rem;}
 .clients-table td{padding:.65rem .8rem;vertical-align:middle;border-top:1px solid var(--split);overflow-wrap:anywhere;}
 .clients-table th:first-child{width:32%;}
-.clients-table th:last-child{width:27%;}
+.clients-table th:nth-child(3){width:27%;}
+.clients-table th:last-child{width:4.8rem;}
+.client-delete-cell{text-align:right;}
 .clients-table th:first-child,.clients-table td:first-child{padding-left:0;}
 .clients-table th:last-child,.clients-table td:last-child{padding-right:0;}
 .client-product{font-size:.92rem;font-weight:500;}
@@ -769,7 +772,9 @@ td.user-actions{text-align:right;}
   .clients-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   .clients-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem 1rem;border-top:1px solid var(--divider);padding:.75rem 0;}
   .clients-table td{display:block;padding:0;border:0;}
-  .client-id-cell{grid-column:1/-1;grid-row:2;}
+  .clients-heading{flex-wrap:wrap;gap:.65rem;}
+  .client-id-cell{grid-column:1;grid-row:2;}
+  .client-delete-cell{grid-column:2;grid-row:2;}
   .client-id-cell::before{content:"X-HWID";color:#afb4be;font-size:.72rem;margin-right:.5rem;}
   .client-fetch-cell{grid-column:2;grid-row:1;text-align:right;}
   .client-hwid,.client-raw{font-size:.78rem;}

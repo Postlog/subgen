@@ -81,6 +81,14 @@ type UserRecreateRes interface {
 	userRecreateRes()
 }
 
+type UserSubscriptionClientDeleteRes interface {
+	userSubscriptionClientDeleteRes()
+}
+
+type UserSubscriptionClientsClearRes interface {
+	userSubscriptionClientsClearRes()
+}
+
 type UserSubscriptionClientsRes interface {
 	userSubscriptionClientsRes()
 }

@@ -725,6 +725,71 @@ func decodeSubParams(args [2]string, argsEscaped bool, r *http.Request) (params 
 	return params, nil
 }
 
+// UserSubscriptionClientDeleteParams is parameters of userSubscriptionClientDelete operation.
+type UserSubscriptionClientDeleteParams struct {
+	ID int64
+}
+
+func unpackUserSubscriptionClientDeleteParams(packed middleware.Parameters) (params UserSubscriptionClientDeleteParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeUserSubscriptionClientDeleteParams(args [1]string, argsEscaped bool, r *http.Request) (params UserSubscriptionClientDeleteParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // UserSubscriptionClientsParams is parameters of userSubscriptionClients operation.
 type UserSubscriptionClientsParams struct {
 	ID int64
@@ -742,6 +807,71 @@ func unpackUserSubscriptionClientsParams(packed middleware.Parameters) (params U
 }
 
 func decodeUserSubscriptionClientsParams(args [1]string, argsEscaped bool, r *http.Request) (params UserSubscriptionClientsParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UserSubscriptionClientsClearParams is parameters of userSubscriptionClientsClear operation.
+type UserSubscriptionClientsClearParams struct {
+	ID int64
+}
+
+func unpackUserSubscriptionClientsClearParams(packed middleware.Parameters) (params UserSubscriptionClientsClearParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeUserSubscriptionClientsClearParams(args [1]string, argsEscaped bool, r *http.Request) (params UserSubscriptionClientsClearParams, _ error) {
 	// Decode path: id.
 	if err := func() error {
 		param := args[0]

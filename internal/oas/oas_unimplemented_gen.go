@@ -211,12 +211,30 @@ func (UnimplementedHandler) UserRecreate(ctx context.Context, req *UserRecreateR
 	return r, ht.ErrNotImplemented
 }
 
+// UserSubscriptionClientDelete implements userSubscriptionClientDelete operation.
+//
+// Delete one subscription client observation.
+//
+// POST /admin/api/users/{id}/subscription-clients/delete
+func (UnimplementedHandler) UserSubscriptionClientDelete(ctx context.Context, req *UserSubscriptionClientDeleteReq, params UserSubscriptionClientDeleteParams) (r UserSubscriptionClientDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UserSubscriptionClients implements userSubscriptionClients operation.
 //
 // Show clients observed fetching this user's subscription.
 //
 // GET /admin/api/users/{id}/subscription-clients
 func (UnimplementedHandler) UserSubscriptionClients(ctx context.Context, params UserSubscriptionClientsParams) (r UserSubscriptionClientsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UserSubscriptionClientsClear implements userSubscriptionClientsClear operation.
+//
+// Clear this user's subscription client observations.
+//
+// POST /admin/api/users/{id}/subscription-clients/clear
+func (UnimplementedHandler) UserSubscriptionClientsClear(ctx context.Context, params UserSubscriptionClientsClearParams) (r UserSubscriptionClientsClearRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

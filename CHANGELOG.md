@@ -8,7 +8,7 @@ the service is not released, deploy is continuous.
 
 ## 2026-12-07 — Show subscription clients in user details (#145)
 
-Enable X-HWID in Clash Mi installation links. Show each client's user agent, hardware ID, last fetch and delivered profile revision. Open subscription links and client details from the centered Info action. The config editor shows the saved revision beside its title. [OpenSpec change](openspec/changes/archive/2026-12-07-subscription-clients/).
+Enable X-HWID in Clash Mi installation links. Show each client's user agent, hardware ID, last fetch and delivered profile revision. Keep the 32 most recently fetched pairs per user and engine. Info supports deleting one client record or clearing the list. The config editor shows the saved revision beside its title. [OpenSpec change](openspec/changes/archive/2026-12-07-subscription-clients/).
 
 ## 2026-12-07 — Hide GLOBAL per subscription profile (#144)
 

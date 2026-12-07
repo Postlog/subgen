@@ -33,6 +33,10 @@ paths:
     $ref: './users_get.yaml'
   /admin/api/users/{id}/subscription-clients:
     $ref: './user_subscription_clients.yaml'
+  /admin/api/users/{id}/subscription-clients/delete:
+    $ref: './user_subscription_client_delete.yaml'
+  /admin/api/users/{id}/subscription-clients/clear:
+    $ref: './user_subscription_clients_clear.yaml'
   /admin/api/users/live:
     $ref: './users_live.yaml'
   /admin/api/users/create:

@@ -594,6 +594,18 @@ const app = createApp({
         form.clientsState = "error";
       }
     },
+    async deleteSubscriptionClients(client) {
+      const form = this.subscription;
+      if (!client && !await this.confirmDelete("Delete all client records?", form.name, "Clients will appear again the next time they fetch this subscription.")) return;
+      const path = "/admin/api/users/" + form.id + "/subscription-clients/";
+      const result = client
+        ? await this.post(path + "delete", { userAgent: client.userAgent, hwid: client.hwid })
+        : await this.post(path + "clear");
+      if (result.ok) {
+        if (form === this.subscription && form.open) await this.loadSubscriptionClients();
+        await this.loadUsers();
+      }
+    },
     async submitUser() {
       const f = this.uForm;
       const url = f.id ? "/admin/api/users/edit" : "/admin/api/users/create";

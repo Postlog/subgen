@@ -555,7 +555,7 @@
                 <label v-if="inb.vless.security==='reality'" class="field">REALITY public key<input class="form-control" v-model.trim="inb.vless.publicKey"></label>
                 <label v-if="inb.vless.security==='reality'" class="field">REALITY server name<input class="form-control" v-model.trim="inb.vless.serverName"></label>
                 <label v-if="inb.vless.security==='reality'" class="field">Short ID<input class="form-control" v-model.trim="inb.vless.shortId"></label>
-                <label v-if="inb.vless.security==='reality'" class="field">Client fingerprint<input class="form-control" v-model.trim="inb.vless.fingerprint"></label>
+                <label v-if="inb.vless.security==='reality' || inb.vless.security==='tls'" class="field">Client fingerprint<input class="form-control" v-model.trim="inb.vless.fingerprint"></label>
                 <label v-if="inb.vless.security==='tls'" class="field">TLS server name<input class="form-control" v-model.trim="inb.vless.sni"></label>
                 <label v-if="inb.vless.security==='tls'" class="field">ALPN (comma-separated)<input class="form-control" v-model.trim="inb.alpn"></label>
                 <label v-if="inb.vless.network==='ws'" class="field">WebSocket path<input class="form-control" v-model.trim="inb.vless.wsPath"></label>

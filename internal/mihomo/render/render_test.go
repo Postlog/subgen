@@ -399,6 +399,39 @@ sub-rules:
 `,
 		},
 		{
+			name: "success.tls_client_fingerprint",
+			sub: &entity.Subscriber{Proxies: []entity.Proxy{{
+				Name: "kz1-xhttp", InboundID: 1,
+				VLESS: &entity.VLESSProxy{
+					Server: "kz1.example", Port: 28443, UUID: uuidNL2smart,
+					Network: entity.NetworkXHTTP, Security: "tls",
+					SNI: "kz1.example", ALPN: []string{"h2"}, Fingerprint: "chrome",
+					XHTTP: entity.XHTTPSettings{Path: "/xhttp", Mode: "stream-one"},
+				},
+			}}},
+			opts: Options{},
+			wantYAML: `
+proxies:
+  - name: kz1-xhttp
+    type: vless
+    server: kz1.example
+    port: 28443
+    uuid: 11111111-1111-1111-1111-111111111111
+    udp: true
+    network: xhttp
+    tls: true
+    servername: kz1.example
+    client-fingerprint: chrome
+    alpn:
+      - h2
+    xhttp-opts:
+      mode: stream-one
+      path: /xhttp
+proxy-groups: []
+rules: []
+`,
+		},
+		{
 			name:    "error.invalid_base_yaml",
 			sub:     &entity.Subscriber{SubID: "x"},
 			opts:    Options{BaseYAML: "mode: rule\n\tbad: : indent"},

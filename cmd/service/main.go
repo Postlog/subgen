@@ -61,7 +61,9 @@ import (
 	"github.com/postlog/subgen/internal/mcp/oauthhttp"
 	mcpserver "github.com/postlog/subgen/internal/mcp/server"
 	mcpnodes "github.com/postlog/subgen/internal/mcp/tools/nodes"
+	mcpsubs "github.com/postlog/subgen/internal/mcp/tools/subscriptions"
 	mcpsystem "github.com/postlog/subgen/internal/mcp/tools/system"
+	mcpusers "github.com/postlog/subgen/internal/mcp/tools/users"
 	"github.com/postlog/subgen/internal/oas"
 	"github.com/postlog/subgen/internal/repository"
 	"github.com/postlog/subgen/internal/repository/configs"
@@ -290,6 +292,8 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		mcpSrv := mcpserver.NewServer("1.0.0")
 		mcpsystem.New(statusStore, cfg.PublicBase, cfg.TLSEnabled(), supportedKinds).Register(mcpSrv)
 		mcpnodes.New(nodesRepo, nodesSvc, panels).Register(mcpSrv)
+		mcpusers.New(usersRepo, userOps, subLinksSvc, fleetSvc).Register(mcpSrv)
+		mcpsubs.New(usersRepo, userOps, fleetSvc, routingRepo, cfg.PublicBase).Register(mcpSrv)
 
 		oauthhttp.New(oauthSvc, cfg.TrustedProxies).RegisterRoutes(mux)
 		mux.Handle("/mcp", mcpserver.NewHTTPHandler(mcpSrv, mcpserver.HTTPParams{

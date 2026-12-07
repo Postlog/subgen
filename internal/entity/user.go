@@ -9,6 +9,7 @@ type User struct {
 	Description     *string // optional free-text note, shown only in the admin UI; nil = unset
 	CurrentClients  int
 	ObservedClients int
+	HasCustomConfig bool
 	CreatedAt       int64
 	Connections     []Connection
 }

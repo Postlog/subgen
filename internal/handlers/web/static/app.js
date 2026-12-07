@@ -344,7 +344,7 @@ const app = createApp({
       }));
       const gUid = groups.map((g) => g._uid); // returned index -> uid
       (c.groups || []).forEach((g, gi) => {
-        groups[gi].members = (g.members || []).map((m) => ({ _uid: this.uid(), pref: this.refToPref(m, gUid) }));
+        groups[gi].members = (g.members || []).map((m) => ({ _uid: this.uid(), pref: this.refToPref(m, gUid), alias: m.alias || "" }));
       });
       this.cfg.groups = groups;
       this.cfg.providers = (c.providers || []).map((p) => ({ ...p, _uid: this.uid() }));
@@ -450,7 +450,7 @@ const app = createApp({
       const groups = this.cfg.groups.map((g) => {
         const grp = {
           name: g.name, type: g.type, url: g.url || "",
-          members: g.members.map((m) => this.prefToRef(m.pref, uidToIdx)),
+          members: g.members.map((m) => ({ ...this.prefToRef(m.pref, uidToIdx), alias: m.alias?.trim() || undefined })),
         };
         // interval/lazy only for health-check types; tolerance only for url-test —
         // omit otherwise so the backend stores NULL (not an inapplicable zero).

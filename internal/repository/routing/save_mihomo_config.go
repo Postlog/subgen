@@ -96,12 +96,12 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 				return err
 			}
 
-			memberRows = append(memberRows, []any{groupID[i], j, m.Kind, inbound, group})
+			memberRows = append(memberRows, []any{groupID[i], j, m.Kind, inbound, group, m.Alias})
 		}
 	}
 
 	if err := batchInsert(ctx, tx, "mihomo_proxy_group_members",
-		[]string{"group_id", "position", "kind", "inbound_id", "ref_group_id"}, memberRows); err != nil {
+		[]string{"group_id", "position", "kind", "inbound_id", "ref_group_id", "alias"}, memberRows); err != nil {
 		return err
 	}
 

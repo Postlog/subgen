@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-07 — Add aliases for proxy group members (#143)
+
+Give a group member a custom label in the admin editor. Subscriptions render the label as a hidden selector pointing to the original target. [OpenSpec change](openspec/changes/archive/2026-12-07-group-member-alias/).
+
 ## 2026-12-07 — Add process path regex and nested no-resolve (#142)
 
 Offer `PROCESS-PATH-REGEX` and preserve `no-resolve` on supported matchers inside logical rules. [OpenSpec change](openspec/changes/archive/2026-12-07-mihomo-nested-no-resolve/).

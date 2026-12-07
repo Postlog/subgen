@@ -287,6 +287,7 @@
                 <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row">
                   <span class="drag h-mbr" title="drag">⋮⋮</span>
                   <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
+                  <input class="form-control form-control-sm member-alias" v-model="m.alias" placeholder="Alias (optional)" aria-label="Group member alias">
                   <button class="btn btn-sm btn-danger-soft act" @click="confirmBlockRemoval('group member', () => g.members.splice(mi,1))">✕</button>
                 </div>
               </div>

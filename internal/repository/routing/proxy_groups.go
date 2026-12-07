@@ -69,7 +69,7 @@ func (r *Repository) ProxyGroups(ctx context.Context, configID int64) ([]mihomo.
 // loadMembers attaches members to their groups (in position order).
 func (r *Repository) loadMembers(ctx context.Context, groups []mihomo.ProxyGroup, byID map[int64]int) error {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT group_id,kind,inbound_id,ref_group_id
+		`SELECT group_id,kind,inbound_id,ref_group_id,alias
 		   FROM mihomo_proxy_group_members ORDER BY group_id,position`)
 	if err != nil {
 		return err
@@ -83,9 +83,10 @@ func (r *Repository) loadMembers(ctx context.Context, groups []mihomo.ProxyGroup
 			kind      string
 			inboundID sql.Null[int64]
 			refGroup  sql.Null[int64]
+			alias     string
 		)
 
-		if err := rows.Scan(&groupID, &kind, &inboundID, &refGroup); err != nil {
+		if err := rows.Scan(&groupID, &kind, &inboundID, &refGroup, &alias); err != nil {
 			return err
 		}
 
@@ -94,7 +95,9 @@ func (r *Repository) loadMembers(ctx context.Context, groups []mihomo.ProxyGroup
 			continue // orphan member (shouldn't happen with the FK cascade)
 		}
 
-		groups[idx].Members = append(groups[idx].Members, policyRef(kind, inboundID, refGroup))
+		member := policyRef(kind, inboundID, refGroup)
+		member.Alias = alias
+		groups[idx].Members = append(groups[idx].Members, member)
 	}
 
 	return rows.Err()

@@ -80,6 +80,14 @@ components:
         groupIdx:
           type: integer
 
+    MihomoGroupMember:
+      allOf:
+        - $ref: './common.yaml#/components/schemas/PolicyRef'
+        - type: object
+          properties:
+            alias:
+              type: string
+
     MihomoProvider:
       type: object
       required: [name, behavior, format, url, interval, mirror, mirrorInterval]
@@ -146,7 +154,7 @@ components:
         members:
           type: array
           items:
-            $ref: './common.yaml#/components/schemas/PolicyRef'
+            $ref: './common.yaml#/components/schemas/MihomoGroupMember'
 
     # The mihomo routing config: config_get returns it, config_save accepts it
     # (plus a userId in the save body). The profile* fields are the per-config

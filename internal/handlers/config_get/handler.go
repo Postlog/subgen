@@ -119,9 +119,16 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 
 	out.Groups = make([]oas.MihomoGroup, 0, len(groups))
 	for _, g := range groups {
-		members := make([]oas.PolicyRef, 0, len(g.Members))
+		members := make([]oas.MihomoGroupMember, 0, len(g.Members))
 		for _, m := range g.Members {
-			members = append(members, refToView(m, idx))
+			ref := refToView(m, idx)
+
+			member := oas.MihomoGroupMember{Kind: ref.Kind, InboundId: ref.InboundId, GroupIdx: ref.GroupIdx}
+			if m.Alias != "" {
+				member.Alias = oas.NewOptString(m.Alias)
+			}
+
+			members = append(members, member)
 		}
 
 		mg := oas.MihomoGroup{Name: g.Name, Type: g.Type.String(), URL: g.URL, Members: members}

@@ -1,0 +1,3 @@
+- [x] Persist and edit optional group member aliases.
+- [x] Render and validate hidden selectors.
+- [x] Verify save, read, and subscription output.

@@ -15,6 +15,8 @@ import (
 func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver) []map[string]any {
 	out := make([]map[string]any, 0, len(groups))
 
+	var hidden []map[string]any
+
 	for _, g := range groups {
 		members := make([]string, 0, len(g.Members))
 		for _, m := range g.Members {
@@ -25,6 +27,13 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver) []map[strin
 				}
 
 				continue
+			}
+
+			if m.Alias != "" {
+				hidden = append(hidden, map[string]any{
+					"name": m.Alias, "type": mihomo.GroupSelect.String(), "hidden": true, "proxies": []string{name},
+				})
+				name = m.Alias
 			}
 
 			members = append(members, name)
@@ -61,5 +70,5 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver) []map[strin
 		out = append(out, gm)
 	}
 
-	return out
+	return append(out, hidden...)
 }

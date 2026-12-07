@@ -127,10 +127,11 @@ func cloneMembers(ctx context.Context, tx *sql.Tx, src int64, idMap map[int64]in
 		kind      string
 		inboundID sql.Null[int64]
 		refGroup  sql.Null[int64]
+		alias     string
 	}
 
 	rows, err := tx.QueryContext(ctx,
-		`SELECT group_id,position,kind,inbound_id,ref_group_id
+		`SELECT group_id,position,kind,inbound_id,ref_group_id,alias
 		   FROM mihomo_proxy_group_members
 		  WHERE group_id IN (SELECT id FROM mihomo_proxy_groups WHERE config_id=?)
 		  ORDER BY group_id,position`, src)
@@ -142,7 +143,7 @@ func cloneMembers(ctx context.Context, tx *sql.Tx, src int64, idMap map[int64]in
 
 	for rows.Next() {
 		var m member
-		if err := rows.Scan(&m.groupID, &m.position, &m.kind, &m.inboundID, &m.refGroup); err != nil {
+		if err := rows.Scan(&m.groupID, &m.position, &m.kind, &m.inboundID, &m.refGroup, &m.alias); err != nil {
 			rows.Close()
 			return err
 		}
@@ -177,11 +178,11 @@ func cloneMembers(ctx context.Context, tx *sql.Tx, src int64, idMap map[int64]in
 			inbound = m.inboundID.V
 		}
 
-		memberRows = append(memberRows, []any{newGroup, m.position, m.kind, inbound, refGroup})
+		memberRows = append(memberRows, []any{newGroup, m.position, m.kind, inbound, refGroup, m.alias})
 	}
 
 	return batchInsert(ctx, tx, "mihomo_proxy_group_members",
-		[]string{"group_id", "position", "kind", "inbound_id", "ref_group_id"}, memberRows)
+		[]string{"group_id", "position", "kind", "inbound_id", "ref_group_id", "alias"}, memberRows)
 }
 
 // cloneRules copies the config's routing rules — recursive: top-level rules and their

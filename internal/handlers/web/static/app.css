@@ -270,6 +270,7 @@ tr.acting{opacity:.5;}
 .grp-members{display:flex;flex-direction:column;gap:.4rem;margin:.6rem 0 .15rem 1.1rem;padding-left:.7rem;border-left:2px solid var(--divider);}
 .mbr-row{display:flex;gap:.45rem;align-items:center;}
 .mbr-row .form-select{max-width:340px;}
+.mbr-row .member-alias{flex:1 1 10rem;min-width:0;max-width:22rem;}
 
 .rule-item{margin-bottom:.45rem;}
 .rule-row{display:flex;gap:.45rem;align-items:center;}

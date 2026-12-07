@@ -270,7 +270,7 @@ rules:
 			opts: Options{
 				BaseYAML: "mode: rule",
 				Providers: []mihomo.RuleProvider{
-					{ID: 5, Name: "ads", Behavior: "domain", Format: "mrs", URL: "https://up/ads.mrs", Interval: 3600},
+					{ID: 5, Name: "ads", Behavior: "ipcidr", Format: "mrs", URL: "https://up/ads.mrs", Interval: 3600},
 				},
 				Rules: []mihomo.RoutingRule{
 					{Type: mihomo.RuleAnd, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyRejectDrop}, Children: []mihomo.RoutingRule{
@@ -282,10 +282,10 @@ rules:
 							{Type: mihomo.RuleDomainKeyword, Value: utils.Ptr("ad")},
 							{Type: mihomo.RuleNetwork, Value: utils.Ptr("tcp")},
 						}},
-						{Type: mihomo.RuleRuleSet, ProviderID: utils.Ptr[int64](5)},
+						{Type: mihomo.RuleRuleSet, ProviderID: utils.Ptr[int64](5), NoResolve: utils.Ptr(true)},
 					}},
 					{Type: mihomo.RuleNot, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyReject}, Children: []mihomo.RoutingRule{
-						{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("ok.com")},
+						{Type: mihomo.RuleProcessPathRegex, Value: utils.Ptr(`^/Applications/.*\.app/`)},
 					}},
 					{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyDirect}},
 				},
@@ -296,15 +296,15 @@ proxies: []
 proxy-groups: []
 rules:
   - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT-DROP
-  - OR,((AND,((DOMAIN-KEYWORD,ad),(NETWORK,tcp))),(RULE-SET,ads)),DIRECT
-  - NOT,((DOMAIN-SUFFIX,ok.com)),REJECT
+  - OR,((AND,((DOMAIN-KEYWORD,ad),(NETWORK,tcp))),(RULE-SET,ads,no-resolve)),DIRECT
+  - NOT,((PROCESS-PATH-REGEX,^/Applications/.*\.app/)),REJECT
   - MATCH,DIRECT
 rule-providers:
   ads:
     type: http
-    behavior: domain
+    behavior: ipcidr
     url: https://up/ads.mrs
-    path: ./ruleset/7ee2c1d8cd5326529c4b1a68e2c39217.mrs
+    path: ./ruleset/df3e345c30010f5676f5495109239f58.mrs
     format: mrs
     interval: 3600
 `,

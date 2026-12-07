@@ -46,7 +46,7 @@ func (r RefDraft) Valid() error {
 // the index into ConfigDraft.Providers for RULE-SET (nil otherwise); Value is the plain
 // matcher payload (nil for RULE-SET, MATCH and the logical types). Target is OPTIONAL — a
 // pointer: a top-level rule has one, a sub-rule (a Child of a logical rule) has none. The
-// top-level/sub-rule distinction (target presence, MATCH placement, no-resolve) is fixed
+// top-level/sub-rule distinction (target presence and MATCH placement) is fixed
 // by ValidateRoutingRules; Valid() below is the position-independent per-type check.
 type RuleDraft struct {
 	Type        RuleType

@@ -12,7 +12,7 @@ import (
 // rejected case is built to PASS every earlier check and trip exactly the one under
 // test, and asserts the EXACT message:
 //   - happy.round_trip       — a small valid config saves and reads back identically.
-//   - happy.logical_round_trip — an AND rule with sub-rules (children) round-trips intact.
+//   - happy.logical_round_trip — an OR rule with nested rule-sets and no-resolve round-trips intact.
 //   - err.match_not_last      — a MATCH followed by another rule → "The MATCH rule must be last".
 //   - err.sub_rules_in_base   — base YAML carrying `sub-rules:` → "Remove the generated sections".
 //   - err.rule_value_required — a non-MATCH rule with no value → "has no value".
@@ -69,41 +69,32 @@ func (s *ConfigSuite) TestSaveRoundTrip() {
 	s.T().Cleanup(func() { _, _ = s.api.SaveConfig(api.Config{}) })
 }
 
-// TestSaveLogicalRoundTrip covers a logical rule (AND with two sub-rules): it saves and
-// reads back with its typed sub-rule tree intact (the wire contract for `children`).
+// TestSaveLogicalRoundTrip checks matcher options and provider references on nested rules.
 func (s *ConfigSuite) TestSaveLogicalRoundTrip() {
+	domain, ip := 0, 1
 	want := api.Config{
 		BaseYAML: "mode: rule\n",
+		Providers: []api.ConfigProvider{
+			{Name: "domain", Behavior: "domain", Format: "mrs", URL: "https://example.com/domain.mrs"},
+			{Name: "ip", Behavior: "ipcidr", Format: "mrs", URL: "https://example.com/ip.mrs"},
+		},
 		Rules: []api.ConfigRule{
-			// QUIC block: AND( NETWORK=UDP, DST-PORT=443 ) → reject-drop.
-			{Type: "AND", Target: api.ConfigRef{Kind: "reject-drop"}, Children: []api.ConfigChild{
-				{Type: "NETWORK", Value: "UDP"},
-				{Type: "DST-PORT", Value: "443"},
+			{Type: "OR", Target: api.ConfigRef{Kind: "direct"}, Children: []api.ConfigChild{
+				{Type: "RULE-SET", ProviderIdx: &domain},
+				{Type: "RULE-SET", ProviderIdx: &ip, NoResolve: true},
 			}},
-			{Type: "MATCH", Target: api.ConfigRef{Kind: "direct"}},
+			{Type: "MATCH", Target: api.ConfigRef{Kind: "reject"}},
 		},
 	}
 
 	res, err := s.api.SaveConfig(want)
 	s.Require().NoError(err)
 	s.Require().True(res.OK, "valid logical config must save: %s", res.Message())
-	s.Equal(configSaveHandler.MsgSaved, res.Msg)
+	s.T().Cleanup(func() { _, _ = s.api.SaveConfig(api.Config{}) })
 
 	got, err := s.api.ReadConfig()
 	s.Require().NoError(err)
-	s.Require().Len(got.Rules, 2)
-
-	s.Equal("AND", got.Rules[0].Type)
-	s.Equal("reject-drop", got.Rules[0].Target.Kind)
-	s.Empty(got.Rules[0].Value)
-	s.Require().Len(got.Rules[0].Children, 2)
-	s.Equal("NETWORK", got.Rules[0].Children[0].Type)
-	s.Equal("UDP", got.Rules[0].Children[0].Value)
-	s.Equal("DST-PORT", got.Rules[0].Children[1].Type)
-	s.Equal("443", got.Rules[0].Children[1].Value)
-	s.Equal("MATCH", got.Rules[1].Type)
-
-	s.T().Cleanup(func() { _, _ = s.api.SaveConfig(api.Config{}) })
+	s.Equal(want.Rules, got.Rules)
 }
 
 // TestSaveValidation covers every rejected save with its exact friendly message.

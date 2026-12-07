@@ -275,8 +275,8 @@ tr.acting{opacity:.5;}
 .rule-row{display:flex;gap:.45rem;align-items:center;}
 .rule-row .arrow{color:var(--bs-secondary-color);flex:0 0 auto;}
 .rule-row .form-select,.mbr-row .form-select{min-width:0;}
-.rule-row .nr{flex:0 0 auto;white-space:nowrap;}
-.rule-row .nr .form-check-label{color:var(--bs-secondary-color);font-size:.82rem;}
+:is(.rule-row,.cond-row) .nr{flex:0 0 auto;white-space:nowrap;}
+:is(.rule-row,.cond-row) .nr .form-check-label{color:var(--bs-secondary-color);font-size:.82rem;}
 .rule-row .form-select:last-of-type{max-width:260px;}
 
 /* logical-rule sub-condition tree: indented like group members, recursively nested */
@@ -574,7 +574,7 @@ code{overflow-wrap:anywhere;}
   .rule-row>select.form-select{flex:1 1 100%;} /* rule type select takes the row */
   /* member row stays compact: drag + picker + ✕ on one line, picker shrinks */
   .mbr-row .form-select{flex:1 1 auto;min-width:0;}
-  .rule-row .nr{flex:1 1 100%;}
+  :is(.rule-row,.cond-row) .nr{flex:1 1 100%;}
   .rule-row .arrow{display:none;} /* meaningless once the row stacks */
   /* the trailing ✕ wraps to its own line when the row stacks — right-align it so it
      reads as a deliberate "delete this row" affordance (its desktop position) */

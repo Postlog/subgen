@@ -61,7 +61,7 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, blockUDP boo
 		case rule.Type.IsMatch():
 			out = append(out, "NETWORK,UDP,REJECT")
 		case rule.NoResolve != nil && *rule.NoResolve:
-			// Mihomo ignores no-resolve on AND. Keep it on the IP/provider matcher itself.
+			// Keep no-resolve on the original IP or provider matcher.
 			name := "udp-guard-" + strconv.Itoa(len(subRules)+1)
 			subRules[name] = []string{matcher + ",REJECT,no-resolve"}
 			out = append(out, "SUB-RULE,(NETWORK,UDP),"+name)
@@ -76,7 +76,7 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, blockUDP boo
 // renderMatcher renders a rule's (or a sub-rule's) matcher WITHOUT the target: "MATCH"
 // for the catch-all, "TYPE,VALUE" for a plain matcher, "RULE-SET,<name>" for a rule-set
 // (name resolved from the provider id), and "TYPE,((c1),(c2),…)" for a logical type —
-// each child wrapped in its own parentheses (mihomo's nested-rule syntax). It returns
+// each child wrapped in parentheses along with its options. It returns
 // false only when a RULE-SET's provider id does not resolve (a stored-config error,
 // logged) so the whole rule is dropped. Sub-rules never reference per-client inbounds
 // (they are matchers, not policy targets), so they cause no per-subscriber drop.
@@ -89,6 +89,10 @@ func renderMatcher(r mihomo.RoutingRule, res entityNameResolver) (string, bool) 
 			s, ok := renderMatcher(c, res)
 			if !ok {
 				return "", false
+			}
+
+			if c.NoResolve != nil && *c.NoResolve {
+				s += ",no-resolve"
 			}
 
 			parts = append(parts, "("+s+")")

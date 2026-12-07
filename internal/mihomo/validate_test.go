@@ -42,6 +42,7 @@ func TestValidateRoutingRules(t *testing.T) {
 			name: "success.valid",
 			rules: []RuleDraft{
 				{Type: RuleDomainSuffix, Value: utils.Ptr("x.com"), Target: &RefDraft{Kind: PolicyDirect}},
+				{Type: RuleProcessPathRegex, Value: utils.Ptr(`^/Applications/.*\.app/`), Target: &RefDraft{Kind: PolicyDirect}},
 				{Type: RuleRuleSet, ProviderIdx: utils.Ptr(0), Target: &RefDraft{Kind: PolicyDirect}},
 				{Type: RuleMatch, Target: &RefDraft{Kind: PolicyGroup, GroupIdx: utils.Ptr(0)}},
 			},
@@ -206,11 +207,20 @@ func TestValidateRoutingRules(t *testing.T) {
 			},
 		},
 		{
-			// A meaningful (true) no-resolve on a sub-rule is rejected — sub-rules carry no params.
-			name: "error.child_true_no_resolve",
+			name: "success.child_rule_set_no_resolve",
+			rules: []RuleDraft{
+				{Type: RuleOr, Target: &RefDraft{Kind: PolicyDirect}, Children: []RuleDraft{
+					{Type: RuleRuleSet, ProviderIdx: utils.Ptr(0)},
+					{Type: RuleRuleSet, ProviderIdx: utils.Ptr(1), NoResolve: utils.Ptr(true)},
+				}},
+			},
+			numProviders: 2,
+		},
+		{
+			name: "error.unsupported_child_no_resolve",
 			rules: []RuleDraft{
 				{Type: RuleAnd, Target: &RefDraft{Kind: PolicyDirect}, Children: []RuleDraft{
-					{Type: RuleIPCIDR, Value: utils.Ptr("1.1.1.1/32"), NoResolve: utils.Ptr(true)},
+					{Type: RuleNetwork, Value: utils.Ptr("UDP"), NoResolve: utils.Ptr(true)},
 					{Type: RuleDstPort, Value: utils.Ptr("443")},
 				}},
 			},

@@ -20,6 +20,7 @@ type ConfigRef struct {
 // payload in Value (or ProviderIdx for RULE-SET); a nested logical child carries its own
 // Children. The full rule shape (MihomoRule) also allows a target, but a sub-rule omits it.
 type ConfigChild struct {
+	NoResolve   bool          `json:"noResolve,omitempty"`
 	Type        string        `json:"type"`
 	Value       string        `json:"value,omitempty"`
 	ProviderIdx *int          `json:"providerIdx,omitempty"`

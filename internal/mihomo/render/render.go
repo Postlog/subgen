@@ -4,10 +4,8 @@
 package render
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"fmt"
-	"io"
 	"maps"
 	"strings"
 
@@ -104,13 +102,12 @@ func Prepare(o Options) (*Prepared, error) {
 		staticDoc["rule-providers"] = rp
 	}
 
-	staticHash := sha256.New()
-	if err := encodeYAML(staticHash, staticDoc); err != nil {
+	staticYAML, err := yaml.Marshal(staticDoc)
+	if err != nil {
 		return nil, fmt.Errorf("static config: %w", err)
 	}
 
-	var staticDigest [32]byte
-	staticHash.Sum(staticDigest[:0])
+	staticDigest := sha256.Sum256(staticYAML)
 
 	groupName := make(map[int64]string, len(o.Groups))
 	for _, g := range o.Groups {
@@ -148,12 +145,7 @@ func Render(sub *entity.Subscriber, o Options) ([]byte, error) {
 
 // Render produces the mihomo YAML bytes for one subscriber from the prepared config.
 func (p *Prepared) Render(sub *entity.Subscriber) ([]byte, error) {
-	var buf bytes.Buffer
-	if err := encodeYAML(&buf, p.assembleDoc(p.buildSections(sub))); err != nil {
-		return nil, err
-	}
-
-	return buf.Bytes(), nil
+	return yaml.Marshal(p.assembleDoc(p.buildSections(sub)))
 }
 
 // RenderWithDigest produces the mihomo YAML bytes and the canonical delivery digest in a
@@ -162,12 +154,12 @@ func (p *Prepared) Render(sub *entity.Subscriber) ([]byte, error) {
 func (p *Prepared) RenderWithDigest(sub *entity.Subscriber, title, filename string, updateInterval int) ([]byte, [32]byte, error) {
 	sec := p.buildSections(sub)
 
-	var buf bytes.Buffer
-	if err := encodeYAML(&buf, p.assembleDoc(sec)); err != nil {
+	body, err := yaml.Marshal(p.assembleDoc(sec))
+	if err != nil {
 		return nil, [32]byte{}, err
 	}
 
-	return buf.Bytes(), p.hashSections(sec, title, filename, updateInterval), nil
+	return body, p.hashSections(sec, title, filename, updateInterval), nil
 }
 
 // DeliveryDigest computes the canonical SHA-256 fingerprint of the subscriber's rendered
@@ -222,14 +214,4 @@ func (p *Prepared) assembleDoc(sec subscriberSections) map[string]any {
 	}
 
 	return doc
-}
-
-func encodeYAML(w io.Writer, doc map[string]any) error {
-	enc := yaml.NewEncoder(w)
-	if err := enc.Encode(doc); err != nil {
-		_ = enc.Close()
-		return err
-	}
-
-	return enc.Close()
 }

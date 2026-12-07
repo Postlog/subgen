@@ -3,7 +3,6 @@ package xui
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -69,52 +68,10 @@ type streamSettings struct {
 	XHTTP    xhttpSettings    `json:"xhttpSettings"`
 }
 
-// xhttpRange decodes an Xray range/count field that may arrive as either a JSON string
-// ("100-1000", "16") or a JSON integer (0, 16).
-type xhttpRange string
-
-func (r *xhttpRange) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*r = ""
-		return nil
-	}
-
-	var s string
-	if err := json.Unmarshal(data, &s); err == nil {
-		*r = xhttpRange(s)
-		return nil
-	}
-
-	var n json.Number
-	if err := json.Unmarshal(data, &n); err == nil {
-		*r = xhttpRange(n.String())
-		return nil
-	}
-
-	return fmt.Errorf("xhttpRange: unexpected value %s", string(data))
-}
-
-type xhttpXMuxSettings struct {
-	MaxConcurrency   xhttpRange `json:"maxConcurrency"`
-	MaxConnections   xhttpRange `json:"maxConnections"`
-	CMaxReuseTimes   xhttpRange `json:"cMaxReuseTimes"`
-	HMaxRequestTimes xhttpRange `json:"hMaxRequestTimes"`
-	HMaxReusableSecs xhttpRange `json:"hMaxReusableSecs"`
-	HKeepAlivePeriod xhttpRange `json:"hKeepAlivePeriod"`
-}
-
-type xhttpExtraSettings struct {
-	XPaddingBytes xhttpRange         `json:"xPaddingBytes"`
-	XMux          *xhttpXMuxSettings `json:"xmux"`
-}
-
 type xhttpSettings struct {
-	Path          string             `json:"path"`
-	Host          string             `json:"host"`
-	Mode          string             `json:"mode"`
-	XPaddingBytes xhttpRange         `json:"xPaddingBytes"`
-	XMux          *xhttpXMuxSettings `json:"xmux"`
-	Extra         json.RawMessage    `json:"extra"`
+	Path string `json:"path"`
+	Host string `json:"host"`
+	Mode string `json:"mode"`
 }
 
 // RealitySettings — note the client-facing publicKey/fingerprint are nested
@@ -207,7 +164,7 @@ func (in *inbound) Clients() []SettingsClient { return in.clients }
 func toPanelInbound(in inbound) entity.PanelInbound {
 	pi := entity.PanelInbound{ID: in.ID, Port: in.Port, Protocol: in.Protocol, Remark: in.Remark, Enable: in.Enable}
 	if st := in.Stream(); st != nil {
-		pi.Stream = toStreamInfo(st)
+		pi.Stream = toStreamInfo(st, in.StreamSettings)
 	}
 
 	for _, sc := range in.Clients() {
@@ -231,8 +188,12 @@ func toPanelInbound(in inbound) entity.PanelInbound {
 	return pi
 }
 
-func toStreamInfo(st *streamSettings) entity.StreamInfo {
-	si := entity.StreamInfo{Network: st.Network, Security: st.Security}
+func toStreamInfo(st *streamSettings, rawStream json.RawMessage) entity.StreamInfo {
+	si := entity.StreamInfo{
+		Network:           st.Network,
+		Security:          st.Security,
+		ManagedOptionKeys: managedPanelOptionKeys(),
+	}
 
 	switch st.Security {
 	case "reality":
@@ -258,7 +219,11 @@ func toStreamInfo(st *streamSettings) entity.StreamInfo {
 
 	switch st.Network {
 	case entity.NetworkXHTTP:
-		si.XHTTP = decodeXHTTP(st.XHTTP)
+		si.XHTTP = entity.XHTTPSettings{
+			Path: st.XHTTP.Path,
+			Host: st.XHTTP.Host,
+			Mode: st.XHTTP.Mode,
+		}
 	case "ws":
 		if w := st.WS; w != nil {
 			si.WSPath = w.Path
@@ -270,60 +235,7 @@ func toStreamInfo(st *streamSettings) entity.StreamInfo {
 		}
 	}
 
+	si.Options = extractPanelOptions(st.Network, rawStream)
+
 	return si
-}
-
-func decodeXHTTP(raw xhttpSettings) entity.XHTTPSettings {
-	out := entity.XHTTPSettings{
-		Path:          raw.Path,
-		Host:          raw.Host,
-		Mode:          raw.Mode,
-		XPaddingBytes: strings.TrimSpace(string(raw.XPaddingBytes)),
-	}
-
-	applyXMux(&out.Reuse, raw.XMux)
-
-	// Xray 3x-ui may nest xPaddingBytes/xmux inside xhttpSettings.extra (object or JSON string).
-	if len(bytes.TrimSpace(raw.Extra)) > 0 {
-		var extra xhttpExtraSettings
-		if err := unwrapJSON(raw.Extra, &extra); err == nil {
-			if p := strings.TrimSpace(string(extra.XPaddingBytes)); p != "" {
-				out.XPaddingBytes = p
-			}
-
-			applyXMux(&out.Reuse, extra.XMux)
-		}
-	}
-
-	return out
-}
-
-func applyXMux(dst *entity.XHTTPReuseSettings, src *xhttpXMuxSettings) {
-	if src == nil {
-		return
-	}
-
-	if v := strings.TrimSpace(string(src.MaxConcurrency)); v != "" {
-		dst.MaxConcurrency = v
-	}
-
-	if v := strings.TrimSpace(string(src.MaxConnections)); v != "" {
-		dst.MaxConnections = v
-	}
-
-	if v := strings.TrimSpace(string(src.CMaxReuseTimes)); v != "" {
-		dst.CMaxReuseTimes = v
-	}
-
-	if v := strings.TrimSpace(string(src.HMaxRequestTimes)); v != "" {
-		dst.HMaxRequestTimes = v
-	}
-
-	if v := strings.TrimSpace(string(src.HMaxReusableSecs)); v != "" {
-		dst.HMaxReusableSecs = v
-	}
-
-	if v := strings.TrimSpace(string(src.HKeepAlivePeriod)); v != "" {
-		dst.HKeepAlivePeriod = v
-	}
 }

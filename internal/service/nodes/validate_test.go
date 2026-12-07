@@ -302,62 +302,127 @@ func TestIsBandwidth(t *testing.T) {
 	}
 }
 
-func TestValidateVLESS_XHTTPAndPacketEncoding(t *testing.T) {
-	base := func() *entity.VLESSSettings {
-		return &entity.VLESSSettings{
-			StreamInfo: entity.StreamInfo{
-				Network:  entity.NetworkXHTTP,
-				Security: "tls",
-				SNI:      "kz1.example",
-				XHTTP: entity.XHTTPSettings{
-					Mode:          "auto",
-					Path:          "/wp-json/wc/store/v1/cart",
-					XPaddingBytes: "100-1000",
-					Reuse: entity.XHTTPReuseSettings{
-						MaxConcurrency:   "16-32",
-						MaxConnections:   "0",
-						CMaxReuseTimes:   "0",
-						HMaxRequestTimes: "600-900",
-						HMaxReusableSecs: "1800-3000",
-						HKeepAlivePeriod: "0",
-					},
-				},
-			},
-		}
-	}
+func TestValidateInboundOptions(t *testing.T) {
+	t.Parallel()
 
 	tt := []struct {
 		name    string
-		mutate  func(*entity.VLESSSettings)
+		opts    []entity.ProxyOption
 		wantErr bool
 	}{
-		{name: "success.full", mutate: func(*entity.VLESSSettings) {}},
-		{name: "success.xudp", mutate: func(v *entity.VLESSSettings) { v.PacketEncoding = "xudp" }},
-		{name: "success.packetaddr", mutate: func(v *entity.VLESSSettings) { v.PacketEncoding = "packetaddr" }},
-		{name: "success.single_int_padding", mutate: func(v *entity.VLESSSettings) { v.XHTTP.XPaddingBytes = "256" }},
-		{name: "error.bad_packet_encoding", mutate: func(v *entity.VLESSSettings) { v.PacketEncoding = "bad" }, wantErr: true},
-		{name: "error.reversed_range", mutate: func(v *entity.VLESSSettings) { v.XHTTP.XPaddingBytes = "1000-100" }, wantErr: true},
-		{name: "error.non_numeric_range", mutate: func(v *entity.VLESSSettings) { v.XHTTP.Reuse.MaxConcurrency = "abc" }, wantErr: true},
-		{name: "error.negative_reuse", mutate: func(v *entity.VLESSSettings) { v.XHTTP.Reuse.HMaxRequestTimes = "-1" }, wantErr: true},
-		{name: "error.range_keep_alive", mutate: func(v *entity.VLESSSettings) { v.XHTTP.Reuse.HKeepAlivePeriod = "10-20" }, wantErr: true},
+		{name: "success.empty"},
+		{
+			name: "success.mixed_types",
+			opts: []entity.ProxyOption{
+				{Key: "packet-encoding", Type: entity.ProxyOptionString, Value: "xudp"},
+				{Key: "xhttp-opts.reuse-settings.h-keep-alive-period", Type: entity.ProxyOptionInt, Value: "0"},
+				{Key: "tfo", Type: entity.ProxyOptionBool, Value: "true"},
+			},
+		},
+		{
+			name:    "error.empty_key",
+			opts:    []entity.ProxyOption{{Key: "", Type: entity.ProxyOptionString, Value: "x"}},
+			wantErr: true,
+		},
+		{
+			name:    "error.bad_dot_path",
+			opts:    []entity.ProxyOption{{Key: "xhttp-opts..mode", Type: entity.ProxyOptionString, Value: "auto"}},
+			wantErr: true,
+		},
+		{
+			name:    "error.reserved_key",
+			opts:    []entity.ProxyOption{{Key: "server", Type: entity.ProxyOptionString, Value: "evil.example"}},
+			wantErr: true,
+		},
+		{
+			name:    "error.overwrite_map_container",
+			opts:    []entity.ProxyOption{{Key: "xhttp-opts", Type: entity.ProxyOptionString, Value: "auto"}},
+			wantErr: true,
+		},
+		{
+			name:    "error.nested_under_scalar_key",
+			opts:    []entity.ProxyOption{{Key: "alpn.0", Type: entity.ProxyOptionString, Value: "h2"}},
+			wantErr: true,
+		},
+		{
+			name: "error.duplicate_key",
+			opts: []entity.ProxyOption{
+				{Key: "tfo", Type: entity.ProxyOptionBool, Value: "true"},
+				{Key: "tfo", Type: entity.ProxyOptionBool, Value: "false"},
+			},
+			wantErr: true,
+		},
+		{
+			name: "error.prefix_collision",
+			opts: []entity.ProxyOption{
+				{Key: "xhttp-opts", Type: entity.ProxyOptionString, Value: "raw"},
+				{Key: "xhttp-opts.x-padding-bytes", Type: entity.ProxyOptionString, Value: "100-1000"},
+			},
+			wantErr: true,
+		},
+		{
+			name:    "error.bad_int",
+			opts:    []entity.ProxyOption{{Key: "hop-interval", Type: entity.ProxyOptionInt, Value: "10-20"}},
+			wantErr: true,
+		},
+		{
+			name:    "error.bad_bool",
+			opts:    []entity.ProxyOption{{Key: "tfo", Type: entity.ProxyOptionBool, Value: "yes"}},
+			wantErr: true,
+		},
+		{
+			name:    "error.empty_value",
+			opts:    []entity.ProxyOption{{Key: "packet-encoding", Type: entity.ProxyOptionString, Value: ""}},
+			wantErr: true,
+		},
+		{
+			name:    "error.unknown_type",
+			opts:    []entity.ProxyOption{{Key: "tfo", Type: "float", Value: "1.5"}},
+			wantErr: true,
+		},
 	}
-
-	t.Parallel()
 
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			v := base()
-			tc.mutate(v)
-
-			err := validateVLESS(v)
+			err := validateInboundOptions(tc.opts)
 			if tc.wantErr {
-				require.ErrorIs(t, err, entity.ErrVLESSSettings)
+				require.ErrorIs(t, err, entity.ErrValidationInboundOptions)
 				return
 			}
 
 			require.NoError(t, err)
 		})
 	}
+}
+
+func TestMergePanelOptions(t *testing.T) {
+	t.Parallel()
+
+	managed := []string{
+		"xhttp-opts.x-padding-bytes",
+		"xhttp-opts.reuse-settings.max-concurrency",
+		"xhttp-opts.reuse-settings.h-keep-alive-period",
+	}
+
+	existing := []entity.ProxyOption{
+		{Key: "xhttp-opts.x-padding-bytes", Type: entity.ProxyOptionString, Value: "10-20"},
+		{Key: "xhttp-opts.reuse-settings.max-concurrency", Type: entity.ProxyOptionString, Value: "8"},
+		{Key: "packet-encoding", Type: entity.ProxyOptionString, Value: "xudp"},
+		{Key: "tfo", Type: entity.ProxyOptionBool, Value: "true"},
+	}
+
+	imported := []entity.ProxyOption{
+		{Key: "xhttp-opts.x-padding-bytes", Type: entity.ProxyOptionString, Value: "100-1000"},
+		{Key: "xhttp-opts.reuse-settings.h-keep-alive-period", Type: entity.ProxyOptionInt, Value: "0"},
+	}
+
+	got := mergePanelOptions(existing, imported, managed)
+	assert.Equal(t, []entity.ProxyOption{
+		{Key: "xhttp-opts.x-padding-bytes", Type: entity.ProxyOptionString, Value: "100-1000"},
+		{Key: "xhttp-opts.reuse-settings.h-keep-alive-period", Type: entity.ProxyOptionInt, Value: "0"},
+		{Key: "packet-encoding", Type: entity.ProxyOptionString, Value: "xudp"},
+		{Key: "tfo", Type: entity.ProxyOptionBool, Value: "true"},
+	}, got)
 }

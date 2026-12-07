@@ -40,6 +40,7 @@ import (
 	"github.com/postlog/subgen/internal/handlers/login"
 	"github.com/postlog/subgen/internal/handlers/logout"
 	nodeDeleteHandler "github.com/postlog/subgen/internal/handlers/node_delete"
+	nodeImportVlessHandler "github.com/postlog/subgen/internal/handlers/node_import_vless"
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
 	nodesGetHandler "github.com/postlog/subgen/internal/handlers/nodes_get"
 	providerCheckHandler "github.com/postlog/subgen/internal/handlers/provider_check"
@@ -215,6 +216,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		UserRecreate:                 userRecreateHandler.New(userOps),
 		NodesGet:                     nodesGetHandler.New(nodesRepo),
 		NodeSave:                     nodeSaveHandler.New(nodesSvc),
+		NodeImportVless:              nodeImportVlessHandler.New(nodesSvc),
 		NodeDelete:                   nodeDeleteHandler.New(nodesSvc),
 
 		ConfigGet:     configGetHandler.New(routingRepo, usersRepo),

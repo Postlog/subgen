@@ -104,6 +104,12 @@ type Handler interface {
 	//
 	// POST /admin/api/nodes/delete
 	NodeDelete(ctx context.Context, req *NodeDeleteReq) (NodeDeleteRes, error)
+	// NodeImportVless implements nodeImportVless operation.
+	//
+	// Import VLESS settings from a 3x-ui panel.
+	//
+	// POST /admin/api/nodes/import-vless
+	NodeImportVless(ctx context.Context, req *NodeImportVlessReq) (NodeImportVlessRes, error)
 	// NodeSave implements nodeSave operation.
 	//
 	// Create or update a node.

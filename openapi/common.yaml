@@ -12,6 +12,20 @@ components:
       name: subgen_admin
 
   schemas:
+    ProxyOption:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+          description: Mihomo proxy field dot-path (e.g. packet-encoding or xhttp-opts.x-padding-bytes).
+        type:
+          type: string
+          enum: [string, int, bool]
+          default: string
+        value:
+          type: string
+
     VlessSettings:
       type: object
       required: [network, security]
@@ -21,8 +35,6 @@ components:
         security:
           type: string
         flow:
-          type: string
-        packetEncoding:
           type: string
         publicKey:
           type: string
@@ -49,20 +61,6 @@ components:
         xhttpHost:
           type: string
         xhttpMode:
-          type: string
-        xhttpPaddingBytes:
-          type: string
-        xhttpMaxConcurrency:
-          type: string
-        xhttpMaxConnections:
-          type: string
-        xhttpCMaxReuseTimes:
-          type: string
-        xhttpHMaxRequestTimes:
-          type: string
-        xhttpHMaxReusableSecs:
-          type: string
-        xhttpHKeepAlivePeriod:
           type: string
 
     ErrorResponse:

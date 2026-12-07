@@ -42,12 +42,44 @@ type Inbound struct {
 	VLESS       *VLESSSettings
 	ImportVLESS bool // explicit refresh on an existing inbound
 	Hysteria2   *Hysteria2Settings
+	// Options holds arbitrary Mihomo proxy options (dot-path keys) merged on top of the
+	// protocol core fields. A nil slice on an existing VLESS keep-edit means "omitted by
+	// caller, preserve stored options"; a non-nil empty slice explicitly clears options.
+	Options []ProxyOption
+}
+
+// ProxyOptionType selects how a ProxyOption value is rendered into Mihomo YAML.
+type ProxyOptionType string
+
+const (
+	ProxyOptionString ProxyOptionType = "string"
+	ProxyOptionInt    ProxyOptionType = "int"
+	ProxyOptionBool   ProxyOptionType = "bool"
+)
+
+// ProxyOption is one extra Mihomo proxy field keyed by dot-path (e.g. "packet-encoding"
+// or "xhttp-opts.reuse-settings.h-keep-alive-period").
+type ProxyOption struct {
+	Key   string
+	Type  ProxyOptionType
+	Value string
 }
 
 // VLESSSettings contains only public connection parameters shared by an inbound.
 type VLESSSettings struct {
 	StreamInfo
 	Flow string
+}
+
+// VLESSImportRequest carries the target panel coordinates and current form options for
+// live importing a single VLESS inbound in the node editor.
+type VLESSImportRequest struct {
+	NodeID        int64
+	PanelBaseURL  string
+	PanelBasePath string
+	Token         string
+	Port          int
+	Options       []ProxyOption
 }
 
 // Hysteria2Settings are the stored creds for a hysteria2 inbound (rendered from here, since

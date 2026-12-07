@@ -56,6 +56,10 @@ func validateNode(n *entity.Node) error {
 			return err
 		}
 
+		if err := validateInboundOptions(in.Options); err != nil {
+			return err
+		}
+
 		seenName[in.Name] = true
 	}
 
@@ -174,6 +178,128 @@ func validPanelURL(s string) bool {
 	if port := u.Port(); port != "" {
 		if p, err := strconv.Atoi(port); err != nil || p < 1 || p > 65535 {
 			return false
+		}
+	}
+
+	return true
+}
+
+// reservedProxyKeys cannot be overridden via custom inbound options because they
+// define proxy identity, protocol, or routing-level UDP capability.
+var reservedProxyKeys = map[string]bool{
+	"name":     true,
+	"type":     true,
+	"server":   true,
+	"port":     true,
+	"uuid":     true,
+	"password": true,
+	"udp":      true,
+}
+
+// knownMapProxyKeys are rendered as nested maps by the Mihomo proxy renderer and
+// cannot be overwritten with a bare scalar option (e.g. "xhttp-opts = auto").
+var knownMapProxyKeys = map[string]bool{
+	"xhttp-opts":   true,
+	"reality-opts": true,
+	"ws-opts":      true,
+	"grpc-opts":    true,
+}
+
+// knownScalarProxyKeys are rendered as scalars or slices and cannot be treated as
+// parent maps in dot-path options (e.g. "alpn.0 = h2", "tls.verify = false").
+var knownScalarProxyKeys = map[string]bool{
+	"alpn":               true,
+	"tls":                true,
+	"network":            true,
+	"flow":               true,
+	"servername":         true,
+	"client-fingerprint": true,
+	"sni":                true,
+	"obfs":               true,
+	"obfs-password":      true,
+	"up":                 true,
+	"down":               true,
+}
+
+func validateInboundOptions(opts []entity.ProxyOption) error {
+	if len(opts) == 0 {
+		return nil
+	}
+
+	seen := make(map[string]bool, len(opts))
+	paths := make([]string, 0, len(opts))
+
+	for _, opt := range opts {
+		if !isValidOptionKey(opt.Key) {
+			return entity.ErrValidationInboundOptions
+		}
+
+		root, _, hasChild := strings.Cut(opt.Key, ".")
+		if reservedProxyKeys[root] {
+			return entity.ErrValidationInboundOptions
+		}
+
+		if !hasChild && knownMapProxyKeys[root] {
+			return entity.ErrValidationInboundOptions
+		}
+
+		if hasChild && knownScalarProxyKeys[root] {
+			return entity.ErrValidationInboundOptions
+		}
+
+		if seen[opt.Key] {
+			return entity.ErrValidationInboundOptions
+		}
+
+		seen[opt.Key] = true
+		paths = append(paths, opt.Key)
+
+		switch opt.Type {
+		case entity.ProxyOptionString, "":
+			// any string value is allowed (empty string is allowed if explicitly set, or non-empty)
+			if opt.Value == "" {
+				return entity.ErrValidationInboundOptions
+			}
+		case entity.ProxyOptionInt:
+			if _, err := strconv.ParseInt(opt.Value, 10, 64); err != nil {
+				return entity.ErrValidationInboundOptions
+			}
+		case entity.ProxyOptionBool:
+			if opt.Value != "true" && opt.Value != "false" {
+				return entity.ErrValidationInboundOptions
+			}
+		default:
+			return entity.ErrValidationInboundOptions
+		}
+	}
+
+	// Reject prefix collisions (e.g. setting both "xhttp-opts" and "xhttp-opts.mode").
+	for i := range paths {
+		prefix := paths[i] + "."
+		for j := range paths {
+			if i != j && strings.HasPrefix(paths[j], prefix) {
+				return entity.ErrValidationInboundOptions
+			}
+		}
+	}
+
+	return nil
+}
+
+func isValidOptionKey(key string) bool {
+	if key == "" {
+		return false
+	}
+
+	for _, seg := range strings.Split(key, ".") {
+		if seg == "" {
+			return false
+		}
+
+		for _, c := range seg {
+			if !isASCIIAlnum(c) && c != '-' && c != '_' {
+				return false
+			}
 		}
 	}
 

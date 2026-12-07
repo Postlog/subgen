@@ -5,12 +5,58 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/postlog/subgen/internal/entity"
 )
+
+// ImportVLESS reads one VLESS inbound from the target 3x-ui panel and merges panel-mapped
+// options with any manual client-only options supplied in req.Options.
+func (s *Service) ImportVLESS(ctx context.Context, req entity.VLESSImportRequest) (*entity.VLESSSettings, []entity.ProxyOption, error) {
+	if !validPanelURL(req.PanelBaseURL) {
+		return nil, nil, entity.ErrValidationPanelURL
+	}
+
+	if req.PanelBasePath == "" {
+		return nil, nil, entity.ErrValidationBasePath
+	}
+
+	if !strings.HasPrefix(req.PanelBasePath, "/") {
+		req.PanelBasePath = "/" + req.PanelBasePath
+	}
+
+	if req.Port < 1 || req.Port > 65535 {
+		return nil, nil, entity.ErrValidationInboundPort
+	}
+
+	target := entity.PanelTarget{BaseURL: req.PanelBaseURL, BasePath: req.PanelBasePath, Token: req.Token}
+	if target.Token == "" && req.NodeID > 0 {
+		prev, err := s.nodes.Get(ctx, req.NodeID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("nodes.Get: %w", err)
+		}
+
+		target.Token = prev.Token
+	}
+
+	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	rows, err := s.panel.ListInbounds(readCtx, target)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: panel.ListInbounds: %w", entity.ErrVLESSImport, err)
+	}
+
+	settings, panelOpts, managedKeys, err := importedVLESS(rows, req.Port)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	merged := mergePanelOptions(req.Options, panelOpts, managedKeys)
+
+	return settings, merged, nil
+}
 
 // Resolve all imports against the same panel response before starting the node write.
 func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node) error {
@@ -19,7 +65,8 @@ func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node) error {
 		imports  []int
 	)
 
-	for i, in := range n.Inbounds {
+	for i := range n.Inbounds {
+		in := &n.Inbounds[i]
 		if in.Kind != entity.InboundKindVLESS {
 			if in.VLESS != nil || in.ImportVLESS {
 				return entity.ErrVLESSSettings
@@ -50,16 +97,25 @@ func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node) error {
 		}
 
 		if previous != nil && in.ID > 0 && !in.ImportVLESS {
-			keep := false
+			var matched *entity.Inbound
 
-			for _, old := range previous.Inbounds {
-				if old.ID == in.ID {
-					keep = old.Kind == in.Kind && old.Port == in.Port
+			for j := range previous.Inbounds {
+				if previous.Inbounds[j].ID == in.ID {
+					if previous.Inbounds[j].Kind == in.Kind && previous.Inbounds[j].Port == in.Port {
+						matched = &previous.Inbounds[j]
+					}
+
 					break
 				}
 			}
 
-			if keep {
+			if matched != nil {
+				// Preserve stored core VLESS settings while allowing custom options edits.
+				if in.Options != nil && matched.VLESS != nil {
+					copied := *matched.VLESS
+					in.VLESS = &copied
+				}
+
 				continue
 			}
 		}
@@ -87,25 +143,46 @@ func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node) error {
 	for _, i := range imports {
 		in := &n.Inbounds[i]
 
-		settings, err := importedVLESS(rows, in.Port)
+		settings, panelOpts, managedKeys, err := importedVLESS(rows, in.Port)
 		if err != nil {
 			return err
 		}
 
 		in.VLESS = settings
 		in.ImportVLESS = false
+
+		baseOpts := in.Options
+		if baseOpts == nil && previous != nil && in.ID > 0 {
+			for _, old := range previous.Inbounds {
+				if old.ID == in.ID {
+					baseOpts = old.Options
+					break
+				}
+			}
+		}
+
+		in.Options = mergePanelOptions(baseOpts, panelOpts, managedKeys)
+		if err := validateInboundOptions(in.Options); err != nil {
+			return err
+		}
 	}
 
 	return nil
 }
 
-func importedVLESS(rows []entity.PanelInbound, port int) (*entity.VLESSSettings, error) {
+func importedVLESS(rows []entity.PanelInbound, port int) (*entity.VLESSSettings, []entity.ProxyOption, []string, error) {
 	for _, row := range rows {
 		if row.Port != port || row.Protocol != entity.InboundKindVLESS {
 			continue
 		}
 
-		v := &entity.VLESSSettings{StreamInfo: row.Stream}
+		stream := row.Stream
+		panelOpts := stream.Options
+		managedKeys := stream.ManagedOptionKeys
+		stream.Options = nil
+		stream.ManagedOptionKeys = nil
+
+		v := &entity.VLESSSettings{StreamInfo: stream}
 		// Xray's raw transport is called tcp in Mihomo.
 		if v.Network == "raw" {
 			v.Network = "tcp"
@@ -117,20 +194,47 @@ func importedVLESS(rows []entity.PanelInbound, port int) (*entity.VLESSSettings,
 
 		for i, client := range row.Clients {
 			if i > 0 && v.Flow != client.Flow {
-				return nil, entity.ErrVLESSFlow
+				return nil, nil, nil, entity.ErrVLESSFlow
 			}
 
 			v.Flow = client.Flow
 		}
 
 		if err := validateVLESS(v); err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 
-		return v, nil
+		return v, panelOpts, managedKeys, nil
 	}
 
-	return nil, entity.ErrVLESSInbound
+	return nil, nil, nil, entity.ErrVLESSInbound
+}
+
+// mergePanelOptions replaces all panel-managed option keys with the freshly imported values
+// while preserving manual client-only options (keys outside managedKeys).
+func mergePanelOptions(existing, imported []entity.ProxyOption, managedKeys []string) []entity.ProxyOption {
+	managed := make(map[string]bool, len(managedKeys)+len(imported))
+	for _, k := range managedKeys {
+		managed[k] = true
+	}
+
+	out := make([]entity.ProxyOption, 0, len(imported)+len(existing))
+	for _, opt := range imported {
+		managed[opt.Key] = true
+		out = append(out, opt)
+	}
+
+	for _, opt := range existing {
+		if !managed[opt.Key] {
+			out = append(out, opt)
+		}
+	}
+
+	if len(out) == 0 {
+		return nil
+	}
+
+	return out
 }
 
 func validateVLESS(v *entity.VLESSSettings) error {
@@ -139,10 +243,6 @@ func validateVLESS(v *entity.VLESSSettings) error {
 		switch v.XHTTP.Mode {
 		case "", "auto", "stream-one", "stream-up", "packet-up":
 		default:
-			return entity.ErrVLESSSettings
-		}
-
-		if !validateXHTTP(v.XHTTP) {
 			return entity.ErrVLESSSettings
 		}
 	case "tcp", "ws", "grpc":
@@ -171,49 +271,5 @@ func validateVLESS(v *entity.VLESSSettings) error {
 		return entity.ErrVLESSSettings
 	}
 
-	switch v.PacketEncoding {
-	case "", "xudp", "packetaddr":
-	default:
-		return entity.ErrVLESSSettings
-	}
-
 	return nil
-}
-
-func validateXHTTP(x entity.XHTTPSettings) bool {
-	for _, s := range []string{
-		x.XPaddingBytes,
-		x.Reuse.MaxConcurrency,
-		x.Reuse.MaxConnections,
-		x.Reuse.CMaxReuseTimes,
-		x.Reuse.HMaxRequestTimes,
-		x.Reuse.HMaxReusableSecs,
-	} {
-		if s != "" && !isNonNegIntOrRange(s) {
-			return false
-		}
-	}
-
-	if x.Reuse.HKeepAlivePeriod != "" && !isNonNegInt(x.Reuse.HKeepAlivePeriod) {
-		return false
-	}
-
-	return true
-}
-
-func isNonNegInt(s string) bool {
-	n, err := strconv.Atoi(s)
-	return err == nil && n >= 0
-}
-
-func isNonNegIntOrRange(s string) bool {
-	loStr, hiStr, ok := strings.Cut(s, "-")
-	if !ok {
-		return isNonNegInt(s)
-	}
-
-	lo, errLo := strconv.Atoi(loStr)
-	hi, errHi := strconv.Atoi(hiStr)
-
-	return errLo == nil && errHi == nil && lo >= 0 && hi >= lo
 }

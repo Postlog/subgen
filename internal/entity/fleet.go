@@ -16,17 +16,20 @@ type Proxy struct {
 	// Exactly one of the following is non-nil.
 	VLESS     *VLESSProxy
 	Hysteria2 *Hysteria2Proxy
+
+	// Options holds extra Mihomo proxy options (dot-path keys) merged on top of the
+	// protocol core fields at render time.
+	Options []ProxyOption
 }
 
 // VLESSProxy is a VLESS proxy resolved from a 3x-ui inbound + one client.
 type VLESSProxy struct {
-	Server         string
-	Port           int
-	UUID           uuid.UUID
-	Flow           string
-	PacketEncoding string // "" | xudp | packetaddr
-	Network        string // tcp | ws | grpc | xhttp
-	Security       string // reality | tls | none
+	Server   string
+	Port     int
+	UUID     uuid.UUID
+	Flow     string
+	Network  string // tcp | ws | grpc | xhttp
+	Security string // reality | tls | none
 
 	// REALITY
 	PublicKey   string

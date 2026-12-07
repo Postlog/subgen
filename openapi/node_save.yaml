@@ -77,6 +77,11 @@ post:
                         description: Brutal up-bandwidth hint, e.g. "50 Mbps".
                       down:
                         type: string
+                  options:
+                    type: array
+                    description: Extra Mihomo proxy options (dot-path key/value pairs) merged on top of protocol core fields.
+                    items:
+                      $ref: './common.yaml#/components/schemas/ProxyOption'
   responses:
     '200':
       description: saved

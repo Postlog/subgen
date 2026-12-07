@@ -64,6 +64,11 @@ get:
                                 type: string
                               down:
                                 type: string
+                          options:
+                            type: array
+                            description: Extra Mihomo proxy options (dot-path key/value pairs) merged on top of protocol core fields.
+                            items:
+                              $ref: './common.yaml#/components/schemas/ProxyOption'
     '401':
       description: unauthorized
       content:

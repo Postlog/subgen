@@ -1,0 +1,65 @@
+# POST /admin/api/nodes/import-vless — read a VLESS inbound's core settings and
+# panel-mapped options from a 3x-ui panel for live prefill in the node edit dialog.
+post:
+  operationId: nodeImportVless
+  summary: Import VLESS settings from a 3x-ui panel
+  security:
+    - adminSession: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [panelBaseURL, panelBasePath, port]
+          properties:
+            nodeId:
+              type: integer
+              format: int64
+              description: Optional existing node id; when token is empty, uses the stored panel token.
+            panelBaseURL:
+              type: string
+            panelBasePath:
+              type: string
+            token:
+              type: string
+            port:
+              type: integer
+            options:
+              type: array
+              description: Current custom options in the form; non-panel keys are preserved in the merged output.
+              items:
+                $ref: './common.yaml#/components/schemas/ProxyOption'
+  responses:
+    '200':
+      description: imported
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [vless, options]
+            properties:
+              vless:
+                $ref: './common.yaml#/components/schemas/VlessSettings'
+              options:
+                type: array
+                items:
+                  $ref: './common.yaml#/components/schemas/ProxyOption'
+    '400':
+      description: invalid input or matching inbound not found
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '502':
+      description: panel unreachable
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

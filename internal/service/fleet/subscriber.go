@@ -42,6 +42,7 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 		case in.VLESS != nil && r.UUID != uuid.Nil:
 			p := streamToProxy(in.Name, r.Host, in.Port, in.VLESS.StreamInfo)
 			p.VLESS.UUID, p.VLESS.Flow = r.UUID, r.Flow
+			p.Options = in.Options
 			proxies[in.ID] = p
 		default:
 			i, ok := byNode[r.NodeID]
@@ -77,6 +78,9 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 					base := streamToProxy(p.Name, r.Host, r.Inbound.Port, v.StreamInfo)
 					base.VLESS.UUID, base.VLESS.Flow = p.VLESS.UUID, p.VLESS.Flow
 					p.VLESS = base.VLESS
+					p.Options = r.Inbound.Options
+				} else if len(r.Inbound.Options) > 0 {
+					p.Options = append(append([]entity.ProxyOption(nil), p.Options...), r.Inbound.Options...)
 				}
 
 				proxies[p.InboundID] = p

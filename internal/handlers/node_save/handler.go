@@ -34,6 +34,7 @@ const (
 
 	MsgInboundKind     = "Inbound kind must be vless or hysteria2"
 	MsgInboundSettings = "Hysteria2 settings are missing, or set on a non-hysteria2 inbound"
+	MsgInboundOptions  = "Invalid custom options: check key format, reserved keys, duplicates, and value types"
 	MsgHysteria2Pass   = "Hysteria2 inbound requires a password"                                //nolint:gosec // G101: user-facing validation message, not a credential
 	MsgHysteria2Obfs   = `Hysteria2 obfs must be "salamander" and paired with an obfs password` //nolint:gosec // G101: user-facing validation message, not a credential
 	MsgHysteria2Band   = `Hysteria2 up/down must be a bandwidth, e.g. "50 Mbps"`
@@ -84,25 +85,35 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 		ib.ImportVLESS = in.ImportVless.Or(false)
 		if v, ok := in.Vless.Get(); ok {
 			ib.VLESS = &entity.VLESSSettings{Flow: v.Flow.Or(""), StreamInfo: entity.StreamInfo{
-				Network: v.Network, Security: v.Security, PacketEncoding: strings.TrimSpace(v.PacketEncoding.Or("")),
+				Network: v.Network, Security: v.Security,
 				PublicKey: v.PublicKey.Or(""), ShortID: v.ShortId.Or(""),
 				ServerName: v.ServerName.Or(""), Fingerprint: v.Fingerprint.Or(""), SNI: v.Sni.Or(""), ALPN: v.Alpn,
 				WSPath: v.WsPath.Or(""), WSHost: v.WsHost.Or(""), GRPCService: v.GrpcService.Or(""),
 				XHTTP: entity.XHTTPSettings{
-					Path:          v.XhttpPath.Or(""),
-					Host:          v.XhttpHost.Or(""),
-					Mode:          v.XhttpMode.Or(""),
-					XPaddingBytes: strings.TrimSpace(v.XhttpPaddingBytes.Or("")),
-					Reuse: entity.XHTTPReuseSettings{
-						MaxConcurrency:   strings.TrimSpace(v.XhttpMaxConcurrency.Or("")),
-						MaxConnections:   strings.TrimSpace(v.XhttpMaxConnections.Or("")),
-						CMaxReuseTimes:   strings.TrimSpace(v.XhttpCMaxReuseTimes.Or("")),
-						HMaxRequestTimes: strings.TrimSpace(v.XhttpHMaxRequestTimes.Or("")),
-						HMaxReusableSecs: strings.TrimSpace(v.XhttpHMaxReusableSecs.Or("")),
-						HKeepAlivePeriod: strings.TrimSpace(v.XhttpHKeepAlivePeriod.Or("")),
-					},
+					Path: v.XhttpPath.Or(""),
+					Host: v.XhttpHost.Or(""),
+					Mode: v.XhttpMode.Or(""),
 				},
 			}}
+		}
+
+		if in.Options != nil {
+			ib.Options = make([]entity.ProxyOption, 0, len(in.Options))
+			for _, o := range in.Options {
+				k := strings.TrimSpace(o.Key)
+
+				v := strings.TrimSpace(o.Value)
+				if k == "" && v == "" {
+					continue
+				}
+
+				t := entity.ProxyOptionString
+				if ot, ok := o.Type.Get(); ok && string(ot) != "" {
+					t = entity.ProxyOptionType(ot)
+				}
+
+				ib.Options = append(ib.Options, entity.ProxyOption{Key: k, Type: t, Value: v})
+			}
 		}
 
 		if ib.Kind == entity.InboundKindHysteria2 {
@@ -188,6 +199,8 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 		return bad(MsgInboundKind)
 	case errors.Is(err, entity.ErrValidationInboundSettings):
 		return bad(MsgInboundSettings)
+	case errors.Is(err, entity.ErrValidationInboundOptions):
+		return bad(MsgInboundOptions)
 	case errors.Is(err, entity.ErrValidationHysteria2Obfs):
 		return bad(MsgHysteria2Obfs)
 	case errors.Is(err, entity.ErrValidationHysteria2Band):

@@ -22,6 +22,7 @@ const (
 	LoginPageOperation                    OperationName = "LoginPage"
 	LogoutOperation                       OperationName = "Logout"
 	NodeDeleteOperation                   OperationName = "NodeDelete"
+	NodeImportVlessOperation              OperationName = "NodeImportVless"
 	NodeSaveOperation                     OperationName = "NodeSave"
 	NodesGetOperation                     OperationName = "NodesGet"
 	ProviderCheckOperation                OperationName = "ProviderCheck"

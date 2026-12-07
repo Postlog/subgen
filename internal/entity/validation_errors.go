@@ -16,10 +16,11 @@ var (
 	ErrValidationInboundPort   = errors.New("invalid inbound port")
 	ErrValidationInboundNameUq = errors.New("duplicate inbound name")
 
-	// Inbound kind + hysteria2 creds.
+	// Inbound kind + hysteria2 creds + custom options.
 	ErrValidationHysteria2UDP    = errors.New("hysteria2 requires UDP support")
 	ErrValidationInboundKind     = errors.New("invalid inbound kind")
 	ErrValidationInboundSettings = errors.New("inbound settings do not match its kind")
+	ErrValidationInboundOptions  = errors.New("invalid inbound custom options")
 	ErrValidationHysteria2Pass   = errors.New("hysteria2 inbound requires a password")
 	ErrValidationHysteria2Obfs   = errors.New("hysteria2 obfs must be salamander with an obfs password")
 	ErrValidationHysteria2Band   = errors.New("hysteria2 up/down must be a bandwidth")

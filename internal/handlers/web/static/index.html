@@ -108,8 +108,12 @@
                 </div>
                 <span v-else class="text-dim">{{ u.trafficStatus==='unmetered' ? 'Not metered' : 'Unavailable' }}</span>
               </td>
-              <td data-label="Subscription"><div class="subscription-summary"><button class="btn btn-sm btn-outline-secondary act" @click="openSubscription(u)">Info</button>
-                <small v-if="u.sub.observedClients > u.sub.currentClients" class="fetch-summary fetch-behind">{{ u.sub.observedClients - u.sub.currentClients }} outdated</small></div>
+              <td data-label="Subscription">
+                <div class="subscription-summary">
+                  <button class="btn btn-sm btn-outline-secondary act" @click="openSubscription(u)">Info</button>
+                  <small v-if="u.sub.observedClients === 0" class="fetch-summary">No fetches yet</small>
+                  <small v-else-if="u.sub.observedClients > u.sub.currentClients" class="fetch-summary fetch-behind">{{ u.sub.observedClients - u.sub.currentClients }} outdated</small>
+                </div>
               </td>
               <td class="actions user-actions">
                 <span v-if="actingId===u.id" class="spin me-2"></span>

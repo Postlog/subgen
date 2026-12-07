@@ -170,7 +170,7 @@ The subscription dialog SHALL open on Links. Its Info tab SHALL show the effecti
 #### Scenario: Inspect a subscription
 
 - **WHEN** an administrator opens Info in the Subscription column
-- **THEN** the directory shows the count below Info only when at least one observed client is outdated
+- **THEN** the directory shows "No fetches yet" below Info for an empty history, the outdated count when any client is behind, and only the button when all observed clients are current
 - **AND** Links is selected and offers the user's copyable links
 - **AND** selecting Info shows the observed clients, or an empty state, with a toggle for raw user agents
 - **AND** deleting the user removes their stored observations

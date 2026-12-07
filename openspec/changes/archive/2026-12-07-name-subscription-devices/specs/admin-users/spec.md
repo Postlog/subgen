@@ -25,6 +25,6 @@ Administrators SHALL be able to assign, edit and forget a plain-text display nam
 
 #### Scenario: Forget a name
 
-- **WHEN** an administrator removes a name
+- **WHEN** an administrator selects Remove in the editor, saves a blank name, or forgets a saved name
 - **THEN** all affected observations show their raw HWID and retain their fetch history
 - **AND** deleting the subscription owner removes all of that owner's saved names

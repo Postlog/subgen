@@ -618,18 +618,16 @@ const app = createApp({
         if (request === form.namesRequest) form.namesState = "error";
       }
     },
-    async saveDeviceName(hwid, name) {
+    async setDeviceName(hwid, name) {
       const form = this.subscription;
-      const result = await this.post("/admin/api/users/" + form.id + "/device-names/save", { hwid, name });
-      if (form !== this.subscription || !form.open) return result;
-      if (result.ok || result.status === 404) await this.refreshDeviceNames(form);
+      const path = "/admin/api/users/" + form.id + "/device-names/";
+      const result = name.trim()
+        ? await this.post(path + "save", { hwid, name })
+        : await this.post(path + "delete", { hwid });
+      if (form === this.subscription && form.open && (result.ok || result.status === 404)) {
+        await this.refreshDeviceNames(form);
+      }
       return result;
-    },
-    async forgetDeviceName(device) {
-      const form = this.subscription;
-      const result = await this.post("/admin/api/users/" + form.id + "/device-names/delete", { hwid: device.hwid });
-      if (!result.ok || form !== this.subscription || !form.open) return;
-      await this.refreshDeviceNames(form);
     },
     async refreshDeviceNames(form) {
       await Promise.all([
@@ -926,24 +924,26 @@ app.component("device-name-cell", {
       await this.$nextTick();
       this.$refs.editButton?.focus();
     },
-    async submit() {
+    async submit(name) {
       if (this.busy || this.pending) return;
+      if (!name.trim() && !this.name) return this.cancel();
       this.pending = true;
       try {
-        const result = await this.save(this.hwid, this.draft);
+        const result = await this.save(this.hwid, name);
         if (result.ok) await this.cancel();
-        else this.error = result.msg || "Could not save device name.";
+        else this.error = result.msg || "Could not update device name.";
       } finally { this.pending = false; }
     },
   },
   template: `
     <div class="device-cell">
-      <form v-if="editing" @submit.prevent="submit" @keydown.esc.stop.prevent="cancel">
+      <form v-if="editing" @submit.prevent="submit(draft)" @keydown.esc.stop.prevent="cancel">
         <span class="client-hwid mono text-dim">{{ hwid }}</span>
         <input ref="input" v-model="draft" class="form-control form-control-sm" aria-label="Device name" :aria-invalid="!!error" :disabled="pending">
         <div class="client-actions">
           <button type="submit" class="btn btn-sm btn-primary" :disabled="busy || pending">Save</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="pending" @click="cancel">Cancel</button>
+          <button v-if="name" type="button" class="btn btn-sm btn-danger-soft device-remove" :disabled="busy || pending" @click="submit('')">Remove</button>
         </div>
         <span v-if="error" role="alert" class="device-error">{{ error }}</span>
       </form>

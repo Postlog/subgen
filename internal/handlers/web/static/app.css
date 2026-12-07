@@ -787,9 +787,20 @@ td.user-actions{text-align:right;}
 .device-edit{padding:.2rem .3rem;font-size:.8rem;}
 .device-edit:hover,.saved-names-toggle:hover{text-decoration:underline;}
 .device-cell form .client-actions{margin-top:.35rem;}
+.device-remove{margin-inline-start:auto;}
+@media (min-width:641px) and (max-width:850px){
+  .clients-table th:first-child,.clients-table th:nth-child(3){width:23%;}
+}
 .device-error{display:block;color:var(--err);font-size:.8rem;margin-top:.25rem;}
 .saved-names{border-top:1px solid var(--divider);margin-top:1rem;padding-top:.7rem;}
 .saved-names-toggle{padding:.2rem 0;color:var(--bs-body-color);font-weight:500;}
 .saved-device-list{list-style:none;padding:0;margin:.5rem 0;}
 .saved-device-list li{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-top:1px solid var(--split);padding:.55rem 0;}
 .saved-device-list li>.btn{flex:none;}
+
+.saved-device-list li:has(.device-cell form)>.device-cell{flex:1;}
+.saved-device-list li:has(.device-cell form)>.btn{display:none;}
+@media(max-width:640px){
+  .clients-table tr:has(.device-cell form) .client-id-cell{grid-column:1/-1;}
+  .clients-table tr:has(.device-cell form) .client-delete-cell{grid-row:3;}
+}

@@ -31,30 +31,28 @@ func (r *Repository) readVersionedProfile(ctx context.Context, query string, own
 		return p, v, fmt.Errorf("tx.QueryRowContext: %w", err)
 	}
 
-	reader := profileReader{db: tx}
-
-	if p.Profile, err = reader.Profile(ctx, v.ID); err != nil {
-		return p, v, fmt.Errorf("reader.Profile: %w", err)
+	if p.Profile, err = readProfile(ctx, tx, v.ID); err != nil {
+		return p, v, fmt.Errorf("readProfile: %w", err)
 	}
 
-	if p.Rules, err = reader.Rules(ctx, v.ID); err != nil {
-		return p, v, fmt.Errorf("reader.Rules: %w", err)
+	if p.Rules, err = readRules(ctx, tx, v.ID); err != nil {
+		return p, v, fmt.Errorf("readRules: %w", err)
 	}
 
-	if p.Groups, err = reader.ProxyGroups(ctx, v.ID); err != nil {
-		return p, v, fmt.Errorf("reader.ProxyGroups: %w", err)
+	if p.Groups, err = readProxyGroups(ctx, tx, v.ID); err != nil {
+		return p, v, fmt.Errorf("readProxyGroups: %w", err)
 	}
 
-	if p.Providers, err = reader.RuleProviders(ctx, v.ID); err != nil {
-		return p, v, fmt.Errorf("reader.RuleProviders: %w", err)
+	if p.Providers, err = readRuleProviders(ctx, tx, v.ID); err != nil {
+		return p, v, fmt.Errorf("readRuleProviders: %w", err)
 	}
 
-	if p.BaseYAML, err = reader.Setting(ctx, v.ID, "base_yaml"); err != nil {
-		return p, v, fmt.Errorf("reader.Setting: %w", err)
+	if p.BaseYAML, err = readSetting(ctx, tx, v.ID, "base_yaml"); err != nil {
+		return p, v, fmt.Errorf("readSetting: %w", err)
 	}
 
-	if p.InboundAliases, err = reader.InboundAliases(ctx, v.ID); err != nil {
-		return p, v, fmt.Errorf("reader.InboundAliases: %w", err)
+	if p.InboundAliases, err = readInboundAliases(ctx, tx, v.ID); err != nil {
+		return p, v, fmt.Errorf("readInboundAliases: %w", err)
 	}
 
 	return p, v, nil

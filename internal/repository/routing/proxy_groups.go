@@ -10,8 +10,12 @@ import (
 // ProxyGroups returns the config's proxy-groups in order, each with its ordered
 // members (typed PolicyRefs). Two queries (groups, then their members) are assembled
 // in memory — the set is small.
-func (r profileReader) ProxyGroups(ctx context.Context, configID int64) ([]mihomo.ProxyGroup, error) {
-	rows, err := r.db.QueryContext(ctx,
+func (r *Repository) ProxyGroups(ctx context.Context, configID int64) ([]mihomo.ProxyGroup, error) {
+	return readProxyGroups(ctx, r.db, configID)
+}
+
+func readProxyGroups(ctx context.Context, db querier, configID int64) ([]mihomo.ProxyGroup, error) {
+	rows, err := db.QueryContext(ctx,
 		`SELECT id,position,name,type,url,interval,tolerance,lazy
 		   FROM mihomo_proxy_groups WHERE config_id=? ORDER BY position`, configID)
 	if err != nil {
@@ -59,7 +63,7 @@ func (r profileReader) ProxyGroups(ctx context.Context, configID int64) ([]mihom
 		return nil, err
 	}
 
-	if err := r.loadMembers(ctx, groups, byID); err != nil {
+	if err := loadMembers(ctx, db, groups, byID); err != nil {
 		return nil, err
 	}
 
@@ -67,8 +71,8 @@ func (r profileReader) ProxyGroups(ctx context.Context, configID int64) ([]mihom
 }
 
 // loadMembers attaches members to their groups (in position order).
-func (r profileReader) loadMembers(ctx context.Context, groups []mihomo.ProxyGroup, byID map[int64]int) error {
-	rows, err := r.db.QueryContext(ctx,
+func loadMembers(ctx context.Context, db querier, groups []mihomo.ProxyGroup, byID map[int64]int) error {
+	rows, err := db.QueryContext(ctx,
 		`SELECT group_id,kind,inbound_id,ref_group_id,alias
 		   FROM mihomo_proxy_group_members ORDER BY group_id,position`)
 	if err != nil {

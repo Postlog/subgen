@@ -11,10 +11,14 @@ import (
 // Profile returns a config's subscription-profile knobs (title, filename, update
 // interval). A config with no row yet yields a zero Profile — the caller substitutes
 // defaults. Values are returned as stored; no default substitution happens here.
-func (r profileReader) Profile(ctx context.Context, configID int64) (mihomo.Profile, error) {
+func (r *Repository) Profile(ctx context.Context, configID int64) (mihomo.Profile, error) {
+	return readProfile(ctx, r.db, configID)
+}
+
+func readProfile(ctx context.Context, db querier, configID int64) (mihomo.Profile, error) {
 	var p mihomo.Profile
 
-	err := r.db.QueryRowContext(ctx,
+	err := db.QueryRowContext(ctx,
 		`SELECT title,filename,hide_global,block_unsupported_udp,update_interval FROM mihomo_profile WHERE config_id=?`, configID).
 		Scan(&p.Title, &p.Filename, &p.HideGlobal, &p.BlockUnsupportedUDP, &p.UpdateInterval)
 	if errors.Is(err, sql.ErrNoRows) {

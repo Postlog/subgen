@@ -10,8 +10,12 @@ import (
 // Rules returns the config's routing rules in order. A rule is recursive: a logical rule
 // (AND/OR/NOT) carries its sub-rules in Children, read from the same table via parent_id.
 // A top-level rule has a typed target (PolicyRef); a sub-rule has none (Target nil).
-func (r profileReader) Rules(ctx context.Context, configID int64) ([]mihomo.RoutingRule, error) {
-	rows, err := r.db.QueryContext(ctx,
+func (r *Repository) Rules(ctx context.Context, configID int64) ([]mihomo.RoutingRule, error) {
+	return readRules(ctx, r.db, configID)
+}
+
+func readRules(ctx context.Context, db querier, configID int64) ([]mihomo.RoutingRule, error) {
+	rows, err := db.QueryContext(ctx,
 		`SELECT id,parent_id,position,type,value,provider_id,no_resolve,target_kind,inbound_id,target_group_id
 		   FROM mihomo_routing_rules WHERE config_id=? ORDER BY parent_id, position`, configID)
 	if err != nil {

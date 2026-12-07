@@ -12,8 +12,9 @@ import (
 
 // validateNode checks a node and its inbounds, normalising the base path (mutates n) and
 // returning an entity.ErrValidation* sentinel on the first problem. A node may expose any
-// number of uniform inbounds; per-node both name and port must be unique. Node and inbound names
-// allow spaces and country flags so migrated proxy labels can be edited.
+// number of inbounds; inbound names must be unique, while ports may be shared (e.g. TCP VLESS
+// and UDP Hysteria2 both on 443). Node and inbound names allow spaces and country flags so
+// migrated proxy labels can be edited.
 func validateNode(n *entity.Node) error {
 	if !isRegistryName(n.Name) {
 		return entity.ErrValidationNodeName
@@ -39,7 +40,6 @@ func validateNode(n *entity.Node) error {
 		return entity.ErrValidationNoInbounds
 	}
 
-	seenPort := map[int]bool{}
 	seenName := map[string]bool{}
 
 	for _, in := range n.Inbounds {
@@ -50,8 +50,6 @@ func validateNode(n *entity.Node) error {
 			return entity.ErrValidationInboundPort
 		case seenName[in.Name]:
 			return entity.ErrValidationInboundNameUq
-		case seenPort[in.Port]:
-			return entity.ErrValidationInboundPortUq
 		}
 
 		if err := validateInboundKind(in, n.ID > 0 && in.ID > 0); err != nil {
@@ -59,7 +57,6 @@ func validateNode(n *entity.Node) error {
 		}
 
 		seenName[in.Name] = true
-		seenPort[in.Port] = true
 	}
 
 	return nil

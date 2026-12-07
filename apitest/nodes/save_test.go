@@ -166,15 +166,6 @@ func (s *NodeSuite) TestSaveValidation() {
 		s.rejected(spec, nodeSaveHandler.MsgInboundNameUq)
 	})
 
-	s.Run("duplicate_inbound_port", func() {
-		spec := valid()
-		spec.Inbounds = []api.InboundSpec{
-			{Name: "a", Port: 7103},
-			{Name: "b", Port: 7103},
-		}
-		s.rejected(spec, nodeSaveHandler.MsgInboundPortUq)
-	})
-
 	s.Run("name_used_on_another_node", func() {
 		spec := valid()
 		spec.Inbounds[0].Name = "smart"

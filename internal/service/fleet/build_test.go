@@ -104,3 +104,23 @@ func TestAddHysteria2Inbounds(t *testing.T) {
 	assert.Equal(t, "50 Mbps", h.Up)
 	assert.Equal(t, "100 Mbps", h.Down)
 }
+
+func TestBuildFleet_IgnoresNonVLESSOnSharedPort(t *testing.T) {
+	t.Parallel()
+
+	snaps := []panelSnapshot{{
+		node: entity.Node{
+			ID: 1, Name: "KZ1", VPNHost: "kz1.example",
+			Inbounds: []entity.Inbound{{ID: 10, Name: "kz1-xhttp", Port: 443, Kind: entity.InboundKindVLESS}},
+		},
+		inbounds: []entity.PanelInbound{
+			// Hysteria listed first on port 443 must not shadow the VLESS inbound on port 443.
+			{ID: 2, Port: 443, Protocol: "hysteria", Clients: []entity.PanelClient{{Email: "hy2-only"}}},
+			{ID: 1, Port: 443, Protocol: entity.InboundKindVLESS, Clients: []entity.PanelClient{{Email: "alice"}}},
+		},
+	}}
+
+	f := buildFleet(snaps, subscriptionProxies)
+	assert.True(t, f.ClientsByInbound[10]["alice"])
+	assert.False(t, f.ClientsByInbound[10]["hy2-only"])
+}

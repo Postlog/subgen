@@ -129,18 +129,25 @@ func TestRepository_Update(t *testing.T) {
 			err: entity.ErrInboundReferenced,
 		},
 		{
-			name: "error.duplicate_inbound_port",
+			name: "success.shared_inbound_port",
 			mutate: func(seed dbtest.SeededNode) (entity.Node, bool) {
-				// Update "smart" onto "force"'s port — collides with the kept "force".
+				// Update "smart" onto "force"'s port — allowed when port uniqueness is dropped.
 				return entity.Node{
-					Name: "RU1",
+					Name: "RU1", VPNHost: "ru1.example",
 					Inbounds: []entity.Inbound{
-						{ID: seed.Smart.ID, Name: "smart", Port: seed.Force.Port},
-						{ID: seed.Force.ID, Name: "force", Port: seed.Force.Port},
+						{ID: seed.Smart.ID, Name: "smart", Port: seed.Force.Port, Kind: entity.InboundKindVLESS},
+						{ID: seed.Force.ID, Name: "force", Port: seed.Force.Port, Kind: entity.InboundKindVLESS},
 					},
 				}, false
 			},
-			err: entity.ErrInboundDuplicate,
+			assertAfter: func(t *testing.T, repo *nodes.Repository, seed dbtest.SeededNode) {
+				t.Helper()
+				got, err := repo.Get(t.Context(), seed.NodeID)
+				require.NoError(t, err)
+				require.Len(t, got.Inbounds, 2)
+				assert.Equal(t, seed.Force.Port, got.Inbounds[0].Port)
+				assert.Equal(t, seed.Force.Port, got.Inbounds[1].Port)
+			},
 		},
 	}
 

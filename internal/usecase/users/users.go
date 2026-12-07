@@ -469,7 +469,11 @@ func (s *UseCase) panelLookup(ctx context.Context, t entity.PanelTarget) (idByPo
 	uuidByEmail = map[string]uuid.UUID{}
 
 	for _, in := range inbs {
-		idByPort[in.Port] = in.ID
+		// Only VLESS inbounds are provisioned by port; a 3x-ui panel may also host a
+		// Hysteria inbound on the same port (e.g. 443/UDP alongside 443/TCP VLESS).
+		if in.Protocol == "" || in.Protocol == entity.InboundKindVLESS {
+			idByPort[in.Port] = in.ID
+		}
 
 		for _, sc := range in.Clients {
 			if sc.UUID != uuid.Nil {

@@ -104,14 +104,15 @@ func TestValidateNode(t *testing.T) {
 			err: entity.ErrValidationInboundNameUq,
 		},
 		{
-			name: "error.duplicate_port",
+			name: "success.shared_port_across_inbounds",
 			mutate: func(n *entity.Node) {
 				n.Inbounds = []entity.Inbound{
-					{Name: "force", Port: 8443, Kind: entity.InboundKindVLESS},
-					{Name: "smart", Port: 8443, Kind: entity.InboundKindVLESS},
+					{Name: "xhttp", Port: 443, Kind: entity.InboundKindVLESS},
+					hy2(func(s *entity.Hysteria2Settings) { _ = s }),
 				}
+				n.Inbounds[1].Port = 443
 			},
-			err: entity.ErrValidationInboundPortUq,
+			wantBasePat: "/p/",
 		},
 
 		// Inbound kind + hysteria2 settings.

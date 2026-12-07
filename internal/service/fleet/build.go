@@ -31,6 +31,12 @@ func buildFleet(snaps []panelSnapshot, view panelView) *entity.Fleet {
 		byPort := make(map[int]*entity.PanelInbound, len(s.inbounds))
 		for i := range s.inbounds {
 			in := &s.inbounds[i]
+			// Only match VLESS panel inbounds: a 3x-ui panel can also host a Hysteria
+			// inbound on the same port (e.g. 443/UDP alongside 443/TCP VLESS).
+			if in.Protocol != "" && in.Protocol != entity.InboundKindVLESS {
+				continue
+			}
+
 			if byPort[in.Port] == nil {
 				byPort[in.Port] = in
 			}

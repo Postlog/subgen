@@ -20,7 +20,7 @@ import (
 const (
 	MsgPanelVersionCheck = "Could not read the 3x-ui version. Check the panel URL, base path and API token."
 	MsgNodeNameTaken     = "A node with this name already exists"
-	MsgInboundDuplicate  = "Inbound name already used in the fleet or port already used on this node"
+	MsgInboundDuplicate  = "Inbound name already used in the fleet"
 
 	MsgNodeName          = "Node name: allowed characters are a-z, 0-9, -, space and country flags"
 	MsgHost              = "VPN host address is invalid — expected a host or IP (no scheme or port)"
@@ -30,7 +30,6 @@ const (
 	MsgInboundName       = "Inbound name: allowed characters are a-z, 0-9, -, space and country flags"
 	MsgInboundPort       = "Inbound port must be a number between 1 and 65535"
 	MsgInboundNameUq     = "Duplicate inbound name"
-	MsgInboundPortUq     = "Duplicate inbound port"
 	MsgInboundReferenced = "Inbound is in use — first detach users and rules from it"
 
 	MsgInboundKind     = "Inbound kind must be vless or hysteria2"
@@ -181,8 +180,6 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 		return bad(MsgInboundPort)
 	case errors.Is(err, entity.ErrValidationInboundNameUq):
 		return bad(MsgInboundNameUq)
-	case errors.Is(err, entity.ErrValidationInboundPortUq):
-		return bad(MsgInboundPortUq)
 	case errors.Is(err, entity.ErrValidationHysteria2UDP):
 		return bad("Hysteria2 requires UDP support.")
 	case errors.Is(err, entity.ErrValidationHysteria2Pass):

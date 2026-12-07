@@ -62,12 +62,14 @@ func TestRepository_Create(t *testing.T) {
 			err: entity.ErrInboundDuplicate,
 		},
 		{
-			name: "error.duplicate_inbound_port",
+			name: "success.shared_inbound_port",
 			in: entity.Node{
-				Name: "RU1", VPNHost: "a", Token: "t",
-				Inbounds: []entity.Inbound{{Name: "a", Port: 4433}, {Name: "b", Port: 4433}},
+				Name: "KZ1", VPNHost: "kz1.example", PanelBaseURL: "https://kz1.example:61001", PanelBasePath: "/", Token: "t",
+				Inbounds: []entity.Inbound{
+					{Name: "kz1-xhttp", Port: 443, Kind: entity.InboundKindVLESS},
+					{Name: "kz1-hy2", Port: 443, Kind: entity.InboundKindHysteria2, Hysteria2: &entity.Hysteria2Settings{Password: "pw"}},
+				},
 			},
-			err: entity.ErrInboundDuplicate,
 		},
 	}
 

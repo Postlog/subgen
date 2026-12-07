@@ -15,7 +15,6 @@ var (
 	ErrValidationInboundName   = errors.New("invalid inbound name")
 	ErrValidationInboundPort   = errors.New("invalid inbound port")
 	ErrValidationInboundNameUq = errors.New("duplicate inbound name")
-	ErrValidationInboundPortUq = errors.New("duplicate inbound port")
 
 	// Inbound kind + hysteria2 creds.
 	ErrValidationHysteria2UDP    = errors.New("hysteria2 requires UDP support")

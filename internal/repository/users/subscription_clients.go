@@ -12,10 +12,16 @@ import (
 func (r *Repository) SubscriptionClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error) {
 	var target entity.ConfigVersion
 
-	rows, err := r.db.QueryContext(ctx, `SELECT v.config_id,v.revision,v.personal,c.user_agent,
- COALESCE(c.hwid,''),COALESCE(c.config_id,0),COALESCE(c.revision,0),COALESCE(c.personal,0),COALESCE(c.fetched_at,0)
- FROM mihomo_user_versions v LEFT JOIN subscription_clients c ON c.user_id=v.user_id AND c.kind=?
- WHERE v.user_id=? ORDER BY c.user_agent,c.hwid`, entity.ConfigKindMihomo, userID)
+	rows, err := r.db.QueryContext(ctx, `
+ SELECT COALESCE(custom.id, base.id, 0), COALESCE(custom.revision, base.revision, 0), custom.id IS NOT NULL,
+        c.user_agent, COALESCE(c.hwid, ''), COALESCE(c.config_id, 0), COALESCE(c.revision, 0),
+        COALESCE(c.personal, 0), COALESCE(c.fetched_at, 0)
+ FROM users u
+ LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = ?1
+ LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = ?1
+ LEFT JOIN subscription_clients c ON c.user_id = u.id AND c.kind = ?1
+ WHERE u.id = ?2
+ ORDER BY c.user_agent, c.hwid`, entity.ConfigKindMihomo, userID)
 	if err != nil {
 		return target, nil, fmt.Errorf("db.QueryContext: %w", err)
 	}

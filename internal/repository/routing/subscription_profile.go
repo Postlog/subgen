@@ -12,7 +12,12 @@ import (
 // SubscriptionProfile selects the effective owner, version and content from one
 // SQLite snapshot, including when a concurrent save or custom deletion commits.
 func (r *Repository) SubscriptionProfile(ctx context.Context, userID int64) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
-	return r.readVersionedProfile(ctx, `SELECT config_id,revision,personal FROM mihomo_user_versions WHERE user_id=?`, userID)
+	return r.readVersionedProfile(ctx, `
+ SELECT COALESCE(custom.id, base.id, 0), COALESCE(custom.revision, base.revision, 0), custom.id IS NOT NULL
+ FROM users u
+ LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = 'mihomo'
+ LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = 'mihomo'
+ WHERE u.id = ?`, userID)
 }
 
 func (r *Repository) readVersionedProfile(ctx context.Context, query string, owner any) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {

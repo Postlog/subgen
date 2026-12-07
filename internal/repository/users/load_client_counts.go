@@ -21,9 +21,14 @@ func (r *Repository) loadClientCounts(ctx context.Context, users []entity.User) 
 		byID[ids[i]] = &users[i]
 	}
 
-	rows, err := r.db.QueryContext(ctx, `SELECT c.user_id,COUNT(*),SUM(c.config_id=v.config_id AND c.revision=v.revision)
- FROM subscription_clients c JOIN mihomo_user_versions v ON v.user_id=c.user_id
- WHERE c.user_id IN (SELECT value FROM json_each(?)) AND c.kind=? GROUP BY c.user_id`, idsJSON(ids), entity.ConfigKindMihomo)
+	rows, err := r.db.QueryContext(ctx, `
+ SELECT c.user_id, COUNT(*),
+        SUM(c.config_id = COALESCE(custom.id, base.id, 0) AND c.revision = COALESCE(custom.revision, base.revision, 0))
+ FROM subscription_clients c
+ LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = c.user_id AND custom.kind = c.kind
+ LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = c.kind
+ WHERE c.user_id IN (SELECT value FROM json_each(?)) AND c.kind = ?
+ GROUP BY c.user_id`, idsJSON(ids), entity.ConfigKindMihomo)
 	if err != nil {
 		return fmt.Errorf("db.QueryContext: %w", err)
 	}

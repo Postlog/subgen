@@ -494,6 +494,12 @@ func (s *ConfigSaveReq) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 	{
+		if s.Revision.Set {
+			e.FieldStart("revision")
+			s.Revision.Encode(e)
+		}
+	}
+	{
 		if s.HideGlobal.Set {
 			e.FieldStart("hideGlobal")
 			s.HideGlobal.Encode(e)
@@ -573,19 +579,20 @@ func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConfigSaveReq = [12]string{
-	0:  "hideGlobal",
-	1:  "blockUnsupportedUDP",
-	2:  "assignedInboundIds",
-	3:  "inboundAliases",
-	4:  "groups",
-	5:  "rules",
-	6:  "providers",
-	7:  "baseYAML",
-	8:  "profileTitle",
-	9:  "filename",
-	10: "profileUpdateInterval",
-	11: "userId",
+var jsonFieldsNameOfConfigSaveReq = [13]string{
+	0:  "revision",
+	1:  "hideGlobal",
+	2:  "blockUnsupportedUDP",
+	3:  "assignedInboundIds",
+	4:  "inboundAliases",
+	5:  "groups",
+	6:  "rules",
+	7:  "providers",
+	8:  "baseYAML",
+	9:  "profileTitle",
+	10: "filename",
+	11: "profileUpdateInterval",
+	12: "userId",
 }
 
 // Decode decodes ConfigSaveReq from json.
@@ -597,6 +604,16 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "revision":
+			if err := func() error {
+				s.Revision.Reset()
+				if err := s.Revision.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"revision\"")
+			}
 		case "hideGlobal":
 			if err := func() error {
 				s.HideGlobal.Reset()
@@ -654,7 +671,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"inboundAliases\"")
 			}
 		case "groups":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Groups = make([]MihomoGroup, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -672,7 +689,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"groups\"")
 			}
 		case "rules":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Rules = make([]MihomoRule, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -690,7 +707,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rules\"")
 			}
 		case "providers":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.Providers = make([]MihomoProvider, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -708,7 +725,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"providers\"")
 			}
 		case "baseYAML":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.BaseYAML = string(v)
@@ -720,7 +737,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"baseYAML\"")
 			}
 		case "profileTitle":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.ProfileTitle = string(v)
@@ -732,7 +749,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profileTitle\"")
 			}
 		case "filename":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Filename = string(v)
@@ -744,7 +761,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"filename\"")
 			}
 		case "profileUpdateInterval":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.ProfileUpdateInterval = int(v)
@@ -775,8 +792,8 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11110000,
-		0b00000111,
+		0b11100000,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -2626,6 +2643,12 @@ func (s *MihomoConfig) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *MihomoConfig) encodeFields(e *jx.Encoder) {
 	{
+		if s.Revision.Set {
+			e.FieldStart("revision")
+			s.Revision.Encode(e)
+		}
+	}
+	{
 		if s.HideGlobal.Set {
 			e.FieldStart("hideGlobal")
 			s.HideGlobal.Encode(e)
@@ -2699,18 +2722,19 @@ func (s *MihomoConfig) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfMihomoConfig = [11]string{
-	0:  "hideGlobal",
-	1:  "blockUnsupportedUDP",
-	2:  "assignedInboundIds",
-	3:  "inboundAliases",
-	4:  "groups",
-	5:  "rules",
-	6:  "providers",
-	7:  "baseYAML",
-	8:  "profileTitle",
-	9:  "filename",
-	10: "profileUpdateInterval",
+var jsonFieldsNameOfMihomoConfig = [12]string{
+	0:  "revision",
+	1:  "hideGlobal",
+	2:  "blockUnsupportedUDP",
+	3:  "assignedInboundIds",
+	4:  "inboundAliases",
+	5:  "groups",
+	6:  "rules",
+	7:  "providers",
+	8:  "baseYAML",
+	9:  "profileTitle",
+	10: "filename",
+	11: "profileUpdateInterval",
 }
 
 // Decode decodes MihomoConfig from json.
@@ -2722,6 +2746,16 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "revision":
+			if err := func() error {
+				s.Revision.Reset()
+				if err := s.Revision.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"revision\"")
+			}
 		case "hideGlobal":
 			if err := func() error {
 				s.HideGlobal.Reset()
@@ -2779,7 +2813,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"inboundAliases\"")
 			}
 		case "groups":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Groups = make([]MihomoGroup, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2797,7 +2831,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"groups\"")
 			}
 		case "rules":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Rules = make([]MihomoRule, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2815,7 +2849,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rules\"")
 			}
 		case "providers":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.Providers = make([]MihomoProvider, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2833,7 +2867,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"providers\"")
 			}
 		case "baseYAML":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.BaseYAML = string(v)
@@ -2845,7 +2879,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"baseYAML\"")
 			}
 		case "profileTitle":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.ProfileTitle = string(v)
@@ -2857,7 +2891,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profileTitle\"")
 			}
 		case "filename":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Filename = string(v)
@@ -2869,7 +2903,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"filename\"")
 			}
 		case "profileUpdateInterval":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.ProfileUpdateInterval = int(v)
@@ -2890,8 +2924,8 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11110000,
-		0b00000111,
+		0b11100000,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

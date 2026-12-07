@@ -55,21 +55,11 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 
 		return h
 	}
-	pending := func(u api.User) bool {
-		res, err := s.API().Get("/admin/api/users?pendingUpdate=true&q=" + u.Name)
+	checkCounts := func(user api.User, current, total int) {
+		u, err := s.API().MustFindUser(user.Name)
 		s.Require().NoError(err)
-		s.Require().Equal(http.StatusOK, res.Status)
-
-		var page struct{ Users []api.User }
-		s.Require().NoError(json.Unmarshal(res.Body, &page))
-
-		for _, row := range page.Users {
-			if row.ID == u.ID {
-				return true
-			}
-		}
-
-		return false
+		s.Equal(current, u.Sub.CurrentClients)
+		s.Equal(total, u.Sub.ObservedClients)
 	}
 	save := func(title string) {
 		result, err := s.API().SaveConfig(api.Config{ProfileTitle: title})
@@ -88,7 +78,7 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 
 	initial := read(alice.ID)
 	s.Require().Empty(initial.Clients)
-	s.True(pending(alice))
+	checkCounts(alice, 0, 0)
 
 	const ua = "ClashMi/1.2 platform/ios ClashMeta/1.19; mihomo/1.19"
 
@@ -114,8 +104,8 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	h := read(alice.ID)
 	s.Require().Len(h.Clients, 5)
 	s.Empty(read(bob.ID).Clients)
-	s.False(pending(alice))
-	s.True(pending(bob))
+	checkCounts(alice, 5, 5)
+	checkCounts(bob, 0, 0)
 
 	for _, c := range h.Clients {
 		s.True(c.Current)
@@ -127,14 +117,14 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	save("Initial")
 	s.Equal(initial.Revision, read(alice.ID).Revision)
 	save("Updated")
-	s.True(pending(alice))
+	checkCounts(alice, 0, 5)
 	fetch(ua, "abc")
 
 	h = read(alice.ID)
 	s.Equal(initial.Revision+1, h.Revision)
 	s.True(h.Clients[2].Current)
 	s.False(h.Clients[3].Current)
-	s.True(pending(alice))
+	checkCounts(alice, 1, 5)
 
 	custom := func(action string) {
 		res, err := s.API().PostRaw("/admin/api/config/mihomo/custom/"+action, "application/json", []byte(fmt.Sprintf(`{"userId":%d}`, alice.ID)))

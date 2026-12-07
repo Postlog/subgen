@@ -379,7 +379,7 @@ body:has(.modal-backdrop-custom){overflow:hidden;}
 .field-aside{float:right;}
 .field textarea{margin-top:.4rem;}
 .access-head,.filter-foot{display:flex;align-items:center;justify-content:space-between;gap:.55rem;}
-.access-scroll,.recipient-list{max-height:19rem;overflow:auto;overscroll-behavior:contain;}
+.recipient-list{max-height:19rem;overflow:auto;overscroll-behavior:contain;}
 .access-node{margin:1rem 0 0;min-width:0;}
 .access-node legend{float:none;margin:0 0 .45rem;font-size:.85rem;font-weight:600;color:#b9bec9;overflow-wrap:anywhere;}
 .access-option,.recipient{display:flex;align-items:center;gap:.75rem;padding:.65rem .8rem;min-height:2.7rem;cursor:pointer;}
@@ -736,7 +736,15 @@ td.user-actions{text-align:right;}
 .paste-dependencies{margin-bottom:0;}
 .paste-dependencies ul{padding-left:1.2rem;margin:.25rem 0 .75rem;overflow-wrap:anywhere;}
 
-.subscription-clients{grid-column:1/-1;border-top:1px solid var(--divider);}
+.config-version{margin-left:.3rem;color:#afb4be;font:500 .9rem var(--font-mono);vertical-align:baseline;letter-spacing:normal;}
+.subscription-summary{display:grid;justify-items:center;align-content:center;text-align:center;}
+.subscription-dialog{padding:0 1.5rem 1.5rem;}
+.subscription-tabs{display:flex;gap:1.5rem;margin-bottom:1.25rem;border-bottom:1px solid var(--divider);}
+.subscription-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:#afb4be;font:inherit;padding:.9rem .15rem .65rem;}
+.subscription-tabs button[aria-selected=true]{border-bottom-color:var(--accent-hover);color:#91bdff;}
+.subscription-tabs button:hover{color:var(--bs-emphasis-color);}
+.subscription-dialog h3{margin:0;font-size:1.08rem;font-weight:600;}
+@media(max-width:640px){.subscription-dialog{padding:0 1rem 1rem;}}
 .clients-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;}
 .raw-ua-toggle{min-height:2rem;padding:.25rem .7rem;border:1px solid var(--divider);border-radius:6px;color:var(--bs-body-color);background:transparent;font:inherit;font-size:.8rem;}
 .raw-ua-toggle:hover,.raw-ua-toggle[aria-pressed=true]{color:#8fbdff;border-color:#416ba3;background:rgba(22,104,220,.12);}
@@ -752,7 +760,6 @@ td.user-actions{text-align:right;}
 .client-platform{display:block;margin-top:.12rem;}
 .client-hwid,.client-raw{font-size:.82rem;user-select:all;}
 .clients-status{margin:1rem 0 0;}
-.pending-filter{display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;}
 .fetch-summary{display:block;color:#afb4be;margin-top:.35rem;font-size:.76rem;white-space:nowrap;}
 .client-version{font-size:.85rem;}
 .fetch-behind{color:#e6ad58;}

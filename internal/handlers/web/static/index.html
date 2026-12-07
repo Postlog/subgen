@@ -57,7 +57,6 @@
             <div class="filter-foot"><span>{{ userInboundFilter.length ? userInboundFilter.length + ' selected' : 'All connections' }}</span><button class="btn btn-sm btn-outline-secondary" @click="inboundFilterOpen=false">Done</button></div>
           </div>
         </div>
-        <label class="pending-filter small"><input type="checkbox" class="form-check-input" v-model="pendingUpdate" @change="userPage=1; loadUsers()"> Pending update</label>
         <span v-if="directoryState==='ready'" class="tb-count text-dim small">Total: {{ userTotal }}</span>
       </div>
 
@@ -70,7 +69,7 @@
         <div class="table-scroll">
         <table class="table table-hover users-table">
           <colgroup><col class="col-user"><col><col class="col-traffic"><col class="col-links"><col class="col-actions"></colgroup>
-          <thead><tr><th>Name</th><th>Connections</th><th>Traffic</th><th>Subscription</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Connections</th><th>Traffic</th><th class="text-center">Subscription</th><th></th></tr></thead>
           <tbody>
             <tr v-for="u in users" :key="u.id" :class="{acting:actingId===u.id}">
               <td class="uname">
@@ -109,8 +108,8 @@
                 </div>
                 <span v-else class="text-dim">{{ u.trafficStatus==='unmetered' ? 'Not metered' : 'Unavailable' }}</span>
               </td>
-              <td data-label="Subscription"><button class="btn btn-sm btn-outline-secondary act" @click="openSubLinks(u)">Links</button>
-                <small class="fetch-summary" :class="{ 'fetch-behind': u.sub.observedClients > u.sub.currentClients }">{{ u.sub.observedClients ? u.sub.currentClients + '/' + u.sub.observedClients + ' current' : 'No fetches' }}</small>
+              <td data-label="Subscription"><div class="subscription-summary"><button class="btn btn-sm btn-outline-secondary act" @click="openSubscription(u)">Info</button>
+                <small v-if="u.sub.observedClients > u.sub.currentClients" class="fetch-summary fetch-behind">{{ u.sub.observedClients - u.sub.currentClients }} outdated</small></div>
               </td>
               <td class="actions user-actions">
                 <span v-if="actingId===u.id" class="spin me-2"></span>
@@ -123,7 +122,7 @@
             </tr>
             <tr v-if="directoryState==='error'"><td colspan="5" class="text-dim text-center py-4">Could not load users. <button class="btn btn-sm btn-outline-secondary" @click="loadUsers()">Retry</button></td></tr>
             <tr v-else-if="!users.length && directoryState==='loading'"><td colspan="5"><span class="traffic-loading" role="status" aria-label="Loading users"></span></td></tr>
-            <tr v-else-if="!users.length && directoryState==='ready'"><td colspan="5" class="text-dim text-center py-4">{{ (userSearch.trim() || userInboundFilter.length || pendingUpdate) ? 'Nothing found' : 'No users' }}</td></tr>
+            <tr v-else-if="!users.length && directoryState==='ready'"><td colspan="5" class="text-dim text-center py-4">{{ (userSearch.trim() || userInboundFilter.length) ? 'Nothing found' : 'No users' }}</td></tr>
           </tbody>
         </table>
         </div>
@@ -202,7 +201,7 @@
         </div>
       </transition>
       <div class="page-head">
-        <h1 class="page-title">Config</h1>
+        <h1 class="page-title">Config <span v-if="scopeReady && configRevision!==null" class="config-version" :title="'Current version ' + configRevision">v{{ configRevision }}</span></h1>
         <div class="scope-pick ms-auto">
           <label class="text-dim small me-1">Users:</label>
           <select class="form-select form-select-sm" :value="cfgScope.kind==='base' ? 'base' : ('user:'+cfgScope.userId)"
@@ -475,19 +474,48 @@
             <p v-if="!inboundOptions.length" class="picker-empty">Add an inbound in Nodes to grant access.</p>
           </div>
         </section>
-        <section v-if="uForm.id" class="subscription-clients" aria-labelledby="subscription-clients-heading">
+      </div>
+      <template #footer>
+        <button class="btn btn-outline-secondary" @click="uForm.open=false">Cancel</button>
+        <button class="btn btn-primary" :disabled="busy" @click="submitUser()">
+          <span v-if="busy" class="spin me-1"></span>{{ uForm.id ? 'Save changes' : 'Create user' }}
+        </button>
+      </template>
+    </modal>
+
+    <modal :open="subscription.open" wide :title="'Subscription · ' + subscription.name" @close="subscription.open=false">
+      <div class="subscription-dialog">
+        <div class="subscription-tabs" role="tablist" aria-label="Subscription"
+             @keydown.left.prevent="switchSubscriptionTab(subscription.tab==='links' ? 'info' : 'links', true)"
+             @keydown.right.prevent="switchSubscriptionTab(subscription.tab==='links' ? 'info' : 'links', true)"
+             @keydown.home.prevent="switchSubscriptionTab('links',true)" @keydown.end.prevent="switchSubscriptionTab('info',true)">
+          <button v-for="tab in ['links','info']" :key="tab" type="button" role="tab" :id="'subscription-'+tab+'-tab'"
+                  :aria-controls="'subscription-'+tab+'-panel'" :aria-selected="subscription.tab===tab" :tabindex="subscription.tab===tab ? 0 : -1"
+                  @click="switchSubscriptionTab(tab)">{{ tab==='links' ? 'Links' : 'Info' }}</button>
+        </div>
+        <section v-show="subscription.tab==='links'" role="tabpanel" id="subscription-links-panel" aria-labelledby="subscription-links-tab" tabindex="0">
+          <ul v-if="subscription.links.length" class="link-directory">
+            <li v-for="(l,i) in subscription.links" :key="i">
+              <span class="link-glyph" aria-hidden="true">↗</span>
+              <strong>{{ l.title }}</strong>
+              <button class="btn btn-outline-secondary" :aria-label="'Copy ' + l.title + ' link'" @click="copyLink(l,i)">{{ subscription.copied===i ? 'Copied ✓' : 'Copy link' }}</button>
+            </li>
+          </ul>
+          <p v-else class="picker-empty">No subscription links available.</p>
+        </section>
+        <section v-show="subscription.tab==='info'" id="subscription-info-panel" role="tabpanel" aria-labelledby="subscription-info-tab" tabindex="0">
           <div class="clients-heading">
-            <div><h3 id="subscription-clients-heading">Subscription clients</h3><span v-if="uForm.targetVersion" class="client-platform">Current profile: {{ uForm.targetVersion }}</span></div>
-            <button v-if="uForm.clients?.length" type="button" class="raw-ua-toggle" :aria-pressed="uForm.rawUA" @click="uForm.rawUA=!uForm.rawUA">Raw UA</button>
+            <div><h3 id="subscription-clients-heading">Subscription clients</h3><span v-if="subscription.targetVersion" class="client-platform">Profile: {{ subscription.targetVersion }}</span></div>
+            <button v-if="subscription.clients?.length" type="button" class="raw-ua-toggle" :aria-pressed="subscription.rawUA" @click="subscription.rawUA=!subscription.rawUA">Raw UA</button>
           </div>
-          <p v-if="uForm.clientsState==='loading'" class="clients-status" role="status">Loading…</p>
-          <p v-else-if="uForm.clientsState==='error'" class="clients-status" role="status">Could not load clients. <button class="btn btn-sm btn-outline-secondary" @click="loadSubscriptionClients()">Retry</button></p>
-          <table v-else-if="uForm.clients?.length" class="clients-table" aria-labelledby="subscription-clients-heading">
+          <p v-if="subscription.clientsState==='loading'" class="clients-status" role="status">Loading…</p>
+          <p v-else-if="subscription.clientsState==='error'" class="clients-status" role="status">Could not load clients. <button class="btn btn-sm btn-outline-secondary" @click="loadSubscriptionClients()">Retry</button></p>
+          <table v-else-if="subscription.clients?.length" class="clients-table" aria-labelledby="subscription-clients-heading">
             <thead><tr><th scope="col">User agent</th><th scope="col">X-HWID</th><th scope="col">Last fetch</th></tr></thead>
             <tbody>
-              <tr v-for="client in uForm.clients" :key="JSON.stringify([client.userAgent,client.hwid])">
+              <tr v-for="client in subscription.clients" :key="JSON.stringify([client.userAgent,client.hwid])">
                 <td>
-                  <span v-if="uForm.rawUA" class="client-raw mono">{{ client.userAgent || '—' }}</span>
+                  <span v-if="subscription.rawUA" class="client-raw mono">{{ client.userAgent || '—' }}</span>
                   <template v-else>
                     <span class="client-product">{{ client.label || '—' }}</span>
                     <span v-if="client.platform" class="client-platform">{{ client.platform }}</span>
@@ -501,32 +529,11 @@
               </tr>
             </tbody>
           </table>
-          <p v-else-if="uForm.clients" class="clients-status">No subscription clients reported.</p>
+          <p v-else-if="subscription.clients" class="clients-status">No subscription clients reported.</p>
         </section>
       </div>
       <template #footer>
-        <button class="btn btn-outline-secondary" @click="uForm.open=false">Cancel</button>
-        <button class="btn btn-primary" :disabled="busy" @click="submitUser()">
-          <span v-if="busy" class="spin me-1"></span>{{ uForm.id ? 'Save changes' : 'Create user' }}
-        </button>
-      </template>
-    </modal>
-
-    <!-- ============ SUBSCRIPTION-LINKS MODAL ============ -->
-    <!-- The list of links comes entirely from the users API — nothing about which links
-         exist or their titles is hardcoded here. The value is private and not shown:
-         title + a copy button only. -->
-    <modal :open="subLinks.open" :title="'Subscription links · ' + subLinks.name" @close="subLinks.open=false">
-      <ul v-if="subLinks.links.length" class="link-directory">
-        <li v-for="(l,i) in subLinks.links" :key="i">
-          <span class="link-glyph" aria-hidden="true">↗</span>
-          <strong>{{ l.title }}</strong>
-          <button class="btn btn-outline-secondary" :aria-label="'Copy ' + l.title + ' link'" @click="copyLink(l,i)">{{ subLinks.copied===i ? 'Copied ✓' : 'Copy link' }}</button>
-        </li>
-      </ul>
-      <p v-else class="picker-empty">No subscription links available.</p>
-      <template #footer>
-        <button class="btn btn-outline-secondary" @click="subLinks.open=false">Close</button>
+        <button class="btn btn-outline-secondary" @click="subscription.open=false">Close</button>
       </template>
     </modal>
 

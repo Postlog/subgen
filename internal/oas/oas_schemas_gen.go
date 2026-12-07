@@ -190,8 +190,10 @@ func (*ConfigSaveBadRequest) configSaveRes() {}
 
 // Merged schema.
 type ConfigSaveReq struct {
-	HideGlobal          OptBool `json:"hideGlobal"`
-	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
+	// Saved version of this profile. Zero denotes the initial unsaved configuration.
+	Revision            OptInt64 `json:"revision"`
+	HideGlobal          OptBool  `json:"hideGlobal"`
+	BlockUnsupportedUDP OptBool  `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
 	// Per-config subscription names. An empty list clears all overrides.
@@ -204,6 +206,11 @@ type ConfigSaveReq struct {
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
 	UserId                OptInt64         `json:"userId"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *ConfigSaveReq) GetRevision() OptInt64 {
+	return s.Revision
 }
 
 // GetHideGlobal returns the value of HideGlobal.
@@ -264,6 +271,11 @@ func (s *ConfigSaveReq) GetProfileUpdateInterval() int {
 // GetUserId returns the value of UserId.
 func (s *ConfigSaveReq) GetUserId() OptInt64 {
 	return s.UserId
+}
+
+// SetRevision sets the value of Revision.
+func (s *ConfigSaveReq) SetRevision(val OptInt64) {
+	s.Revision = val
 }
 
 // SetHideGlobal sets the value of HideGlobal.
@@ -820,8 +832,10 @@ func (*MessageResponseHeaders) loginRes() {}
 
 // Ref: #/components/schemas/MihomoConfig
 type MihomoConfig struct {
-	HideGlobal          OptBool `json:"hideGlobal"`
-	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
+	// Saved version of this profile. Zero denotes the initial unsaved configuration.
+	Revision            OptInt64 `json:"revision"`
+	HideGlobal          OptBool  `json:"hideGlobal"`
+	BlockUnsupportedUDP OptBool  `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
 	// Per-config subscription names. An empty list clears all overrides.
@@ -833,6 +847,11 @@ type MihomoConfig struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *MihomoConfig) GetRevision() OptInt64 {
+	return s.Revision
 }
 
 // GetHideGlobal returns the value of HideGlobal.
@@ -888,6 +907,11 @@ func (s *MihomoConfig) GetFilename() string {
 // GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
 func (s *MihomoConfig) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
+}
+
+// SetRevision sets the value of Revision.
+func (s *MihomoConfig) SetRevision(val OptInt64) {
+	s.Revision = val
 }
 
 // SetHideGlobal sets the value of HideGlobal.

@@ -2,16 +2,17 @@
 
 ### Requirement: Inspect subscription clients
 
-The admin user editor SHALL show each distinct pair of user agent and hardware ID from the same subscription request, with a readable client label and access to the original UA string.
+The subscription dialog SHALL open on Links. Its Info tab SHALL show the effective All or Custom profile, its revision, and each observed user agent and hardware ID pair with its delivered revision and fetch time.
 
-#### Scenario: Open user details
+#### Scenario: Inspect a subscription
 
-- **WHEN** an authenticated administrator opens an existing user's details
-- **THEN** the editor shows a row for each pair, a dash for a missing header, and an empty state when there are no observations
-- **AND** the stored observations are removed when the user is deleted
+- **WHEN** an administrator opens Info in the Subscription column
+- **THEN** the directory shows the count below Info only when at least one observed client is outdated
+- **AND** Links is selected and offers the user's copyable links
+- **AND** selecting Info shows the observed clients, or an empty state, with a toggle for raw user agents
+- **AND** deleting the user removes their stored observations
 
-#### Scenario: Find clients pending a profile update
+#### Scenario: Inspect the selected config
 
-- **WHEN** the administrator filters the directory for pending updates
-- **THEN** the filtered total and page include users with an outdated observed client or no observed download
-- **AND** the directory shows the current and total client counts and the editor shows the target revision, last delivered revision and fetch time per pair
+- **WHEN** the administrator opens, switches or saves a profile in Mihomo Config
+- **THEN** the Config heading shows the saved revision of the selected profile as vN

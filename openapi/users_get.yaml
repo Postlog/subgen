@@ -22,11 +22,6 @@ get:
       in: query
       schema:
         type: integer
-    - name: pendingUpdate
-      in: query
-      description: Include users with an outdated client or no observed downloads.
-      schema:
-        type: boolean
     - name: perPage
       in: query
       schema:

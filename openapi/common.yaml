@@ -173,6 +173,11 @@ components:
       type: object
       required: [groups, rules, providers, baseYAML, profileTitle, filename, profileUpdateInterval]
       properties:
+        revision:
+          type: integer
+          format: int64
+          readOnly: true
+          description: Saved version of this profile. Zero denotes the initial unsaved configuration.
         hideGlobal:
           type: boolean
         blockUnsupportedUDP:

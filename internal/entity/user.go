@@ -34,11 +34,10 @@ type UserEditParams struct {
 // match on the nickname; InboundIDs is an OR-filter (the user has at least one of
 // these node_inbounds.id connections). A nil/empty filter field means "no filter".
 type UserListParams struct {
-	PendingUpdate bool
-	NameQuery     string
-	InboundIDs    []int64
-	Limit         int
-	Offset        int
+	NameQuery  string
+	InboundIDs []int64
+	Limit      int
+	Offset     int
 }
 
 // UserPage is one page of users plus the total count matching the (unpaged) filter.

@@ -10,72 +10,44 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/mihomo"
 	"github.com/postlog/subgen/internal/oas"
 )
 
 // Handler serves a mihomo config (base or a user's custom).
 type Handler struct {
-	configs configsRepo
 	users   usersRepo
 	routing routingRepo
 }
 
 // New builds the handler.
-func New(configs configsRepo, routing routingRepo, users usersRepo) *Handler {
-	return &Handler{configs: configs, routing: routing, users: users}
+func New(routing routingRepo, users usersRepo) *Handler {
+	return &Handler{routing: routing, users: users}
 }
 
 // ConfigGet implements oas.Handler.
 func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oas.ConfigGetRes, error) {
-	configID, found, err := h.resolveConfigID(ctx, params)
+	var owner *int64
+	if params.User.IsSet() {
+		owner = &params.User.Value
+	}
+
+	stored, version, err := h.routing.EditorProfile(ctx, owner)
 	if err != nil {
-		slog.Error("handler config_get: resolve config failed", "user", params.User.Or(0), "err", err)
+		slog.Error("handler config_get: read editor profile failed", "user", params.User.Or(0), "err", err)
 		return nil, err
 	}
 
-	if !found {
-		// A user scope with no custom config 404s; a base never saved serves empty —
-		// empty config means empty (no default substitution).
-		if params.User.IsSet() {
+	if version.ID == 0 {
+		if owner != nil {
 			return &oas.ConfigGetNotFound{}, nil
 		}
 
-		return &oas.MihomoConfig{Groups: []oas.MihomoGroup{}, Rules: []oas.MihomoRule{}, Providers: []oas.MihomoProvider{}}, nil
+		return &oas.MihomoConfig{Revision: oas.NewOptInt64(0), Groups: []oas.MihomoGroup{}, Rules: []oas.MihomoRule{}, Providers: []oas.MihomoProvider{}}, nil
 	}
 
-	rules, err := h.routing.Rules(ctx, configID)
-	if err != nil {
-		slog.Error("handler config_get: read rules failed", "configID", configID, "err", err)
-		return nil, err
-	}
-
-	groups, err := h.routing.ProxyGroups(ctx, configID)
-	if err != nil {
-		slog.Error("handler config_get: read proxy-groups failed", "configID", configID, "err", err)
-		return nil, err
-	}
-
-	rps, err := h.routing.RuleProviders(ctx, configID)
-	if err != nil {
-		slog.Error("handler config_get: read rule-providers failed", "configID", configID, "err", err)
-		return nil, err
-	}
-
-	baseYAML, err := h.routing.Setting(ctx, configID, "base_yaml")
-	if err != nil {
-		slog.Error("handler config_get: read base yaml failed", "configID", configID, "err", err)
-		return nil, err
-	}
-
-	// Profile knobs are returned as stored — no default substitution (an unset config
-	// reads back unset). Defaults are applied only when actually serving a subscription.
-	profile, err := h.routing.Profile(ctx, configID)
-	if err != nil {
-		slog.Error("handler config_get: read profile failed", "configID", configID, "err", err)
-		return nil, err
-	}
+	profile := stored.Profile
+	groups, rps := stored.Groups, stored.Providers
 
 	idx := map[int64]int{} // group id -> array index
 	for i, g := range groups {
@@ -88,7 +60,8 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 	}
 
 	out := &oas.MihomoConfig{
-		BaseYAML:              baseYAML,
+		Revision:              oas.NewOptInt64(version.Revision),
+		BaseYAML:              stored.BaseYAML,
 		HideGlobal:            oas.NewOptBool(profile.HideGlobal),
 		BlockUnsupportedUDP:   oas.NewOptBool(profile.BlockUnsupportedUDP),
 		ProfileTitle:          profile.Title,
@@ -96,12 +69,7 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 		ProfileUpdateInterval: profile.UpdateInterval,
 	}
 
-	aliases, err := h.routing.InboundAliases(ctx, configID)
-	if err != nil {
-		slog.Error("handler config_get: read inbound aliases failed", "configID", configID, "err", err)
-		return nil, err
-	}
-
+	aliases := stored.InboundAliases
 	for _, id := range slices.Sorted(maps.Keys(aliases)) {
 		out.InboundAliases = append(out.InboundAliases, oas.InboundAlias{InboundId: id, Name: aliases[id]})
 	}
@@ -149,8 +117,8 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 		out.Groups = append(out.Groups, mg)
 	}
 
-	out.Rules = make([]oas.MihomoRule, 0, len(rules))
-	for _, r := range rules {
+	out.Rules = make([]oas.MihomoRule, 0, len(stored.Rules))
+	for _, r := range stored.Rules {
 		out.Rules = append(out.Rules, ruleToView(r, idx, provIdx))
 	}
 
@@ -163,17 +131,6 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 	}
 
 	return out, nil
-}
-
-// resolveConfigID maps the request scope to a config id. No ?user → the base config
-// (found=false when never saved). ?user=<id> → that user's custom config (found=false
-// when the user has none).
-func (h *Handler) resolveConfigID(ctx context.Context, params oas.ConfigGetParams) (int64, bool, error) {
-	if !params.User.IsSet() {
-		return h.configs.BaseConfigID(ctx, entity.ConfigKindMihomo)
-	}
-
-	return h.configs.UserConfigID(ctx, params.User.Value, entity.ConfigKindMihomo)
 }
 
 // ruleToView converts a stored RoutingRule to the wire shape, recursively (a logical

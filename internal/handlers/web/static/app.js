@@ -29,7 +29,6 @@ const app = createApp({
       unreachableNodes: [],
       userPage: 1,
       userPerPage: 50,
-      pendingUpdate: false,
       userTotal: 0,
       deletePrompt: null,
       inboundFilterOpen: false, // the inbound-filter popover
@@ -39,7 +38,7 @@ const app = createApp({
       nodesFreshUntil: 0,
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
       uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
-      subLinks: { open: false, name: "", links: [] }, // subscription-links popup (links come from the backend)
+      subscription: { open: false, name: "", tab: "links", links: [] },
       nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [] },
       provForm: { open: false, idx: -1 }, // which provider the edit modal is editing
 
@@ -48,6 +47,7 @@ const app = createApp({
       // group:<groupUid>) so it binds straight to a <select>.
       scopeRequest: 0,
       scopeReady: false,
+      configRevision: null,
       assignedInboundIds: [],
       cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
 
@@ -191,7 +191,6 @@ const app = createApp({
       const p = new URLSearchParams();
       const q = this.userSearch.trim();
       if (q) p.set("q", q);
-      if (this.pendingUpdate) p.set("pendingUpdate", "true");
       for (const id of this.userInboundFilter) p.append("inbound", id);
       p.set("page", this.userPage);
       p.set("perPage", this.userPerPage);
@@ -286,6 +285,7 @@ const app = createApp({
       try {
         const config = await this.getJSON(url);
         if (request !== this.scopeRequest) return;
+        this.configRevision = config.revision;
         this.loadConfig(config);
         this.restoreDraft(scope);
         this.scopeReady = true;
@@ -489,11 +489,21 @@ const app = createApp({
       };
       if (this.cfgScope.kind === "user") payload.userId = this.cfgScope.userId;
       const scope = this.draftScope;
+      const request = this.scopeRequest;
       const saved = JSON.stringify(this.cfg);
       const result = await this.post("/admin/api/config/mihomo/save", payload);
-      if (result.ok && this.draftScope === scope) {
+      if (result.ok && this.scopeRequest === request && this.draftScope === scope) {
         this.draftBaseline = saved;
         this.drafts.delete(scope);
+        try {
+          const config = await this.getJSON("/admin/api/config/mihomo" + (scope ? "?user=" + scope : ""));
+          if (request === this.scopeRequest) this.configRevision = config.revision;
+        } catch {
+          if (request === this.scopeRequest) {
+            this.configRevision = null;
+            this.toast(false, "Config saved. Reload to see its version.");
+          }
+        }
       }
     },
 
@@ -535,7 +545,7 @@ const app = createApp({
       setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); }, ok ? 2800 : 6000);
     },
     async copyLink(link, index) {
-      const list = this.subLinks;
+      const list = this.subscription;
       try {
         await navigator.clipboard.writeText(link.value);
         this.observeClipboard(null);
@@ -555,22 +565,25 @@ const app = createApp({
 
     // ---- users --------------------------------------------------------------
     openCreateUser() { this.uForm = { open: true, id: 0, name: "", description: "", inbounds: [] }; },
-    // openSubLinks shows the subscription-links popup for a user. The list (titles +
-    // values) is whatever the users API reported under sub.links — nothing is hardcoded
-    // here, so new link kinds appear automatically.
-    openSubLinks(u) { this.subLinks = { open: true, name: u.name, copied: null, links: (u.sub && u.sub.links) || [] }; },
+    openSubscription(u) {
+      this.subscription = { open: true, id: u.id, name: u.name, tab: "links", links: u.sub.links, copied: null, rawUA: false, clientsState: "idle" };
+    },
+    switchSubscriptionTab(tab, focus = false) {
+      this.subscription.tab = tab;
+      if (focus) document.getElementById("subscription-" + tab + "-tab").focus();
+      if (tab === "info" && this.subscription.clientsState === "idle") this.loadSubscriptionClients();
+    },
     openEdit(u) {
-      this.uForm = { open: true, id: u.id, name: u.name, rawUA: false, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
-      this.loadSubscriptionClients();
+      this.uForm = { open: true, id: u.id, name: u.name, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
     },
     versionLabel(revision, personal) {
-      return revision ? (personal ? "Personal v" : "Base v") + revision : "Default";
+      return (personal ? "Custom v" : "All v") + revision;
     },
     fetchTime(timestamp) {
       return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     },
     async loadSubscriptionClients() {
-      const form = this.uForm;
+      const form = this.subscription;
       form.clientsState = "loading";
       try {
         const { clients, revision, personal } = await this.getJSON("/admin/api/users/" + form.id + "/subscription-clients");
@@ -699,7 +712,7 @@ const app = createApp({
     dismissTouchHelp(event) {
       if (!event.target.closest(".option-help")) this.openTouchHelp = null;
     },
-    closeModals() { this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subLinks.open = false; this.navOpen = false; },
+    closeModals() { this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false; },
   },
   mounted() {
     this.load(this.tab);

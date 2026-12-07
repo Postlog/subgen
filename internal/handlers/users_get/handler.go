@@ -43,7 +43,7 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 	}
 
 	res, err := h.users.ListPage(ctx, entity.UserListParams{
-		PendingUpdate: params.PendingUpdate.Or(false), NameQuery: params.Q.Or(""), InboundIDs: params.Inbound,
+		NameQuery: params.Q.Or(""), InboundIDs: params.Inbound,
 		Limit: perPage, Offset: (page - 1) * perPage,
 	})
 	if err != nil {

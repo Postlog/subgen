@@ -207,7 +207,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		NodeSave:                nodeSaveHandler.New(nodesSvc),
 		NodeDelete:              nodeDeleteHandler.New(nodesSvc),
 
-		ConfigGet:     configGetHandler.New(configsRepo, routingRepo, usersRepo),
+		ConfigGet:     configGetHandler.New(routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),
 		ConfigCustoms: configCustomsHandler.New(configsRepo, usersRepo),
 		ConfigSave:    configSaveHandler.New(configsRepo, routingRepo),

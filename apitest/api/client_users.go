@@ -31,7 +31,9 @@ type UserSubLink struct {
 // UserSub is a user's subscription presentation: the ordered, copyable links. The
 // backend decides which links exist and their titles; this is a black-box mirror of that.
 type UserSub struct {
-	Links []UserSubLink `json:"links"`
+	CurrentClients  int           `json:"currentClients"`
+	ObservedClients int           `json:"observedClients"`
+	Links           []UserSubLink `json:"links"`
 }
 
 // SubURL returns the raw, token-signed /sub URL among the links — the http(s) one a

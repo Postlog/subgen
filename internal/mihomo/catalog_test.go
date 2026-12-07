@@ -43,8 +43,8 @@ func TestRuleTypeCatalog(t *testing.T) {
 
 	assert.False(t, RuleDomain.IsLogical(), "DOMAIN should not be IsLogical")
 
-	// The four wiki-parity matchers are catalogued and are plain matchers (no special opts).
-	for _, mt := range []RuleType{RuleSrcIPASN, RuleSrcIPSuffix, RuleProcessNameWild, RuleProcessPathWild} {
+	// The wiki-parity matchers are catalogued and are plain matchers (no special opts).
+	for _, mt := range []RuleType{RuleSrcIPASN, RuleSrcIPSuffix, RuleProcessNameWild, RuleProcessPathWild, RuleProcessPathRegex} {
 		assert.Truef(t, mt.Valid(), "%s should be Valid", mt)
 		assert.Falsef(t, mt.TakesProvider(), "%s should not take a provider", mt)
 		assert.Falsef(t, mt.SupportsNoResolve(), "%s should not support no-resolve", mt)

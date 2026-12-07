@@ -47,6 +47,7 @@ func (s *ConfigSuite) TestSchema() {
 		s.Contains(types, "MATCH")
 		s.Contains(types, "RULE-SET")
 		s.Contains(types, "AND") // logical rules are offered
+		s.Contains(types, "PROCESS-PATH-REGEX")
 	})
 
 	s.Run("group_types_sorted", func() {

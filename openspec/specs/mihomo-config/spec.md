@@ -10,9 +10,7 @@ validated in `internal/mihomo` with sentinel errors; the admin handler maps each
 typed `400` with a local message. Group references cross the HTTP boundary by array index, not
 database id. The admin endpoints read, save, list, create, and delete configs, and probe a rule
 provider.
-
 ## Requirements
-
 ### Requirement: Typed policy references and catalogs
 
 The config model SHALL resolve routing targets and group members through a typed `PolicyRef`
@@ -182,7 +180,6 @@ The editor and subscription SHALL resolve an inbound by its override in the acti
 - **THEN** each config can be saved independently
 - **AND** a name collision inside one config identifies the conflicting name and whether it is used by another inbound, a proxy group or a built-in action
 
-
 ### Requirement: Insert editable items at the top
 
 The editor SHALL prepend new rules, nested conditions, groups, members and providers so the operator can immediately drag them into place.
@@ -222,3 +219,12 @@ The rules editor SHALL expose one opt-in setting per config. It defaults to off 
 
 - **WHEN** saving a guarded config targeting a group with a reachable PASS member
 - **THEN** the API reports a validation error. A standalone PASS rule remains valid.
+
+### Requirement: Author nested matcher options
+
+The rule catalog SHALL offer `PROCESS-PATH-REGEX` as a value-taking matcher. The editor SHALL offer `no-resolve` for supported matchers at any depth, and the config API SHALL preserve the flag on save and read.
+
+#### Scenario: IP rule-set option inside a logical rule
+
+- **WHEN** an operator enables `no-resolve` on a `RULE-SET` child of an `OR` and saves the config
+- **THEN** reading the config returns the flag on that child

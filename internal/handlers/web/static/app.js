@@ -366,20 +366,24 @@ const app = createApp({
     // target (they are matchers), so none is read.
     loadChildren(children, pUid) {
       return (children || []).map((c) => ({
-        _uid: cuid(), type: c.type, value: c.value || "",
+        _uid: cuid(), type: c.type, value: c.value || "", noResolve: !!c.noResolve,
         providerUid: (c.providerIdx === undefined || c.providerIdx === null) ? null : pUid[c.providerIdx],
         children: this.loadChildren(c.children, pUid),
       }));
     },
-    // dumpChildren serialises a logical rule's sub-rules back to the API shape, recursively:
-    // a logical child carries nested children, a RULE-SET child a providerIdx, every other
-    // child a value. A sub-rule never carries a target.
-    dumpChildren(children, provUidToIdx) {
-      return (children || []).map((c) => {
-        if (this.isLogical(c.type)) return { type: c.type, children: this.dumpChildren(c.children, provUidToIdx) };
-        if (this.isRuleSet(c.type)) { const i = provUidToIdx[c.providerUid]; return { type: c.type, providerIdx: i === undefined ? null : i }; }
-        return { type: c.type, value: c.value || "" };
-      });
+    dumpRule(r, provUidToIdx) {
+      const rule = { type: r.type };
+      if (this.isLogical(r.type)) {
+        rule.children = r.children.map((c) => this.dumpRule(c, provUidToIdx));
+      } else if (this.isRuleSet(r.type)) {
+        rule.providerIdx = provUidToIdx[r.providerUid] ?? null;
+      } else if (!this.isMatch(r.type)) {
+        rule.value = r.value || "";
+      }
+      if (this.supportsNoResolve(r.type) && r.noResolve) {
+        rule.noResolve = true;
+      }
+      return rule;
     },
     // refToPref encodes an API PolicyRef ({kind,inboundId,groupIdx}) into the select
     // string; a group ref is stored by the referenced group's stable uid.
@@ -460,31 +464,10 @@ const app = createApp({
         return grp;
       });
 
-      const rules = this.cfg.rules.map((r) => {
-        const rule = {
-          type: r.type,
-          target: this.prefToRef(r.pref, uidToIdx),
-        };
-        // Logical rule (AND/OR/NOT): the payload is the sub-condition tree, no
-        // value/provider/no-resolve.
-        if (this.isLogical(r.type)) {
-          rule.children = this.dumpChildren(r.children, provUidToIdx);
-          return rule;
-        }
-        // value only for value-taking types (omitted for MATCH and RULE-SET).
-        if (!this.isMatch(r.type) && !this.isRuleSet(r.type)) {
-          rule.value = r.value || "";
-        }
-        // no-resolve only sent for supporting types when actually on (omitted = off).
-        if (!this.isMatch(r.type) && this.supportsNoResolve(r.type) && r.noResolve) {
-          rule.noResolve = true;
-        }
-        if (this.isRuleSet(r.type)) {
-          const idx = provUidToIdx[r.providerUid];
-          rule.providerIdx = idx === undefined ? null : idx;
-        }
-        return rule;
-      });
+      const rules = this.cfg.rules.map((r) => ({
+        ...this.dumpRule(r, provUidToIdx),
+        target: this.prefToRef(r.pref, uidToIdx),
+      }));
 
       const providers = this.cfg.providers.map((p) => ({
         name: p.name, behavior: p.behavior || "", format: p.format || "",
@@ -756,12 +739,12 @@ app.component("policy-picker", {
 // fresh leaf factory used by "add sub-rule" at any depth. A sub-rule has no target.
 let _cuidc = 0;
 const cuid = () => "c" + (++_cuidc);
-function newChild() { return { _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, children: [] }; }
+function newChild() { return { _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, children: [] }; }
 
 // rule-node: one sub-rule inside a logical rule (AND/OR/NOT), rendered recursively. A leaf
 // shows a type select + a value input (or a provider select for RULE-SET); a logical node
 // shows its children (each another rule-node) with add/remove and any depth of nesting. A
-// sub-rule has no target and no no-resolve — it is a matcher, not a routing decision.
+// sub-rule can carry matcher options and has no target.
 // The type list comes from the schema (MATCH excluded — it cannot be a
 // sub-rule); nothing about the taxonomy is hardcoded.
 app.component("rule-node", {
@@ -790,6 +773,9 @@ app.component("rule-node", {
         </select>
         <input v-else-if="!isLogical(node.type)" class="form-control form-control-sm grow" v-model="node.value" placeholder="value">
         <span v-else class="grow text-dim small">nested rules</span>
+        <label v-if="info(node.type)?.supportsNoResolve" class="form-check mb-0 nr">
+          <input class="form-check-input" type="checkbox" v-model="node.noResolve"><span class="form-check-label small">no-resolve</span>
+        </label>
         <button class="btn btn-sm btn-danger-soft act" @click="$emit('remove')" title="delete nested rule">✕</button>
       </div>
       <div v-if="isLogical(node.type)" class="cond-children" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:node.children}">

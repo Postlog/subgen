@@ -76,7 +76,7 @@ func ValidateRoutingRules(rules []RuleDraft, numGroups, numProviders int) error 
 // validateRule validates one rule node and its subtree. top reports whether it is a
 // top-level rule (which must carry a target) vs a sub-rule (a Child of a logical rule,
 // which must not). It checks the per-type invariant (RuleDraft.Valid), the positional
-// rules (target presence/range, MATCH not nested, sub-rules carry no no-resolve), the
+// rules (target presence/range and MATCH placement), the
 // RULE-SET provider index range, and — for a logical rule — the child arity and each
 // child recursively.
 func validateRule(r RuleDraft, top bool, numGroups, numProviders int) error {
@@ -96,18 +96,8 @@ func validateRule(r RuleDraft, top bool, numGroups, numProviders int) error {
 		}
 	}
 
-	// A sub-rule is a matcher, not a routing decision: MATCH is top-level only, and a
-	// sub-rule carries no no-resolve (mihomo does not parse sub-rule params). Only a
-	// meaningful (true) no-resolve is rejected — an explicit false is harmless (clients
-	// may send noResolve:false unconditionally).
-	if !top {
-		if r.Type.IsMatch() {
-			return ErrMatchChild
-		}
-
-		if r.NoResolve != nil && *r.NoResolve {
-			return ErrNoResolveUnsupported
-		}
+	if !top && r.Type.IsMatch() {
+		return ErrMatchChild
 	}
 
 	// Valid() ensured a RULE-SET carries a provider index; check it is in range.

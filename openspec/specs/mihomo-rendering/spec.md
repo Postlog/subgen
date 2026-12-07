@@ -9,9 +9,7 @@ proxy, group references map to the group name. References the subscriber cannot 
 dropped silently, and an empty group degrades to `DIRECT` on the client. The base YAML preamble
 is preserved and the generated sections (`proxies`, `proxy-groups`, `rules`, `rule-providers`,
 `sub-rules`) are appended.
-
 ## Requirements
-
 ### Requirement: Resolve policy references per subscriber
 
 Rendering SHALL resolve each `PolicyRef` against the subscriber's own proxies and the config's
@@ -71,3 +69,12 @@ Each proxy SHALL include an explicit UDP flag. A config MAY request generated re
 
 - **WHEN** a selector chooses a TCP-only VLESS proxy
 - **THEN** matching UDP is rejected before the next operator rule. Choosing DIRECT or Hysteria2 permits UDP.
+
+### Requirement: Render options on nested matchers
+
+Subscription YAML SHALL put `no-resolve` inside the parentheses of the child matcher that carries it.
+
+#### Scenario: Render an OR with an IP rule-set
+
+- **WHEN** an OR combines a domain rule-set with an IP rule-set carrying `no-resolve`
+- **THEN** the generated rule has the shape `OR,((RULE-SET,domain),(RULE-SET,ip,no-resolve)),DIRECT` for a DIRECT target

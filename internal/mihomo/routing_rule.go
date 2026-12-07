@@ -28,9 +28,10 @@ const (
 	RuleSrcIPSuffix      RuleType = "SRC-IP-SUFFIX"
 	RuleProcessName      RuleType = "PROCESS-NAME"
 	RuleProcessNameWild  RuleType = "PROCESS-NAME-WILDCARD"
+	RuleProcessNameRegex RuleType = "PROCESS-NAME-REGEX"
 	RuleProcessPath      RuleType = "PROCESS-PATH"
 	RuleProcessPathWild  RuleType = "PROCESS-PATH-WILDCARD"
-	RuleProcessNameRegex RuleType = "PROCESS-NAME-REGEX"
+	RuleProcessPathRegex RuleType = "PROCESS-PATH-REGEX"
 	RuleNetwork          RuleType = "NETWORK"
 	RuleDSCP             RuleType = "DSCP"
 	RuleUID              RuleType = "UID"
@@ -81,9 +82,10 @@ var ruleTypes = map[RuleType]RuleTypeOptions{
 	RuleInUser:           {},
 	RuleProcessName:      {},
 	RuleProcessNameWild:  {},
+	RuleProcessNameRegex: {},
 	RuleProcessPath:      {},
 	RuleProcessPathWild:  {},
-	RuleProcessNameRegex: {},
+	RuleProcessPathRegex: {},
 	RuleNetwork:          {},
 	RuleDSCP:             {},
 	RuleUID:              {},
@@ -123,13 +125,11 @@ func (t RuleType) String() string { return string(t) }
 // a leaf with Children empty. Value is the plain matcher payload — optional (pointer): nil
 // for RULE-SET, MATCH and the logical types, set for every other type. ProviderID is the
 // rule-provider this rule points at by id (RULE-SET only). NoResolve is the optional
-// no-resolve option (pointer; nil/false = off); only a top-level rule carries it.
+// no-resolve option (nil/false = off) for a supported matcher at any depth.
 //
 // Target is the typed routing target — a pointer because it is OPTIONAL: a top-level rule
 // always has one, but a Child (a sub-rule of a logical rule) has none (it is a matcher,
-// not a routing decision). A child also carries no no-resolve — mihomo parses sub-rules
-// without params (rules/logic: ParseRulePayload with parseParams=false). The same type
-// describes a rule and a sub-rule; the difference is the absent Target, fixed by validation.
+// not a routing decision). Validation enforces target presence based on the rule position.
 type RoutingRule struct {
 	ID         int64
 	Position   int

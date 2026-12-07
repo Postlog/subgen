@@ -98,7 +98,7 @@ func buildFleet(snaps []panelSnapshot, view panelView) *entity.Fleet {
 					v := *base.VLESS
 					v.UUID, v.Flow = cs.UUID, flowByEmail[cs.Email]
 					sub.AddEmail(cs.Email)
-					sub.Proxies = append(sub.Proxies, entity.Proxy{Name: base.Name, InboundID: cfg.ID, UDPDisabled: cfg.UDP != nil && !*cfg.UDP, VLESS: &v})
+					sub.Proxies = append(sub.Proxies, entity.Proxy{Name: base.Name, InboundID: cfg.ID, UDPDisabled: cfg.UDP != nil && !*cfg.UDP, VLESS: &v, Options: base.Options})
 				}
 
 				sub.Up += cs.Up
@@ -141,7 +141,7 @@ func addHysteria2Inbounds(fleet *entity.Fleet, nodes []entity.Node, subsByInboun
 				}
 
 				h := *base.Hysteria2 // copy the params per subscriber
-				sub.Proxies = append(sub.Proxies, entity.Proxy{Name: base.Name, InboundID: base.InboundID, Hysteria2: &h})
+				sub.Proxies = append(sub.Proxies, entity.Proxy{Name: base.Name, InboundID: base.InboundID, Hysteria2: &h, Options: base.Options})
 			}
 		}
 	}
@@ -161,6 +161,7 @@ func hysteria2Proxy(n entity.Node, in entity.Inbound) entity.Proxy {
 	return entity.Proxy{
 		Name:      in.Name,
 		InboundID: in.ID,
+		Options:   in.Options,
 		Hysteria2: &entity.Hysteria2Proxy{
 			Server: n.VPNHost, Port: in.Port,
 			Password: h.Password, Obfs: h.Obfs, ObfsPassword: h.ObfsPassword,
@@ -172,11 +173,11 @@ func hysteria2Proxy(n entity.Node, in entity.Inbound) entity.Proxy {
 // streamToProxy maps an inbound's decoded stream info onto a VLESS proxy template.
 func streamToProxy(name, host string, port int, st entity.StreamInfo) entity.Proxy {
 	return entity.Proxy{
-		Name: name,
+		Name:    name,
+		Options: st.Options,
 		VLESS: &entity.VLESSProxy{
 			Server: host, Port: port,
-			PacketEncoding: st.PacketEncoding,
-			Network:        st.Network, Security: st.Security,
+			Network: st.Network, Security: st.Security,
 			PublicKey: st.PublicKey, ShortID: st.ShortID, ServerName: st.ServerName, Fingerprint: st.Fingerprint,
 			SNI: st.SNI, ALPN: st.ALPN,
 			WSPath: st.WSPath, WSHost: st.WSHost, GRPCService: st.GRPCService, XHTTP: st.XHTTP,

@@ -2,19 +2,23 @@ package render
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
 )
 
 // proxyToMap renders one proxy as a mihomo map. Exactly one protocol variant is set on the
-// proxy — the renderer switches on it.
+// proxy — the renderer switches on it, then merges any custom ProxyOptions on top.
 func proxyToMap(p entity.Proxy) map[string]any {
+	var m map[string]any
 	if p.Hysteria2 != nil {
-		return hysteria2ToMap(p.Name, p.Hysteria2)
+		m = hysteria2ToMap(p.Name, p.Hysteria2)
+	} else {
+		m = vlessToMap(p.Name, p.VLESS)
+		m["udp"] = !p.UDPDisabled
 	}
 
-	m := vlessToMap(p.Name, p.VLESS)
-	m["udp"] = !p.UDPDisabled
+	applyProxyOptions(m, p.Options)
 
 	return m
 }
@@ -37,10 +41,6 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 	m["network"] = network
 	if v.Flow != "" {
 		m["flow"] = v.Flow
-	}
-
-	if v.PacketEncoding != "" {
-		m["packet-encoding"] = v.PacketEncoding
 	}
 
 	switch v.Security {
@@ -118,48 +118,7 @@ func xhttpOptsToMap(x entity.XHTTPSettings) map[string]any {
 		opts["mode"] = x.Mode
 	}
 
-	if x.XPaddingBytes != "" {
-		opts["x-padding-bytes"] = x.XPaddingBytes
-	}
-
-	if reuse := xhttpReuseToMap(x.Reuse); len(reuse) > 0 {
-		opts["reuse-settings"] = reuse
-	}
-
 	return opts
-}
-
-func xhttpReuseToMap(r entity.XHTTPReuseSettings) map[string]any {
-	reuse := map[string]any{}
-	if r.MaxConcurrency != "" {
-		reuse["max-concurrency"] = r.MaxConcurrency
-	}
-
-	if r.MaxConnections != "" {
-		reuse["max-connections"] = r.MaxConnections
-	}
-
-	if r.CMaxReuseTimes != "" {
-		reuse["c-max-reuse-times"] = r.CMaxReuseTimes
-	}
-
-	if r.HMaxRequestTimes != "" {
-		reuse["h-max-request-times"] = r.HMaxRequestTimes
-	}
-
-	if r.HMaxReusableSecs != "" {
-		reuse["h-max-reusable-secs"] = r.HMaxReusableSecs
-	}
-
-	if r.HKeepAlivePeriod != "" {
-		if n, err := strconv.Atoi(r.HKeepAlivePeriod); err == nil {
-			reuse["h-keep-alive-period"] = n
-		} else {
-			reuse["h-keep-alive-period"] = r.HKeepAlivePeriod
-		}
-	}
-
-	return reuse
 }
 
 // hysteria2ToMap renders a plain hysteria2 node (China dual-stack, Design A). No UUID and no
@@ -195,4 +154,80 @@ func hysteria2ToMap(name string, h *entity.Hysteria2Proxy) map[string]any {
 	}
 
 	return m
+}
+
+// applyProxyOptions deep-merges dot-path options onto a rendered proxy map without
+// clobbering existing values of an incompatible shape (scalar/slice vs nested map).
+func applyProxyOptions(dst map[string]any, opts []entity.ProxyOption) {
+	for _, opt := range opts {
+		if opt.Key == "" {
+			continue
+		}
+
+		parts := strings.Split(opt.Key, ".")
+		if hasEmptySegment(parts) {
+			continue
+		}
+
+		cur := dst
+
+		for _, seg := range parts[:len(parts)-1] {
+			existing, exists := cur[seg]
+			if !exists {
+				next := map[string]any{}
+				cur[seg] = next
+				cur = next
+
+				continue
+			}
+
+			next, ok := existing.(map[string]any)
+			if !ok {
+				cur = nil
+				break
+			}
+
+			cur = next
+		}
+
+		if cur == nil {
+			continue
+		}
+
+		leaf := parts[len(parts)-1]
+		if _, isMap := cur[leaf].(map[string]any); isMap {
+			continue
+		}
+
+		cur[leaf] = optionValue(opt)
+	}
+}
+
+func hasEmptySegment(parts []string) bool {
+	for _, p := range parts {
+		if p == "" {
+			return true
+		}
+	}
+
+	return false
+}
+
+func optionValue(opt entity.ProxyOption) any {
+	switch opt.Type {
+	case entity.ProxyOptionInt:
+		if n, err := strconv.ParseInt(opt.Value, 10, 64); err == nil {
+			return int(n)
+		}
+
+		return opt.Value
+	case entity.ProxyOptionBool:
+		if b, err := strconv.ParseBool(opt.Value); err == nil {
+			return b
+		}
+
+		return opt.Value
+	default:
+		return opt.Value
+	}
 }

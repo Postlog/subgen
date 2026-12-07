@@ -4447,6 +4447,433 @@ func (s *NodeDeleteUnauthorized) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes NodeImportVlessBadGateway as json.
+func (s *NodeImportVlessBadGateway) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes NodeImportVlessBadGateway from json.
+func (s *NodeImportVlessBadGateway) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NodeImportVlessBadGateway to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = NodeImportVlessBadGateway(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NodeImportVlessBadGateway) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NodeImportVlessBadGateway) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes NodeImportVlessBadRequest as json.
+func (s *NodeImportVlessBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes NodeImportVlessBadRequest from json.
+func (s *NodeImportVlessBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NodeImportVlessBadRequest to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = NodeImportVlessBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NodeImportVlessBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NodeImportVlessBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *NodeImportVlessOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *NodeImportVlessOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("vless")
+		s.Vless.Encode(e)
+	}
+	{
+		e.FieldStart("options")
+		e.ArrStart()
+		for _, elem := range s.Options {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfNodeImportVlessOK = [2]string{
+	0: "vless",
+	1: "options",
+}
+
+// Decode decodes NodeImportVlessOK from json.
+func (s *NodeImportVlessOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NodeImportVlessOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "vless":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Vless.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"vless\"")
+			}
+		case "options":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Options = make([]ProxyOption, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProxyOption
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Options = append(s.Options, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"options\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode NodeImportVlessOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfNodeImportVlessOK) {
+					name = jsonFieldsNameOfNodeImportVlessOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NodeImportVlessOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NodeImportVlessOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *NodeImportVlessReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *NodeImportVlessReq) encodeFields(e *jx.Encoder) {
+	{
+		if s.NodeId.Set {
+			e.FieldStart("nodeId")
+			s.NodeId.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("panelBaseURL")
+		e.Str(s.PanelBaseURL)
+	}
+	{
+		e.FieldStart("panelBasePath")
+		e.Str(s.PanelBasePath)
+	}
+	{
+		if s.Token.Set {
+			e.FieldStart("token")
+			s.Token.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("port")
+		e.Int(s.Port)
+	}
+	{
+		if s.Options != nil {
+			e.FieldStart("options")
+			e.ArrStart()
+			for _, elem := range s.Options {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfNodeImportVlessReq = [6]string{
+	0: "nodeId",
+	1: "panelBaseURL",
+	2: "panelBasePath",
+	3: "token",
+	4: "port",
+	5: "options",
+}
+
+// Decode decodes NodeImportVlessReq from json.
+func (s *NodeImportVlessReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NodeImportVlessReq to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "nodeId":
+			if err := func() error {
+				s.NodeId.Reset()
+				if err := s.NodeId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"nodeId\"")
+			}
+		case "panelBaseURL":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.PanelBaseURL = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"panelBaseURL\"")
+			}
+		case "panelBasePath":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.PanelBasePath = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"panelBasePath\"")
+			}
+		case "token":
+			if err := func() error {
+				s.Token.Reset()
+				if err := s.Token.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token\"")
+			}
+		case "port":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.Port = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"port\"")
+			}
+		case "options":
+			if err := func() error {
+				s.Options = make([]ProxyOption, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProxyOption
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Options = append(s.Options, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"options\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode NodeImportVlessReq")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00010110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfNodeImportVlessReq) {
+					name = jsonFieldsNameOfNodeImportVlessReq[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NodeImportVlessReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NodeImportVlessReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes NodeImportVlessUnauthorized as json.
+func (s *NodeImportVlessUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes NodeImportVlessUnauthorized from json.
+func (s *NodeImportVlessUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode NodeImportVlessUnauthorized to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = NodeImportVlessUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *NodeImportVlessUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NodeImportVlessUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes NodeSaveBadGateway as json.
 func (s *NodeSaveBadGateway) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorResponse)(s)
@@ -4822,9 +5249,19 @@ func (s *NodeSaveReqInboundsItem) encodeFields(e *jx.Encoder) {
 			s.Hysteria2.Encode(e)
 		}
 	}
+	{
+		if s.Options != nil {
+			e.FieldStart("options")
+			e.ArrStart()
+			for _, elem := range s.Options {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfNodeSaveReqInboundsItem = [8]string{
+var jsonFieldsNameOfNodeSaveReqInboundsItem = [9]string{
 	0: "id",
 	1: "name",
 	2: "port",
@@ -4833,6 +5270,7 @@ var jsonFieldsNameOfNodeSaveReqInboundsItem = [8]string{
 	5: "vless",
 	6: "importVless",
 	7: "hysteria2",
+	8: "options",
 }
 
 // Decode decodes NodeSaveReqInboundsItem from json.
@@ -4840,7 +5278,7 @@ func (s *NodeSaveReqInboundsItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode NodeSaveReqInboundsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 	s.setDefaults()
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
@@ -4929,6 +5367,23 @@ func (s *NodeSaveReqInboundsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"hysteria2\"")
 			}
+		case "options":
+			if err := func() error {
+				s.Options = make([]ProxyOption, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProxyOption
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Options = append(s.Options, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"options\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -4938,8 +5393,9 @@ func (s *NodeSaveReqInboundsItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00000110,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -5553,9 +6009,19 @@ func (s *NodesGetOKNodesItemInboundsItem) encodeFields(e *jx.Encoder) {
 			s.Hysteria2.Encode(e)
 		}
 	}
+	{
+		if s.Options != nil {
+			e.FieldStart("options")
+			e.ArrStart()
+			for _, elem := range s.Options {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfNodesGetOKNodesItemInboundsItem = [7]string{
+var jsonFieldsNameOfNodesGetOKNodesItemInboundsItem = [8]string{
 	0: "id",
 	1: "name",
 	2: "port",
@@ -5563,6 +6029,7 @@ var jsonFieldsNameOfNodesGetOKNodesItemInboundsItem = [7]string{
 	4: "kind",
 	5: "vless",
 	6: "hysteria2",
+	7: "options",
 }
 
 // Decode decodes NodesGetOKNodesItemInboundsItem from json.
@@ -5649,6 +6116,23 @@ func (s *NodesGetOKNodesItemInboundsItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"hysteria2\"")
+			}
+		case "options":
+			if err := func() error {
+				s.Options = make([]ProxyOption, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProxyOption
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Options = append(s.Options, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"options\"")
 			}
 		default:
 			return d.Skip()
@@ -6053,6 +6537,39 @@ func (s OptPolicyRef) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptPolicyRef) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProxyOptionType as json.
+func (o OptProxyOptionType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ProxyOptionType from json.
+func (o *OptProxyOptionType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProxyOptionType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProxyOptionType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProxyOptionType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -6473,6 +6990,179 @@ func (s *ProviderCheckUnauthorized) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProviderCheckUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProxyOption) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProxyOption) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		if s.Type.Set {
+			e.FieldStart("type")
+			s.Type.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("value")
+		e.Str(s.Value)
+	}
+}
+
+var jsonFieldsNameOfProxyOption = [3]string{
+	0: "key",
+	1: "type",
+	2: "value",
+}
+
+// Decode decodes ProxyOption from json.
+func (s *ProxyOption) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProxyOption to nil")
+	}
+	var requiredBitSet [1]uint8
+	s.setDefaults()
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "key":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "type":
+			if err := func() error {
+				s.Type.Reset()
+				if err := s.Type.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "value":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Value = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProxyOption")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000101,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProxyOption) {
+					name = jsonFieldsNameOfProxyOption[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProxyOption) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProxyOption) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProxyOptionType as json.
+func (s ProxyOptionType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ProxyOptionType from json.
+func (s *ProxyOptionType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProxyOptionType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ProxyOptionType(v) {
+	case ProxyOptionTypeString:
+		*s = ProxyOptionTypeString
+	case ProxyOptionTypeInt:
+		*s = ProxyOptionTypeInt
+	case ProxyOptionTypeBool:
+		*s = ProxyOptionTypeBool
+	default:
+		*s = ProxyOptionType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProxyOptionType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProxyOptionType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -9042,12 +9732,6 @@ func (s *VlessSettings) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.PacketEncoding.Set {
-			e.FieldStart("packetEncoding")
-			s.PacketEncoding.Encode(e)
-		}
-	}
-	{
 		if s.PublicKey.Set {
 			e.FieldStart("publicKey")
 			s.PublicKey.Encode(e)
@@ -9123,74 +9807,24 @@ func (s *VlessSettings) encodeFields(e *jx.Encoder) {
 			s.XhttpMode.Encode(e)
 		}
 	}
-	{
-		if s.XhttpPaddingBytes.Set {
-			e.FieldStart("xhttpPaddingBytes")
-			s.XhttpPaddingBytes.Encode(e)
-		}
-	}
-	{
-		if s.XhttpMaxConcurrency.Set {
-			e.FieldStart("xhttpMaxConcurrency")
-			s.XhttpMaxConcurrency.Encode(e)
-		}
-	}
-	{
-		if s.XhttpMaxConnections.Set {
-			e.FieldStart("xhttpMaxConnections")
-			s.XhttpMaxConnections.Encode(e)
-		}
-	}
-	{
-		if s.XhttpCMaxReuseTimes.Set {
-			e.FieldStart("xhttpCMaxReuseTimes")
-			s.XhttpCMaxReuseTimes.Encode(e)
-		}
-	}
-	{
-		if s.XhttpHMaxRequestTimes.Set {
-			e.FieldStart("xhttpHMaxRequestTimes")
-			s.XhttpHMaxRequestTimes.Encode(e)
-		}
-	}
-	{
-		if s.XhttpHMaxReusableSecs.Set {
-			e.FieldStart("xhttpHMaxReusableSecs")
-			s.XhttpHMaxReusableSecs.Encode(e)
-		}
-	}
-	{
-		if s.XhttpHKeepAlivePeriod.Set {
-			e.FieldStart("xhttpHKeepAlivePeriod")
-			s.XhttpHKeepAlivePeriod.Encode(e)
-		}
-	}
 }
 
-var jsonFieldsNameOfVlessSettings = [23]string{
+var jsonFieldsNameOfVlessSettings = [15]string{
 	0:  "network",
 	1:  "security",
 	2:  "flow",
-	3:  "packetEncoding",
-	4:  "publicKey",
-	5:  "shortId",
-	6:  "serverName",
-	7:  "fingerprint",
-	8:  "sni",
-	9:  "alpn",
-	10: "wsPath",
-	11: "wsHost",
-	12: "grpcService",
-	13: "xhttpPath",
-	14: "xhttpHost",
-	15: "xhttpMode",
-	16: "xhttpPaddingBytes",
-	17: "xhttpMaxConcurrency",
-	18: "xhttpMaxConnections",
-	19: "xhttpCMaxReuseTimes",
-	20: "xhttpHMaxRequestTimes",
-	21: "xhttpHMaxReusableSecs",
-	22: "xhttpHKeepAlivePeriod",
+	3:  "publicKey",
+	4:  "shortId",
+	5:  "serverName",
+	6:  "fingerprint",
+	7:  "sni",
+	8:  "alpn",
+	9:  "wsPath",
+	10: "wsHost",
+	11: "grpcService",
+	12: "xhttpPath",
+	13: "xhttpHost",
+	14: "xhttpMode",
 }
 
 // Decode decodes VlessSettings from json.
@@ -9198,7 +9832,7 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode VlessSettings to nil")
 	}
-	var requiredBitSet [3]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -9235,16 +9869,6 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow\"")
-			}
-		case "packetEncoding":
-			if err := func() error {
-				s.PacketEncoding.Reset()
-				if err := s.PacketEncoding.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"packetEncoding\"")
 			}
 		case "publicKey":
 			if err := func() error {
@@ -9375,76 +9999,6 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"xhttpMode\"")
 			}
-		case "xhttpPaddingBytes":
-			if err := func() error {
-				s.XhttpPaddingBytes.Reset()
-				if err := s.XhttpPaddingBytes.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"xhttpPaddingBytes\"")
-			}
-		case "xhttpMaxConcurrency":
-			if err := func() error {
-				s.XhttpMaxConcurrency.Reset()
-				if err := s.XhttpMaxConcurrency.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"xhttpMaxConcurrency\"")
-			}
-		case "xhttpMaxConnections":
-			if err := func() error {
-				s.XhttpMaxConnections.Reset()
-				if err := s.XhttpMaxConnections.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"xhttpMaxConnections\"")
-			}
-		case "xhttpCMaxReuseTimes":
-			if err := func() error {
-				s.XhttpCMaxReuseTimes.Reset()
-				if err := s.XhttpCMaxReuseTimes.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"xhttpCMaxReuseTimes\"")
-			}
-		case "xhttpHMaxRequestTimes":
-			if err := func() error {
-				s.XhttpHMaxRequestTimes.Reset()
-				if err := s.XhttpHMaxRequestTimes.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"xhttpHMaxRequestTimes\"")
-			}
-		case "xhttpHMaxReusableSecs":
-			if err := func() error {
-				s.XhttpHMaxReusableSecs.Reset()
-				if err := s.XhttpHMaxReusableSecs.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"xhttpHMaxReusableSecs\"")
-			}
-		case "xhttpHKeepAlivePeriod":
-			if err := func() error {
-				s.XhttpHKeepAlivePeriod.Reset()
-				if err := s.XhttpHKeepAlivePeriod.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"xhttpHKeepAlivePeriod\"")
-			}
 		default:
 			return d.Skip()
 		}
@@ -9454,9 +10008,8 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [3]uint8{
+	for i, mask := range [2]uint8{
 		0b00000011,
-		0b00000000,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

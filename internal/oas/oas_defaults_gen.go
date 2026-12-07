@@ -9,3 +9,11 @@ func (s *NodeSaveReqInboundsItem) setDefaults() {
 		s.Kind.SetTo(val)
 	}
 }
+
+// setDefaults set default value of fields.
+func (s *ProxyOption) setDefaults() {
+	{
+		val := ProxyOptionType("string")
+		s.Type.SetTo(val)
+	}
+}

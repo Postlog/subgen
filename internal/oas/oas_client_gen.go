@@ -117,6 +117,12 @@ type Invoker interface {
 	//
 	// POST /admin/api/nodes/delete
 	NodeDelete(ctx context.Context, request *NodeDeleteReq) (NodeDeleteRes, error)
+	// NodeImportVless invokes nodeImportVless operation.
+	//
+	// Import VLESS settings from a 3x-ui panel.
+	//
+	// POST /admin/api/nodes/import-vless
+	NodeImportVless(ctx context.Context, request *NodeImportVlessReq) (NodeImportVlessRes, error)
 	// NodeSave invokes nodeSave operation.
 	//
 	// Create or update a node.
@@ -1369,6 +1375,79 @@ func (c *Client) sendNodeDelete(ctx context.Context, request *NodeDeleteReq) (re
 	defer body.Close()
 
 	result, err := decodeNodeDeleteResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// NodeImportVless invokes nodeImportVless operation.
+//
+// Import VLESS settings from a 3x-ui panel.
+//
+// POST /admin/api/nodes/import-vless
+func (c *Client) NodeImportVless(ctx context.Context, request *NodeImportVlessReq) (NodeImportVlessRes, error) {
+	res, err := c.sendNodeImportVless(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendNodeImportVless(ctx context.Context, request *NodeImportVlessReq) (res NodeImportVlessRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/nodes/import-vless"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeNodeImportVlessRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, NodeImportVlessOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeNodeImportVlessResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -437,21 +437,21 @@ rules: []
 				Name: "kz1-xhttp-reality", InboundID: 1,
 				VLESS: &entity.VLESSProxy{
 					Server: "kz1.example", Port: 443, UUID: uuidNL2smart,
-					PacketEncoding: "xudp",
-					Network:        entity.NetworkXHTTP, Security: "reality",
+					Network: entity.NetworkXHTTP, Security: "reality",
 					PublicKey: "PBK", ShortID: "9f6abb", ServerName: "yandex.ru", Fingerprint: "firefox",
 					XHTTP: entity.XHTTPSettings{
-						Path:          "/wp-json/wc/store/v1/cart",
-						Host:          "yandex.ru",
-						Mode:          "auto",
-						XPaddingBytes: "100-1000",
-						Reuse: entity.XHTTPReuseSettings{
-							MaxConcurrency:   "16-32",
-							HMaxRequestTimes: "600-900",
-							HMaxReusableSecs: "1800-3000",
-							HKeepAlivePeriod: "0",
-						},
+						Path: "/wp-json/wc/store/v1/cart",
+						Host: "yandex.ru",
+						Mode: "auto",
 					},
+				},
+				Options: []entity.ProxyOption{
+					{Key: "packet-encoding", Type: entity.ProxyOptionString, Value: "xudp"},
+					{Key: "xhttp-opts.x-padding-bytes", Type: entity.ProxyOptionString, Value: "100-1000"},
+					{Key: "xhttp-opts.reuse-settings.max-concurrency", Type: entity.ProxyOptionString, Value: "16-32"},
+					{Key: "xhttp-opts.reuse-settings.h-max-request-times", Type: entity.ProxyOptionString, Value: "600-900"},
+					{Key: "xhttp-opts.reuse-settings.h-max-reusable-secs", Type: entity.ProxyOptionString, Value: "1800-3000"},
+					{Key: "xhttp-opts.reuse-settings.h-keep-alive-period", Type: entity.ProxyOptionInt, Value: "0"},
 				},
 			}}},
 			opts: Options{},
@@ -482,6 +482,36 @@ proxies:
         h-max-request-times: 600-900
         h-max-reusable-secs: 1800-3000
         h-keep-alive-period: 0
+proxy-groups: []
+rules: []
+`,
+		},
+		{
+			name: "success.hysteria2_custom_options",
+			sub: &entity.Subscriber{Proxies: []entity.Proxy{{
+				Name: "hy2-custom", InboundID: 2,
+				Hysteria2: &entity.Hysteria2Proxy{
+					Server: "ru1.example", Port: 443, Password: "pw", SNI: "ru1.example",
+				},
+				Options: []entity.ProxyOption{
+					{Key: "ports", Type: entity.ProxyOptionString, Value: "20000-30000"},
+					{Key: "hop-interval", Type: entity.ProxyOptionInt, Value: "30"},
+					{Key: "skip-cert-verify", Type: entity.ProxyOptionBool, Value: "true"},
+				},
+			}}},
+			opts: Options{},
+			wantYAML: `
+proxies:
+  - name: hy2-custom
+    type: hysteria2
+    udp: true
+    server: ru1.example
+    port: 443
+    password: pw
+    sni: ru1.example
+    ports: 20000-30000
+    hop-interval: 30
+    skip-cert-verify: true
 proxy-groups: []
 rules: []
 `,

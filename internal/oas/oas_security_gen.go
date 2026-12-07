@@ -44,6 +44,7 @@ var operationRolesAdminSession = map[string][]string{
 	DeviceNameSaveOperation:               []string{},
 	DeviceNamesGetOperation:               []string{},
 	NodeDeleteOperation:                   []string{},
+	NodeImportVlessOperation:              []string{},
 	NodeSaveOperation:                     []string{},
 	NodesGetOperation:                     []string{},
 	ProviderCheckOperation:                []string{},

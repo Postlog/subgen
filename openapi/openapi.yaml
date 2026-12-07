@@ -58,6 +58,8 @@ paths:
     $ref: './nodes_get.yaml'
   /admin/api/nodes/save:
     $ref: './node_save.yaml'
+  /admin/api/nodes/import-vless:
+    $ref: './node_import_vless.yaml'
   /admin/api/nodes/delete:
     $ref: './node_delete.yaml'
 

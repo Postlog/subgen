@@ -589,13 +589,12 @@
                 <span class="udesc-pop" role="tooltip" :id="'inbound-udp-help-' + inb.key"><strong>UDP support</strong>Routing rules can use this setting to decide whether to send UDP traffic through this inbound. Hysteria2 always supports UDP.</span>
               </span>
             </div>
-            <div v-if="inb.kind==='vless'" class="inbound-connection-fields">
-              <label class="field">Connection settings<select class="form-select" v-model="inb.source">
-                <option v-if="inb.originalKind==='vless'" value="keep">{{ inb.hasSavedVless ? 'Use saved settings' : 'Keep existing panel lookup' }}</option>
-                <option value="panel">Auto import from 3x-ui panel</option>
-                <option value="manual">Enter manually</option>
-              </select></label>
-              <template v-if="inb.source==='manual'">
+            <div v-if="inb.kind==='vless'" class="inbound-vless-section">
+              <div class="inbound-section-head">
+                <span class="inbound-options-title">VLESS settings</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="inb.importing || !inb.port || !nodeForm.panelBaseURL" @click="importVless(inb)">{{ inb.importing ? 'Importing…' : 'Import from 3x-ui' }}</button>
+              </div>
+              <div class="inbound-connection-fields" @input="inb.vlessTouched = true" @change="inb.vlessTouched = true">
                 <label class="field">Transport<select class="form-select" v-model="inb.vless.network">
                   <option value="tcp">TCP</option><option value="ws">WebSocket</option><option value="grpc">gRPC</option><option value="xhttp">XHTTP</option>
                 </select></label>
@@ -604,9 +603,6 @@
                 </select></label>
                 <label v-if="inb.vless.network==='tcp' && inb.vless.security!=='none'" class="field">Client flow<select class="form-select" v-model="inb.vless.flow">
                   <option value="">None</option><option value="xtls-rprx-vision">XTLS Vision</option>
-                </select></label>
-                <label class="field">Packet encoding<select class="form-select" v-model="inb.vless.packetEncoding">
-                  <option value="">Default</option><option value="xudp">xudp</option><option value="packetaddr">packetaddr</option>
                 </select></label>
                 <label v-if="inb.vless.security==='reality'" class="field">REALITY public key<input class="form-control" v-model.trim="inb.vless.publicKey"></label>
                 <label v-if="inb.vless.security==='reality'" class="field">REALITY server name<input class="form-control" v-model.trim="inb.vless.serverName"></label>
@@ -623,16 +619,9 @@
                     <option value="auto">Automatic</option><option value="stream-one">stream-one</option>
                     <option value="stream-up">stream-up</option><option value="packet-up">packet-up</option>
                   </select></label>
-                  <label class="field">XHTTP padding bytes<input class="form-control" v-model.trim="inb.vless.xhttpPaddingBytes" placeholder="e.g. 100-1000"></label>
-                  <label class="field">XHTTP max concurrency<input class="form-control" v-model.trim="inb.vless.xhttpMaxConcurrency" placeholder="e.g. 16-32"></label>
-                  <label class="field">XHTTP max connections<input class="form-control" v-model.trim="inb.vless.xhttpMaxConnections" placeholder="Optional"></label>
-                  <label class="field">XHTTP max reuse times<input class="form-control" v-model.trim="inb.vless.xhttpCMaxReuseTimes" placeholder="Optional"></label>
-                  <label class="field">XHTTP max request times<input class="form-control" v-model.trim="inb.vless.xhttpHMaxRequestTimes" placeholder="e.g. 600-900"></label>
-                  <label class="field">XHTTP max reusable secs<input class="form-control" v-model.trim="inb.vless.xhttpHMaxReusableSecs" placeholder="e.g. 1800-3000"></label>
-                  <label class="field">XHTTP keep-alive period<input class="form-control" v-model.trim="inb.vless.xhttpHKeepAlivePeriod" placeholder="Seconds, e.g. 0"></label>
                 </template>
                 <label v-if="inb.vless.network==='grpc'" class="field">gRPC service name<input class="form-control" v-model.trim="inb.vless.grpcService"></label>
-              </template>
+              </div>
             </div>
             <div v-if="inb.kind==='hysteria2'" class="inbound-connection-fields">
               <div>
@@ -663,8 +652,31 @@
                 <input :id="'hy2-down-' + i" class="form-control" v-model="inb.hy2.down" placeholder="100 Mbps">
               </div>
             </div>
+            <div class="inbound-options">
+              <div class="inbound-options-head">
+                <span class="inbound-options-title">Custom options</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="addInboundOption(inb)">+ Add option</button>
+              </div>
+              <div v-for="opt in visibleInboundOptions(inb)" :key="opt.uid" class="inbound-option-row">
+                <input class="form-control form-control-sm" v-model.trim="opt.key" placeholder="Key (e.g. packet-encoding)" aria-label="Option key">
+                <select class="form-select form-select-sm" v-model="opt.type" @change="onOptionTypeChange(opt)" aria-label="Option type">
+                  <option value="string">string</option>
+                  <option value="int">int</option>
+                  <option value="bool">bool</option>
+                </select>
+                <select v-if="opt.type === 'bool'" class="form-select form-select-sm" v-model="opt.value" aria-label="Option value">
+                  <option value="true">true</option>
+                  <option value="false">false</option>
+                </select>
+                <input v-else class="form-control form-control-sm" v-model.trim="opt.value" :placeholder="opt.type === 'int' ? 'Integer (e.g. 0)' : 'Value'" aria-label="Option value">
+                <button type="button" class="btn btn-sm btn-outline-danger" @click="removeInboundOption(inb, opt.uid)" aria-label="Remove option">&times;</button>
+              </div>
+              <div v-if="inb.options.length > 3" class="inbound-options-toggle">
+                <button type="button" class="btn btn-sm btn-link" @click="inb.showAllOptions = !inb.showAllOptions">{{ inb.showAllOptions ? 'Show less' : 'Show all (' + inb.options.length + ')' }}</button>
+              </div>
+            </div>
             <div class="inbound-actions">
-              <button class="btn btn-sm btn-danger-soft" :aria-label="'Remove inbound ' + (inb.name || '')" @click="nodeForm.inbounds.splice(i,1)">Remove inbound</button>
+              <button type="button" class="btn btn-sm btn-danger-soft" :aria-label="'Remove inbound ' + (inb.name || '')" @click="removeInbound(i)">Remove inbound</button>
             </div>
           </div>
           <p v-if="!nodeForm.inbounds.length" class="inb-empty">Add an inbound to save this node.</p>

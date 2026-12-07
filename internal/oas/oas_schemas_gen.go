@@ -1385,6 +1385,116 @@ type NodeDeleteUnauthorized ErrorResponse
 
 func (*NodeDeleteUnauthorized) nodeDeleteRes() {}
 
+type NodeImportVlessBadGateway ErrorResponse
+
+func (*NodeImportVlessBadGateway) nodeImportVlessRes() {}
+
+type NodeImportVlessBadRequest ErrorResponse
+
+func (*NodeImportVlessBadRequest) nodeImportVlessRes() {}
+
+type NodeImportVlessOK struct {
+	Vless   VlessSettings `json:"vless"`
+	Options []ProxyOption `json:"options"`
+}
+
+// GetVless returns the value of Vless.
+func (s *NodeImportVlessOK) GetVless() VlessSettings {
+	return s.Vless
+}
+
+// GetOptions returns the value of Options.
+func (s *NodeImportVlessOK) GetOptions() []ProxyOption {
+	return s.Options
+}
+
+// SetVless sets the value of Vless.
+func (s *NodeImportVlessOK) SetVless(val VlessSettings) {
+	s.Vless = val
+}
+
+// SetOptions sets the value of Options.
+func (s *NodeImportVlessOK) SetOptions(val []ProxyOption) {
+	s.Options = val
+}
+
+func (*NodeImportVlessOK) nodeImportVlessRes() {}
+
+type NodeImportVlessReq struct {
+	// Optional existing node id; when token is empty, uses the stored panel token.
+	NodeId        OptInt64  `json:"nodeId"`
+	PanelBaseURL  string    `json:"panelBaseURL"`
+	PanelBasePath string    `json:"panelBasePath"`
+	Token         OptString `json:"token"`
+	Port          int       `json:"port"`
+	// Current custom options in the form; non-panel keys are preserved in the merged output.
+	Options []ProxyOption `json:"options"`
+}
+
+// GetNodeId returns the value of NodeId.
+func (s *NodeImportVlessReq) GetNodeId() OptInt64 {
+	return s.NodeId
+}
+
+// GetPanelBaseURL returns the value of PanelBaseURL.
+func (s *NodeImportVlessReq) GetPanelBaseURL() string {
+	return s.PanelBaseURL
+}
+
+// GetPanelBasePath returns the value of PanelBasePath.
+func (s *NodeImportVlessReq) GetPanelBasePath() string {
+	return s.PanelBasePath
+}
+
+// GetToken returns the value of Token.
+func (s *NodeImportVlessReq) GetToken() OptString {
+	return s.Token
+}
+
+// GetPort returns the value of Port.
+func (s *NodeImportVlessReq) GetPort() int {
+	return s.Port
+}
+
+// GetOptions returns the value of Options.
+func (s *NodeImportVlessReq) GetOptions() []ProxyOption {
+	return s.Options
+}
+
+// SetNodeId sets the value of NodeId.
+func (s *NodeImportVlessReq) SetNodeId(val OptInt64) {
+	s.NodeId = val
+}
+
+// SetPanelBaseURL sets the value of PanelBaseURL.
+func (s *NodeImportVlessReq) SetPanelBaseURL(val string) {
+	s.PanelBaseURL = val
+}
+
+// SetPanelBasePath sets the value of PanelBasePath.
+func (s *NodeImportVlessReq) SetPanelBasePath(val string) {
+	s.PanelBasePath = val
+}
+
+// SetToken sets the value of Token.
+func (s *NodeImportVlessReq) SetToken(val OptString) {
+	s.Token = val
+}
+
+// SetPort sets the value of Port.
+func (s *NodeImportVlessReq) SetPort(val int) {
+	s.Port = val
+}
+
+// SetOptions sets the value of Options.
+func (s *NodeImportVlessReq) SetOptions(val []ProxyOption) {
+	s.Options = val
+}
+
+type NodeImportVlessUnauthorized ErrorResponse
+
+func (*NodeImportVlessUnauthorized) nodeImportVlessRes() {}
+
 type NodeSaveBadGateway ErrorResponse
 
 func (*NodeSaveBadGateway) nodeSaveRes() {}
@@ -1495,6 +1605,8 @@ type NodeSaveReqInboundsItem struct {
 	ImportVless OptBool `json:"importVless"`
 	// Creds for a hysteria2 inbound (used only when kind=hysteria2).
 	Hysteria2 OptNodeSaveReqInboundsItemHysteria2 `json:"hysteria2"`
+	// Extra Mihomo proxy options (dot-path key/value pairs) merged on top of protocol core fields.
+	Options []ProxyOption `json:"options"`
 }
 
 // GetID returns the value of ID.
@@ -1537,6 +1649,11 @@ func (s *NodeSaveReqInboundsItem) GetHysteria2() OptNodeSaveReqInboundsItemHyste
 	return s.Hysteria2
 }
 
+// GetOptions returns the value of Options.
+func (s *NodeSaveReqInboundsItem) GetOptions() []ProxyOption {
+	return s.Options
+}
+
 // SetID sets the value of ID.
 func (s *NodeSaveReqInboundsItem) SetID(val OptInt64) {
 	s.ID = val
@@ -1575,6 +1692,11 @@ func (s *NodeSaveReqInboundsItem) SetImportVless(val OptBool) {
 // SetHysteria2 sets the value of Hysteria2.
 func (s *NodeSaveReqInboundsItem) SetHysteria2(val OptNodeSaveReqInboundsItemHysteria2) {
 	s.Hysteria2 = val
+}
+
+// SetOptions sets the value of Options.
+func (s *NodeSaveReqInboundsItem) SetOptions(val []ProxyOption) {
+	s.Options = val
 }
 
 // Creds for a hysteria2 inbound (used only when kind=hysteria2).
@@ -1796,6 +1918,8 @@ type NodesGetOKNodesItemInboundsItem struct {
 	// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
 	// never returned.
 	Hysteria2 OptNodesGetOKNodesItemInboundsItemHysteria2 `json:"hysteria2"`
+	// Extra Mihomo proxy options (dot-path key/value pairs) merged on top of protocol core fields.
+	Options []ProxyOption `json:"options"`
 }
 
 // GetID returns the value of ID.
@@ -1833,6 +1957,11 @@ func (s *NodesGetOKNodesItemInboundsItem) GetHysteria2() OptNodesGetOKNodesItemI
 	return s.Hysteria2
 }
 
+// GetOptions returns the value of Options.
+func (s *NodesGetOKNodesItemInboundsItem) GetOptions() []ProxyOption {
+	return s.Options
+}
+
 // SetID sets the value of ID.
 func (s *NodesGetOKNodesItemInboundsItem) SetID(val int64) {
 	s.ID = val
@@ -1866,6 +1995,11 @@ func (s *NodesGetOKNodesItemInboundsItem) SetVless(val OptVlessSettings) {
 // SetHysteria2 sets the value of Hysteria2.
 func (s *NodesGetOKNodesItemInboundsItem) SetHysteria2(val OptNodesGetOKNodesItemInboundsItemHysteria2) {
 	s.Hysteria2 = val
+}
+
+// SetOptions sets the value of Options.
+func (s *NodesGetOKNodesItemInboundsItem) SetOptions(val []ProxyOption) {
+	s.Options = val
 }
 
 // Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
@@ -2285,6 +2419,52 @@ func (o OptPolicyRef) Or(d PolicyRef) PolicyRef {
 	return d
 }
 
+// NewOptProxyOptionType returns new OptProxyOptionType with value set to v.
+func NewOptProxyOptionType(v ProxyOptionType) OptProxyOptionType {
+	return OptProxyOptionType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProxyOptionType is optional ProxyOptionType.
+type OptProxyOptionType struct {
+	Value ProxyOptionType
+	Set   bool
+}
+
+// IsSet returns true if OptProxyOptionType was set.
+func (o OptProxyOptionType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProxyOptionType) Reset() {
+	var v ProxyOptionType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProxyOptionType) SetTo(v ProxyOptionType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProxyOptionType) Get() (v ProxyOptionType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProxyOptionType) Or(d ProxyOptionType) ProxyOptionType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptString returns new OptString with value set to v.
 func NewOptString(v string) OptString {
 	return OptString{
@@ -2492,6 +2672,92 @@ func (s *ProviderCheckReq) SetFormat(val string) {
 type ProviderCheckUnauthorized ErrorResponse
 
 func (*ProviderCheckUnauthorized) providerCheckRes() {}
+
+// Ref: #/components/schemas/ProxyOption
+type ProxyOption struct {
+	// Mihomo proxy field dot-path (e.g. packet-encoding or xhttp-opts.x-padding-bytes).
+	Key   string             `json:"key"`
+	Type  OptProxyOptionType `json:"type"`
+	Value string             `json:"value"`
+}
+
+// GetKey returns the value of Key.
+func (s *ProxyOption) GetKey() string {
+	return s.Key
+}
+
+// GetType returns the value of Type.
+func (s *ProxyOption) GetType() OptProxyOptionType {
+	return s.Type
+}
+
+// GetValue returns the value of Value.
+func (s *ProxyOption) GetValue() string {
+	return s.Value
+}
+
+// SetKey sets the value of Key.
+func (s *ProxyOption) SetKey(val string) {
+	s.Key = val
+}
+
+// SetType sets the value of Type.
+func (s *ProxyOption) SetType(val OptProxyOptionType) {
+	s.Type = val
+}
+
+// SetValue sets the value of Value.
+func (s *ProxyOption) SetValue(val string) {
+	s.Value = val
+}
+
+type ProxyOptionType string
+
+const (
+	ProxyOptionTypeString ProxyOptionType = "string"
+	ProxyOptionTypeInt    ProxyOptionType = "int"
+	ProxyOptionTypeBool   ProxyOptionType = "bool"
+)
+
+// AllValues returns all ProxyOptionType values.
+func (ProxyOptionType) AllValues() []ProxyOptionType {
+	return []ProxyOptionType{
+		ProxyOptionTypeString,
+		ProxyOptionTypeInt,
+		ProxyOptionTypeBool,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProxyOptionType) MarshalText() ([]byte, error) {
+	switch s {
+	case ProxyOptionTypeString:
+		return []byte(s), nil
+	case ProxyOptionTypeInt:
+		return []byte(s), nil
+	case ProxyOptionTypeBool:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProxyOptionType) UnmarshalText(data []byte) error {
+	switch ProxyOptionType(data) {
+	case ProxyOptionTypeString:
+		*s = ProxyOptionTypeString
+		return nil
+	case ProxyOptionTypeInt:
+		*s = ProxyOptionTypeInt
+		return nil
+	case ProxyOptionTypeBool:
+		*s = ProxyOptionTypeBool
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type RulesNotFound struct {
 	Data io.Reader
@@ -3337,29 +3603,21 @@ func (s *UsersLiveOKObservationsItemTrafficStatus) UnmarshalText(data []byte) er
 
 // Ref: #/components/schemas/VlessSettings
 type VlessSettings struct {
-	Network               string    `json:"network"`
-	Security              string    `json:"security"`
-	Flow                  OptString `json:"flow"`
-	PacketEncoding        OptString `json:"packetEncoding"`
-	PublicKey             OptString `json:"publicKey"`
-	ShortId               OptString `json:"shortId"`
-	ServerName            OptString `json:"serverName"`
-	Fingerprint           OptString `json:"fingerprint"`
-	Sni                   OptString `json:"sni"`
-	Alpn                  []string  `json:"alpn"`
-	WsPath                OptString `json:"wsPath"`
-	WsHost                OptString `json:"wsHost"`
-	GrpcService           OptString `json:"grpcService"`
-	XhttpPath             OptString `json:"xhttpPath"`
-	XhttpHost             OptString `json:"xhttpHost"`
-	XhttpMode             OptString `json:"xhttpMode"`
-	XhttpPaddingBytes     OptString `json:"xhttpPaddingBytes"`
-	XhttpMaxConcurrency   OptString `json:"xhttpMaxConcurrency"`
-	XhttpMaxConnections   OptString `json:"xhttpMaxConnections"`
-	XhttpCMaxReuseTimes   OptString `json:"xhttpCMaxReuseTimes"`
-	XhttpHMaxRequestTimes OptString `json:"xhttpHMaxRequestTimes"`
-	XhttpHMaxReusableSecs OptString `json:"xhttpHMaxReusableSecs"`
-	XhttpHKeepAlivePeriod OptString `json:"xhttpHKeepAlivePeriod"`
+	Network     string    `json:"network"`
+	Security    string    `json:"security"`
+	Flow        OptString `json:"flow"`
+	PublicKey   OptString `json:"publicKey"`
+	ShortId     OptString `json:"shortId"`
+	ServerName  OptString `json:"serverName"`
+	Fingerprint OptString `json:"fingerprint"`
+	Sni         OptString `json:"sni"`
+	Alpn        []string  `json:"alpn"`
+	WsPath      OptString `json:"wsPath"`
+	WsHost      OptString `json:"wsHost"`
+	GrpcService OptString `json:"grpcService"`
+	XhttpPath   OptString `json:"xhttpPath"`
+	XhttpHost   OptString `json:"xhttpHost"`
+	XhttpMode   OptString `json:"xhttpMode"`
 }
 
 // GetNetwork returns the value of Network.
@@ -3375,11 +3633,6 @@ func (s *VlessSettings) GetSecurity() string {
 // GetFlow returns the value of Flow.
 func (s *VlessSettings) GetFlow() OptString {
 	return s.Flow
-}
-
-// GetPacketEncoding returns the value of PacketEncoding.
-func (s *VlessSettings) GetPacketEncoding() OptString {
-	return s.PacketEncoding
 }
 
 // GetPublicKey returns the value of PublicKey.
@@ -3442,41 +3695,6 @@ func (s *VlessSettings) GetXhttpMode() OptString {
 	return s.XhttpMode
 }
 
-// GetXhttpPaddingBytes returns the value of XhttpPaddingBytes.
-func (s *VlessSettings) GetXhttpPaddingBytes() OptString {
-	return s.XhttpPaddingBytes
-}
-
-// GetXhttpMaxConcurrency returns the value of XhttpMaxConcurrency.
-func (s *VlessSettings) GetXhttpMaxConcurrency() OptString {
-	return s.XhttpMaxConcurrency
-}
-
-// GetXhttpMaxConnections returns the value of XhttpMaxConnections.
-func (s *VlessSettings) GetXhttpMaxConnections() OptString {
-	return s.XhttpMaxConnections
-}
-
-// GetXhttpCMaxReuseTimes returns the value of XhttpCMaxReuseTimes.
-func (s *VlessSettings) GetXhttpCMaxReuseTimes() OptString {
-	return s.XhttpCMaxReuseTimes
-}
-
-// GetXhttpHMaxRequestTimes returns the value of XhttpHMaxRequestTimes.
-func (s *VlessSettings) GetXhttpHMaxRequestTimes() OptString {
-	return s.XhttpHMaxRequestTimes
-}
-
-// GetXhttpHMaxReusableSecs returns the value of XhttpHMaxReusableSecs.
-func (s *VlessSettings) GetXhttpHMaxReusableSecs() OptString {
-	return s.XhttpHMaxReusableSecs
-}
-
-// GetXhttpHKeepAlivePeriod returns the value of XhttpHKeepAlivePeriod.
-func (s *VlessSettings) GetXhttpHKeepAlivePeriod() OptString {
-	return s.XhttpHKeepAlivePeriod
-}
-
 // SetNetwork sets the value of Network.
 func (s *VlessSettings) SetNetwork(val string) {
 	s.Network = val
@@ -3490,11 +3708,6 @@ func (s *VlessSettings) SetSecurity(val string) {
 // SetFlow sets the value of Flow.
 func (s *VlessSettings) SetFlow(val OptString) {
 	s.Flow = val
-}
-
-// SetPacketEncoding sets the value of PacketEncoding.
-func (s *VlessSettings) SetPacketEncoding(val OptString) {
-	s.PacketEncoding = val
 }
 
 // SetPublicKey sets the value of PublicKey.
@@ -3555,39 +3768,4 @@ func (s *VlessSettings) SetXhttpHost(val OptString) {
 // SetXhttpMode sets the value of XhttpMode.
 func (s *VlessSettings) SetXhttpMode(val OptString) {
 	s.XhttpMode = val
-}
-
-// SetXhttpPaddingBytes sets the value of XhttpPaddingBytes.
-func (s *VlessSettings) SetXhttpPaddingBytes(val OptString) {
-	s.XhttpPaddingBytes = val
-}
-
-// SetXhttpMaxConcurrency sets the value of XhttpMaxConcurrency.
-func (s *VlessSettings) SetXhttpMaxConcurrency(val OptString) {
-	s.XhttpMaxConcurrency = val
-}
-
-// SetXhttpMaxConnections sets the value of XhttpMaxConnections.
-func (s *VlessSettings) SetXhttpMaxConnections(val OptString) {
-	s.XhttpMaxConnections = val
-}
-
-// SetXhttpCMaxReuseTimes sets the value of XhttpCMaxReuseTimes.
-func (s *VlessSettings) SetXhttpCMaxReuseTimes(val OptString) {
-	s.XhttpCMaxReuseTimes = val
-}
-
-// SetXhttpHMaxRequestTimes sets the value of XhttpHMaxRequestTimes.
-func (s *VlessSettings) SetXhttpHMaxRequestTimes(val OptString) {
-	s.XhttpHMaxRequestTimes = val
-}
-
-// SetXhttpHMaxReusableSecs sets the value of XhttpHMaxReusableSecs.
-func (s *VlessSettings) SetXhttpHMaxReusableSecs(val OptString) {
-	s.XhttpHMaxReusableSecs = val
-}
-
-// SetXhttpHKeepAlivePeriod sets the value of XhttpHKeepAlivePeriod.
-func (s *VlessSettings) SetXhttpHKeepAlivePeriod(val OptString) {
-	s.XhttpHKeepAlivePeriod = val
 }

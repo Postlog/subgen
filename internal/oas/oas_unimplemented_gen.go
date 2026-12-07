@@ -157,6 +157,15 @@ func (UnimplementedHandler) NodeDelete(ctx context.Context, req *NodeDeleteReq) 
 	return r, ht.ErrNotImplemented
 }
 
+// NodeImportVless implements nodeImportVless operation.
+//
+// Import VLESS settings from a 3x-ui panel.
+//
+// POST /admin/api/nodes/import-vless
+func (UnimplementedHandler) NodeImportVless(ctx context.Context, req *NodeImportVlessReq) (r NodeImportVlessRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // NodeSave implements nodeSave operation.
 //
 // Create or update a node.

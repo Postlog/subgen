@@ -57,6 +57,10 @@ type NodeDeleteRes interface {
 	nodeDeleteRes()
 }
 
+type NodeImportVlessRes interface {
+	nodeImportVlessRes()
+}
+
 type NodeSaveRes interface {
 	nodeSaveRes()
 }

@@ -38,10 +38,20 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 		network  string
 		panel    string
 		settings entity.VLESSSettings
+		options  []entity.ProxyOption
 		want     map[string]any
 	}{
-		{"tcp", tcpPanel, entity.VLESSSettings{Flow: "xtls-rprx-vision", StreamInfo: entity.StreamInfo{Network: "tcp", Security: "tls", SNI: "vpn.test"}}, map[string]any{"flow": "xtls-rprx-vision"}},
-		{"xhttp", xhttpPanel, entity.VLESSSettings{StreamInfo: entity.StreamInfo{Network: "xhttp", Security: "tls", SNI: "vpn.test", ALPN: []string{"h2"}, Fingerprint: "chrome", XHTTP: entity.XHTTPSettings{Path: "/xhttp", Mode: "stream-one", XPaddingBytes: "100-1000", Reuse: entity.XHTTPReuseSettings{MaxConcurrency: "16-32", HKeepAlivePeriod: "0"}}}}, map[string]any{"alpn": []any{"h2"}, "client-fingerprint": "chrome", "xhttp-opts": map[string]any{"mode": "stream-one", "path": "/xhttp", "x-padding-bytes": "100-1000", "reuse-settings": map[string]any{"max-concurrency": "16-32", "h-keep-alive-period": 0}}}},
+		{"tcp", tcpPanel, entity.VLESSSettings{Flow: "xtls-rprx-vision", StreamInfo: entity.StreamInfo{Network: "tcp", Security: "tls", SNI: "vpn.test"}}, nil, map[string]any{"flow": "xtls-rprx-vision"}},
+		{
+			"xhttp", xhttpPanel,
+			entity.VLESSSettings{StreamInfo: entity.StreamInfo{Network: "xhttp", Security: "tls", SNI: "vpn.test", ALPN: []string{"h2"}, Fingerprint: "chrome", XHTTP: entity.XHTTPSettings{Path: "/xhttp", Mode: "stream-one"}}},
+			[]entity.ProxyOption{
+				{Key: "xhttp-opts.x-padding-bytes", Type: entity.ProxyOptionString, Value: "100-1000"},
+				{Key: "xhttp-opts.reuse-settings.max-concurrency", Type: entity.ProxyOptionString, Value: "16-32"},
+				{Key: "xhttp-opts.reuse-settings.h-keep-alive-period", Type: entity.ProxyOptionInt, Value: "0"},
+			},
+			map[string]any{"alpn": []any{"h2"}, "client-fingerprint": "chrome", "xhttp-opts": map[string]any{"mode": "stream-one", "path": "/xhttp", "x-padding-bytes": "100-1000", "reuse-settings": map[string]any{"max-concurrency": "16-32", "h-keep-alive-period": 0}}},
+		},
 	} {
 		for _, mode := range []string{"manual", "import"} {
 			t.Run(tc.network+"/"+mode, func(t *testing.T) {
@@ -89,6 +99,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 					Inbounds: []entity.Inbound{{Name: "smart", Port: 443, Kind: entity.InboundKindVLESS}}}
 				if mode == "manual" {
 					n.Inbounds[0].VLESS = &tc.settings
+					n.Inbounds[0].Options = tc.options
 				}
 				ctx := t.Context()
 				fleetSvc := fleet.New(xc, nr, ur)

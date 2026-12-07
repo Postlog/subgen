@@ -41,19 +41,11 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 			if v := in.VLESS; v != nil {
 				item.Vless = oas.NewOptVlessSettings(oas.VlessSettings{
 					Network: v.Network, Security: v.Security, Flow: oas.NewOptString(v.Flow),
-					PacketEncoding: oas.NewOptString(v.PacketEncoding),
-					PublicKey:      oas.NewOptString(v.PublicKey),
-					ShortId:        oas.NewOptString(v.ShortID), ServerName: oas.NewOptString(v.ServerName),
+					PublicKey: oas.NewOptString(v.PublicKey),
+					ShortId:   oas.NewOptString(v.ShortID), ServerName: oas.NewOptString(v.ServerName),
 					Fingerprint: oas.NewOptString(v.Fingerprint), Sni: oas.NewOptString(v.SNI), Alpn: v.ALPN,
 					WsPath: oas.NewOptString(v.WSPath), WsHost: oas.NewOptString(v.WSHost), GrpcService: oas.NewOptString(v.GRPCService),
 					XhttpPath: oas.NewOptString(v.XHTTP.Path), XhttpHost: oas.NewOptString(v.XHTTP.Host), XhttpMode: oas.NewOptString(v.XHTTP.Mode),
-					XhttpPaddingBytes:     oas.NewOptString(v.XHTTP.XPaddingBytes),
-					XhttpMaxConcurrency:   oas.NewOptString(v.XHTTP.Reuse.MaxConcurrency),
-					XhttpMaxConnections:   oas.NewOptString(v.XHTTP.Reuse.MaxConnections),
-					XhttpCMaxReuseTimes:   oas.NewOptString(v.XHTTP.Reuse.CMaxReuseTimes),
-					XhttpHMaxRequestTimes: oas.NewOptString(v.XHTTP.Reuse.HMaxRequestTimes),
-					XhttpHMaxReusableSecs: oas.NewOptString(v.XHTTP.Reuse.HMaxReusableSecs),
-					XhttpHKeepAlivePeriod: oas.NewOptString(v.XHTTP.Reuse.HKeepAlivePeriod),
 				})
 			}
 
@@ -64,6 +56,20 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 					Up:   oas.NewOptString(in.Hysteria2.Up),
 					Down: oas.NewOptString(in.Hysteria2.Down),
 				})
+			}
+
+			if len(in.Options) > 0 {
+				opts := make([]oas.ProxyOption, len(in.Options))
+				for i, o := range in.Options {
+					t := oas.ProxyOptionType(o.Type)
+					if t == "" {
+						t = oas.ProxyOptionTypeString
+					}
+
+					opts[i] = oas.ProxyOption{Key: o.Key, Type: oas.NewOptProxyOptionType(t), Value: o.Value}
+				}
+
+				item.Options = opts
 			}
 
 			inbounds = append(inbounds, item)

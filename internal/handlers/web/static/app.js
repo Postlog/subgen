@@ -643,7 +643,7 @@ const app = createApp({
     // ---- nodes --------------------------------------------------------------
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
-    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", udp: true, source: "panel", vless: { network: "tcp", security: "none", flow: "", packetEncoding: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" } }; },
+    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
     openCreateNode() { this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [this.blankInbound()] }; },
     openNode(n) {
       this.nodeForm = {
@@ -651,34 +651,86 @@ const app = createApp({
         panelBasePath: n.panelBasePath, token: "",
         inbounds: (n.inbounds || []).map((i) => ({
           key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless", udp: i.udp !== false,
-          hasSavedVless: !!i.vless, originalKind: i.kind, originalPort: i.port, source: i.kind === "vless" ? "keep" : "panel",
-          vless: {network: "tcp", security: "none", flow: "", packetEncoding: "", ...i.vless, xhttpMode: i.vless?.xhttpMode || "auto"}, alpn: (i.vless?.alpn || []).join(", "),
+          hasSavedVless: !!i.vless, vlessTouched: false, importing: false, showAllOptions: false,
+          vless: { network: "tcp", security: "none", flow: "", ...i.vless, xhttpMode: i.vless?.xhttpMode || "auto" }, alpn: (i.vless?.alpn || []).join(", "),
           storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
           hy2: {
             password: "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
             obfsPassword: "", sni: (i.hysteria2 && i.hysteria2.sni) || "",
             up: (i.hysteria2 && i.hysteria2.up) || "", down: (i.hysteria2 && i.hysteria2.down) || "",
           },
+          options: (i.options || []).map((o) => ({ uid: this.uid(), key: o.key || "", type: o.type || "string", value: o.value || "" })),
         })),
       };
     },
     addInbound() { this.nodeForm.inbounds.unshift(this.blankInbound()); },
+    async removeInbound(i) {
+      const inb = this.nodeForm.inbounds[i];
+      if (!inb) return;
+      const label = (inb.name || "").trim() || (inb.port ? ("port " + inb.port) : "this inbound");
+      if (!await this.confirmDelete("Remove inbound?", label, "This removes the inbound from the node when you save.")) return;
+      this.nodeForm.inbounds.splice(i, 1);
+    },
+    visibleInboundOptions(inb) {
+      const opts = inb.options || [];
+      return inb.showAllOptions ? opts : opts.slice(0, 3);
+    },
+    addInboundOption(inb) {
+      inb.options.push({ uid: this.uid(), key: "", type: "string", value: "" });
+      if (inb.options.length > 3) inb.showAllOptions = true;
+    },
+    removeInboundOption(inb, uid) {
+      inb.options = (inb.options || []).filter((o) => o.uid !== uid);
+    },
+    onOptionTypeChange(opt) {
+      if (opt.type === "bool" && opt.value !== "true" && opt.value !== "false") opt.value = "true";
+    },
+    async importVless(inb) {
+      const f = this.nodeForm;
+      inb.importing = true;
+      try {
+        const options = (inb.options || [])
+          .map((opt) => ({ key: (opt.key || "").trim(), type: opt.type || "string", value: (opt.value || "").trim() }))
+          .filter((opt) => opt.key !== "" || opt.value !== "");
+        const res = await fetch("/admin/api/nodes/import-vless", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nodeId: f.id || 0,
+            panelBaseURL: f.panelBaseURL,
+            panelBasePath: f.panelBasePath,
+            token: f.token,
+            port: Number(inb.port),
+            options,
+          }),
+        });
+        if (res.status === 401) { location.href = "/admin/login"; return; }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.toast(false, data.errMessage || ("Error " + res.status));
+          return;
+        }
+        const v = data.vless || {};
+        inb.vless = { network: "tcp", security: "none", flow: "", ...v, xhttpMode: v.xhttpMode || "auto" };
+        inb.alpn = (v.alpn || []).join(", ");
+        inb.options = (data.options || []).map((o) => ({ uid: this.uid(), key: o.key || "", type: o.type || "string", value: o.value || "" }));
+        inb.hasSavedVless = true;
+        inb.vlessTouched = true;
+        this.toast(true, "Imported settings from 3x-ui");
+      } catch (e) {
+        this.toast(false, "Network error: " + e.message);
+      } finally {
+        inb.importing = false;
+      }
+    },
     manualVless(inb) {
       const v = inb.vless;
       const settings = { network: v.network, security: v.security };
       if (v.network === "tcp" && v.security !== "none") settings.flow = v.flow;
-      if (v.packetEncoding) settings.packetEncoding = v.packetEncoding;
       if (v.network === "ws") Object.assign(settings, { wsPath: v.wsPath, wsHost: v.wsHost });
       if (v.network === "grpc") settings.grpcService = v.grpcService;
       if (v.network === "xhttp") Object.assign(settings, {
         xhttpPath: v.xhttpPath, xhttpHost: v.xhttpHost, xhttpMode: v.xhttpMode,
-        xhttpPaddingBytes: v.xhttpPaddingBytes,
-        xhttpMaxConcurrency: v.xhttpMaxConcurrency,
-        xhttpMaxConnections: v.xhttpMaxConnections,
-        xhttpCMaxReuseTimes: v.xhttpCMaxReuseTimes,
-        xhttpHMaxRequestTimes: v.xhttpHMaxRequestTimes,
-        xhttpHMaxReusableSecs: v.xhttpHMaxReusableSecs,
-        xhttpHKeepAlivePeriod: v.xhttpHKeepAlivePeriod,
       });
       if (v.security === "tls") {
         settings.sni = v.sni;
@@ -695,10 +747,12 @@ const app = createApp({
       const inbounds = f.inbounds
         .filter((inb) => inb.port)
         .map((inb) => {
-          const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless", udp: inb.kind === "hysteria2" || inb.udp };
-          if (o.kind === "vless") {
-            if (inb.source === "manual") o.vless = this.manualVless(inb);
-            else if (inb.source === "panel" || inb.originalKind !== o.kind || Number(inb.originalPort) !== o.port) o.importVless = true;
+          const options = (inb.options || [])
+            .map((opt) => ({ key: (opt.key || "").trim(), type: opt.type || "string", value: (opt.value || "").trim() }))
+            .filter((opt) => opt.key !== "" || opt.value !== "");
+          const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless", udp: inb.kind === "hysteria2" || inb.udp, options };
+          if (o.kind === "vless" && (inb.hasSavedVless || inb.vlessTouched)) {
+            o.vless = this.manualVless(inb);
           }
           if (o.kind === "hysteria2") {
             o.hysteria2 = {
@@ -749,7 +803,10 @@ const app = createApp({
     dismissTouchHelp(event) {
       if (!event.target.closest(".option-help")) this.openTouchHelp = null;
     },
-    closeModals() { this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false; },
+    closeModals() {
+      if (this.deletePrompt) { this.answerDelete(false); return; }
+      this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
+    },
   },
   mounted() {
     this.load(this.tab);

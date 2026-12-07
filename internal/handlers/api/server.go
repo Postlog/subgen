@@ -33,6 +33,7 @@ import (
 	"github.com/postlog/subgen/internal/handlers/login"
 	"github.com/postlog/subgen/internal/handlers/logout"
 	nodeDeleteHandler "github.com/postlog/subgen/internal/handlers/node_delete"
+	nodeImportVlessHandler "github.com/postlog/subgen/internal/handlers/node_import_vless"
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
 	nodesGetHandler "github.com/postlog/subgen/internal/handlers/nodes_get"
 	providerCheckHandler "github.com/postlog/subgen/internal/handlers/provider_check"
@@ -80,9 +81,10 @@ type Handlers struct {
 	UserDelete                   *userDeleteHandler.Handler
 	UserRecreate                 *userRecreateHandler.Handler
 
-	NodesGet   *nodesGetHandler.Handler
-	NodeSave   *nodeSaveHandler.Handler
-	NodeDelete *nodeDeleteHandler.Handler
+	NodesGet        *nodesGetHandler.Handler
+	NodeSave        *nodeSaveHandler.Handler
+	NodeImportVless *nodeImportVlessHandler.Handler
+	NodeDelete      *nodeDeleteHandler.Handler
 
 	ConfigGet     *configGetHandler.Handler
 	ConfigSchema  *configSchemaHandler.Handler
@@ -191,6 +193,10 @@ func (s *Server) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 
 func (s *Server) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeSaveRes, error) {
 	return s.h.NodeSave.NodeSave(ctx, req)
+}
+
+func (s *Server) NodeImportVless(ctx context.Context, req *oas.NodeImportVlessReq) (oas.NodeImportVlessRes, error) {
+	return s.h.NodeImportVless.NodeImportVless(ctx, req)
 }
 
 func (s *Server) NodeDelete(ctx context.Context, req *oas.NodeDeleteReq) (oas.NodeDeleteRes, error) {

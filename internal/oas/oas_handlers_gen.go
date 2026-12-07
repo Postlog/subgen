@@ -2669,6 +2669,10 @@ func (s *Server) handleUsersGetRequest(args [0]string, argsEscaped bool, w http.
 					In:   "query",
 				}: params.Page,
 				{
+					Name: "pendingUpdate",
+					In:   "query",
+				}: params.PendingUpdate,
+				{
 					Name: "perPage",
 					In:   "query",
 				}: params.PerPage,

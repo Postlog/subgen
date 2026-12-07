@@ -2620,12 +2620,34 @@ type UserSubscriptionClientsNotFound ErrorResponse
 func (*UserSubscriptionClientsNotFound) userSubscriptionClientsRes() {}
 
 type UserSubscriptionClientsOK struct {
-	Clients []UserSubscriptionClientsOKClientsItem `json:"clients"`
+	Revision int64                                  `json:"revision"`
+	Personal bool                                   `json:"personal"`
+	Clients  []UserSubscriptionClientsOKClientsItem `json:"clients"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *UserSubscriptionClientsOK) GetRevision() int64 {
+	return s.Revision
+}
+
+// GetPersonal returns the value of Personal.
+func (s *UserSubscriptionClientsOK) GetPersonal() bool {
+	return s.Personal
 }
 
 // GetClients returns the value of Clients.
 func (s *UserSubscriptionClientsOK) GetClients() []UserSubscriptionClientsOKClientsItem {
 	return s.Clients
+}
+
+// SetRevision sets the value of Revision.
+func (s *UserSubscriptionClientsOK) SetRevision(val int64) {
+	s.Revision = val
+}
+
+// SetPersonal sets the value of Personal.
+func (s *UserSubscriptionClientsOK) SetPersonal(val bool) {
+	s.Personal = val
 }
 
 // SetClients sets the value of Clients.
@@ -2636,9 +2658,35 @@ func (s *UserSubscriptionClientsOK) SetClients(val []UserSubscriptionClientsOKCl
 func (*UserSubscriptionClientsOK) userSubscriptionClientsRes() {}
 
 type UserSubscriptionClientsOKClientsItem struct {
+	Revision int64 `json:"revision"`
+	Personal bool  `json:"personal"`
+	Current  bool  `json:"current"`
+	// Unix milliseconds of the last recorded fetch.
+	FetchedAt int64  `json:"fetchedAt"`
 	UserAgent string `json:"userAgent"`
 	Label     string `json:"label"`
+	Platform  string `json:"platform"`
 	Hwid      string `json:"hwid"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *UserSubscriptionClientsOKClientsItem) GetRevision() int64 {
+	return s.Revision
+}
+
+// GetPersonal returns the value of Personal.
+func (s *UserSubscriptionClientsOKClientsItem) GetPersonal() bool {
+	return s.Personal
+}
+
+// GetCurrent returns the value of Current.
+func (s *UserSubscriptionClientsOKClientsItem) GetCurrent() bool {
+	return s.Current
+}
+
+// GetFetchedAt returns the value of FetchedAt.
+func (s *UserSubscriptionClientsOKClientsItem) GetFetchedAt() int64 {
+	return s.FetchedAt
 }
 
 // GetUserAgent returns the value of UserAgent.
@@ -2651,9 +2699,34 @@ func (s *UserSubscriptionClientsOKClientsItem) GetLabel() string {
 	return s.Label
 }
 
+// GetPlatform returns the value of Platform.
+func (s *UserSubscriptionClientsOKClientsItem) GetPlatform() string {
+	return s.Platform
+}
+
 // GetHwid returns the value of Hwid.
 func (s *UserSubscriptionClientsOKClientsItem) GetHwid() string {
 	return s.Hwid
+}
+
+// SetRevision sets the value of Revision.
+func (s *UserSubscriptionClientsOKClientsItem) SetRevision(val int64) {
+	s.Revision = val
+}
+
+// SetPersonal sets the value of Personal.
+func (s *UserSubscriptionClientsOKClientsItem) SetPersonal(val bool) {
+	s.Personal = val
+}
+
+// SetCurrent sets the value of Current.
+func (s *UserSubscriptionClientsOKClientsItem) SetCurrent(val bool) {
+	s.Current = val
+}
+
+// SetFetchedAt sets the value of FetchedAt.
+func (s *UserSubscriptionClientsOKClientsItem) SetFetchedAt(val int64) {
+	s.FetchedAt = val
 }
 
 // SetUserAgent sets the value of UserAgent.
@@ -2664,6 +2737,11 @@ func (s *UserSubscriptionClientsOKClientsItem) SetUserAgent(val string) {
 // SetLabel sets the value of Label.
 func (s *UserSubscriptionClientsOKClientsItem) SetLabel(val string) {
 	s.Label = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *UserSubscriptionClientsOKClientsItem) SetPlatform(val string) {
+	s.Platform = val
 }
 
 // SetHwid sets the value of Hwid.
@@ -2826,12 +2904,34 @@ func (s *UsersGetOKUsersItemInboundsItem) SetPort(val int) {
 // plus app deeplinks that embed it. Titles and which links exist are decided by the backend; the UI
 // renders the list verbatim and hardcodes neither.
 type UsersGetOKUsersItemSub struct {
-	Links []UsersGetOKUsersItemSubLinksItem `json:"links"`
+	CurrentClients  int                               `json:"currentClients"`
+	ObservedClients int                               `json:"observedClients"`
+	Links           []UsersGetOKUsersItemSubLinksItem `json:"links"`
+}
+
+// GetCurrentClients returns the value of CurrentClients.
+func (s *UsersGetOKUsersItemSub) GetCurrentClients() int {
+	return s.CurrentClients
+}
+
+// GetObservedClients returns the value of ObservedClients.
+func (s *UsersGetOKUsersItemSub) GetObservedClients() int {
+	return s.ObservedClients
 }
 
 // GetLinks returns the value of Links.
 func (s *UsersGetOKUsersItemSub) GetLinks() []UsersGetOKUsersItemSubLinksItem {
 	return s.Links
+}
+
+// SetCurrentClients sets the value of CurrentClients.
+func (s *UsersGetOKUsersItemSub) SetCurrentClients(val int) {
+	s.CurrentClients = val
+}
+
+// SetObservedClients sets the value of ObservedClients.
+func (s *UsersGetOKUsersItemSub) SetObservedClients(val int) {
+	s.ObservedClients = val
 }
 
 // SetLinks sets the value of Links.

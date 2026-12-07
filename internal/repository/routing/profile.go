@@ -11,7 +11,7 @@ import (
 // Profile returns a config's subscription-profile knobs (title, filename, update
 // interval). A config with no row yet yields a zero Profile — the caller substitutes
 // defaults. Values are returned as stored; no default substitution happens here.
-func (r *Repository) Profile(ctx context.Context, configID int64) (mihomo.Profile, error) {
+func (r profileReader) Profile(ctx context.Context, configID int64) (mihomo.Profile, error) {
 	var p mihomo.Profile
 
 	err := r.db.QueryRowContext(ctx,

@@ -11,7 +11,7 @@ import (
 // ListPage returns one page of users (with their connections), filtered by name
 // substring and/or inbound membership and ordered by name, plus the total count
 // matching the filter. Each filter combination is its own complete, fixed query —
-// nothing is string-built: the name is a bound value wrapped DB-side ('%'||?||'%'),
+// all filters use bound parameters: the name is a bound value wrapped DB-side ('%'||?||'%'),
 // and the inbound set is a JSON array expanded by json_each. So the only thing that
 // ever varies is which constant query (and which bound args) we pick.
 func (r *Repository) ListPage(ctx context.Context, p entity.UserListParams) (entity.UserPage, error) {
@@ -25,39 +25,54 @@ func (r *Repository) ListPage(ctx context.Context, p entity.UserListParams) (ent
 		filterArgs []any
 	)
 
+	// Apply the revision filter before counting and paginating so both
+	// include users with no recorded downloads.
+	directory := "WITH directory AS (SELECT * FROM users) "
+	if p.PendingUpdate {
+		directory = `WITH directory AS (
+   SELECT u.* FROM users u JOIN mihomo_user_versions v ON v.user_id=u.id
+   WHERE NOT EXISTS (SELECT 1 FROM subscription_clients c WHERE c.user_id=u.id AND c.kind='mihomo')
+      OR EXISTS (SELECT 1 FROM subscription_clients c WHERE c.user_id=u.id AND c.kind='mihomo'
+                 AND (c.config_id<>v.config_id OR c.revision<>v.revision))
+  ) `
+	}
+
 	switch {
 	case hasName && hasInbound:
-		countQuery = `SELECT COUNT(*) FROM users WHERE name LIKE '%' || ? || '%' ESCAPE '\' AND id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?)))`
-		pageQuery = `SELECT id,name,sub_id,description,created_at FROM users WHERE name LIKE '%' || ? || '%' ESCAPE '\' AND id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?))) ORDER BY name LIMIT ? OFFSET ?`
+		countQuery = `SELECT COUNT(*) FROM directory WHERE name LIKE '%' || ? || '%' ESCAPE '\' AND id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?)))`
+		pageQuery = `SELECT id,name,sub_id,description,created_at FROM directory WHERE name LIKE '%' || ? || '%' ESCAPE '\' AND id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?))) ORDER BY name LIMIT ? OFFSET ?`
 		filterArgs = []any{escapeLike(name), idsJSON(p.InboundIDs)}
 	case hasName:
-		countQuery = `SELECT COUNT(*) FROM users WHERE name LIKE '%' || ? || '%' ESCAPE '\'`
-		pageQuery = `SELECT id,name,sub_id,description,created_at FROM users WHERE name LIKE '%' || ? || '%' ESCAPE '\' ORDER BY name LIMIT ? OFFSET ?`
+		countQuery = `SELECT COUNT(*) FROM directory WHERE name LIKE '%' || ? || '%' ESCAPE '\'`
+		pageQuery = `SELECT id,name,sub_id,description,created_at FROM directory WHERE name LIKE '%' || ? || '%' ESCAPE '\' ORDER BY name LIMIT ? OFFSET ?`
 		filterArgs = []any{escapeLike(name)}
 	case hasInbound:
-		countQuery = `SELECT COUNT(*) FROM users WHERE id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?)))`
-		pageQuery = `SELECT id,name,sub_id,description,created_at FROM users WHERE id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?))) ORDER BY name LIMIT ? OFFSET ?`
+		countQuery = `SELECT COUNT(*) FROM directory WHERE id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?)))`
+		pageQuery = `SELECT id,name,sub_id,description,created_at FROM directory WHERE id IN (SELECT user_id FROM user_connections WHERE inbound_id IN (SELECT value FROM json_each(?))) ORDER BY name LIMIT ? OFFSET ?`
 		filterArgs = []any{idsJSON(p.InboundIDs)}
 	default:
-		countQuery = `SELECT COUNT(*) FROM users`
-		pageQuery = `SELECT id,name,sub_id,description,created_at FROM users ORDER BY name LIMIT ? OFFSET ?`
+		countQuery = `SELECT COUNT(*) FROM directory`
+		pageQuery = `SELECT id,name,sub_id,description,created_at FROM directory ORDER BY name LIMIT ? OFFSET ?`
 		filterArgs = nil
 	}
 
 	var page entity.UserPage
 
-	if err := r.db.QueryRowContext(ctx, countQuery, filterArgs...).Scan(&page.Total); err != nil {
+	if err := r.db.QueryRowContext(ctx, directory+countQuery, filterArgs...).Scan(&page.Total); err != nil {
 		return entity.UserPage{}, err
 	}
 
-	rows, err := r.db.QueryContext(ctx, pageQuery, append(filterArgs, p.Limit, p.Offset)...)
+	rows, err := r.db.QueryContext(ctx, directory+pageQuery, append(filterArgs, p.Limit, p.Offset)...)
 	if err != nil {
 		return entity.UserPage{}, err
 	}
 
 	page.Users, err = r.readUsers(ctx, rows)
+	if err != nil {
+		return page, err
+	}
 
-	return page, err
+	return page, r.loadClientCounts(ctx, page.Users)
 }
 
 // escapeLike escapes the LIKE wildcards (and the escape char) in the search value so a

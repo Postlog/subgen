@@ -43,7 +43,7 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 	}
 
 	res, err := h.users.ListPage(ctx, entity.UserListParams{
-		NameQuery: params.Q.Or(""), InboundIDs: params.Inbound,
+		PendingUpdate: params.PendingUpdate.Or(false), NameQuery: params.Q.Or(""), InboundIDs: params.Inbound,
 		Limit: perPage, Offset: (page - 1) * perPage,
 	})
 	if err != nil {
@@ -63,6 +63,9 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 		if u.Description != nil {
 			row.Description.SetTo(*u.Description)
 		}
+
+		row.Sub.CurrentClients = u.CurrentClients
+		row.Sub.ObservedClients = u.ObservedClients
 
 		row.Sub.Links = make([]oas.UsersGetOKUsersItemSubLinksItem, 0, len(links[u.ID]))
 		for _, link := range links[u.ID] {

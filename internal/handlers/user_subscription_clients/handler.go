@@ -17,7 +17,7 @@ type Handler struct{ users usersRepo }
 func New(users usersRepo) *Handler { return &Handler{users: users} }
 
 func (h *Handler) UserSubscriptionClients(ctx context.Context, params oas.UserSubscriptionClientsParams) (oas.UserSubscriptionClientsRes, error) {
-	clients, err := h.users.SubscriptionClients(ctx, params.ID)
+	target, clients, err := h.users.SubscriptionClients(ctx, params.ID)
 	if errors.Is(err, entity.ErrUserNotFound) {
 		slog.WarnContext(ctx, "handler user_subscription_clients: unknown user", "id", params.ID)
 		return &oas.UserSubscriptionClientsNotFound{ErrMessage: msgUserNotFound}, nil
@@ -28,10 +28,18 @@ func (h *Handler) UserSubscriptionClients(ctx context.Context, params oas.UserSu
 		return nil, err
 	}
 
-	response := &oas.UserSubscriptionClientsOK{Clients: make([]oas.UserSubscriptionClientsOKClientsItem, 0, len(clients))}
+	response := &oas.UserSubscriptionClientsOK{Revision: target.Revision, Personal: target.Personal, Clients: make([]oas.UserSubscriptionClientsOKClientsItem, 0, len(clients))}
 	for _, client := range clients {
+		label, platform := agentLabel(client.UserAgent)
 		response.Clients = append(response.Clients, oas.UserSubscriptionClientsOKClientsItem{
-			UserAgent: client.UserAgent, Label: agentLabel(client.UserAgent), Hwid: client.HWID,
+			Revision:  client.Version.Revision,
+			Personal:  client.Version.Personal,
+			Current:   client.Current,
+			FetchedAt: client.FetchedAt,
+			UserAgent: client.UserAgent,
+			Label:     label,
+			Platform:  platform,
+			Hwid:      client.HWID,
 		})
 	}
 

@@ -29,6 +29,7 @@ const app = createApp({
       unreachableNodes: [],
       userPage: 1,
       userPerPage: 50,
+      pendingUpdate: false,
       userTotal: 0,
       deletePrompt: null,
       inboundFilterOpen: false, // the inbound-filter popover
@@ -190,6 +191,7 @@ const app = createApp({
       const p = new URLSearchParams();
       const q = this.userSearch.trim();
       if (q) p.set("q", q);
+      if (this.pendingUpdate) p.set("pendingUpdate", "true");
       for (const id of this.userInboundFilter) p.append("inbound", id);
       p.set("page", this.userPage);
       p.set("perPage", this.userPerPage);
@@ -558,14 +560,21 @@ const app = createApp({
     // here, so new link kinds appear automatically.
     openSubLinks(u) { this.subLinks = { open: true, name: u.name, copied: null, links: (u.sub && u.sub.links) || [] }; },
     openEdit(u) {
-      this.uForm = { open: true, id: u.id, name: u.name, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
+      this.uForm = { open: true, id: u.id, name: u.name, rawUA: false, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
       this.loadSubscriptionClients();
+    },
+    versionLabel(revision, personal) {
+      return revision ? (personal ? "Personal v" : "Base v") + revision : "Default";
+    },
+    fetchTime(timestamp) {
+      return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     },
     async loadSubscriptionClients() {
       const form = this.uForm;
       form.clientsState = "loading";
       try {
-        const { clients } = await this.getJSON("/admin/api/users/" + form.id + "/subscription-clients");
+        const { clients, revision, personal } = await this.getJSON("/admin/api/users/" + form.id + "/subscription-clients");
+        form.targetVersion = this.versionLabel(revision, personal);
         form.clients = clients;
         form.clientsState = "ready";
       } catch (_) {

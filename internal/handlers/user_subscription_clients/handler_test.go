@@ -29,17 +29,17 @@ func TestHandler_UserSubscriptionClients(t *testing.T) {
 					{UserAgent: browser, HWID: "test"},
 					{UserAgent: "curl/8.9"},
 				}
-				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(clients, nil)
+				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, clients, nil)
 			},
 			result: &oas.UserSubscriptionClientsOK{Clients: []oas.UserSubscriptionClientsOKClientsItem{
-				{Label: "Firefox 134.0 · Linux x86_64", UserAgent: browser, Hwid: "test"},
+				{Label: "Firefox 134.0", Platform: "Linux x86_64", UserAgent: browser, Hwid: "test"},
 				{Label: "curl 8.9", UserAgent: "curl/8.9"},
 			}},
 		},
 		{
 			name: "error.store",
 			buildUsersMock: func(m *MockusersRepo) {
-				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(nil, targetErr)
+				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, nil, targetErr)
 			},
 			err: targetErr,
 		},

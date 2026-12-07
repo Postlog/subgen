@@ -17,17 +17,35 @@ get:
         application/json:
           schema:
             type: object
-            required: [clients]
+            required: [clients, revision, personal]
             properties:
+              revision:
+                type: integer
+                format: int64
+              personal:
+                type: boolean
               clients:
                 type: array
                 items:
                   type: object
-                  required: [userAgent, label, hwid]
+                  required: [userAgent, label, platform, hwid, revision, personal, current, fetchedAt]
                   properties:
+                    revision:
+                      type: integer
+                      format: int64
+                    personal:
+                      type: boolean
+                    current:
+                      type: boolean
+                    fetchedAt:
+                      type: integer
+                      format: int64
+                      description: Unix milliseconds of the last recorded fetch.
                     userAgent:
                       type: string
                     label:
+                      type: string
+                    platform:
                       type: string
                     hwid:
                       type: string

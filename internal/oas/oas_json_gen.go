@@ -6750,6 +6750,14 @@ func (s *UserSubscriptionClientsOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UserSubscriptionClientsOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("revision")
+		e.Int64(s.Revision)
+	}
+	{
+		e.FieldStart("personal")
+		e.Bool(s.Personal)
+	}
+	{
 		e.FieldStart("clients")
 		e.ArrStart()
 		for _, elem := range s.Clients {
@@ -6759,8 +6767,10 @@ func (s *UserSubscriptionClientsOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserSubscriptionClientsOK = [1]string{
-	0: "clients",
+var jsonFieldsNameOfUserSubscriptionClientsOK = [3]string{
+	0: "revision",
+	1: "personal",
+	2: "clients",
 }
 
 // Decode decodes UserSubscriptionClientsOK from json.
@@ -6772,8 +6782,32 @@ func (s *UserSubscriptionClientsOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "clients":
+		case "revision":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.Revision = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"revision\"")
+			}
+		case "personal":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Personal = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"personal\"")
+			}
+		case "clients":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Clients = make([]UserSubscriptionClientsOKClientsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -6800,7 +6834,7 @@ func (s *UserSubscriptionClientsOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -6856,6 +6890,22 @@ func (s *UserSubscriptionClientsOKClientsItem) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UserSubscriptionClientsOKClientsItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("revision")
+		e.Int64(s.Revision)
+	}
+	{
+		e.FieldStart("personal")
+		e.Bool(s.Personal)
+	}
+	{
+		e.FieldStart("current")
+		e.Bool(s.Current)
+	}
+	{
+		e.FieldStart("fetchedAt")
+		e.Int64(s.FetchedAt)
+	}
+	{
 		e.FieldStart("userAgent")
 		e.Str(s.UserAgent)
 	}
@@ -6864,15 +6914,24 @@ func (s *UserSubscriptionClientsOKClientsItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.Label)
 	}
 	{
+		e.FieldStart("platform")
+		e.Str(s.Platform)
+	}
+	{
 		e.FieldStart("hwid")
 		e.Str(s.Hwid)
 	}
 }
 
-var jsonFieldsNameOfUserSubscriptionClientsOKClientsItem = [3]string{
-	0: "userAgent",
-	1: "label",
-	2: "hwid",
+var jsonFieldsNameOfUserSubscriptionClientsOKClientsItem = [8]string{
+	0: "revision",
+	1: "personal",
+	2: "current",
+	3: "fetchedAt",
+	4: "userAgent",
+	5: "label",
+	6: "platform",
+	7: "hwid",
 }
 
 // Decode decodes UserSubscriptionClientsOKClientsItem from json.
@@ -6884,8 +6943,56 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "userAgent":
+		case "revision":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.Revision = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"revision\"")
+			}
+		case "personal":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Personal = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"personal\"")
+			}
+		case "current":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Current = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"current\"")
+			}
+		case "fetchedAt":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int64()
+				s.FetchedAt = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fetchedAt\"")
+			}
+		case "userAgent":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.UserAgent = string(v)
@@ -6897,7 +7004,7 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"userAgent\"")
 			}
 		case "label":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Label = string(v)
@@ -6908,8 +7015,20 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"label\"")
 			}
+		case "platform":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Platform = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
+			}
 		case "hwid":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Hwid = string(v)
@@ -6930,7 +7049,7 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -7483,6 +7602,14 @@ func (s *UsersGetOKUsersItemSub) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UsersGetOKUsersItemSub) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("currentClients")
+		e.Int(s.CurrentClients)
+	}
+	{
+		e.FieldStart("observedClients")
+		e.Int(s.ObservedClients)
+	}
+	{
 		e.FieldStart("links")
 		e.ArrStart()
 		for _, elem := range s.Links {
@@ -7492,8 +7619,10 @@ func (s *UsersGetOKUsersItemSub) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUsersGetOKUsersItemSub = [1]string{
-	0: "links",
+var jsonFieldsNameOfUsersGetOKUsersItemSub = [3]string{
+	0: "currentClients",
+	1: "observedClients",
+	2: "links",
 }
 
 // Decode decodes UsersGetOKUsersItemSub from json.
@@ -7505,8 +7634,32 @@ func (s *UsersGetOKUsersItemSub) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "links":
+		case "currentClients":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.CurrentClients = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"currentClients\"")
+			}
+		case "observedClients":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.ObservedClients = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"observedClients\"")
+			}
+		case "links":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Links = make([]UsersGetOKUsersItemSubLinksItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -7533,7 +7686,7 @@ func (s *UsersGetOKUsersItemSub) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

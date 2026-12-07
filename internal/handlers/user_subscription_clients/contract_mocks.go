@@ -42,12 +42,13 @@ func (m *MockusersRepo) EXPECT() *MockusersRepoMockRecorder {
 }
 
 // SubscriptionClients mocks base method.
-func (m *MockusersRepo) SubscriptionClients(ctx context.Context, userID int64) ([]entity.SubscriptionClient, error) {
+func (m *MockusersRepo) SubscriptionClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SubscriptionClients", ctx, userID)
-	ret0, _ := ret[0].([]entity.SubscriptionClient)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret0, _ := ret[0].(entity.ConfigVersion)
+	ret1, _ := ret[1].([]entity.SubscriptionClient)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // SubscriptionClients indicates an expected call of SubscriptionClients.

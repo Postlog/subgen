@@ -189,7 +189,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 	composite := api.New(sess, api.Handlers{
 		Healthz: healthz.New(),
 		Sub: sub.New(
-			usersRepo, fleetSvc, configsRepo, renderers,
+			usersRepo, fleetSvc, renderers,
 		),
 		Rules:      rules.New(mirror),
 		Login:      loginHandler,

@@ -8,5 +8,5 @@ import (
 )
 
 type usersRepo interface {
-	SubscriptionClients(ctx context.Context, userID int64) ([]entity.SubscriptionClient, error)
+	SubscriptionClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error)
 }

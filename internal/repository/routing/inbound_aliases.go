@@ -10,7 +10,7 @@ import (
 	"github.com/postlog/subgen/internal/repository/dberr"
 )
 
-func (r *Repository) InboundAliases(ctx context.Context, configID int64) (map[int64]string, error) {
+func (r profileReader) InboundAliases(ctx context.Context, configID int64) (map[int64]string, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT inbound_id,name FROM mihomo_inbound_aliases WHERE config_id=?`, configID)
 	if err != nil {
 		return nil, fmt.Errorf("db.QueryContext: %w", err)

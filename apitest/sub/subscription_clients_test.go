@@ -3,8 +3,10 @@
 package sub_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/postlog/subgen/apitest/api"
 )
@@ -24,11 +26,55 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 
 	alice, bob := create(), create()
 	path := func(id int64) string { return fmt.Sprintf("/admin/api/users/%d/subscription-clients", id) }
-	check := func(id int64, want string) {
+
+	type observation struct {
+		UserAgent string
+		Label     string
+		Platform  string
+		Hwid      string
+		Personal  bool
+		Revision  int64
+		Current   bool
+		FetchedAt int64
+	}
+
+	type history struct {
+		Personal bool
+		Revision int64
+		Clients  []observation
+	}
+
+	read := func(id int64) history {
 		res, err := s.API().Get(path(id))
 		s.Require().NoError(err)
 		s.Require().Equal(http.StatusOK, res.Status)
-		s.JSONEq(want, string(res.Body))
+
+		var h history
+		s.Require().NoError(json.Unmarshal(res.Body, &h))
+		s.Require().NotNil(h.Clients)
+
+		return h
+	}
+	pending := func(u api.User) bool {
+		res, err := s.API().Get("/admin/api/users?pendingUpdate=true&q=" + u.Name)
+		s.Require().NoError(err)
+		s.Require().Equal(http.StatusOK, res.Status)
+
+		var page struct{ Users []api.User }
+		s.Require().NoError(json.Unmarshal(res.Body, &page))
+
+		for _, row := range page.Users {
+			if row.ID == u.ID {
+				return true
+			}
+		}
+
+		return false
+	}
+	save := func(title string) {
+		result, err := s.API().SaveConfig(api.Config{ProfileTitle: title})
+		s.Require().NoError(err)
+		s.Require().True(result.OK, result.Message())
 	}
 
 	unauth, err := api.New(s.API().BaseURL()).Get(path(alice.ID))
@@ -38,17 +84,21 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	s.Require().NoError(err)
 	s.Equal(http.StatusNotFound, missing.Status)
 
-	const empty = `{"clients":[]}`
-	check(alice.ID, empty)
+	save("Initial")
+
+	initial := read(alice.ID)
+	s.Require().Empty(initial.Clients)
+	s.True(pending(alice))
 
 	const ua = "ClashMi/1.2 platform/ios ClashMeta/1.19; mihomo/1.19"
-	for _, headers := range [][2]string{{ua, "abc"}, {ua, "abc"}, {ua, "xyz"}, {"", "xyz"}, {"custom agent", ""}} {
+
+	fetch := func(agent, hwid string) {
 		req, err := http.NewRequestWithContext(s.T().Context(), http.MethodGet, alice.Sub.SubURL(), nil)
 		s.Require().NoError(err)
-		req.Header.Set("User-Agent", headers[0])
+		req.Header.Set("User-Agent", agent)
 
-		if headers[1] != "" {
-			req.Header.Set("X-HWID", headers[1])
+		if hwid != "" {
+			req.Header.Set("X-HWID", hwid)
 		}
 
 		res, err := http.DefaultClient.Do(req)
@@ -57,11 +107,51 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 		s.Require().Equal(http.StatusOK, res.StatusCode)
 	}
 
-	check(alice.ID, `{"clients":[
- {"userAgent":"","label":"","hwid":"xyz"},
- {"userAgent":"ClashMi/1.2 platform/ios ClashMeta/1.19; mihomo/1.19","label":"Clash Mi 1.2 · iOS","hwid":"abc"},
- {"userAgent":"ClashMi/1.2 platform/ios ClashMeta/1.19; mihomo/1.19","label":"Clash Mi 1.2 · iOS","hwid":"xyz"},
- {"userAgent":"custom agent","label":"custom agent","hwid":""}
- ]}`)
-	check(bob.ID, empty)
+	for _, headers := range [][2]string{{ua, "abc"}, {ua, "abc"}, {ua, "xyz"}, {"", "xyz"}, {"custom agent", ""}, {"", ""}} {
+		fetch(headers[0], headers[1])
+	}
+
+	h := read(alice.ID)
+	s.Require().Len(h.Clients, 5)
+	s.Empty(read(bob.ID).Clients)
+	s.False(pending(alice))
+	s.True(pending(bob))
+
+	for _, c := range h.Clients {
+		s.True(c.Current)
+		s.Equal(initial.Revision, c.Revision)
+		s.WithinDuration(time.Now(), time.UnixMilli(c.FetchedAt), time.Minute)
+	}
+
+	s.Equal(observation{UserAgent: ua, Label: "Clash Mi 1.2", Platform: "iOS", Hwid: "abc", Current: true, Revision: h.Revision, FetchedAt: h.Clients[2].FetchedAt}, h.Clients[2])
+	save("Initial")
+	s.Equal(initial.Revision, read(alice.ID).Revision)
+	save("Updated")
+	s.True(pending(alice))
+	fetch(ua, "abc")
+
+	h = read(alice.ID)
+	s.Equal(initial.Revision+1, h.Revision)
+	s.True(h.Clients[2].Current)
+	s.False(h.Clients[3].Current)
+	s.True(pending(alice))
+
+	custom := func(action string) {
+		res, err := s.API().PostRaw("/admin/api/config/mihomo/custom/"+action, "application/json", []byte(fmt.Sprintf(`{"userId":%d}`, alice.ID)))
+		s.Require().NoError(err)
+		s.Require().Equal(http.StatusOK, res.Status, string(res.Body))
+	}
+	custom("create")
+	fetch(ua, "abc")
+
+	h = read(alice.ID)
+	s.True(h.Personal)
+	s.True(h.Clients[2].Personal)
+	save("Base only")
+	s.True(read(alice.ID).Clients[2].Current)
+	custom("delete")
+
+	h = read(alice.ID)
+	s.False(h.Personal)
+	s.False(h.Clients[2].Current)
 }

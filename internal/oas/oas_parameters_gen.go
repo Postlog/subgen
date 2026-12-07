@@ -797,7 +797,9 @@ type UsersGetParams struct {
 	// Repeatable node_inbounds.id — OR-filter (user has at least one).
 	Inbound []int64 `json:",omitempty"`
 	Page    OptInt  `json:",omitempty,omitzero"`
-	PerPage OptInt  `json:",omitempty,omitzero"`
+	// Include users with an outdated client or no observed downloads.
+	PendingUpdate OptBool `json:",omitempty,omitzero"`
+	PerPage       OptInt  `json:",omitempty,omitzero"`
 }
 
 func unpackUsersGetParams(packed middleware.Parameters) (params UsersGetParams) {
@@ -826,6 +828,15 @@ func unpackUsersGetParams(packed middleware.Parameters) (params UsersGetParams) 
 		}
 		if v, ok := packed[key]; ok {
 			params.Page = v.(OptInt)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "pendingUpdate",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PendingUpdate = v.(OptBool)
 		}
 	}
 	{
@@ -963,6 +974,47 @@ func decodeUsersGetParams(args [0]string, argsEscaped bool, r *http.Request) (pa
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "page",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: pendingUpdate.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "pendingUpdate",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPendingUpdateVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPendingUpdateVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PendingUpdate.SetTo(paramsDotPendingUpdateVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "pendingUpdate",
 			In:   "query",
 			Err:  err,
 		}

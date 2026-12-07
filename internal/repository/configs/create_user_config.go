@@ -38,8 +38,8 @@ func (r *Repository) CreateUserConfig(ctx context.Context, userID int64, kind en
 	}
 
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO subscription_configs(user_id,kind,created_at) VALUES(?,?,?)`,
-		userID, kind, time.Now().Unix())
+		`INSERT INTO subscription_configs(user_id,kind,created_at,draft_digest) VALUES(?,?,?,(SELECT draft_digest FROM subscription_configs WHERE id=?))`,
+		userID, kind, time.Now().Unix(), baseID)
 	if err != nil {
 		if dberr.IsUniqueViolation(err) {
 			return 0, entity.ErrUserConfigExists

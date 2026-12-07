@@ -48,7 +48,7 @@ const app = createApp({
       scopeRequest: 0,
       scopeReady: false,
       assignedInboundIds: [],
-      cfg: { blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
+      cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
 
       // Config scope: which config the editor is bound to. 'base' = the shared base
       // config; 'user' = a per-user custom config (userId/name set). customs lists the
@@ -335,6 +335,7 @@ const app = createApp({
 
     // ---- config: load / encode -------------------------------------------------
     loadConfig(c) {
+      this.cfg.hideGlobal = !!c.hideGlobal;
       this.cfg.blockUnsupportedUDP = !!c.blockUnsupportedUDP;
       this.cfg.inboundAliases = Object.fromEntries((c.inboundAliases || []).map(a => [a.inboundId, a.name]));
       this.assignedInboundIds = c.assignedInboundIds || [];
@@ -479,7 +480,7 @@ const app = createApp({
         inboundAliases: Object.entries(this.cfg.inboundAliases)
           .filter(([, name]) => name.trim())
           .map(([id, name]) => ({ inboundId: Number(id), name: name.trim() })),
-        blockUnsupportedUDP: this.cfg.blockUnsupportedUDP, baseYAML: this.cfg.baseYAML, groups, rules, providers,
+        hideGlobal: this.cfg.hideGlobal, blockUnsupportedUDP: this.cfg.blockUnsupportedUDP, baseYAML: this.cfg.baseYAML, groups, rules, providers,
         profileTitle: this.cfg.profileTitle || "",
         filename: this.cfg.filename || "",
         profileUpdateInterval: Number(this.cfg.profileUpdateInterval) || 0,

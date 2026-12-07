@@ -50,6 +50,7 @@ type providerDTO struct {
 }
 
 type configDTO struct {
+	HideGlobal          bool `json:"hideGlobal"`
 	BlockUnsupportedUDP bool `json:"blockUnsupportedUDP"`
 	InboundAliases      []struct {
 		InboundID int64  `json:"inboundId"`
@@ -138,6 +139,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 		Providers:      provs,
 		BaseYAML:       dto.BaseYAML,
 		Profile: Profile{
+			HideGlobal:          dto.HideGlobal,
 			BlockUnsupportedUDP: dto.BlockUnsupportedUDP,
 			Title:               strings.TrimSpace(dto.ProfileTitle),
 			Filename:            strings.TrimSpace(dto.Filename),

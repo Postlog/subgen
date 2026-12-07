@@ -266,7 +266,14 @@
           <section-select label="proxy groups" :active="activeSections.has('groups')" @toggle="toggleSection('groups')"></section-select>
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addGroup()">Add group</button>
         </div>
-        <div class="card-body">
+        <div class="card-body groups-body">
+          <div class="config-option">
+            <label class="form-check"><input type="checkbox" class="form-check-input" v-model="cfg.hideGlobal"><span>Hide the GLOBAL proxy group</span></label>
+            <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'groups-global-help' }">
+              <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'groups-global-help')" aria-label="About hiding GLOBAL" aria-describedby="groups-global-help">?</button>
+              <span class="udesc-pop" role="tooltip" id="groups-global-help"><strong>Hidden GLOBAL group</strong>Marks GLOBAL as hidden in the subscription. Clients that support this setting hide the group in their interface. Its routing choices remain available.</span>
+            </span>
+          </div>
           <div v-sortable="{handle:'.h-grp', item:'.grp-card', list:cfg.groups}">
             <div v-for="(g,gi) in cfg.groups" :key="g._uid" class="grp-card">
               <div class="grp-head">
@@ -306,7 +313,7 @@
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addRule()">Add rule</button>
         </div>
         <div class="card-body rules-body">
-          <div class="udp-option">
+          <div class="config-option">
             <label class="form-check"><input type="checkbox" class="form-check-input" v-model="cfg.blockUnsupportedUDP"><span>Generate rules to block UDP on unsupported outbounds</span></label>
             <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'rules-udp-help' }">
               <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'rules-udp-help')" aria-label="About generated UDP rules" aria-describedby="rules-udp-help">?</button>
@@ -522,7 +529,7 @@
                 <option value="hysteria2">Hysteria2</option>
               </select></label>
             </div>
-            <div class="udp-option">
+            <div class="config-option">
               <label class="form-check"><input class="form-check-input" type="checkbox" :checked="inb.kind === 'hysteria2' || inb.udp" :disabled="inb.kind === 'hysteria2'" @change="inb.udp = $event.target.checked"><span>Supports UDP</span></label>
               <span class="option-help" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-udp-help-' + inb.key }">
                 <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'inbound-udp-help-' + inb.key)" aria-label="About Supports UDP" :aria-describedby="'inbound-udp-help-' + inb.key">?</button>

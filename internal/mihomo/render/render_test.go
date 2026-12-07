@@ -343,6 +343,38 @@ rules:
 `,
 		},
 		{
+			name: "success.hidden_global",
+			sub:  &entity.Subscriber{Proxies: []entity.Proxy{{Name: "node", InboundID: 1, VLESS: &entity.VLESSProxy{}}}},
+			opts: Options{HideGlobal: true, InboundAliases: map[int64]string{1: "Home"}, Groups: []mihomo.ProxyGroup{
+				{Name: "Pick", Type: mihomo.GroupSelect, Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](1), Alias: "Via home"},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](2), Alias: "Unavailable"},
+				}},
+			}},
+			wantYAML: `
+proxies:
+  - {name: Home, type: vless, udp: true, uuid: "00000000-0000-0000-0000-000000000000", server: "", port: 0, network: tcp}
+proxy-groups:
+  - {name: Pick, type: select, proxies: [Via home]}
+  - {name: Via home, type: select, proxies: [Home], hidden: true}
+  - {name: GLOBAL, type: select, proxies: [DIRECT, REJECT, Home, Pick, Via home], hidden: true}
+rules: []
+`,
+		},
+		{
+			name: "success.hide_existing_global",
+			sub:  &entity.Subscriber{},
+			opts: Options{HideGlobal: true, Groups: []mihomo.ProxyGroup{
+				{Name: "GLOBAL", Type: mihomo.GroupSelect, Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyReject}}},
+			}},
+			wantYAML: `
+proxies: []
+proxy-groups:
+  - {name: GLOBAL, type: select, proxies: [REJECT], hidden: true}
+rules: []
+`,
+		},
+		{
 			name: "success.guard_unsupported_udp",
 			sub:  &entity.Subscriber{Proxies: []entity.Proxy{{Name: "node", InboundID: 1, UDPDisabled: true, VLESS: &entity.VLESSProxy{}}}},
 			opts: Options{BlockUnsupportedUDP: true, Rules: []mihomo.RoutingRule{

@@ -78,3 +78,17 @@ Subscription YAML SHALL put `no-resolve` inside the parentheses of the child mat
 
 - **WHEN** an OR combines a domain rule-set with an IP rule-set carrying `no-resolve`
 - **THEN** the generated rule has the shape `OR,((RULE-SET,domain),(RULE-SET,ip,no-resolve)),DIRECT` for a DIRECT target
+
+### Requirement: Optional hidden GLOBAL group
+
+A profile SHALL optionally hide GLOBAL in clients that honor the hidden flag. Existing profiles SHALL default to the option being off.
+
+#### Scenario: Enable with an implicit GLOBAL
+
+- **WHEN** the setting is enabled and no explicit GLOBAL group exists
+- **THEN** the rendered subscription contains a hidden GLOBAL selector with DIRECT, REJECT, the subscriber's proxies and the rendered groups in order
+
+#### Scenario: Enable with an explicit GLOBAL
+
+- **WHEN** the setting is enabled and the profile defines GLOBAL
+- **THEN** that group retains its type and members and gains the hidden flag

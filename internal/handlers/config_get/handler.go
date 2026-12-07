@@ -89,6 +89,7 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 
 	out := &oas.MihomoConfig{
 		BaseYAML:              baseYAML,
+		HideGlobal:            oas.NewOptBool(profile.HideGlobal),
 		BlockUnsupportedUDP:   oas.NewOptBool(profile.BlockUnsupportedUDP),
 		ProfileTitle:          profile.Title,
 		Filename:              profile.Filename,

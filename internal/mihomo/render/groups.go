@@ -72,3 +72,28 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver) []map[strin
 
 	return append(out, hidden...)
 }
+
+// Mihomo builds its default GLOBAL in this order. Use the rendered names so
+// per-subscriber filtering and member/inbound aliases are reflected here too.
+func hideGlobalGroup(groups, proxies []map[string]any) []map[string]any {
+	const global = "GLOBAL"
+
+	members := []string{"DIRECT", "REJECT"}
+	for _, proxy := range proxies {
+		members = append(members, proxy["name"].(string))
+	}
+
+	for _, group := range groups {
+		name := group["name"].(string)
+		if name == global {
+			group["hidden"] = true
+			return groups
+		}
+
+		members = append(members, name)
+	}
+
+	return append(groups, map[string]any{
+		"name": global, "type": mihomo.GroupSelect.String(), "hidden": true, "proxies": members,
+	})
+}

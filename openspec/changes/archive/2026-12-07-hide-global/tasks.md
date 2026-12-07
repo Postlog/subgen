@@ -1,0 +1,2 @@
+- [x] Add profile storage, API mapping and editor controls.
+- [x] Generate or hide GLOBAL and verify member order and custom groups.

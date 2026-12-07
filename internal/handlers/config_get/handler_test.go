@@ -56,9 +56,10 @@ func TestHandler_ConfigGet(t *testing.T) {
 				m.EXPECT().RuleProviders(gomock.Any(), int64(7)).Return(nil, nil)
 				m.EXPECT().Setting(gomock.Any(), int64(7), "base_yaml").Return("mode: rule\n", nil)
 				m.EXPECT().InboundAliases(gomock.Any(), int64(7)).Return(nil, nil)
-				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{BlockUnsupportedUDP: true, Title: "X", Filename: "x.yaml", UpdateInterval: 12}, nil)
+				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{HideGlobal: true, BlockUnsupportedUDP: true, Title: "X", Filename: "x.yaml", UpdateInterval: 12}, nil)
 			},
 			result: &oas.MihomoConfig{
+				HideGlobal:            oas.NewOptBool(true),
 				BlockUnsupportedUDP:   oas.NewOptBool(true),
 				BaseYAML:              "mode: rule\n",
 				Groups:                []oas.MihomoGroup{},
@@ -95,6 +96,7 @@ func TestHandler_ConfigGet(t *testing.T) {
 				m.EXPECT().Profile(gomock.Any(), int64(7)).Return(mihomo.Profile{}, nil)
 			},
 			result: &oas.MihomoConfig{
+				HideGlobal:          oas.NewOptBool(false),
 				BlockUnsupportedUDP: oas.NewOptBool(false),
 				Groups:              []oas.MihomoGroup{},
 				Rules: []oas.MihomoRule{

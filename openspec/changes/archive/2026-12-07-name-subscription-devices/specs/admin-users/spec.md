@@ -14,8 +14,8 @@ Administrators SHALL be able to assign, edit and forget a plain-text display nam
 #### Scenario: Manage a name after history removal
 
 - **WHEN** manual deletion, clearing or retention removes the last observation for a named device
-- **THEN** its name remains editable and removable in the user's saved names
-- **AND** if the device returns, its saved name appears in Info
+- **THEN** the saved mapping survives the removal
+- **AND** when the device returns, its name can be edited directly in the Device cell
 
 #### Scenario: Bound storage attributable to downloads
 
@@ -25,6 +25,6 @@ Administrators SHALL be able to assign, edit and forget a plain-text display nam
 
 #### Scenario: Forget a name
 
-- **WHEN** an administrator selects Remove in the editor, saves a blank name, or forgets a saved name
+- **WHEN** an administrator selects Remove in the editor or saves a blank name
 - **THEN** all affected observations show their raw HWID and retain their fetch history
 - **AND** deleting the subscription owner removes all of that owner's saved names

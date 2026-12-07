@@ -11,6 +11,6 @@
 ## 3. Subscription dialog
 
 - [x] 3.1 Add inline naming to the Device cell, preserve the raw ID and update matching rows after a successful edit.
-- [x] 3.2 Add the collapsed Saved names list and clarify the existing bulk history deletion confirmation.
-- [x] 3.3 Verify keyboard, mobile and desktop behavior, failed saves and editing with an empty fetch history.
+- [x] 3.2 Keep name removal in the inline editor and clarify the bulk history deletion confirmation.
+- [x] 3.3 Verify keyboard, mobile and desktop behavior, failed saves and persistence across history cleanup.
 - [x] 3.4 Update the PR's changelog entry, validate specs, run make all and archive this change upon implementation.

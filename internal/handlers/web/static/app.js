@@ -566,7 +566,7 @@ const app = createApp({
     // ---- users --------------------------------------------------------------
     openCreateUser() { this.uForm = { open: true, id: 0, name: "", description: "", inbounds: [] }; },
     openSubscription(u) {
-      this.subscription = { open: true, id: u.id, name: u.name, tab: "links", links: u.sub.links, copied: null, rawUA: false, clientsState: "idle", namesOpen: false, namesPage: 1, namesRequest: 0 };
+      this.subscription = { open: true, id: u.id, name: u.name, tab: "links", links: u.sub.links, copied: null, rawUA: false, clientsState: "idle" };
     },
     switchSubscriptionTab(tab, focus = false) {
       this.subscription.tab = tab;
@@ -597,27 +597,6 @@ const app = createApp({
         if (form.clientsRequest === request) form.clientsState = "error";
       }
     },
-    toggleSavedNames() {
-      const form = this.subscription;
-      form.namesOpen = !form.namesOpen;
-      if (form.namesOpen) this.loadDeviceNames(1);
-    },
-    async loadDeviceNames(page, refresh = false) {
-      const form = this.subscription;
-      const request = ++form.namesRequest;
-      if (!refresh) form.namesState = "loading";
-      form.namesPage = page;
-      try {
-        const { devices, hasMore } = await this.getJSON("/admin/api/users/" + form.id + "/device-names?page=" + page);
-        if (request !== form.namesRequest || form !== this.subscription) return;
-        if (!devices.length && page > 1) return this.loadDeviceNames(1);
-        form.devices = devices;
-        form.moreNames = hasMore;
-        form.namesState = "ready";
-      } catch {
-        if (request === form.namesRequest) form.namesState = "error";
-      }
-    },
     async setDeviceName(hwid, name) {
       const form = this.subscription;
       const path = "/admin/api/users/" + form.id + "/device-names/";
@@ -625,15 +604,9 @@ const app = createApp({
         ? await this.post(path + "save", { hwid, name })
         : await this.post(path + "delete", { hwid });
       if (form === this.subscription && form.open && (result.ok || result.status === 404)) {
-        await this.refreshDeviceNames(form);
+        await this.loadSubscriptionClients(true);
       }
       return result;
-    },
-    async refreshDeviceNames(form) {
-      await Promise.all([
-        this.loadSubscriptionClients(true),
-        form.namesOpen && this.loadDeviceNames(form.namesPage, true),
-      ]);
     },
     async deleteSubscriptionClients(client) {
       const form = this.subscription;

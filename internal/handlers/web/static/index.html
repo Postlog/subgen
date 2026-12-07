@@ -541,29 +541,6 @@
             </tbody>
           </table>
           <p v-else-if="subscription.clients" class="clients-status">No subscription clients reported.</p>
-          <div class="saved-names">
-            <button type="button" class="saved-names-toggle" :aria-expanded="!!subscription.namesOpen" aria-controls="saved-device-names" @click="toggleSavedNames">
-              <span aria-hidden="true">{{ subscription.namesOpen ? '▾' : '▸' }}</span> Saved names
-            </button>
-            <div v-if="subscription.namesOpen" id="saved-device-names">
-              <p v-if="subscription.namesState==='loading'" role="status" class="clients-status">Loading…</p>
-              <p v-else-if="subscription.namesState==='error'" role="status" class="clients-status">Could not load saved names. <button class="btn btn-sm btn-outline-secondary" @click="loadDeviceNames(subscription.namesPage)">Retry</button></p>
-              <template v-else>
-                <ul v-if="subscription.devices?.length" class="saved-device-list">
-                  <li v-for="device in subscription.devices" :key="device.hwid">
-                    <device-name-cell :hwid="device.hwid" :name="device.name" :busy="busy" :save="setDeviceName"></device-name-cell>
-                    <button class="btn btn-sm btn-danger-soft" :disabled="busy" @click="setDeviceName(device.hwid,'')">Forget name</button>
-                  </li>
-                </ul>
-                <p v-else class="clients-status">No saved device names.</p>
-                <div v-if="subscription.namesPage>1 || subscription.moreNames" class="client-actions">
-                  <button class="btn btn-sm btn-outline-secondary" :disabled="busy || subscription.namesPage===1" @click="loadDeviceNames(subscription.namesPage-1)">Previous</button>
-                  <span class="client-platform">Page {{ subscription.namesPage }}</span>
-                  <button class="btn btn-sm btn-outline-secondary" :disabled="busy || !subscription.moreNames" @click="loadDeviceNames(subscription.namesPage+1)">Next</button>
-                </div>
-              </template>
-            </div>
-          </div>
         </section>
       </div>
       <template #footer>

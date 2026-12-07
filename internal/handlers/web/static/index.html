@@ -505,7 +505,7 @@
         </section>
         <section v-show="subscription.tab==='info'" id="subscription-info-panel" role="tabpanel" aria-labelledby="subscription-info-tab" tabindex="0">
           <div class="clients-heading">
-            <div><h3 id="subscription-clients-heading">Subscription clients</h3><span v-if="subscription.targetVersion" class="client-platform">Profile: {{ subscription.targetVersion }}</span></div>
+            <div><h3 id="subscription-clients-heading">Clients</h3><span v-if="subscription.targetVersion" class="client-platform">User config: {{ subscription.targetVersion }}</span></div>
             <button v-if="subscription.clients?.length" type="button" class="raw-ua-toggle" :aria-pressed="subscription.rawUA" @click="subscription.rawUA=!subscription.rawUA">Raw UA</button>
           </div>
           <p v-if="subscription.clientsState==='loading'" class="clients-status" role="status">Loading…</p>

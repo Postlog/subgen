@@ -39,6 +39,7 @@ import (
 	userDeleteHandler "github.com/postlog/subgen/internal/handlers/user_delete"
 	userEditHandler "github.com/postlog/subgen/internal/handlers/user_edit"
 	userRecreateHandler "github.com/postlog/subgen/internal/handlers/user_recreate"
+	userSubscriptionClientsHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients"
 	usersGetHandler "github.com/postlog/subgen/internal/handlers/users_get"
 	usersLiveHandler "github.com/postlog/subgen/internal/handlers/users_live"
 	"github.com/postlog/subgen/internal/handlers/web"
@@ -61,12 +62,13 @@ type Handlers struct {
 	Logout     *logout.Handler
 	AdminShell *adminShellHandler.Handler // GET /admin and /admin/{view}
 
-	UsersGet     *usersGetHandler.Handler
-	UsersLive    *usersLiveHandler.Handler
-	UserCreate   *userCreateHandler.Handler
-	UserEdit     *userEditHandler.Handler
-	UserDelete   *userDeleteHandler.Handler
-	UserRecreate *userRecreateHandler.Handler
+	UserSubscriptionClients *userSubscriptionClientsHandler.Handler
+	UsersGet                *usersGetHandler.Handler
+	UsersLive               *usersLiveHandler.Handler
+	UserCreate              *userCreateHandler.Handler
+	UserEdit                *userEditHandler.Handler
+	UserDelete              *userDeleteHandler.Handler
+	UserRecreate            *userRecreateHandler.Handler
 
 	NodesGet   *nodesGetHandler.Handler
 	NodeSave   *nodeSaveHandler.Handler
@@ -123,6 +125,10 @@ func (s *Server) AdminShell(ctx context.Context, params oas.AdminShellParams) (o
 
 func (s *Server) AdminShellView(ctx context.Context, params oas.AdminShellViewParams) (oas.AdminShellViewRes, error) {
 	return s.h.AdminShell.AdminShellView(ctx, params)
+}
+
+func (s *Server) UserSubscriptionClients(ctx context.Context, params oas.UserSubscriptionClientsParams) (oas.UserSubscriptionClientsRes, error) {
+	return s.h.UserSubscriptionClients.UserSubscriptionClients(ctx, params)
 }
 
 func (s *Server) UsersLive(ctx context.Context, params oas.UsersLiveParams) (oas.UsersLiveRes, error) {

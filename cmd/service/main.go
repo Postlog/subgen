@@ -46,6 +46,7 @@ import (
 	userDeleteHandler "github.com/postlog/subgen/internal/handlers/user_delete"
 	userEditHandler "github.com/postlog/subgen/internal/handlers/user_edit"
 	userRecreateHandler "github.com/postlog/subgen/internal/handlers/user_recreate"
+	userSubscriptionClientsHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients"
 	usersGetHandler "github.com/postlog/subgen/internal/handlers/users_get"
 	usersLiveHandler "github.com/postlog/subgen/internal/handlers/users_live"
 	"github.com/postlog/subgen/internal/handlers/web"
@@ -195,15 +196,16 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		Logout:     logout.New(sess),
 		AdminShell: adminShellHandler.New(sess, cfg.StaticDir),
 
-		UsersGet:     usersGetHandler.New(usersRepo, subLinksSvc),
-		UsersLive:    usersLiveHandler.New(usersRepo, fleetSvc),
-		UserCreate:   userCreateHandler.New(userOps),
-		UserEdit:     userEditHandler.New(userOps),
-		UserDelete:   userDeleteHandler.New(userOps),
-		UserRecreate: userRecreateHandler.New(userOps),
-		NodesGet:     nodesGetHandler.New(nodesRepo),
-		NodeSave:     nodeSaveHandler.New(nodesSvc),
-		NodeDelete:   nodeDeleteHandler.New(nodesSvc),
+		UserSubscriptionClients: userSubscriptionClientsHandler.New(usersRepo),
+		UsersGet:                usersGetHandler.New(usersRepo, subLinksSvc),
+		UsersLive:               usersLiveHandler.New(usersRepo, fleetSvc),
+		UserCreate:              userCreateHandler.New(userOps),
+		UserEdit:                userEditHandler.New(userOps),
+		UserDelete:              userDeleteHandler.New(userOps),
+		UserRecreate:            userRecreateHandler.New(userOps),
+		NodesGet:                nodesGetHandler.New(nodesRepo),
+		NodeSave:                nodeSaveHandler.New(nodesSvc),
+		NodeDelete:              nodeDeleteHandler.New(nodesSvc),
 
 		ConfigGet:     configGetHandler.New(configsRepo, routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),

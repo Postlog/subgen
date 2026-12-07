@@ -559,6 +559,18 @@ const app = createApp({
     openSubLinks(u) { this.subLinks = { open: true, name: u.name, copied: null, links: (u.sub && u.sub.links) || [] }; },
     openEdit(u) {
       this.uForm = { open: true, id: u.id, name: u.name, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
+      this.loadSubscriptionClients();
+    },
+    async loadSubscriptionClients() {
+      const form = this.uForm;
+      form.clientsState = "loading";
+      try {
+        const { clients } = await this.getJSON("/admin/api/users/" + form.id + "/subscription-clients");
+        form.clients = clients;
+        form.clientsState = "ready";
+      } catch (_) {
+        form.clientsState = "error";
+      }
     },
     async submitUser() {
       const f = this.uForm;

@@ -10,6 +10,7 @@ import (
 
 // usersRepo resolves service-owned subscription identities.
 type usersRepo interface {
+	RecordSubscriptionClient(ctx context.Context, userID int64, userAgent, hwid string) error
 	BySubscriptionToken(ctx context.Context, value string) (*entity.User, error)
 }
 

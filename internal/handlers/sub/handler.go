@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -83,6 +84,15 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 	body, meta, err := renderer.Render(ctx, sub, configID, user.Name)
 	if err != nil {
 		return nil, fmt.Errorf("renderer.Render: %w", err)
+	}
+
+	userAgent := strings.TrimSpace(params.UserAgent.Or(""))
+
+	hwid := strings.TrimSpace(params.XHWID.Or(""))
+	if userAgent != "" || hwid != "" {
+		if err := h.users.RecordSubscriptionClient(ctx, user.ID, userAgent, hwid); err != nil {
+			slog.WarnContext(ctx, "handler sub: recording subscription client failed", "userID", user.ID, "err", err)
+		}
 	}
 
 	return &oas.SubOKHeaders{

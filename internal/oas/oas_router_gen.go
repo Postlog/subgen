@@ -44,6 +44,9 @@ var (
 	rn36AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
+	rn31AllowedHeaders = map[string]string{
+		"GET": "User-Agent,X-Hwid",
+	}
 )
 
 func (s *Server) cutPrefix(path string) (string, bool) {
@@ -568,7 +571,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								}
 								switch elem[0] {
 								case 'c': // Prefix: "create"
-
+									origElem := elem
 									if l := len("create"); len(elem) >= l && elem[0:l] == "create" {
 										elem = elem[l:]
 									} else {
@@ -592,8 +595,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										return
 									}
 
+									elem = origElem
 								case 'd': // Prefix: "delete"
-
+									origElem := elem
 									if l := len("delete"); len(elem) >= l && elem[0:l] == "delete" {
 										elem = elem[l:]
 									} else {
@@ -617,8 +621,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										return
 									}
 
+									elem = origElem
 								case 'e': // Prefix: "edit"
-
+									origElem := elem
 									if l := len("edit"); len(elem) >= l && elem[0:l] == "edit" {
 										elem = elem[l:]
 									} else {
@@ -642,8 +647,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										return
 									}
 
+									elem = origElem
 								case 'l': // Prefix: "live"
-
+									origElem := elem
 									if l := len("live"); len(elem) >= l && elem[0:l] == "live" {
 										elem = elem[l:]
 									} else {
@@ -667,8 +673,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										return
 									}
 
+									elem = origElem
 								case 'r': // Prefix: "recreate"
-
+									origElem := elem
 									if l := len("recreate"); len(elem) >= l && elem[0:l] == "recreate" {
 										elem = elem[l:]
 									} else {
@@ -685,6 +692,48 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												allowedMethods: "POST",
 												allowedHeaders: rn36AllowedHeaders,
 												acceptPost:     "application/json",
+												acceptPatch:    "",
+											})
+										}
+
+										return
+									}
+
+									elem = origElem
+								}
+								// Param: "id"
+								// Match until "/"
+								idx := strings.IndexByte(elem, '/')
+								if idx < 0 {
+									idx = len(elem)
+								}
+								args[0] = elem[:idx]
+								elem = elem[idx:]
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case '/': // Prefix: "/subscription-clients"
+
+									if l := len("/subscription-clients"); len(elem) >= l && elem[0:l] == "/subscription-clients" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch r.Method {
+										case "GET":
+											s.handleUserSubscriptionClientsRequest([1]string{
+												args[0],
+											}, elemIsEscaped, w, r)
+										default:
+											s.notAllowed(w, r, notAllowedParams{
+												allowedMethods: "GET",
+												allowedHeaders: nil,
+												acceptPost:     "",
 												acceptPatch:    "",
 											})
 										}
@@ -866,7 +915,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						default:
 							s.notAllowed(w, r, notAllowedParams{
 								allowedMethods: "GET",
-								allowedHeaders: nil,
+								allowedHeaders: rn31AllowedHeaders,
 								acceptPost:     "",
 								acceptPatch:    "",
 							})
@@ -1448,7 +1497,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								}
 								switch elem[0] {
 								case 'c': // Prefix: "create"
-
+									origElem := elem
 									if l := len("create"); len(elem) >= l && elem[0:l] == "create" {
 										elem = elem[l:]
 									} else {
@@ -1472,8 +1521,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										}
 									}
 
+									elem = origElem
 								case 'd': // Prefix: "delete"
-
+									origElem := elem
 									if l := len("delete"); len(elem) >= l && elem[0:l] == "delete" {
 										elem = elem[l:]
 									} else {
@@ -1497,8 +1547,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										}
 									}
 
+									elem = origElem
 								case 'e': // Prefix: "edit"
-
+									origElem := elem
 									if l := len("edit"); len(elem) >= l && elem[0:l] == "edit" {
 										elem = elem[l:]
 									} else {
@@ -1522,8 +1573,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										}
 									}
 
+									elem = origElem
 								case 'l': // Prefix: "live"
-
+									origElem := elem
 									if l := len("live"); len(elem) >= l && elem[0:l] == "live" {
 										elem = elem[l:]
 									} else {
@@ -1547,8 +1599,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										}
 									}
 
+									elem = origElem
 								case 'r': // Prefix: "recreate"
-
+									origElem := elem
 									if l := len("recreate"); len(elem) >= l && elem[0:l] == "recreate" {
 										elem = elem[l:]
 									} else {
@@ -1566,6 +1619,46 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											r.pathPattern = "/admin/api/users/recreate"
 											r.args = args
 											r.count = 0
+											return r, true
+										default:
+											return
+										}
+									}
+
+									elem = origElem
+								}
+								// Param: "id"
+								// Match until "/"
+								idx := strings.IndexByte(elem, '/')
+								if idx < 0 {
+									idx = len(elem)
+								}
+								args[0] = elem[:idx]
+								elem = elem[idx:]
+
+								if len(elem) == 0 {
+									break
+								}
+								switch elem[0] {
+								case '/': // Prefix: "/subscription-clients"
+
+									if l := len("/subscription-clients"); len(elem) >= l && elem[0:l] == "/subscription-clients" {
+										elem = elem[l:]
+									} else {
+										break
+									}
+
+									if len(elem) == 0 {
+										// Leaf node.
+										switch method {
+										case "GET":
+											r.name = UserSubscriptionClientsOperation
+											r.summary = "Show clients observed fetching this user's subscription"
+											r.operationID = "userSubscriptionClients"
+											r.operationGroup = ""
+											r.pathPattern = "/admin/api/users/{id}/subscription-clients"
+											r.args = args
+											r.count = 1
 											return r, true
 										default:
 											return

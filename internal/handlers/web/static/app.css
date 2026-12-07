@@ -735,3 +735,10 @@ td.user-actions{text-align:right;}
 .alias-disclosure[aria-expanded="true"]::before{transform:rotate(45deg);}
 .paste-dependencies{margin-bottom:0;}
 .paste-dependencies ul{padding-left:1.2rem;margin:.25rem 0 .75rem;overflow-wrap:anywhere;}
+
+.subscription-clients{margin-top:1.5rem;overflow-wrap:anywhere;}
+.subscription-clients h4{font-size:1rem;}
+.subscription-clients p{color:var(--bs-secondary-color);font-size:.875rem;}
+.subscription-clients table{width:100%;table-layout:fixed;font-size:.875rem;}
+.subscription-clients th,.subscription-clients td{vertical-align:top;padding:.45rem .25rem;border-bottom:1px solid var(--divider);}
+.subscription-clients summary{cursor:pointer;}

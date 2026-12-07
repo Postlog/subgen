@@ -81,6 +81,10 @@ type UserRecreateRes interface {
 	userRecreateRes()
 }
 
+type UserSubscriptionClientsRes interface {
+	userSubscriptionClientsRes()
+}
+
 type UsersGetRes interface {
 	usersGetRes()
 }

@@ -511,7 +511,9 @@ type SubParams struct {
 	// Engine/config kind (e.g. mihomo).
 	Kind string
 	// HMAC subscription token.
-	Token string
+	Token     string
+	UserAgent OptString `json:",omitempty,omitzero"`
+	XHWID     OptString `json:",omitempty,omitzero"`
 }
 
 func unpackSubParams(packed middleware.Parameters) (params SubParams) {
@@ -529,10 +531,29 @@ func unpackSubParams(packed middleware.Parameters) (params SubParams) {
 		}
 		params.Token = packed[key].(string)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "User-Agent",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.UserAgent = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "X-HWID",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.XHWID = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodeSubParams(args [2]string, argsEscaped bool, r *http.Request) (params SubParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: kind.
 	if err := func() error {
 		param := args[0]
@@ -619,6 +640,149 @@ func decodeSubParams(args [2]string, argsEscaped bool, r *http.Request) (params 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "token",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: User-Agent.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "User-Agent",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotUserAgentVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotUserAgentVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.UserAgent.SetTo(paramsDotUserAgentVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "User-Agent",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	// Decode header: X-HWID.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "X-HWID",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotXHWIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotXHWIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.XHWID.SetTo(paramsDotXHWIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "X-HWID",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UserSubscriptionClientsParams is parameters of userSubscriptionClients operation.
+type UserSubscriptionClientsParams struct {
+	ID int64
+}
+
+func unpackUserSubscriptionClientsParams(packed middleware.Parameters) (params UserSubscriptionClientsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(int64)
+	}
+	return params
+}
+
+func decodeUserSubscriptionClientsParams(args [1]string, argsEscaped bool, r *http.Request) (params UserSubscriptionClientsParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToInt64(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
 			In:   "path",
 			Err:  err,
 		}

@@ -41,7 +41,7 @@ func rawURL(subURL, _ string) string { return subURL }
 func clashmiDeeplink(subURL, profileTitle string) string {
 	return "clashmi://install-config?url=" + url.QueryEscape(subURL) +
 		"&name=" + url.QueryEscape(profileTitle) +
-		"&overwrite=false"
+		"&overwrite=false&xhwid=true"
 }
 
 // Service builds subscription links. It holds the HMAC secret and public base used to

@@ -211,6 +211,15 @@ func (UnimplementedHandler) UserRecreate(ctx context.Context, req *UserRecreateR
 	return r, ht.ErrNotImplemented
 }
 
+// UserSubscriptionClients implements userSubscriptionClients operation.
+//
+// Show clients observed fetching this user's subscription.
+//
+// GET /admin/api/users/{id}/subscription-clients
+func (UnimplementedHandler) UserSubscriptionClients(ctx context.Context, params UserSubscriptionClientsParams) (r UserSubscriptionClientsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UsersGet implements usersGet operation.
 //
 // List users (paged, searchable, filterable).

@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-07 — Show subscription clients in user details (#145)
+
+Enable X-HWID in Clash Mi installation links. Show distinct pairs of user agent and reported hardware ID for each subscriber in the admin user editor. [OpenSpec change](openspec/changes/archive/2026-12-07-subscription-clients/).
+
 ## 2026-12-07 — Hide GLOBAL per subscription profile (#144)
 
 Add an optional proxy-groups setting that marks GLOBAL hidden for compatible clients while preserving its routing choices. [OpenSpec change](openspec/changes/archive/2026-12-07-hide-global/).

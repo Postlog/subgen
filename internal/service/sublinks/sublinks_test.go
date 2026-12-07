@@ -29,7 +29,7 @@ func TestService_Links(t *testing.T) {
 	}
 	clashmi := func(subID, name string) string {
 		return "clashmi://install-config?url=" + url.QueryEscape(subURL(subID)) +
-			"&name=" + url.QueryEscape(name) + "&overwrite=false"
+			"&name=" + url.QueryEscape(name) + "&overwrite=false&xhwid=true"
 	}
 
 	tt := []struct {

@@ -456,6 +456,24 @@
           <label class="field">Admin note <span class="field-aside">Optional</span>
             <textarea class="form-control" v-model="uForm.description" maxlength="500" rows="4" placeholder="Visible only to admins"></textarea>
           </label>
+          <div v-if="uForm.id" class="subscription-clients">
+            <h4>Subscription clients</h4>
+            <p v-if="uForm.clientsState==='loading'" role="status">Loading…</p>
+            <p v-else-if="uForm.clientsState==='error'" role="status">Could not load clients. <button class="btn btn-sm btn-outline-secondary" @click="loadSubscriptionClients()">Retry</button></p>
+            <table v-else-if="uForm.clients && uForm.clients.length">
+              <thead><tr><th scope="col">User agent</th><th scope="col">X-HWID</th></tr></thead>
+              <tbody>
+                <tr v-for="client in uForm.clients" :key="JSON.stringify([client.userAgent,client.hwid])">
+                  <td>
+                    <details v-if="client.label!==client.userAgent"><summary>{{ client.label }}</summary><code>{{ client.userAgent }}</code></details>
+                    <span v-else>{{ client.userAgent || '—' }}</span>
+                  </td>
+                  <td><code>{{ client.hwid || '—' }}</code></td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else-if="uForm.clients">No subscription clients reported.</p>
+          </div>
         </section>
         <section class="user-access">
           <div class="access-head"><h3>Inbound access</h3><span>{{ uForm.inbounds.length }} selected</span></div>

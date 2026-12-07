@@ -50,7 +50,7 @@ func TestHandler_UsersGet(t *testing.T) {
 				m.EXPECT().Links(gomock.Any(), gomock.Any()).Return(map[int64][]entity.SubLink{
 					7: {
 						{Title: "Mihomo", Value: "http://base/sub/mihomo/tok"},
-						{Title: "Clashmi", Value: "clashmi://install-config?url=enc&name=Freedom&overwrite=false"},
+						{Title: "Clashmi", Value: "clashmi://install-config?url=enc&name=Freedom&overwrite=false&xhwid=true"},
 					},
 				}, nil)
 			},
@@ -61,7 +61,7 @@ func TestHandler_UsersGet(t *testing.T) {
 					Sub: oas.UsersGetOKUsersItemSub{
 						Links: []oas.UsersGetOKUsersItemSubLinksItem{
 							{Title: "Mihomo", Value: "http://base/sub/mihomo/tok"},
-							{Title: "Clashmi", Value: "clashmi://install-config?url=enc&name=Freedom&overwrite=false"},
+							{Title: "Clashmi", Value: "clashmi://install-config?url=enc&name=Freedom&overwrite=false&xhwid=true"},
 						},
 					},
 					Inbounds: []oas.UsersGetOKUsersItemInboundsItem{{

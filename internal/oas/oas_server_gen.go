@@ -140,6 +140,12 @@ type Handler interface {
 	//
 	// POST /admin/api/users/recreate
 	UserRecreate(ctx context.Context, req *UserRecreateReq) (UserRecreateRes, error)
+	// UserSubscriptionClients implements userSubscriptionClients operation.
+	//
+	// Show clients observed fetching this user's subscription.
+	//
+	// GET /admin/api/users/{id}/subscription-clients
+	UserSubscriptionClients(ctx context.Context, params UserSubscriptionClientsParams) (UserSubscriptionClientsRes, error)
 	// UsersGet implements usersGet operation.
 	//
 	// List users (paged, searchable, filterable).

@@ -1013,6 +1013,49 @@ func encodeUserRecreateResponse(response UserRecreateRes, w http.ResponseWriter)
 	}
 }
 
+func encodeUserSubscriptionClientsResponse(response UserSubscriptionClientsRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *UserSubscriptionClientsOK:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *UserSubscriptionClientsUnauthorized:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(401)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *UserSubscriptionClientsNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
 func encodeUsersGetResponse(response UsersGetRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *UsersGetOK:

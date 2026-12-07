@@ -57,6 +57,20 @@ func (mr *MockusersRepoMockRecorder) BySubscriptionToken(ctx, value any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BySubscriptionToken", reflect.TypeOf((*MockusersRepo)(nil).BySubscriptionToken), ctx, value)
 }
 
+// RecordSubscriptionClient mocks base method.
+func (m *MockusersRepo) RecordSubscriptionClient(ctx context.Context, userID int64, userAgent, hwid string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RecordSubscriptionClient", ctx, userID, userAgent, hwid)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecordSubscriptionClient indicates an expected call of RecordSubscriptionClient.
+func (mr *MockusersRepoMockRecorder) RecordSubscriptionClient(ctx, userID, userAgent, hwid any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordSubscriptionClient", reflect.TypeOf((*MockusersRepo)(nil).RecordSubscriptionClient), ctx, userID, userAgent, hwid)
+}
+
 // MockfleetService is a mock of fleetService interface.
 type MockfleetService struct {
 	ctrl     *gomock.Controller

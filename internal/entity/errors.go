@@ -24,6 +24,7 @@ var (
 	ErrVLESSInbound          = errors.New("no matching VLESS panel inbound")
 	ErrIncompatibleFlows     = errors.New("incompatible client flows on one panel")
 	ErrVLESSFlow             = errors.New("ambiguous VLESS client flow")
+	ErrUserNotFound          = errors.New("user not found")
 	ErrUserConfigExists      = errors.New("user already has a custom config")
 	ErrUserConfigNotFound    = errors.New("user has no custom config")
 )

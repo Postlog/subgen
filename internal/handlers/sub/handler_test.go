@@ -56,9 +56,10 @@ func TestHandler_Sub(t *testing.T) {
 			},
 		},
 		{
-			name:   "success",
-			params: oas.SubParams{Kind: "mihomo", Token: matchingToken},
+			name:   "success.recording_failure",
+			params: oas.SubParams{Kind: "mihomo", Token: matchingToken, UserAgent: oas.NewOptString("agent"), XHWID: oas.NewOptString("id")},
 			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().RecordSubscriptionClient(gomock.Any(), int64(7), "agent", "id").Return(internalErr)
 				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
 			},
 			buildConfigsMock: func(m *MockconfigsRepo) {

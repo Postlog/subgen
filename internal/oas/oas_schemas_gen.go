@@ -2615,6 +2615,66 @@ type UserRecreateUnauthorized ErrorResponse
 
 func (*UserRecreateUnauthorized) userRecreateRes() {}
 
+type UserSubscriptionClientsNotFound ErrorResponse
+
+func (*UserSubscriptionClientsNotFound) userSubscriptionClientsRes() {}
+
+type UserSubscriptionClientsOK struct {
+	Clients []UserSubscriptionClientsOKClientsItem `json:"clients"`
+}
+
+// GetClients returns the value of Clients.
+func (s *UserSubscriptionClientsOK) GetClients() []UserSubscriptionClientsOKClientsItem {
+	return s.Clients
+}
+
+// SetClients sets the value of Clients.
+func (s *UserSubscriptionClientsOK) SetClients(val []UserSubscriptionClientsOKClientsItem) {
+	s.Clients = val
+}
+
+func (*UserSubscriptionClientsOK) userSubscriptionClientsRes() {}
+
+type UserSubscriptionClientsOKClientsItem struct {
+	UserAgent string `json:"userAgent"`
+	Label     string `json:"label"`
+	Hwid      string `json:"hwid"`
+}
+
+// GetUserAgent returns the value of UserAgent.
+func (s *UserSubscriptionClientsOKClientsItem) GetUserAgent() string {
+	return s.UserAgent
+}
+
+// GetLabel returns the value of Label.
+func (s *UserSubscriptionClientsOKClientsItem) GetLabel() string {
+	return s.Label
+}
+
+// GetHwid returns the value of Hwid.
+func (s *UserSubscriptionClientsOKClientsItem) GetHwid() string {
+	return s.Hwid
+}
+
+// SetUserAgent sets the value of UserAgent.
+func (s *UserSubscriptionClientsOKClientsItem) SetUserAgent(val string) {
+	s.UserAgent = val
+}
+
+// SetLabel sets the value of Label.
+func (s *UserSubscriptionClientsOKClientsItem) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetHwid sets the value of Hwid.
+func (s *UserSubscriptionClientsOKClientsItem) SetHwid(val string) {
+	s.Hwid = val
+}
+
+type UserSubscriptionClientsUnauthorized ErrorResponse
+
+func (*UserSubscriptionClientsUnauthorized) userSubscriptionClientsRes() {}
+
 type UsersGetOK struct {
 	Users   []UsersGetOKUsersItem `json:"users"`
 	Total   int64                 `json:"total"`

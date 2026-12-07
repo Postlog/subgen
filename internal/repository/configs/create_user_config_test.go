@@ -123,7 +123,7 @@ func TestRepository_CreateUserConfig(t *testing.T) {
 		baseID, err := repo.EnsureBaseConfigID(t.Context(), entity.ConfigKindMihomo)
 		require.NoError(t, err)
 		require.NoError(t, rt.SaveMihomoConfig(t.Context(), baseID, dbtest.Draft(nil, nil, nil, "base: v1",
-			mihomo.Profile{Title: "v1", Filename: "v1.yaml", UpdateInterval: 1})))
+			mihomo.Profile{HideGlobal: true, Title: "v1", Filename: "v1.yaml", UpdateInterval: 1})))
 
 		newID, err := repo.CreateUserConfig(t.Context(), userID, entity.ConfigKindMihomo)
 		require.NoError(t, err)
@@ -139,7 +139,7 @@ func TestRepository_CreateUserConfig(t *testing.T) {
 		// the cloned profile is likewise an independent snapshot.
 		prof, err := rt.Profile(t.Context(), newID)
 		require.NoError(t, err)
-		assert.Equal(t, mihomo.Profile{Title: "v1", Filename: "v1.yaml", UpdateInterval: 1}, prof)
+		assert.Equal(t, mihomo.Profile{HideGlobal: true, Title: "v1", Filename: "v1.yaml", UpdateInterval: 1}, prof)
 	})
 
 	t.Run("success.empty_base", func(t *testing.T) {

@@ -190,6 +190,7 @@ func (*ConfigSaveBadRequest) configSaveRes() {}
 
 // Merged schema.
 type ConfigSaveReq struct {
+	HideGlobal          OptBool `json:"hideGlobal"`
 	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
@@ -203,6 +204,11 @@ type ConfigSaveReq struct {
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
 	UserId                OptInt64         `json:"userId"`
+}
+
+// GetHideGlobal returns the value of HideGlobal.
+func (s *ConfigSaveReq) GetHideGlobal() OptBool {
+	return s.HideGlobal
 }
 
 // GetBlockUnsupportedUDP returns the value of BlockUnsupportedUDP.
@@ -258,6 +264,11 @@ func (s *ConfigSaveReq) GetProfileUpdateInterval() int {
 // GetUserId returns the value of UserId.
 func (s *ConfigSaveReq) GetUserId() OptInt64 {
 	return s.UserId
+}
+
+// SetHideGlobal sets the value of HideGlobal.
+func (s *ConfigSaveReq) SetHideGlobal(val OptBool) {
+	s.HideGlobal = val
 }
 
 // SetBlockUnsupportedUDP sets the value of BlockUnsupportedUDP.
@@ -809,6 +820,7 @@ func (*MessageResponseHeaders) loginRes() {}
 
 // Ref: #/components/schemas/MihomoConfig
 type MihomoConfig struct {
+	HideGlobal          OptBool `json:"hideGlobal"`
 	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
@@ -821,6 +833,11 @@ type MihomoConfig struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+}
+
+// GetHideGlobal returns the value of HideGlobal.
+func (s *MihomoConfig) GetHideGlobal() OptBool {
+	return s.HideGlobal
 }
 
 // GetBlockUnsupportedUDP returns the value of BlockUnsupportedUDP.
@@ -871,6 +888,11 @@ func (s *MihomoConfig) GetFilename() string {
 // GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
 func (s *MihomoConfig) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
+}
+
+// SetHideGlobal sets the value of HideGlobal.
+func (s *MihomoConfig) SetHideGlobal(val OptBool) {
+	s.HideGlobal = val
 }
 
 // SetBlockUnsupportedUDP sets the value of BlockUnsupportedUDP.

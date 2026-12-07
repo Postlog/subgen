@@ -32,7 +32,8 @@ import (
 func (s *ConfigSuite) TestSaveRoundTrip() {
 	idx := 0
 	want := api.Config{
-		BaseYAML: "mode: rule\n",
+		HideGlobal: true,
+		BaseYAML:   "mode: rule\n",
 		Providers: []api.ConfigProvider{
 			{Name: "ads", Behavior: "domain", Format: "yaml", URL: "https://example.com/ads.yaml", Interval: 86400},
 		},
@@ -51,6 +52,7 @@ func (s *ConfigSuite) TestSaveRoundTrip() {
 	got, err := s.api.ReadConfig()
 	s.Require().NoError(err)
 	s.Equal("mode: rule\n", got.BaseYAML)
+	s.True(got.HideGlobal)
 
 	s.Require().Len(got.Providers, 1)
 	s.Equal("ads", got.Providers[0].Name)

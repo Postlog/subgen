@@ -67,6 +67,7 @@ type ConfigProvider struct {
 // SaveConfig). The profile* fields are required by the save schema, so they are sent
 // unconditionally (no omitempty) — a zero value reads back as the server default.
 type Config struct {
+	HideGlobal            bool             `json:"hideGlobal,omitempty"`
 	Rules                 []ConfigRule     `json:"rules"`
 	Groups                []ConfigGroup    `json:"groups"`
 	Providers             []ConfigProvider `json:"providers"`

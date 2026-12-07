@@ -38,6 +38,7 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, con
 		return nil, RenderMeta{}, err
 	}
 
+	opts.HideGlobal = profile.HideGlobal
 	opts.BlockUnsupportedUDP = profile.BlockUnsupportedUDP
 
 	body, err := render.Render(sub, opts)

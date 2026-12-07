@@ -173,6 +173,8 @@ components:
       type: object
       required: [groups, rules, providers, baseYAML, profileTitle, filename, profileUpdateInterval]
       properties:
+        hideGlobal:
+          type: boolean
         blockUnsupportedUDP:
           type: boolean
         assignedInboundIds:

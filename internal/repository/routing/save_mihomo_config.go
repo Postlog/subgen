@@ -119,10 +119,10 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO mihomo_profile(config_id,title,filename,block_unsupported_udp,update_interval) VALUES(?,?,?,?,?)
+		`INSERT INTO mihomo_profile(config_id,title,filename,hide_global,block_unsupported_udp,update_interval) VALUES(?,?,?,?,?,?)
 		 ON CONFLICT(config_id) DO UPDATE SET
-		   title=excluded.title, filename=excluded.filename, block_unsupported_udp=excluded.block_unsupported_udp, update_interval=excluded.update_interval`,
-		configID, draft.Profile.Title, draft.Profile.Filename, draft.Profile.BlockUnsupportedUDP, draft.Profile.UpdateInterval); err != nil {
+		   title=excluded.title, filename=excluded.filename, hide_global=excluded.hide_global, block_unsupported_udp=excluded.block_unsupported_udp, update_interval=excluded.update_interval`,
+		configID, draft.Profile.Title, draft.Profile.Filename, draft.Profile.HideGlobal, draft.Profile.BlockUnsupportedUDP, draft.Profile.UpdateInterval); err != nil {
 		return err
 	}
 

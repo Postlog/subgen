@@ -8,6 +8,7 @@ import "strings"
 // hours (Profile-Update-Interval). The values are operator-set and validated on save;
 // there are no code defaults — an unconfigured config carries a zero Profile.
 type Profile struct {
+	HideGlobal          bool
 	BlockUnsupportedUDP bool
 	Title               string
 	Filename            string

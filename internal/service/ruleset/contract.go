@@ -4,10 +4,12 @@ package ruleset
 import (
 	"context"
 
+	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
 type routingRepo interface {
 	MirrorRevision(ctx context.Context) (int64, error)
 	MirroredProviders(ctx context.Context) ([]mihomo.RuleProvider, error)
+	MirroredProvidersDetailed(ctx context.Context, configID *int64) ([]entity.MirroredProviderInfo, error)
 }

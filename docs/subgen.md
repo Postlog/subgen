@@ -283,3 +283,77 @@ new `subId` → a new link.
    (Unlike the old auto-built selector, group membership is now explicit data.)
 3. Save — it takes effect on the next `/sub` request; no file edits, no restart. The
    proxy's wire-name is the inbound's name, unique across the fleet.
+
+## Built-in MCP server & OAuth 2.1
+
+When `SUBGEN_MCP_ENABLED=true`, subgen exposes a stateless **Streamable HTTP** MCP server
+at `/mcp` with **33 typed tools** covering service status, nodes/inbounds (including
+3x-ui live probing and VLESS import), users/provisioning, subscription history/devices,
+subscription rendering, fleet snapshots, Mihomo config editing/validation, and rule-mirror
+operations.
+
+### Security & scopes
+
+- **Server secrets never leave the server:** `SUBGEN_SECRET`, `SUBGEN_ADMIN_PASSWORD`,
+  `SUBGEN_MCP_TOKEN`, `SUBGEN_MCP_OAUTH_SECRET`, `SUBGEN_MCP_OAUTH_CLIENT_SECRET`, and
+  3x-ui panel API tokens (`nodes.token`) are write-only and never returned by any REST,
+  UI, or MCP endpoint. Client-facing YAML parameters (such as Hysteria2 passwords) are
+  treated as regular editable parameters.
+- **Hierarchical scopes:** `mcp:read` < `mcp:write` < `mcp:admin`, capped globally by
+  `SUBGEN_MCP_MAX_SCOPE`. The `/oauth/authorize` consent screen pre-checks only `mcp:read`
+  by default.
+- **OAuth 2.1 Authorization Server:** serves RFC 9728 protected-resource metadata
+  (`/.well-known/oauth-protected-resource/mcp`), RFC 8414 metadata
+  (`/.well-known/oauth-authorization-server`), optional RFC 7591 Dynamic Client
+  Registration (`/oauth/register`), Double-Submit CSRF consent (`/oauth/authorize`),
+  PKCE `S256` + RFC 8707 `resource` + rotating refresh tokens with reuse detection
+  (`/oauth/token`), and RFC 7009 revocation (`/oauth/revoke`). Rotating
+  `SUBGEN_ADMIN_PASSWORD` immediately invalidates all issued OAuth access and refresh
+  tokens.
+- **Session management:** operators can inspect and revoke active MCP OAuth sessions via
+  `GET /admin/api/mcp/sessions`, `POST /admin/api/mcp/sessions/revoke`, or the CLI:
+  ```sh
+  go run ./cmd/subctl -mcp-sessions
+  go run ./cmd/subctl -revoke-mcp-session <family_id|all>
+  ```
+
+### Connecting MCP clients
+
+For **Gemini Web Connector**, expose subgen over public HTTPS on port `443` with a
+trusted CA certificate (e.g. a reverse proxy forwarding `https://sub.example.com` to
+`http://127.0.0.1:2097` and setting `SUBGEN_TRUSTED_PROXIES=127.0.0.1/32`).
+
+- **Claude Code (OAuth 2.1):**
+  ```sh
+  claude mcp add --transport http subgen https://sub.example.com/mcp
+  ```
+- **Claude Code (static Bearer token):**
+  ```sh
+  claude mcp add --transport http subgen https://sub.example.com/mcp \
+    --header "Authorization: Bearer $SUBGEN_MCP_TOKEN"
+  ```
+- **Codex CLI (`~/.codex/config.toml`):**
+  ```toml
+  [mcp_servers.subgen]
+  url = "https://sub.example.com/mcp"
+  # Optional static token (omit to use `codex mcp login subgen` with OAuth 2.1):
+  bearer_token_env_var = "SUBGEN_MCP_TOKEN"
+  ```
+- **Antigravity (`agy`):**
+  ```json
+  {
+    "mcpServers": {
+      "subgen": {
+        "serverUrl": "https://sub.example.com/mcp",
+        "headers": {
+          "Authorization": "Bearer YOUR_SUBGEN_MCP_TOKEN"
+        }
+      }
+    }
+  }
+  ```
+  Omit `headers` to authenticate interactively via OAuth 2.1 discovery + DCR + PKCE.
+- **Gemini Web Connector:** add a custom MCP connector with URL
+  `https://sub.example.com/mcp`. Gemini discovers RFC 9728 / RFC 8414 endpoints and
+  authenticates via DCR (or pre-registered `SUBGEN_MCP_OAUTH_CLIENT_ID` /
+  `SUBGEN_MCP_OAUTH_CLIENT_SECRET` / `SUBGEN_MCP_OAUTH_REDIRECT_URIS`).

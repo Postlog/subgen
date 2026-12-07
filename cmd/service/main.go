@@ -60,6 +60,8 @@ import (
 	"github.com/postlog/subgen/internal/handlers/web"
 	"github.com/postlog/subgen/internal/mcp/oauthhttp"
 	mcpserver "github.com/postlog/subgen/internal/mcp/server"
+	mcpmihomo "github.com/postlog/subgen/internal/mcp/tools/mihomo"
+	mcpmirrors "github.com/postlog/subgen/internal/mcp/tools/mirrors"
 	mcpnodes "github.com/postlog/subgen/internal/mcp/tools/nodes"
 	mcpsubs "github.com/postlog/subgen/internal/mcp/tools/subscriptions"
 	mcpsystem "github.com/postlog/subgen/internal/mcp/tools/system"
@@ -73,6 +75,7 @@ import (
 	statusRepo "github.com/postlog/subgen/internal/repository/status"
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
+	"github.com/postlog/subgen/internal/service/mihomocfg"
 	nodesService "github.com/postlog/subgen/internal/service/nodes"
 	oauthService "github.com/postlog/subgen/internal/service/oauth"
 	"github.com/postlog/subgen/internal/service/ruleset"
@@ -144,9 +147,22 @@ func run() error {
 	fleetSvc := fleet.New(panels, nodesRepo, usersRepo)
 	userOps := userUseCase.New(usersRepo, nodesRepo, panels, fleetSvc)
 
-	mirror := ruleset.New(routingRepo, cfg.MirrorDir())
+	var (
+		mirror  *ruleset.Mirror
+		checker *ruleset.Checker
+	)
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, statusStore, oauthSvc, panels, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels, fleetSvc))
+	if cfg.AllowPrivateRulesets {
+		mirror = ruleset.NewWithClient(routingRepo, cfg.MirrorDir(), ruleset.NewUnsafeHTTPClient(30*time.Second))
+		checker = ruleset.NewCheckerWithClient(ruleset.NewUnsafeHTTPClient(15 * time.Second))
+	} else {
+		mirror = ruleset.New(routingRepo, cfg.MirrorDir())
+		checker = ruleset.NewChecker()
+	}
+
+	mihomoSvc := mihomocfg.New(configsRepo, routingRepo, usersRepo)
+
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, statusStore, oauthSvc, panels, fleetSvc, userOps, mirror, checker, mihomoSvc, nodesService.New(nodesRepo, panels, fleetSvc))
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -217,7 +233,7 @@ func serve(cfg config.Config, srv *http.Server) error {
 // root handler. The only thing mounted alongside it is the static-asset tree
 // (/admin/static/*), a plain filesystem handler — not a typed API — as ogen's
 // static-router guidance recommends. No third-party mux.
-func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, statusStore *statusRepo.Repository, oauthSvc *oauthService.Service, panels *xuipanel.Service, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
+func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, statusStore *statusRepo.Repository, oauthSvc *oauthService.Service, panels *xuipanel.Service, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, checker *ruleset.Checker, mihomoSvc *mihomocfg.Service, nodesSvc *nodesService.Service) (http.Handler, error) {
 	// Per-engine subscription renderers, keyed by config kind. Adding an engine = a
 	// new engineRenderer + one entry here; the route and handler don't change.
 	renderers := map[entity.ConfigKind]sub.EngineRenderer{
@@ -270,7 +286,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		ConfigSave:       configSaveHandler.New(configsRepo, routingRepo),
 		CustomCreate:     customCreateHandler.New(configsRepo),
 		CustomDelete:     customDeleteHandler.New(configsRepo),
-		ProviderCheck:    providerCheckHandler.New(ruleset.NewChecker()),
+		ProviderCheck:    providerCheckHandler.New(checker),
 		McpSessionsGet:   mcpSessionsGetHandler.New(oauthSvc),
 		McpSessionRevoke: mcpSessionRevokeHandler.New(oauthSvc),
 	})
@@ -296,6 +312,8 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		mcpnodes.New(nodesRepo, nodesSvc, panels).Register(mcpSrv)
 		mcpusers.New(usersRepo, userOps, subLinksSvc, fleetSvc).Register(mcpSrv)
 		mcpsubs.New(usersRepo, userOps, fleetSvc, routingRepo, cfg.PublicBase).Register(mcpSrv)
+		mcpmihomo.New(mihomoSvc).Register(mcpSrv)
+		mcpmirrors.New(mirror, checker, cfg.PublicBase).Register(mcpSrv)
 
 		oauthhttp.New(oauthSvc, cfg.TrustedProxies).RegisterRoutes(mux)
 		mux.Handle("/mcp", mcpserver.NewHTTPHandler(mcpSrv, mcpserver.HTTPParams{

@@ -114,6 +114,7 @@ func StartServerWith(t *testing.T, opts Options) *Server {
 		"SUBGEN_ADMIN_USER="+AdminUser,
 		"SUBGEN_ADMIN_PASSWORD="+AdminPass,
 		"SUBGEN_PUBLIC_BASE="+base,
+		"SUBGEN_ALLOW_PRIVATE_RULESETS=true",
 	)
 	cmd.Env = append(cmd.Env, opts.ExtraEnv...)
 	cmd.Stdout = logBuf

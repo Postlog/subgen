@@ -39,6 +39,7 @@ type Config struct {
 	MCPOAuthClientID     string   `env:"SUBGEN_MCP_OAUTH_CLIENT_ID"`
 	MCPOAuthClientSecret string   `env:"SUBGEN_MCP_OAUTH_CLIENT_SECRET"`
 	MCPOAuthRedirectURIs []string `env:"SUBGEN_MCP_OAUTH_REDIRECT_URIS" envSeparator:","`
+	AllowPrivateRulesets bool     `env:"SUBGEN_ALLOW_PRIVATE_RULESETS"`
 }
 
 // TLSEnabled reports whether HTTPS should be served (both cert and key set).

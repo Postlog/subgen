@@ -1,0 +1,926 @@
+// Package mihomo registers the 8 Mihomo configuration MCP tools (get_mihomo_schema,
+// list_mihomo_custom_configs, get_mihomo_config, validate_mihomo_config, save_mihomo_config,
+// patch_mihomo_config, create_mihomo_custom_config, delete_mihomo_custom_config).
+package mihomo
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/postlog/subgen/internal/entity"
+	mcpserver "github.com/postlog/subgen/internal/mcp/server"
+	"github.com/postlog/subgen/internal/mihomo"
+	"github.com/postlog/subgen/internal/service/mihomocfg"
+	"github.com/postlog/subgen/internal/utils"
+)
+
+// Tools groups all Mihomo configuration MCP handlers.
+type Tools struct {
+	svc mihomoConfigService
+}
+
+// New constructs the Mihomo MCP toolset.
+func New(svc mihomoConfigService) *Tools { return &Tools{svc: svc} }
+
+// Register adds all 8 Mihomo configuration tools to the MCP server.
+func (t *Tools) Register(s *mcp.Server) {
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "get_mihomo_schema",
+			Description: "Return the full Mihomo configuration catalog: policy actions, rule-provider behaviors/formats, proxy-group types, rule types, and reserved generated keys.",
+			Annotations: &mcp.ToolAnnotations{
+				Title:         "Get Mihomo config schema",
+				ReadOnlyHint:  true,
+				OpenWorldHint: utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeRead,
+		t.GetMihomoSchema,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "list_mihomo_custom_configs",
+			Description: "List base Mihomo config status/revision and all users who have a personal custom Mihomo config.",
+			Annotations: &mcp.ToolAnnotations{
+				Title:         "List Mihomo custom configs",
+				ReadOnlyHint:  true,
+				OpenWorldHint: utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeRead,
+		t.ListMihomoCustomConfigs,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "get_mihomo_config",
+			Description: "Get the base Mihomo config (user_id omitted) or a user's personal custom config (optionally falling back to base).",
+			Annotations: &mcp.ToolAnnotations{
+				Title:         "Get Mihomo config",
+				ReadOnlyHint:  true,
+				OpenWorldHint: utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeRead,
+		t.GetMihomoConfig,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "validate_mihomo_config",
+			Description: "Dry-run full Mihomo configuration validation (YAML syntax, generated keys, groups, cycles, rules, providers, UDP guards, and DB inbound/alias conflicts) without saving.",
+			Annotations: &mcp.ToolAnnotations{
+				Title:         "Validate Mihomo config",
+				ReadOnlyHint:  true,
+				OpenWorldHint: utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeRead,
+		t.ValidateMihomoConfig,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "save_mihomo_config",
+			Description: "Atomically replace the base Mihomo config (user_id omitted) or a user's custom config, optionally guarded by expected_revision for optimistic locking.",
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Save Mihomo config",
+				DestructiveHint: utils.Ptr(true),
+				OpenWorldHint:   utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeWrite,
+		t.SaveMihomoConfig,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "patch_mihomo_config",
+			Description: "Partially update specific fields of the base or a user's custom Mihomo config (omitted fields are preserved), optionally guarded by expected_revision.",
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Patch Mihomo config",
+				DestructiveHint: utils.Ptr(true),
+				OpenWorldHint:   utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeWrite,
+		t.PatchMihomoConfig,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "create_mihomo_custom_config",
+			Description: "Create a personal custom Mihomo config for a user by cloning the current base config.",
+			Annotations: &mcp.ToolAnnotations{
+				Title:         "Create custom Mihomo config",
+				OpenWorldHint: utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeWrite,
+		t.CreateMihomoCustomConfig,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "delete_mihomo_custom_config",
+			Description: "Delete a user's personal custom Mihomo config so their subscription reverts to the base config.",
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Delete custom Mihomo config",
+				DestructiveHint: utils.Ptr(true),
+				OpenWorldHint:   utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeWrite,
+		t.DeleteMihomoCustomConfig,
+	)
+}
+
+// ---- shared wire DTOs (snake_case) ------------------------------------------
+
+type PolicyRefDTO struct {
+	Kind      string `json:"kind"`
+	InboundID *int64 `json:"inbound_id,omitempty"`
+	GroupIdx  *int   `json:"group_idx,omitempty"`
+}
+
+type GroupMemberDTO struct {
+	Kind      string `json:"kind"`
+	InboundID *int64 `json:"inbound_id,omitempty"`
+	GroupIdx  *int   `json:"group_idx,omitempty"`
+	Alias     string `json:"alias,omitempty"`
+}
+
+type GroupDTO struct {
+	Name      string           `json:"name"`
+	Type      string           `json:"type"`
+	URL       string           `json:"url,omitempty"`
+	Interval  *int             `json:"interval,omitempty"`
+	Tolerance *int             `json:"tolerance,omitempty"`
+	Lazy      *bool            `json:"lazy,omitempty"`
+	Members   []GroupMemberDTO `json:"members"`
+}
+
+type RuleDTO struct {
+	Type        string           `json:"type"`
+	Value       *string          `json:"value,omitempty"`
+	ProviderIdx *int             `json:"provider_idx,omitempty"`
+	NoResolve   *bool            `json:"no_resolve,omitempty"`
+	Target      *PolicyRefDTO    `json:"target,omitempty"`
+	Children    []map[string]any `json:"children,omitempty" jsonschema:"Nested sub-rules for logical rules (AND/OR/NOT), same shape as a rule without target."`
+}
+
+type ProviderDTO struct {
+	Name           string `json:"name"`
+	Behavior       string `json:"behavior"`
+	Format         string `json:"format"`
+	URL            string `json:"url"`
+	Interval       int    `json:"interval"`
+	Mirror         bool   `json:"mirror"`
+	MirrorInterval int    `json:"mirror_interval"`
+}
+
+type InboundAliasDTO struct {
+	InboundID int64  `json:"inbound_id"`
+	Name      string `json:"name"`
+}
+
+// ---- get_mihomo_schema ------------------------------------------------------
+
+type GetSchemaInput struct{}
+
+type SchemaActionItem struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+}
+
+type SchemaRuleProvider struct {
+	Behaviors []string `json:"behaviors"`
+	Formats   []string `json:"formats"`
+}
+
+type SchemaGroupTypeItem struct {
+	Type            string   `json:"type"`
+	UsesHealthCheck bool     `json:"uses_health_check"`
+	UsesTolerance   bool     `json:"uses_tolerance"`
+	Items           []string `json:"items"`
+}
+
+type SchemaRuleTypeItem struct {
+	Type              string   `json:"type"`
+	TakesProvider     bool     `json:"takes_provider"`
+	SupportsNoResolve bool     `json:"supports_no_resolve"`
+	IsMatch           bool     `json:"is_match"`
+	IsLogical         bool     `json:"is_logical"`
+	Destinations      []string `json:"destinations"`
+}
+
+type GetSchemaOutput struct {
+	Actions      []SchemaActionItem `json:"actions"`
+	RuleProvider SchemaRuleProvider `json:"rule_provider"`
+	ProxyGroup   struct {
+		Types []SchemaGroupTypeItem `json:"types"`
+	} `json:"proxy_group"`
+	Rules struct {
+		Types []SchemaRuleTypeItem `json:"types"`
+	} `json:"rules"`
+	GeneratedKeys []string `json:"generated_keys"`
+}
+
+func (t *Tools) GetMihomoSchema(_ context.Context, _ *mcp.CallToolRequest, _ GetSchemaInput) (*mcp.CallToolResult, GetSchemaOutput, error) {
+	cats := mihomo.PolicyCategories()
+
+	catKeys := make([]string, len(cats))
+	for i, c := range cats {
+		catKeys[i] = string(c)
+	}
+
+	actions := make([]SchemaActionItem, 0, len(mihomo.BuiltinPolicyKinds()))
+	for _, k := range mihomo.BuiltinPolicyKinds() {
+		actions = append(actions, SchemaActionItem{Kind: string(k), Label: strings.ToUpper(string(k))})
+	}
+
+	ruleTypes := make([]SchemaRuleTypeItem, 0, len(mihomo.RuleTypeCatalog()))
+	for rt, opt := range mihomo.RuleTypeCatalog() {
+		ruleTypes = append(ruleTypes, SchemaRuleTypeItem{
+			Type:              rt.String(),
+			TakesProvider:     opt.TakesProvider,
+			SupportsNoResolve: opt.SupportsNoResolve,
+			IsMatch:           rt.IsMatch(),
+			IsLogical:         opt.Logical,
+			Destinations:      catKeys,
+		})
+	}
+
+	sort.Slice(ruleTypes, func(i, j int) bool { return ruleTypes[i].Type < ruleTypes[j].Type })
+
+	groupTypes := make([]SchemaGroupTypeItem, 0, len(mihomo.ProxyGroupTypeCatalog()))
+	for gt, opt := range mihomo.ProxyGroupTypeCatalog() {
+		groupTypes = append(groupTypes, SchemaGroupTypeItem{
+			Type:            gt.String(),
+			UsesHealthCheck: opt.UsesHealthCheck,
+			UsesTolerance:   opt.UsesTolerance,
+			Items:           catKeys,
+		})
+	}
+
+	sort.Slice(groupTypes, func(i, j int) bool { return groupTypes[i].Type < groupTypes[j].Type })
+
+	out := GetSchemaOutput{
+		Actions: actions,
+		RuleProvider: SchemaRuleProvider{
+			Behaviors: mihomo.RuleProviderBehaviors(),
+			Formats:   mihomo.RuleProviderFormats(),
+		},
+		GeneratedKeys: mihomo.GeneratedKeys(),
+	}
+	out.ProxyGroup.Types = groupTypes
+	out.Rules.Types = ruleTypes
+
+	return nil, out, nil
+}
+
+// ---- list_mihomo_custom_configs ---------------------------------------------
+
+type ListCustomsInput struct{}
+
+type BaseConfigMetaOut struct {
+	Exists   bool  `json:"exists"`
+	ConfigID int64 `json:"config_id"`
+	Revision int64 `json:"revision"`
+}
+
+type CustomConfigMetaOut struct {
+	UserID   int64  `json:"user_id"`
+	UserName string `json:"user_name"`
+	ConfigID int64  `json:"config_id"`
+	Revision int64  `json:"revision"`
+}
+
+type ListCustomsOutput struct {
+	Base    BaseConfigMetaOut     `json:"base"`
+	Customs []CustomConfigMetaOut `json:"customs"`
+}
+
+func (t *Tools) ListMihomoCustomConfigs(ctx context.Context, _ *mcp.CallToolRequest, _ ListCustomsInput) (*mcp.CallToolResult, ListCustomsOutput, error) {
+	base, customs, err := t.svc.ListCustoms(ctx)
+	if err != nil {
+		return nil, ListCustomsOutput{}, fmt.Errorf("mihomocfg.ListCustoms: %w", err)
+	}
+
+	out := ListCustomsOutput{
+		Customs: make([]CustomConfigMetaOut, 0, len(customs)),
+	}
+
+	if base != nil {
+		out.Base = BaseConfigMetaOut{
+			Exists:   true,
+			ConfigID: base.ConfigID,
+			Revision: base.Revision,
+		}
+	}
+
+	for _, c := range customs {
+		var uid int64
+		if c.UserID != nil {
+			uid = *c.UserID
+		}
+
+		out.Customs = append(out.Customs, CustomConfigMetaOut{
+			UserID:   uid,
+			UserName: c.UserName,
+			ConfigID: c.ConfigID,
+			Revision: c.Revision,
+		})
+	}
+
+	return nil, out, nil
+}
+
+// ---- get_mihomo_config ------------------------------------------------------
+
+type GetConfigInput struct {
+	UserID         *int64 `json:"user_id,omitempty"`
+	FallbackToBase bool   `json:"fallback_to_base,omitempty"`
+}
+
+type GetConfigOutput struct {
+	Scope                 string            `json:"scope"`
+	ConfigID              int64             `json:"config_id"`
+	UserID                *int64            `json:"user_id,omitempty"`
+	Revision              int64             `json:"revision"`
+	AssignedInboundIDs    []int64           `json:"assigned_inbound_ids,omitempty"`
+	HideGlobal            bool              `json:"hide_global"`
+	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp"`
+	InboundAliases        []InboundAliasDTO `json:"inbound_aliases"`
+	Groups                []GroupDTO        `json:"groups"`
+	Rules                 []RuleDTO         `json:"rules"`
+	Providers             []ProviderDTO     `json:"providers"`
+	BaseYAML              string            `json:"base_yaml"`
+	ProfileTitle          string            `json:"profile_title"`
+	Filename              string            `json:"filename"`
+	ProfileUpdateInterval int               `json:"profile_update_interval"`
+}
+
+func (t *Tools) GetMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in GetConfigInput) (*mcp.CallToolResult, GetConfigOutput, error) {
+	view, err := t.svc.Get(ctx, in.UserID, in.FallbackToBase)
+	if err != nil {
+		return nil, GetConfigOutput{}, mapMihomoError(err, 0)
+	}
+
+	aliases := make([]InboundAliasDTO, 0, len(view.Draft.InboundAliases))
+	for _, id := range slices.Sorted(maps.Keys(view.Draft.InboundAliases)) {
+		aliases = append(aliases, InboundAliasDTO{InboundID: id, Name: view.Draft.InboundAliases[id]})
+	}
+
+	return nil, GetConfigOutput{
+		Scope:                 view.Scope,
+		ConfigID:              view.ConfigID,
+		UserID:                view.UserID,
+		Revision:              view.Revision,
+		AssignedInboundIDs:    view.AssignedInboundIDs,
+		HideGlobal:            view.Draft.Profile.HideGlobal,
+		BlockUnsupportedUDP:   view.Draft.Profile.BlockUnsupportedUDP,
+		InboundAliases:        aliases,
+		Groups:                groupsToDTO(view.Draft.Groups),
+		Rules:                 rulesToDTO(view.Draft.Rules),
+		Providers:             providersToDTO(view.Draft.Providers),
+		BaseYAML:              view.Draft.BaseYAML,
+		ProfileTitle:          view.Draft.Profile.Title,
+		Filename:              view.Draft.Profile.Filename,
+		ProfileUpdateInterval: view.Draft.Profile.UpdateInterval,
+	}, nil
+}
+
+// ---- validate_mihomo_config -------------------------------------------------
+
+type ValidateConfigInput struct {
+	HideGlobal            bool              `json:"hide_global,omitempty"`
+	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty"`
+	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty"`
+	Groups                []GroupDTO        `json:"groups"`
+	Rules                 []RuleDTO         `json:"rules"`
+	Providers             []ProviderDTO     `json:"providers"`
+	BaseYAML              string            `json:"base_yaml"`
+	ProfileTitle          string            `json:"profile_title"`
+	Filename              string            `json:"filename"`
+	ProfileUpdateInterval int               `json:"profile_update_interval"`
+}
+
+type ValidationErrorDTO struct {
+	Code         string `json:"code"`
+	Message      string `json:"message"`
+	ConflictName string `json:"conflict_name,omitempty"`
+}
+
+type ValidateConfigOutput struct {
+	Valid  bool                 `json:"valid"`
+	Errors []ValidationErrorDTO `json:"errors"`
+}
+
+func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in ValidateConfigInput) (*mcp.CallToolResult, ValidateConfigOutput, error) {
+	draft, err := payloadToDraft(
+		in.HideGlobal, in.BlockUnsupportedUDP, in.InboundAliases,
+		in.Groups, in.Rules, in.Providers,
+		in.BaseYAML, in.ProfileTitle, in.Filename, in.ProfileUpdateInterval,
+	)
+	if err != nil {
+		return nil, ValidateConfigOutput{
+			Valid:  false,
+			Errors: []ValidationErrorDTO{{Code: "validation_error", Message: err.Error()}},
+		}, nil
+	}
+
+	issues, err := t.svc.Validate(ctx, draft)
+	if err != nil {
+		return nil, ValidateConfigOutput{}, fmt.Errorf("mihomocfg.Validate: %w", err)
+	}
+
+	errs := make([]ValidationErrorDTO, 0, len(issues))
+	for _, iss := range issues {
+		errs = append(errs, ValidationErrorDTO{
+			Code:         iss.Code,
+			Message:      iss.Message,
+			ConflictName: iss.ConflictName,
+		})
+	}
+
+	return nil, ValidateConfigOutput{
+		Valid:  len(errs) == 0,
+		Errors: errs,
+	}, nil
+}
+
+// ---- save_mihomo_config -----------------------------------------------------
+
+type SaveConfigInput struct {
+	UserID                *int64            `json:"user_id,omitempty"`
+	ExpectedRevision      *int64            `json:"expected_revision,omitempty"`
+	HideGlobal            bool              `json:"hide_global,omitempty"`
+	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty"`
+	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty"`
+	Groups                []GroupDTO        `json:"groups"`
+	Rules                 []RuleDTO         `json:"rules"`
+	Providers             []ProviderDTO     `json:"providers"`
+	BaseYAML              string            `json:"base_yaml"`
+	ProfileTitle          string            `json:"profile_title"`
+	Filename              string            `json:"filename"`
+	ProfileUpdateInterval int               `json:"profile_update_interval"`
+}
+
+type SaveConfigOutput struct {
+	Saved    bool   `json:"saved"`
+	Scope    string `json:"scope"`
+	ConfigID int64  `json:"config_id"`
+	UserID   *int64 `json:"user_id,omitempty"`
+	Revision int64  `json:"revision"`
+	Changed  bool   `json:"changed"`
+}
+
+func (t *Tools) SaveMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in SaveConfigInput) (*mcp.CallToolResult, SaveConfigOutput, error) {
+	draft, err := payloadToDraft(
+		in.HideGlobal, in.BlockUnsupportedUDP, in.InboundAliases,
+		in.Groups, in.Rules, in.Providers,
+		in.BaseYAML, in.ProfileTitle, in.Filename, in.ProfileUpdateInterval,
+	)
+	if err != nil {
+		return nil, SaveConfigOutput{}, mcpserver.ValidationError(err.Error(), nil)
+	}
+
+	res, err := t.svc.Save(ctx, in.UserID, in.ExpectedRevision, draft)
+	if err != nil {
+		return nil, SaveConfigOutput{}, mapMihomoError(err, res.CurrentRevision)
+	}
+
+	return nil, SaveConfigOutput{
+		Saved:    true,
+		Scope:    res.Scope,
+		ConfigID: res.ConfigID,
+		UserID:   res.UserID,
+		Revision: res.Revision,
+		Changed:  res.Changed,
+	}, nil
+}
+
+// ---- patch_mihomo_config ----------------------------------------------------
+
+type PatchConfigInput struct {
+	UserID                *int64             `json:"user_id,omitempty"`
+	ExpectedRevision      *int64             `json:"expected_revision,omitempty"`
+	HideGlobal            *bool              `json:"hide_global,omitempty"`
+	BlockUnsupportedUDP   *bool              `json:"block_unsupported_udp,omitempty"`
+	InboundAliases        *[]InboundAliasDTO `json:"inbound_aliases,omitempty"`
+	Groups                *[]GroupDTO        `json:"groups,omitempty"`
+	Rules                 *[]RuleDTO         `json:"rules,omitempty"`
+	Providers             *[]ProviderDTO     `json:"providers,omitempty"`
+	BaseYAML              *string            `json:"base_yaml,omitempty"`
+	ProfileTitle          *string            `json:"profile_title,omitempty"`
+	Filename              *string            `json:"filename,omitempty"`
+	ProfileUpdateInterval *int               `json:"profile_update_interval,omitempty"`
+}
+
+func (t *Tools) PatchMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in PatchConfigInput) (*mcp.CallToolResult, SaveConfigOutput, error) {
+	patch := mihomocfg.PatchInput{
+		HideGlobal:            in.HideGlobal,
+		BlockUnsupportedUDP:   in.BlockUnsupportedUDP,
+		BaseYAML:              in.BaseYAML,
+		ProfileTitle:          in.ProfileTitle,
+		Filename:              in.Filename,
+		ProfileUpdateInterval: in.ProfileUpdateInterval,
+	}
+
+	if in.InboundAliases != nil {
+		aliases, err := aliasesFromDTO(*in.InboundAliases)
+		if err != nil {
+			return nil, SaveConfigOutput{}, mcpserver.ValidationError(err.Error(), nil)
+		}
+
+		patch.InboundAliases = aliases
+	}
+
+	if in.Groups != nil {
+		g := groupsFromDTO(*in.Groups)
+		patch.Groups = &g
+	}
+
+	if in.Rules != nil {
+		r, err := rulesFromDTO(*in.Rules, 0)
+		if err != nil {
+			return nil, SaveConfigOutput{}, mcpserver.ValidationError(err.Error(), nil)
+		}
+
+		patch.Rules = &r
+	}
+
+	if in.Providers != nil {
+		p := providersFromDTO(*in.Providers)
+		patch.Providers = &p
+	}
+
+	res, err := t.svc.Patch(ctx, in.UserID, in.ExpectedRevision, patch)
+	if err != nil {
+		return nil, SaveConfigOutput{}, mapMihomoError(err, res.CurrentRevision)
+	}
+
+	return nil, SaveConfigOutput{
+		Saved:    true,
+		Scope:    res.Scope,
+		ConfigID: res.ConfigID,
+		UserID:   res.UserID,
+		Revision: res.Revision,
+		Changed:  res.Changed,
+	}, nil
+}
+
+// ---- create_mihomo_custom_config --------------------------------------------
+
+type CreateCustomInput struct {
+	UserID int64 `json:"user_id"`
+}
+
+type CreateCustomOutput struct {
+	Created  bool  `json:"created"`
+	UserID   int64 `json:"user_id"`
+	ConfigID int64 `json:"config_id"`
+	Revision int64 `json:"revision"`
+}
+
+func (t *Tools) CreateMihomoCustomConfig(ctx context.Context, _ *mcp.CallToolRequest, in CreateCustomInput) (*mcp.CallToolResult, CreateCustomOutput, error) {
+	id, rev, err := t.svc.CreateCustom(ctx, in.UserID)
+	if err != nil {
+		return nil, CreateCustomOutput{}, mapMihomoError(err, 0)
+	}
+
+	return nil, CreateCustomOutput{
+		Created:  true,
+		UserID:   in.UserID,
+		ConfigID: id,
+		Revision: rev,
+	}, nil
+}
+
+// ---- delete_mihomo_custom_config --------------------------------------------
+
+type DeleteCustomInput struct {
+	UserID int64 `json:"user_id"`
+}
+
+type DeleteCustomOutput struct {
+	Deleted bool  `json:"deleted"`
+	UserID  int64 `json:"user_id"`
+}
+
+func (t *Tools) DeleteMihomoCustomConfig(ctx context.Context, _ *mcp.CallToolRequest, in DeleteCustomInput) (*mcp.CallToolResult, DeleteCustomOutput, error) {
+	if err := t.svc.DeleteCustom(ctx, in.UserID); err != nil {
+		return nil, DeleteCustomOutput{}, mapMihomoError(err, 0)
+	}
+
+	return nil, DeleteCustomOutput{Deleted: true, UserID: in.UserID}, nil
+}
+
+// ---- converters & error mapping ---------------------------------------------
+
+func payloadToDraft(
+	hideGlobal, blockUDP bool,
+	aliasesDTO []InboundAliasDTO,
+	groupsDTO []GroupDTO,
+	rulesDTO []RuleDTO,
+	provsDTO []ProviderDTO,
+	baseYAML, title, filename string,
+	updateInterval int,
+) (mihomo.ConfigDraft, error) {
+	var aliases map[int64]string
+
+	if aliasesDTO != nil {
+		var err error
+
+		aliases, err = aliasesFromDTO(aliasesDTO)
+		if err != nil {
+			return mihomo.ConfigDraft{}, err
+		}
+	}
+
+	rules, err := rulesFromDTO(rulesDTO, 0)
+	if err != nil {
+		return mihomo.ConfigDraft{}, err
+	}
+
+	return mihomo.ConfigDraft{
+		InboundAliases: aliases,
+		Groups:         groupsFromDTO(groupsDTO),
+		Rules:          rules,
+		Providers:      providersFromDTO(provsDTO),
+		BaseYAML:       baseYAML,
+		Profile: mihomo.Profile{
+			Title:               strings.TrimSpace(title),
+			Filename:            strings.TrimSpace(filename),
+			UpdateInterval:      updateInterval,
+			HideGlobal:          hideGlobal,
+			BlockUnsupportedUDP: blockUDP,
+		},
+	}, nil
+}
+
+func aliasesFromDTO(in []InboundAliasDTO) (map[int64]string, error) {
+	out := make(map[int64]string, len(in))
+	for _, a := range in {
+		if a.InboundID <= 0 {
+			return nil, mihomo.ErrInboundAliasRef
+		}
+
+		if _, dup := out[a.InboundID]; dup {
+			return nil, mihomo.ErrInboundAliasRef
+		}
+
+		out[a.InboundID] = strings.TrimSpace(a.Name)
+	}
+
+	return out, nil
+}
+
+func groupsFromDTO(in []GroupDTO) []mihomo.GroupDraft {
+	out := make([]mihomo.GroupDraft, 0, len(in))
+	for _, g := range in {
+		members := make([]mihomo.RefDraft, 0, len(g.Members))
+		for _, m := range g.Members {
+			members = append(members, mihomo.RefDraft{
+				Kind:      mihomo.PolicyKind(strings.TrimSpace(m.Kind)),
+				InboundID: m.InboundID,
+				GroupIdx:  m.GroupIdx,
+				Alias:     strings.TrimSpace(m.Alias),
+			})
+		}
+
+		out = append(out, mihomo.GroupDraft{
+			Name:      strings.TrimSpace(g.Name),
+			Type:      mihomo.ProxyGroupType(strings.TrimSpace(g.Type)),
+			URL:       strings.TrimSpace(g.URL),
+			Interval:  g.Interval,
+			Tolerance: g.Tolerance,
+			Lazy:      g.Lazy,
+			Members:   members,
+		})
+	}
+
+	return out
+}
+
+func groupsToDTO(in []mihomo.GroupDraft) []GroupDTO {
+	out := make([]GroupDTO, 0, len(in))
+	for _, g := range in {
+		members := make([]GroupMemberDTO, 0, len(g.Members))
+		for _, m := range g.Members {
+			members = append(members, GroupMemberDTO{
+				Kind:      string(m.Kind),
+				InboundID: m.InboundID,
+				GroupIdx:  m.GroupIdx,
+				Alias:     m.Alias,
+			})
+		}
+
+		out = append(out, GroupDTO{
+			Name:      g.Name,
+			Type:      g.Type.String(),
+			URL:       g.URL,
+			Interval:  g.Interval,
+			Tolerance: g.Tolerance,
+			Lazy:      g.Lazy,
+			Members:   members,
+		})
+	}
+
+	return out
+}
+
+const maxDecodeRuleDepth = 16
+
+func rulesFromDTO(in []RuleDTO, depth int) ([]mihomo.RuleDraft, error) {
+	if depth > maxDecodeRuleDepth {
+		return nil, mihomo.ErrRuleDepthExceeded
+	}
+
+	out := make([]mihomo.RuleDraft, 0, len(in))
+	for _, r := range in {
+		rd := mihomo.RuleDraft{
+			Type:        mihomo.RuleType(strings.TrimSpace(r.Type)),
+			Value:       r.Value,
+			ProviderIdx: r.ProviderIdx,
+			NoResolve:   r.NoResolve,
+		}
+
+		if r.Target != nil {
+			rd.Target = &mihomo.RefDraft{
+				Kind:      mihomo.PolicyKind(strings.TrimSpace(r.Target.Kind)),
+				InboundID: r.Target.InboundID,
+				GroupIdx:  r.Target.GroupIdx,
+			}
+		}
+
+		if len(r.Children) > 0 {
+			childDTOs := make([]RuleDTO, 0, len(r.Children))
+			for _, rawChild := range r.Children {
+				b, err := json.Marshal(rawChild)
+				if err != nil {
+					return nil, err
+				}
+
+				var child RuleDTO
+				if err := json.Unmarshal(b, &child); err != nil {
+					return nil, err
+				}
+
+				childDTOs = append(childDTOs, child)
+			}
+
+			children, err := rulesFromDTO(childDTOs, depth+1)
+			if err != nil {
+				return nil, err
+			}
+
+			rd.Children = children
+		}
+
+		out = append(out, rd)
+	}
+
+	return out, nil
+}
+
+func rulesToDTO(in []mihomo.RuleDraft) []RuleDTO {
+	out := make([]RuleDTO, 0, len(in))
+	for _, r := range in {
+		rd := RuleDTO{
+			Type:        r.Type.String(),
+			Value:       r.Value,
+			ProviderIdx: r.ProviderIdx,
+			NoResolve:   r.NoResolve,
+		}
+
+		if r.Target != nil {
+			rd.Target = &PolicyRefDTO{
+				Kind:      string(r.Target.Kind),
+				InboundID: r.Target.InboundID,
+				GroupIdx:  r.Target.GroupIdx,
+			}
+		}
+
+		if len(r.Children) > 0 {
+			rd.Children = make([]map[string]any, 0, len(r.Children))
+			for _, c := range r.Children {
+				rd.Children = append(rd.Children, ruleDraftToMap(c))
+			}
+		}
+
+		out = append(out, rd)
+	}
+
+	return out
+}
+
+func ruleDraftToMap(r mihomo.RuleDraft) map[string]any {
+	m := map[string]any{
+		"type": r.Type.String(),
+	}
+
+	if r.Value != nil {
+		m["value"] = *r.Value
+	}
+
+	if r.ProviderIdx != nil {
+		m["provider_idx"] = *r.ProviderIdx
+	}
+
+	if r.NoResolve != nil {
+		m["no_resolve"] = *r.NoResolve
+	}
+
+	if len(r.Children) > 0 {
+		children := make([]map[string]any, 0, len(r.Children))
+		for _, c := range r.Children {
+			children = append(children, ruleDraftToMap(c))
+		}
+
+		m["children"] = children
+	}
+
+	return m
+}
+
+func providersFromDTO(in []ProviderDTO) []mihomo.RuleProvider {
+	out := make([]mihomo.RuleProvider, 0, len(in))
+	for _, p := range in {
+		out = append(out, mihomo.RuleProvider{
+			Name:           strings.TrimSpace(p.Name),
+			Behavior:       strings.TrimSpace(p.Behavior),
+			Format:         strings.TrimSpace(p.Format),
+			URL:            strings.TrimSpace(p.URL),
+			Interval:       p.Interval,
+			Mirror:         p.Mirror,
+			MirrorInterval: p.MirrorInterval,
+		})
+	}
+
+	return out
+}
+
+func providersToDTO(in []mihomo.RuleProvider) []ProviderDTO {
+	out := make([]ProviderDTO, 0, len(in))
+	for _, p := range in {
+		out = append(out, ProviderDTO{
+			Name:           p.Name,
+			Behavior:       p.Behavior,
+			Format:         p.Format,
+			URL:            p.URL,
+			Interval:       p.Interval,
+			Mirror:         p.Mirror,
+			MirrorInterval: p.MirrorInterval,
+		})
+	}
+
+	return out
+}
+
+func mapMihomoError(err error, currentRev int64) error {
+	switch {
+	case errors.Is(err, entity.ErrRevisionMismatch):
+		return mcpserver.RevisionMismatchError("config revision has changed; reload and retry", map[string]any{
+			"current_revision": currentRev,
+		})
+	case errors.Is(err, entity.ErrUserNotFound), errors.Is(err, sql.ErrNoRows):
+		return mcpserver.NotFoundError("user not found")
+	case errors.Is(err, entity.ErrUserConfigNotFound):
+		return mcpserver.NotFoundError("user has no custom mihomo config")
+	case errors.Is(err, entity.ErrUserConfigExists):
+		return mcpserver.ConflictError("user already has a custom mihomo config")
+	case errors.Is(err, entity.ErrRuleProviderNameTaken):
+		return mcpserver.ConflictError("rule-provider name already exists in this config")
+	default:
+		if iss, ok := mihomocfg.ClassifyValidationErr(err); ok {
+			var details map[string]any
+			if iss.ConflictName != "" {
+				details = map[string]any{"conflict_name": iss.ConflictName}
+			}
+
+			return mcpserver.ValidationError(iss.Message, details)
+		}
+
+		return err
+	}
+}

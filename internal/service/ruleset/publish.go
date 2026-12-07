@@ -44,13 +44,20 @@ func (m *Mirror) publish(ctx context.Context, sourceURL, format, path string) (e
 }
 
 func writeRules(file *os.File, src io.Reader, format string) error {
-	if _, err := io.Copy(file, src); err != nil {
+	limit := maxBytesForFormat(format)
+
+	n, err := io.Copy(file, io.LimitReader(src, limit+1))
+	if err != nil {
 		var diskErr *os.PathError
 		if errors.As(err, &diskErr) {
 			return err
 		}
 
 		return fmt.Errorf("%w: read upstream: %w", entity.ErrMirrorUnavailable, err)
+	}
+
+	if n > limit {
+		return fmt.Errorf("%w: upstream file exceeds size limit", entity.ErrMirrorUnavailable)
 	}
 
 	if _, err := file.Seek(0, io.SeekStart); err != nil {

@@ -48,6 +48,8 @@ const (
 	MsgTargetRequired   = "The rule has no target"
 	MsgChildTarget      = "A nested rule must not have a target"
 	MsgBaseYAMLInvalid  = "Invalid YAML — check the syntax"
+	MsgBaseYAMLTooLarge = "Base YAML exceeds the 256 KB size limit"
+	MsgRuleDepth        = "Logical rule nesting depth exceeds the limit (max 8)"
 	MsgGeneratedKey     = "Remove the generated sections from the YAML"
 
 	MsgProviderNameEmpty             = "Enter a rule-provider name"
@@ -56,6 +58,7 @@ const (
 	MsgProviderBadBehavior           = "Unknown rule-provider behavior"
 	MsgProviderBadFormat             = "Unknown rule-provider format"
 	MsgProviderURLEmpty              = "Enter the rule-provider URL"
+	MsgProviderURLInvalid            = "Rule-provider URL must be a valid http(s) URL without credentials"
 	MsgProviderAuthoredURLSet        = "An authored rule-provider must not have a URL"
 	MsgProviderAuthoredNeedsMatchers = "Add at least one rule to the authored rule-provider"
 	MsgProviderMatcherUnsupported    = "MATCH and RULE-SET cannot be used in an authored rule-provider"
@@ -226,8 +229,12 @@ func validationMessage(err error) (string, bool) {
 		return MsgTargetRequired, true
 	case errors.Is(err, mihomo.ErrChildTarget):
 		return MsgChildTarget, true
+	case errors.Is(err, mihomo.ErrRuleDepthExceeded):
+		return MsgRuleDepth, true
 	case errors.Is(err, mihomo.ErrBaseYAMLInvalid):
 		return MsgBaseYAMLInvalid, true
+	case errors.Is(err, mihomo.ErrBaseYAMLTooLarge):
+		return MsgBaseYAMLTooLarge, true
 	case errors.Is(err, mihomo.ErrGeneratedKeyPresent):
 		return MsgGeneratedKey, true
 	case errors.Is(err, mihomo.ErrProviderNameEmpty):
@@ -242,6 +249,8 @@ func validationMessage(err error) (string, bool) {
 		return MsgProviderBadFormat, true
 	case errors.Is(err, mihomo.ErrProviderURLEmpty):
 		return MsgProviderURLEmpty, true
+	case errors.Is(err, mihomo.ErrProviderURLInvalid):
+		return MsgProviderURLInvalid, true
 	case errors.Is(err, mihomo.ErrProviderAuthoredURLSet):
 		return MsgProviderAuthoredURLSet, true
 	case errors.Is(err, mihomo.ErrProviderAuthoredNeedsMatchers):

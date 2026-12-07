@@ -62,6 +62,10 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 		}
 
 		m["servername"] = sni
+		if v.Fingerprint != "" {
+			m["client-fingerprint"] = v.Fingerprint
+		}
+
 		if len(v.ALPN) > 0 {
 			m["alpn"] = v.ALPN
 		}

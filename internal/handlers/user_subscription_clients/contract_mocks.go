@@ -17,42 +17,42 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MockusersRepo is a mock of usersRepo interface.
-type MockusersRepo struct {
+// MocksubstatusService is a mock of substatusService interface.
+type MocksubstatusService struct {
 	ctrl     *gomock.Controller
-	recorder *MockusersRepoMockRecorder
+	recorder *MocksubstatusServiceMockRecorder
 	isgomock struct{}
 }
 
-// MockusersRepoMockRecorder is the mock recorder for MockusersRepo.
-type MockusersRepoMockRecorder struct {
-	mock *MockusersRepo
+// MocksubstatusServiceMockRecorder is the mock recorder for MocksubstatusService.
+type MocksubstatusServiceMockRecorder struct {
+	mock *MocksubstatusService
 }
 
-// NewMockusersRepo creates a new mock instance.
-func NewMockusersRepo(ctrl *gomock.Controller) *MockusersRepo {
-	mock := &MockusersRepo{ctrl: ctrl}
-	mock.recorder = &MockusersRepoMockRecorder{mock}
+// NewMocksubstatusService creates a new mock instance.
+func NewMocksubstatusService(ctrl *gomock.Controller) *MocksubstatusService {
+	mock := &MocksubstatusService{ctrl: ctrl}
+	mock.recorder = &MocksubstatusServiceMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockusersRepo) EXPECT() *MockusersRepoMockRecorder {
+func (m *MocksubstatusService) EXPECT() *MocksubstatusServiceMockRecorder {
 	return m.recorder
 }
 
-// SubscriptionClients mocks base method.
-func (m *MockusersRepo) SubscriptionClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error) {
+// UserClients mocks base method.
+func (m *MocksubstatusService) UserClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SubscriptionClients", ctx, userID)
+	ret := m.ctrl.Call(m, "UserClients", ctx, userID)
 	ret0, _ := ret[0].(entity.ConfigVersion)
 	ret1, _ := ret[1].([]entity.SubscriptionClient)
 	ret2, _ := ret[2].(error)
 	return ret0, ret1, ret2
 }
 
-// SubscriptionClients indicates an expected call of SubscriptionClients.
-func (mr *MockusersRepoMockRecorder) SubscriptionClients(ctx, userID any) *gomock.Call {
+// UserClients indicates an expected call of UserClients.
+func (mr *MocksubstatusServiceMockRecorder) UserClients(ctx, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionClients", reflect.TypeOf((*MockusersRepo)(nil).SubscriptionClients), ctx, userID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserClients", reflect.TypeOf((*MocksubstatusService)(nil).UserClients), ctx, userID)
 }

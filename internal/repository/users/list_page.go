@@ -60,7 +60,7 @@ func (r *Repository) ListPage(ctx context.Context, p entity.UserListParams) (ent
 		return page, err
 	}
 
-	return page, r.loadClientCounts(ctx, page.Users)
+	return page, nil
 }
 
 // escapeLike escapes the LIKE wildcards (and the escape char) in the search value so a

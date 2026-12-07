@@ -17,13 +17,14 @@ const (
 
 // Handler serves a page of the users list.
 type Handler struct {
-	users usersRepo
-	links sublinksService
+	users  usersRepo
+	links  sublinksService
+	status substatusService
 }
 
 // New builds the handler.
-func New(users usersRepo, links sublinksService) *Handler {
-	return &Handler{users: users, links: links}
+func New(users usersRepo, links sublinksService, status substatusService) *Handler {
+	return &Handler{users: users, links: links, status: status}
 }
 
 // UsersGet returns stored directory entries and locally generated links.
@@ -57,6 +58,12 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 		return nil, err
 	}
 
+	counts, err := h.status.ClientCounts(ctx, res.Users)
+	if err != nil {
+		slog.Error("handler users_get: client counts failed", "err", err)
+		return nil, err
+	}
+
 	response := &oas.UsersGetOK{Users: make([]oas.UsersGetOKUsersItem, 0, len(res.Users)), Total: res.Total, Page: page, PerPage: perPage}
 	for _, u := range res.Users {
 		row := oas.UsersGetOKUsersItem{ID: u.ID, Name: u.Name, Inbounds: make([]oas.UsersGetOKUsersItemInboundsItem, 0, len(u.Connections))}
@@ -64,8 +71,9 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 			row.Description.SetTo(*u.Description)
 		}
 
-		row.Sub.CurrentClients = u.CurrentClients
-		row.Sub.ObservedClients = u.ObservedClients
+		c := counts[u.ID]
+		row.Sub.CurrentClients = c.Current
+		row.Sub.ObservedClients = c.Observed
 
 		row.Sub.Links = make([]oas.UsersGetOKUsersItemSubLinksItem, 0, len(links[u.ID]))
 		for _, link := range links[u.ID] {

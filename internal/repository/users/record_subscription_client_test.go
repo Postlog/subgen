@@ -34,8 +34,9 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
 	require.NoError(t, record(1, entity.ConfigKindMihomo, "1"))
 	require.NoError(t, record(1, entity.ConfigKindMihomo, "new"))
 
-	_, clients, err := repo.SubscriptionClients(ctx, 1)
+	hist, err := repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
+	clients := hist.Clients
 	var keys []string
 	for _, c := range clients {
 		keys = append(keys, c.HWID)
@@ -51,9 +52,9 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
  WHEN NEW.hwid = 'fail' BEGIN SELECT RAISE(ABORT, 'fail'); END`)
 	require.NoError(t, err)
 	require.Error(t, record(1, entity.ConfigKindMihomo, "fail"))
-	_, after, err := repo.SubscriptionClients(ctx, 1)
+	histAfter, err := repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
-	require.Equal(t, clients, after)
+	require.Equal(t, clients, histAfter.Clients)
 
 	// A burst can share the same millisecond. Refreshing the first pair makes
 	// the second one the oldest, even when every timestamp is identical.
@@ -64,8 +65,9 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
 	_, err = db.Exec(`UPDATE subscription_clients SET fetched_at = 1 WHERE user_id = 1 AND kind = 'mihomo'`)
 	require.NoError(t, err)
 	require.NoError(t, record(1, entity.ConfigKindMihomo, "after-burst"))
-	_, after, err = repo.SubscriptionClients(ctx, 1)
+	histAfter, err = repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
+	after := histAfter.Clients
 	require.Len(t, after, 32)
 	for _, c := range after {
 		require.NotEqual(t, "burst-01", c.HWID)
@@ -76,9 +78,9 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
 		writes.Go(func() error { return record(1, entity.ConfigKindMihomo, fmt.Sprintf("parallel-%d", i)) })
 	}
 	require.NoError(t, writes.Wait())
-	_, clients, err = repo.SubscriptionClients(ctx, 1)
+	hist, err = repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
-	require.Len(t, clients, 32)
+	require.Len(t, hist.Clients, 32)
 	var otherScopes int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM subscription_clients WHERE user_id = 2 OR kind = 'other'`).Scan(&otherScopes))
 	require.Equal(t, 2, otherScopes)

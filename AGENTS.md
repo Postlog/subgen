@@ -487,7 +487,9 @@ parallel work, and makes branch → commit → push → PR the only path into `m
   apitest) and confirm it is green; a green push is not a substitute for the gate.
 - **Push the branch and open a PR.** Do **not** push to or merge straight into `main` —
   changes land via a reviewed, approved PR (squash-merge). Each PR carries its CHANGELOG
-  entry (and an OpenSpec change for non-trivial changes — see below).
+  entry (and an OpenSpec change for non-trivial changes — see below). Append the originating
+  agent session ID on its own final line at the end of the PR description (`<session_id>`),
+  with no extra label or commentary.
 - **After merge**, clean up: `git worktree remove .worktrees/<slug>` and delete the branch.
 
 ## Documenting changes — CHANGELOG + OpenSpec

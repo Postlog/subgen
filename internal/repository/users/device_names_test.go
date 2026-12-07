@@ -33,8 +33,9 @@ func TestRepository_DeviceNames(t *testing.T) {
 	require.Empty(t, names)
 	require.NoError(t, repo.SaveDeviceName(ctx, 1, device))
 	for _, user := range []int64{1, 2} {
-		_, rows, err := repo.SubscriptionClients(ctx, user)
+		hist, err := repo.SubscriptionClients(ctx, user)
 		require.NoError(t, err)
+		rows := hist.Clients
 		require.Len(t, rows, 2)
 		for _, row := range rows {
 			if user == 1 {
@@ -63,13 +64,15 @@ func TestRepository_DeviceNames(t *testing.T) {
 	device.Name = "Offline tablet"
 	require.NoError(t, repo.SaveDeviceName(ctx, 1, device))
 	require.NoError(t, repo.RecordSubscriptionClient(ctx, 1, kind, entity.SubscriptionClient{HWID: device.HWID}))
-	_, clients, err := repo.SubscriptionClients(ctx, 1)
+	hist, err := repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
+	clients := hist.Clients
 	require.Len(t, clients, 1)
 	require.Equal(t, device.Name, clients[0].DeviceName)
 	require.NoError(t, repo.DeleteDeviceName(ctx, 1, device.HWID))
-	_, clients, err = repo.SubscriptionClients(ctx, 1)
+	hist, err = repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
+	clients = hist.Clients
 	require.Len(t, clients, 1)
 	require.Empty(t, clients[0].DeviceName)
 

@@ -14,3 +14,7 @@ type usersRepo interface {
 type sublinksService interface {
 	Links(ctx context.Context, users []entity.User) (map[int64][]entity.SubLink, error)
 }
+
+type substatusService interface {
+	ClientCounts(ctx context.Context, users []entity.User) (map[int64]entity.SubscriptionClientCounts, error)
+}

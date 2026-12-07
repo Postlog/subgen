@@ -35,16 +35,22 @@ func (r *Repository) RecordSubscriptionClient(ctx context.Context, userID int64,
 
 	v := client.Version
 
+	var digest any
+	if len(client.DeliveredDigest) > 0 {
+		digest = client.DeliveredDigest
+	}
+
 	// SQLite serializes writers. The sequence orders refreshes even when their
 	// millisecond timestamps coincide.
 	_, err = tx.ExecContext(ctx, `INSERT INTO subscription_clients
- (user_id, kind, user_agent, hwid, config_id, revision, personal, fetched_at, fetch_order)
- VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+ (user_id, kind, user_agent, hwid, config_id, revision, personal, delivered_digest, fetched_at, fetch_order)
+ VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
          (SELECT COALESCE(MAX(fetch_order), 0) + 1 FROM subscription_clients WHERE user_id = ?1 AND kind = ?2))
  ON CONFLICT(user_id, kind, user_agent, hwid) DO UPDATE SET
      config_id = excluded.config_id, revision = excluded.revision, personal = excluded.personal,
+     delivered_digest = excluded.delivered_digest,
      fetched_at = excluded.fetched_at, fetch_order = excluded.fetch_order
- WHERE excluded.fetched_at >= subscription_clients.fetched_at`, userID, kind, client.UserAgent, client.HWID, v.ID, v.Revision, v.Personal, time.Now().UnixMilli())
+ WHERE excluded.fetched_at >= subscription_clients.fetched_at`, userID, kind, client.UserAgent, client.HWID, v.ID, v.Revision, v.Personal, digest, time.Now().UnixMilli())
 	if err != nil {
 		return fmt.Errorf("tx.ExecContext record subscription client: %w", err)
 	}

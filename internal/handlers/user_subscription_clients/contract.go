@@ -7,6 +7,6 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
-type usersRepo interface {
-	SubscriptionClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error)
+type substatusService interface {
+	UserClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error)
 }

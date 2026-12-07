@@ -12,12 +12,12 @@ import (
 
 const msgUserNotFound = "User not found"
 
-type Handler struct{ users usersRepo }
+type Handler struct{ status substatusService }
 
-func New(users usersRepo) *Handler { return &Handler{users: users} }
+func New(status substatusService) *Handler { return &Handler{status: status} }
 
 func (h *Handler) UserSubscriptionClients(ctx context.Context, params oas.UserSubscriptionClientsParams) (oas.UserSubscriptionClientsRes, error) {
-	target, clients, err := h.users.SubscriptionClients(ctx, params.ID)
+	target, clients, err := h.status.UserClients(ctx, params.ID)
 	if errors.Is(err, entity.ErrUserNotFound) {
 		slog.WarnContext(ctx, "handler user_subscription_clients: unknown user", "id", params.ID)
 		return &oas.UserSubscriptionClientsNotFound{ErrMessage: msgUserNotFound}, nil

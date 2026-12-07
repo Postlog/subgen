@@ -36,29 +36,43 @@ func (r *Repository) readVersionedProfile(ctx context.Context, query string, own
 		return p, v, fmt.Errorf("tx.QueryRowContext: %w", err)
 	}
 
-	if p.Profile, err = readProfile(ctx, tx, v.ID); err != nil {
-		return p, v, fmt.Errorf("readProfile: %w", err)
-	}
-
-	if p.Rules, err = readRules(ctx, tx, v.ID); err != nil {
-		return p, v, fmt.Errorf("readRules: %w", err)
-	}
-
-	if p.Groups, err = readProxyGroups(ctx, tx, v.ID); err != nil {
-		return p, v, fmt.Errorf("readProxyGroups: %w", err)
-	}
-
-	if p.Providers, err = readRuleProviders(ctx, tx, v.ID); err != nil {
-		return p, v, fmt.Errorf("readRuleProviders: %w", err)
-	}
-
-	if p.BaseYAML, err = readSetting(ctx, tx, v.ID, "base_yaml"); err != nil {
-		return p, v, fmt.Errorf("readSetting: %w", err)
-	}
-
-	if p.InboundAliases, err = readInboundAliases(ctx, tx, v.ID); err != nil {
-		return p, v, fmt.Errorf("readInboundAliases: %w", err)
+	p, err = readProfileContent(ctx, tx, v.ID)
+	if err != nil {
+		return p, v, err
 	}
 
 	return p, v, nil
+}
+
+func readProfileContent(ctx context.Context, tx *sql.Tx, configID int64) (mihomo.SubscriptionProfile, error) {
+	var (
+		p   mihomo.SubscriptionProfile
+		err error
+	)
+
+	if p.Profile, err = readProfile(ctx, tx, configID); err != nil {
+		return p, fmt.Errorf("readProfile: %w", err)
+	}
+
+	if p.Rules, err = readRules(ctx, tx, configID); err != nil {
+		return p, fmt.Errorf("readRules: %w", err)
+	}
+
+	if p.Groups, err = readProxyGroups(ctx, tx, configID); err != nil {
+		return p, fmt.Errorf("readProxyGroups: %w", err)
+	}
+
+	if p.Providers, err = readRuleProviders(ctx, tx, configID); err != nil {
+		return p, fmt.Errorf("readRuleProviders: %w", err)
+	}
+
+	if p.BaseYAML, err = readSetting(ctx, tx, configID, "base_yaml"); err != nil {
+		return p, fmt.Errorf("readSetting: %w", err)
+	}
+
+	if p.InboundAliases, err = readInboundAliases(ctx, tx, configID); err != nil {
+		return p, fmt.Errorf("readInboundAliases: %w", err)
+	}
+
+	return p, nil
 }

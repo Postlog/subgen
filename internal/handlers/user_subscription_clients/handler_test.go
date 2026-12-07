@@ -17,19 +17,19 @@ func TestHandler_UserSubscriptionClients(t *testing.T) {
 
 	targetErr := errors.New("store")
 	tt := []struct {
-		name           string
-		buildUsersMock func(*MockusersRepo)
-		result         oas.UserSubscriptionClientsRes
-		err            error
+		name            string
+		buildStatusMock func(*MocksubstatusService)
+		result          oas.UserSubscriptionClientsRes
+		err             error
 	}{
 		{
 			name: "success.browser",
-			buildUsersMock: func(m *MockusersRepo) {
+			buildStatusMock: func(m *MocksubstatusService) {
 				clients := []entity.SubscriptionClient{
 					{UserAgent: browser, HWID: "test", DeviceName: "Desk"},
 					{UserAgent: "curl/8.9"},
 				}
-				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, clients, nil)
+				m.EXPECT().UserClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, clients, nil)
 			},
 			result: &oas.UserSubscriptionClientsOK{Clients: []oas.UserSubscriptionClientsOKClientsItem{
 				{Label: "Firefox 134.0", Platform: "Linux x86_64", UserAgent: browser, Hwid: "test", DeviceName: oas.NewOptString("Desk")},
@@ -37,9 +37,16 @@ func TestHandler_UserSubscriptionClients(t *testing.T) {
 			}},
 		},
 		{
+			name: "notfound.user",
+			buildStatusMock: func(m *MocksubstatusService) {
+				m.EXPECT().UserClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, nil, entity.ErrUserNotFound)
+			},
+			result: &oas.UserSubscriptionClientsNotFound{ErrMessage: msgUserNotFound},
+		},
+		{
 			name: "error.store",
-			buildUsersMock: func(m *MockusersRepo) {
-				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, nil, targetErr)
+			buildStatusMock: func(m *MocksubstatusService) {
+				m.EXPECT().UserClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, nil, targetErr)
 			},
 			err: targetErr,
 		},
@@ -51,10 +58,10 @@ func TestHandler_UserSubscriptionClients(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctrl := gomock.NewController(t)
-			users := NewMockusersRepo(ctrl)
-			tc.buildUsersMock(users)
+			status := NewMocksubstatusService(ctrl)
+			tc.buildStatusMock(status)
 
-			res, err := New(users).UserSubscriptionClients(t.Context(), oas.UserSubscriptionClientsParams{ID: 7})
+			res, err := New(status).UserSubscriptionClients(t.Context(), oas.UserSubscriptionClientsParams{ID: 7})
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.result, res)
 		})

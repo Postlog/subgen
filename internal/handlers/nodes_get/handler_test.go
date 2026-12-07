@@ -36,6 +36,17 @@ func TestHandler_NodesGet(t *testing.T) {
 					Inbounds: []entity.Inbound{
 						{ID: 10, Name: "smart", Port: 8443, Kind: entity.InboundKindVLESS},
 						{ID: 11, Name: "force", Port: 9443, Kind: entity.InboundKindVLESS},
+						{
+							ID: 12, Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,
+							Hysteria2: &entity.Hysteria2Settings{
+								Password:     "hy2-pass",
+								Obfs:         "salamander",
+								ObfsPassword: "obfs-pass",
+								SNI:          "sni.example",
+								Up:           "50 Mbps",
+								Down:         "100 Mbps",
+							},
+						},
 					},
 				}}, nil)
 			},
@@ -47,6 +58,17 @@ func TestHandler_NodesGet(t *testing.T) {
 				PanelBasePath: "/app",
 				Inbounds: []oas.NodesGetOKNodesItemInboundsItem{
 					{ID: 11, Name: "force", Port: 9443, UDP: oas.NewOptBool(true), Kind: oas.NewOptString(entity.InboundKindVLESS)},
+					{
+						ID: 12, Name: "hy2", Port: 443, UDP: oas.NewOptBool(true), Kind: oas.NewOptString(entity.InboundKindHysteria2),
+						Hysteria2: oas.NewOptNodesGetOKNodesItemInboundsItemHysteria2(oas.NodesGetOKNodesItemInboundsItemHysteria2{
+							Password:     oas.NewOptString("hy2-pass"),
+							Obfs:         oas.NewOptString("salamander"),
+							ObfsPassword: oas.NewOptString("obfs-pass"),
+							Sni:          oas.NewOptString("sni.example"),
+							Up:           oas.NewOptString("50 Mbps"),
+							Down:         oas.NewOptString("100 Mbps"),
+						}),
+					},
 					{ID: 10, Name: "smart", Port: 8443, UDP: oas.NewOptBool(true), Kind: oas.NewOptString(entity.InboundKindVLESS)},
 				},
 			}}},

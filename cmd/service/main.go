@@ -60,6 +60,7 @@ import (
 	"github.com/postlog/subgen/internal/handlers/web"
 	"github.com/postlog/subgen/internal/mcp/oauthhttp"
 	mcpserver "github.com/postlog/subgen/internal/mcp/server"
+	mcpnodes "github.com/postlog/subgen/internal/mcp/tools/nodes"
 	mcpsystem "github.com/postlog/subgen/internal/mcp/tools/system"
 	"github.com/postlog/subgen/internal/oas"
 	"github.com/postlog/subgen/internal/repository"
@@ -143,7 +144,7 @@ func run() error {
 
 	mirror := ruleset.New(routingRepo, cfg.MirrorDir())
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, statusStore, oauthSvc, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels, fleetSvc))
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, statusStore, oauthSvc, panels, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels, fleetSvc))
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -214,7 +215,7 @@ func serve(cfg config.Config, srv *http.Server) error {
 // root handler. The only thing mounted alongside it is the static-asset tree
 // (/admin/static/*), a plain filesystem handler — not a typed API — as ogen's
 // static-router guidance recommends. No third-party mux.
-func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, statusStore *statusRepo.Repository, oauthSvc *oauthService.Service, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
+func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, statusStore *statusRepo.Repository, oauthSvc *oauthService.Service, panels *xuipanel.Service, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
 	// Per-engine subscription renderers, keyed by config kind. Adding an engine = a
 	// new engineRenderer + one entry here; the route and handler don't change.
 	renderers := map[entity.ConfigKind]sub.EngineRenderer{
@@ -290,6 +291,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 
 		mcpSrv := mcpserver.NewServer("1.0.0")
 		mcpsystem.New(statusStore, cfg.PublicBase, cfg.TLSEnabled(), supportedKinds).Register(mcpSrv)
+		mcpnodes.New(nodesRepo, nodesSvc, panels).Register(mcpSrv)
 
 		oauthhttp.New(oauthSvc, cfg.TrustedProxies).RegisterRoutes(mux)
 		mux.Handle("/mcp", mcpserver.NewHTTPHandler(mcpSrv, mcpserver.HTTPParams{

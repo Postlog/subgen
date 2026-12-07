@@ -14,30 +14,65 @@ import (
 // ImportVLESS reads one VLESS inbound from the target 3x-ui panel and merges panel-mapped
 // options with any manual client-only options supplied in req.Options.
 func (s *Service) ImportVLESS(ctx context.Context, req entity.VLESSImportRequest) (*entity.VLESSSettings, []entity.ProxyOption, error) {
-	if !validPanelURL(req.PanelBaseURL) {
-		return nil, nil, entity.ErrValidationPanelURL
-	}
-
-	if req.PanelBasePath == "" {
-		return nil, nil, entity.ErrValidationBasePath
-	}
-
-	if !strings.HasPrefix(req.PanelBasePath, "/") {
-		req.PanelBasePath = "/" + req.PanelBasePath
-	}
-
 	if req.Port < 1 || req.Port > 65535 {
 		return nil, nil, entity.ErrValidationInboundPort
 	}
 
-	target := entity.PanelTarget{BaseURL: req.PanelBaseURL, BasePath: req.PanelBasePath, Token: req.Token}
-	if target.Token == "" && req.NodeID > 0 {
+	var target entity.PanelTarget
+
+	if req.Token == "" && req.NodeID > 0 {
 		prev, err := s.nodes.Get(ctx, req.NodeID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("nodes.Get: %w", err)
 		}
 
-		target.Token = prev.Token
+		// When reusing a stored 3x-ui token, the endpoint must match the stored node
+		// (or be omitted to default to it); redirecting the stored token to a different
+		// URL or base path is refused.
+		if req.PanelBaseURL != "" {
+			if !validPanelURL(req.PanelBaseURL) {
+				return nil, nil, entity.ErrValidationPanelURL
+			}
+
+			if canonicalPanelURL(req.PanelBaseURL) != canonicalPanelURL(prev.PanelBaseURL) {
+				return nil, nil, entity.ErrValidationPanelTokenRequired
+			}
+		}
+
+		if req.PanelBasePath != "" {
+			p := req.PanelBasePath
+			if !strings.HasPrefix(p, "/") {
+				p = "/" + p
+			}
+
+			if !validPanelBasePath(p) {
+				return nil, nil, entity.ErrValidationBasePath
+			}
+
+			if canonicalPanelPath(p) != canonicalPanelPath(prev.PanelBasePath) {
+				return nil, nil, entity.ErrValidationPanelTokenRequired
+			}
+		}
+
+		target = entity.PanelTarget{BaseURL: prev.PanelBaseURL, BasePath: prev.PanelBasePath, Token: prev.Token}
+	} else {
+		if !validPanelURL(req.PanelBaseURL) {
+			return nil, nil, entity.ErrValidationPanelURL
+		}
+
+		if req.PanelBasePath == "" {
+			return nil, nil, entity.ErrValidationBasePath
+		}
+
+		if !strings.HasPrefix(req.PanelBasePath, "/") {
+			req.PanelBasePath = "/" + req.PanelBasePath
+		}
+
+		if !validPanelBasePath(req.PanelBasePath) {
+			return nil, nil, entity.ErrValidationBasePath
+		}
+
+		target = entity.PanelTarget{BaseURL: req.PanelBaseURL, BasePath: req.PanelBasePath, Token: req.Token}
 	}
 
 	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -59,11 +94,8 @@ func (s *Service) ImportVLESS(ctx context.Context, req entity.VLESSImportRequest
 }
 
 // Resolve all imports against the same panel response before starting the node write.
-func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node) error {
-	var (
-		previous *entity.Node
-		imports  []int
-	)
+func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node, previous *entity.Node) error {
+	var imports []int
 
 	for i := range n.Inbounds {
 		in := &n.Inbounds[i]

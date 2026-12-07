@@ -6773,9 +6773,21 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) encodeFields(e *jx.Encoder) {
 	{
+		if s.Password.Set {
+			e.FieldStart("password")
+			s.Password.Encode(e)
+		}
+	}
+	{
 		if s.Obfs.Set {
 			e.FieldStart("obfs")
 			s.Obfs.Encode(e)
+		}
+	}
+	{
+		if s.ObfsPassword.Set {
+			e.FieldStart("obfsPassword")
+			s.ObfsPassword.Encode(e)
 		}
 	}
 	{
@@ -6798,11 +6810,13 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNodesGetOKNodesItemInboundsItemHysteria2 = [4]string{
-	0: "obfs",
-	1: "sni",
-	2: "up",
-	3: "down",
+var jsonFieldsNameOfNodesGetOKNodesItemInboundsItemHysteria2 = [6]string{
+	0: "password",
+	1: "obfs",
+	2: "obfsPassword",
+	3: "sni",
+	4: "up",
+	5: "down",
 }
 
 // Decode decodes NodesGetOKNodesItemInboundsItemHysteria2 from json.
@@ -6813,6 +6827,16 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "password":
+			if err := func() error {
+				s.Password.Reset()
+				if err := s.Password.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"password\"")
+			}
 		case "obfs":
 			if err := func() error {
 				s.Obfs.Reset()
@@ -6822,6 +6846,16 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"obfs\"")
+			}
+		case "obfsPassword":
+			if err := func() error {
+				s.ObfsPassword.Reset()
+				if err := s.ObfsPassword.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"obfsPassword\"")
 			}
 		case "sni":
 			if err := func() error {

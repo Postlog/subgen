@@ -2085,8 +2085,8 @@ type NodesGetOKNodesItemInboundsItem struct {
 	// "vless" (panel-managed) or "hysteria2".
 	Kind  OptString        `json:"kind"`
 	Vless OptVlessSettings `json:"vless"`
-	// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
-	// never returned.
+	// Hysteria2 client parameters (present only for kind=hysteria2). These values are rendered into
+	// client YAML subscriptions.
 	Hysteria2 OptNodesGetOKNodesItemInboundsItemHysteria2 `json:"hysteria2"`
 	// Extra Mihomo proxy options (dot-path key/value pairs) merged on top of protocol core fields.
 	Options []ProxyOption `json:"options"`
@@ -2172,18 +2172,30 @@ func (s *NodesGetOKNodesItemInboundsItem) SetOptions(val []ProxyOption) {
 	s.Options = val
 }
 
-// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
-// never returned.
+// Hysteria2 client parameters (present only for kind=hysteria2). These values are rendered into
+// client YAML subscriptions.
 type NodesGetOKNodesItemInboundsItemHysteria2 struct {
-	Obfs OptString `json:"obfs"`
-	Sni  OptString `json:"sni"`
-	Up   OptString `json:"up"`
-	Down OptString `json:"down"`
+	Password     OptString `json:"password"`
+	Obfs         OptString `json:"obfs"`
+	ObfsPassword OptString `json:"obfsPassword"`
+	Sni          OptString `json:"sni"`
+	Up           OptString `json:"up"`
+	Down         OptString `json:"down"`
+}
+
+// GetPassword returns the value of Password.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetPassword() OptString {
+	return s.Password
 }
 
 // GetObfs returns the value of Obfs.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetObfs() OptString {
 	return s.Obfs
+}
+
+// GetObfsPassword returns the value of ObfsPassword.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetObfsPassword() OptString {
+	return s.ObfsPassword
 }
 
 // GetSni returns the value of Sni.
@@ -2201,9 +2213,19 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetDown() OptString {
 	return s.Down
 }
 
+// SetPassword sets the value of Password.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetPassword(val OptString) {
+	s.Password = val
+}
+
 // SetObfs sets the value of Obfs.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetObfs(val OptString) {
 	s.Obfs = val
+}
+
+// SetObfsPassword sets the value of ObfsPassword.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetObfsPassword(val OptString) {
+	s.ObfsPassword = val
 }
 
 // SetSni sets the value of Sni.

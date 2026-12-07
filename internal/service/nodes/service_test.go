@@ -106,13 +106,66 @@ func TestService_Save(t *testing.T) {
 		{
 			name: "success.update", node: updateNode(), wantID: 7,
 			buildNodesRepoMock: func(m *MocknodesRepo) {
+				prev := updateNode()
+				prev.Token = "stored-tok"
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(&prev, nil)
 				m.EXPECT().Update(gomock.Any(), int64(7), updateNode(), false).Return(nil)
+			},
+		},
+		{
+			name: "error.update_url_changed_without_token",
+			node: func() entity.Node {
+				n := updateNode()
+				n.PanelBaseURL = "https://attacker.example:2096"
+
+				return n
+			}(),
+			err: entity.ErrValidationPanelTokenRequired,
+			buildNodesRepoMock: func(m *MocknodesRepo) {
+				prev := updateNode()
+				prev.Token = "stored-tok"
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(&prev, nil)
+			},
+		},
+		{
+			name: "error.update_path_changed_without_token",
+			node: func() entity.Node {
+				n := updateNode()
+				n.PanelBasePath = "/other/"
+
+				return n
+			}(),
+			err: entity.ErrValidationPanelTokenRequired,
+			buildNodesRepoMock: func(m *MocknodesRepo) {
+				prev := updateNode()
+				prev.Token = "stored-tok"
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(&prev, nil)
+			},
+		},
+		{
+			name: "success.update_url_changed_with_new_token",
+			node: func() entity.Node {
+				n := updateNode()
+				n.PanelBaseURL = "https://new-panel.example:2096"
+				n.Token = "fresh-token"
+
+				return n
+			}(),
+			wantID: 7,
+			buildNodesRepoMock: func(m *MocknodesRepo) {
+				n := updateNode()
+				n.PanelBaseURL = "https://new-panel.example:2096"
+				n.Token = "fresh-token"
+				m.EXPECT().Update(gomock.Any(), int64(7), n, true).Return(nil)
 			},
 		},
 		{
 			name: "error.update_referenced", node: updateNode(),
 			err: entity.ErrInboundReferenced, // FK refused a dropped inbound — propagated
 			buildNodesRepoMock: func(m *MocknodesRepo) {
+				prev := updateNode()
+				prev.Token = "stored-tok"
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(&prev, nil)
 				m.EXPECT().Update(gomock.Any(), int64(7), updateNode(), false).Return(entity.ErrInboundReferenced)
 			},
 		},
@@ -120,6 +173,9 @@ func TestService_Save(t *testing.T) {
 			name: "error.update_repo", node: updateNode(),
 			err: targetErr,
 			buildNodesRepoMock: func(m *MocknodesRepo) {
+				prev := updateNode()
+				prev.Token = "stored-tok"
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(&prev, nil)
 				m.EXPECT().Update(gomock.Any(), int64(7), updateNode(), false).Return(targetErr)
 			},
 		},
@@ -212,6 +268,114 @@ func TestService_Delete(t *testing.T) {
 			err := New(m, nil, fleet).Delete(ctx, 7)
 
 			require.ErrorIs(t, err, tc.err)
+		})
+	}
+}
+
+func TestService_ImportVLESS(t *testing.T) {
+	t.Parallel()
+
+	panelRow := entity.PanelInbound{
+		Port:     8443,
+		Protocol: entity.InboundKindVLESS,
+		Stream:   entity.StreamInfo{Network: "tcp", Security: "none"},
+	}
+
+	stored := &entity.Node{
+		ID:            7,
+		Name:          "RU1",
+		PanelBaseURL:  "https://1.2.3.4:2096",
+		PanelBasePath: "/p/",
+		Token:         "secret-3xui-token",
+	}
+
+	tt := []struct {
+		name                  string
+		req                   entity.VLESSImportRequest
+		buildNodesRepoMock    func(m *MocknodesRepo)
+		buildPanelServiceMock func(m *MockpanelService)
+		wantErr               error
+	}{
+		{
+			name: "error.redirect_stored_token_url_mismatch",
+			req: entity.VLESSImportRequest{
+				NodeID:        7,
+				PanelBaseURL:  "https://attacker.example:2096",
+				PanelBasePath: "/p/",
+				Port:          8443,
+			},
+			buildNodesRepoMock: func(m *MocknodesRepo) {
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(stored, nil)
+			},
+			wantErr: entity.ErrValidationPanelTokenRequired,
+		},
+		{
+			name: "error.redirect_stored_token_path_mismatch",
+			req: entity.VLESSImportRequest{
+				NodeID:        7,
+				PanelBaseURL:  "https://1.2.3.4:2096",
+				PanelBasePath: "/evil/",
+				Port:          8443,
+			},
+			buildNodesRepoMock: func(m *MocknodesRepo) {
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(stored, nil)
+			},
+			wantErr: entity.ErrValidationPanelTokenRequired,
+		},
+		{
+			name: "error.invalid_base_path_query",
+			req: entity.VLESSImportRequest{
+				PanelBaseURL:  "https://1.2.3.4:2096",
+				PanelBasePath: "/p?leak=1",
+				Token:         "tok",
+				Port:          8443,
+			},
+			wantErr: entity.ErrValidationBasePath,
+		},
+		{
+			name: "success.by_node_id_omitting_url",
+			req: entity.VLESSImportRequest{
+				NodeID: 7,
+				Port:   8443,
+			},
+			buildNodesRepoMock: func(m *MocknodesRepo) {
+				m.EXPECT().Get(gomock.Any(), int64(7)).Return(stored, nil)
+			},
+			buildPanelServiceMock: func(m *MockpanelService) {
+				m.EXPECT().ListInbounds(gomock.Any(), entity.PanelTarget{
+					BaseURL:  "https://1.2.3.4:2096",
+					BasePath: "/p/",
+					Token:    "secret-3xui-token",
+				}).Return([]entity.PanelInbound{panelRow}, nil)
+			},
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctrl := gomock.NewController(t)
+
+			nodesMock := NewMocknodesRepo(ctrl)
+			if tc.buildNodesRepoMock != nil {
+				tc.buildNodesRepoMock(nodesMock)
+			}
+
+			panelMock := NewMockpanelService(ctrl)
+			if tc.buildPanelServiceMock != nil {
+				tc.buildPanelServiceMock(panelMock)
+			}
+
+			vless, _, err := New(nodesMock, panelMock, nil).ImportVLESS(t.Context(), tc.req)
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+
+			require.NoError(t, err)
+			require.NotNil(t, vless)
+			assert.Equal(t, "tcp", vless.Network)
 		})
 	}
 }

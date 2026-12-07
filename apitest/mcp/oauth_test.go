@@ -343,10 +343,19 @@ func (s *MCPSuite) TestOAuthFlow_Rotation_ReuseDetection_CodeReplay_And_AdminRev
 		} `json:"sessions"`
 	}
 	s.Require().NoError(json.Unmarshal(sessResp.Body, &sessionsResp))
-	s.Require().Len(sessionsResp.Sessions, 1)
-	s.Equal("Claude Code E2E", sessionsResp.Sessions[0].ClientName)
 
-	revokePayload, err := json.Marshal(map[string]any{"familyId": sessionsResp.Sessions[0].FamilyID})
+	var targetFamilyID string
+
+	for _, sess := range sessionsResp.Sessions {
+		if sess.ClientID == client.ClientID {
+			targetFamilyID = sess.FamilyID
+			s.Equal("Claude Code E2E", sess.ClientName)
+		}
+	}
+
+	s.Require().NotEmpty(targetFamilyID, "expected active session for Claude Code E2E")
+
+	revokePayload, err := json.Marshal(map[string]any{"familyId": targetFamilyID})
 	s.Require().NoError(err)
 
 	revokeResp, err := s.admin.PostRaw("/admin/api/mcp/sessions/revoke", "application/json", revokePayload)

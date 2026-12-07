@@ -530,7 +530,7 @@ const app = createApp({
         const ok = r.ok;
         const msg = ok ? (d.message || "Done") : (d.errMessage || "Error");
         this.toast(ok, msg);
-        return { ok, msg, data: d };
+        return { ok, msg, data: d, status: r.status };
       } catch (e) { this.toast(false, "Network: " + e); return { ok: false }; }
       finally { this.busy = false; }
     },
@@ -566,7 +566,7 @@ const app = createApp({
     // ---- users --------------------------------------------------------------
     openCreateUser() { this.uForm = { open: true, id: 0, name: "", description: "", inbounds: [] }; },
     openSubscription(u) {
-      this.subscription = { open: true, id: u.id, name: u.name, tab: "links", links: u.sub.links, copied: null, rawUA: false, clientsState: "idle" };
+      this.subscription = { open: true, id: u.id, name: u.name, tab: "links", links: u.sub.links, copied: null, rawUA: false, clientsState: "idle", namesOpen: false, namesPage: 1, namesRequest: 0 };
     },
     switchSubscriptionTab(tab, focus = false) {
       this.subscription.tab = tab;
@@ -582,21 +582,64 @@ const app = createApp({
     fetchTime(timestamp) {
       return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     },
-    async loadSubscriptionClients() {
+    async loadSubscriptionClients(refresh = false) {
       const form = this.subscription;
-      form.clientsState = "loading";
+      const request = (form.clientsRequest || 0) + 1;
+      form.clientsRequest = request;
+      if (!refresh) form.clientsState = "loading";
       try {
         const { clients, revision, personal } = await this.getJSON("/admin/api/users/" + form.id + "/subscription-clients");
+        if (form.clientsRequest !== request) return;
         form.targetVersion = this.versionLabel(revision, personal);
         form.clients = clients;
         form.clientsState = "ready";
       } catch (_) {
-        form.clientsState = "error";
+        if (form.clientsRequest === request) form.clientsState = "error";
       }
+    },
+    toggleSavedNames() {
+      const form = this.subscription;
+      form.namesOpen = !form.namesOpen;
+      if (form.namesOpen) this.loadDeviceNames(1);
+    },
+    async loadDeviceNames(page, refresh = false) {
+      const form = this.subscription;
+      const request = ++form.namesRequest;
+      if (!refresh) form.namesState = "loading";
+      form.namesPage = page;
+      try {
+        const { devices, hasMore } = await this.getJSON("/admin/api/users/" + form.id + "/device-names?page=" + page);
+        if (request !== form.namesRequest || form !== this.subscription) return;
+        if (!devices.length && page > 1) return this.loadDeviceNames(1);
+        form.devices = devices;
+        form.moreNames = hasMore;
+        form.namesState = "ready";
+      } catch {
+        if (request === form.namesRequest) form.namesState = "error";
+      }
+    },
+    async saveDeviceName(hwid, name) {
+      const form = this.subscription;
+      const result = await this.post("/admin/api/users/" + form.id + "/device-names/save", { hwid, name });
+      if (form !== this.subscription || !form.open) return result;
+      if (result.ok || result.status === 404) await this.refreshDeviceNames(form);
+      return result;
+    },
+    async forgetDeviceName(device) {
+      const form = this.subscription;
+      const result = await this.post("/admin/api/users/" + form.id + "/device-names/delete", { hwid: device.hwid });
+      if (!result.ok || form !== this.subscription || !form.open) return;
+      await this.refreshDeviceNames(form);
+    },
+    async refreshDeviceNames(form) {
+      await Promise.all([
+        this.loadSubscriptionClients(true),
+        form.namesOpen && this.loadDeviceNames(form.namesPage, true),
+      ]);
     },
     async deleteSubscriptionClients(client) {
       const form = this.subscription;
-      if (!client && !await this.confirmDelete("Delete all client records?", form.name, "Clients will appear again the next time they fetch this subscription.")) return;
+      if (!client && !await this.confirmDelete("Delete all client records?", form.name, "Saved device names are kept. Clients will appear again the next time they fetch this subscription.")) return;
       const path = "/admin/api/users/" + form.id + "/subscription-clients/";
       const result = client
         ? await this.post(path + "delete", { userAgent: client.userAgent, hwid: client.hwid })
@@ -864,6 +907,54 @@ app.component("duration-input", {
         <option :value="3600">hour</option>
         <option :value="86400">day</option>
       </select>
+    </div>`,
+});
+
+app.component("device-name-cell", {
+  props: { hwid: String, name: String, busy: Boolean, save: Function },
+  data() { return { editing: false, draft: "", error: "", pending: false }; },
+  methods: {
+    async edit() {
+      this.draft = this.name || "";
+      this.error = "";
+      this.editing = true;
+      await this.$nextTick();
+      this.$refs.input?.focus();
+    },
+    async cancel() {
+      this.editing = false;
+      await this.$nextTick();
+      this.$refs.editButton?.focus();
+    },
+    async submit() {
+      if (this.busy || this.pending) return;
+      this.pending = true;
+      try {
+        const result = await this.save(this.hwid, this.draft);
+        if (result.ok) await this.cancel();
+        else this.error = result.msg || "Could not save device name.";
+      } finally { this.pending = false; }
+    },
+  },
+  template: `
+    <div class="device-cell">
+      <form v-if="editing" @submit.prevent="submit" @keydown.esc.stop.prevent="cancel">
+        <span class="client-hwid mono text-dim">{{ hwid }}</span>
+        <input ref="input" v-model="draft" class="form-control form-control-sm" aria-label="Device name" :aria-invalid="!!error" :disabled="pending">
+        <div class="client-actions">
+          <button type="submit" class="btn btn-sm btn-primary" :disabled="busy || pending">Save</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="pending" @click="cancel">Cancel</button>
+        </div>
+        <span v-if="error" role="alert" class="device-error">{{ error }}</span>
+      </form>
+      <template v-else>
+        <div v-if="name" class="device-title">
+          <strong>{{ name }}</strong>
+          <button ref="editButton" class="device-edit" type="button" aria-label="Edit device name" title="Edit device name" :disabled="busy" @click="edit">✎</button>
+        </div>
+        <span class="client-hwid mono" :class="{ 'text-dim': name }">{{ hwid }}</span>
+        <button v-if="!name" ref="editButton" class="device-edit" type="button" :disabled="busy" @click="edit">Add name</button>
+      </template>
     </div>`,
 });
 

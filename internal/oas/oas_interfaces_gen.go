@@ -33,6 +33,18 @@ type CustomDeleteRes interface {
 	customDeleteRes()
 }
 
+type DeviceNameDeleteRes interface {
+	deviceNameDeleteRes()
+}
+
+type DeviceNameSaveRes interface {
+	deviceNameSaveRes()
+}
+
+type DeviceNamesGetRes interface {
+	deviceNamesGetRes()
+}
+
 type LoginPageRes interface {
 	loginPageRes()
 }

@@ -33,6 +33,9 @@ import (
 	configSchemaHandler "github.com/postlog/subgen/internal/handlers/config_schema"
 	customCreateHandler "github.com/postlog/subgen/internal/handlers/custom_create"
 	customDeleteHandler "github.com/postlog/subgen/internal/handlers/custom_delete"
+	deviceNameDeleteHandler "github.com/postlog/subgen/internal/handlers/device_name_delete"
+	deviceNameSaveHandler "github.com/postlog/subgen/internal/handlers/device_name_save"
+	deviceNamesGetHandler "github.com/postlog/subgen/internal/handlers/device_names_get"
 	"github.com/postlog/subgen/internal/handlers/healthz"
 	"github.com/postlog/subgen/internal/handlers/login"
 	"github.com/postlog/subgen/internal/handlers/logout"
@@ -198,6 +201,9 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		Logout:     logout.New(sess),
 		AdminShell: adminShellHandler.New(sess, cfg.StaticDir),
 
+		DeviceNamesGet:               deviceNamesGetHandler.New(usersRepo),
+		DeviceNameDelete:             deviceNameDeleteHandler.New(usersRepo),
+		DeviceNameSave:               deviceNameSaveHandler.New(userOps),
 		UserSubscriptionClientDelete: userSubscriptionClientDeleteHandler.New(usersRepo),
 		UserSubscriptionClientsClear: userSubscriptionClientsClearHandler.New(usersRepo),
 		UserSubscriptionClients:      userSubscriptionClientsHandler.New(usersRepo),

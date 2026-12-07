@@ -37,6 +37,12 @@ paths:
     $ref: './user_subscription_client_delete.yaml'
   /admin/api/users/{id}/subscription-clients/clear:
     $ref: './user_subscription_clients_clear.yaml'
+  /admin/api/users/{id}/device-names/save:
+    $ref: './device_name_save.yaml'
+  /admin/api/users/{id}/device-names/delete:
+    $ref: './device_name_delete.yaml'
+  /admin/api/users/{id}/device-names:
+    $ref: './device_names_get.yaml'
   /admin/api/users/live:
     $ref: './users_live.yaml'
   /admin/api/users/create:

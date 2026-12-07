@@ -69,6 +69,24 @@ type Invoker interface {
 	//
 	// POST /admin/api/config/mihomo/custom/delete
 	CustomDelete(ctx context.Context, request *CustomDeleteReq) (CustomDeleteRes, error)
+	// DeviceNameDelete invokes deviceNameDelete operation.
+	//
+	// Delete a saved device name.
+	//
+	// POST /admin/api/users/{id}/device-names/delete
+	DeviceNameDelete(ctx context.Context, request *DeviceNameDeleteReq, params DeviceNameDeleteParams) (DeviceNameDeleteRes, error)
+	// DeviceNameSave invokes deviceNameSave operation.
+	//
+	// Save a saved device name.
+	//
+	// POST /admin/api/users/{id}/device-names/save
+	DeviceNameSave(ctx context.Context, request *DeviceNameSaveReq, params DeviceNameSaveParams) (DeviceNameSaveRes, error)
+	// DeviceNamesGet invokes deviceNamesGet operation.
+	//
+	// List saved device names for one user.
+	//
+	// GET /admin/api/users/{id}/device-names
+	DeviceNamesGet(ctx context.Context, params DeviceNamesGetParams) (DeviceNamesGetRes, error)
 	// Healthz invokes healthz operation.
 	//
 	// Liveness probe.
@@ -816,6 +834,299 @@ func (c *Client) sendCustomDelete(ctx context.Context, request *CustomDeleteReq)
 	defer body.Close()
 
 	result, err := decodeCustomDeleteResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeviceNameDelete invokes deviceNameDelete operation.
+//
+// Delete a saved device name.
+//
+// POST /admin/api/users/{id}/device-names/delete
+func (c *Client) DeviceNameDelete(ctx context.Context, request *DeviceNameDeleteReq, params DeviceNameDeleteParams) (DeviceNameDeleteRes, error) {
+	res, err := c.sendDeviceNameDelete(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendDeviceNameDelete(ctx context.Context, request *DeviceNameDeleteReq, params DeviceNameDeleteParams) (res DeviceNameDeleteRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/admin/api/users/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/device-names/delete"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeDeviceNameDeleteRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, DeviceNameDeleteOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeDeviceNameDeleteResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeviceNameSave invokes deviceNameSave operation.
+//
+// Save a saved device name.
+//
+// POST /admin/api/users/{id}/device-names/save
+func (c *Client) DeviceNameSave(ctx context.Context, request *DeviceNameSaveReq, params DeviceNameSaveParams) (DeviceNameSaveRes, error) {
+	res, err := c.sendDeviceNameSave(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendDeviceNameSave(ctx context.Context, request *DeviceNameSaveReq, params DeviceNameSaveParams) (res DeviceNameSaveRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/admin/api/users/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/device-names/save"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeDeviceNameSaveRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, DeviceNameSaveOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeDeviceNameSaveResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeviceNamesGet invokes deviceNamesGet operation.
+//
+// List saved device names for one user.
+//
+// GET /admin/api/users/{id}/device-names
+func (c *Client) DeviceNamesGet(ctx context.Context, params DeviceNamesGetParams) (DeviceNamesGetRes, error) {
+	res, err := c.sendDeviceNamesGet(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeviceNamesGet(ctx context.Context, params DeviceNamesGetParams) (res DeviceNamesGetRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/admin/api/users/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/device-names"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "page" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Page.Get(); ok {
+				return e.EncodeValue(conv.Int32ToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, DeviceNamesGetOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeDeviceNamesGetResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

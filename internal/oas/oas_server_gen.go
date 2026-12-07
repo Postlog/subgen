@@ -56,6 +56,24 @@ type Handler interface {
 	//
 	// POST /admin/api/config/mihomo/custom/delete
 	CustomDelete(ctx context.Context, req *CustomDeleteReq) (CustomDeleteRes, error)
+	// DeviceNameDelete implements deviceNameDelete operation.
+	//
+	// Delete a saved device name.
+	//
+	// POST /admin/api/users/{id}/device-names/delete
+	DeviceNameDelete(ctx context.Context, req *DeviceNameDeleteReq, params DeviceNameDeleteParams) (DeviceNameDeleteRes, error)
+	// DeviceNameSave implements deviceNameSave operation.
+	//
+	// Save a saved device name.
+	//
+	// POST /admin/api/users/{id}/device-names/save
+	DeviceNameSave(ctx context.Context, req *DeviceNameSaveReq, params DeviceNameSaveParams) (DeviceNameSaveRes, error)
+	// DeviceNamesGet implements deviceNamesGet operation.
+	//
+	// List saved device names for one user.
+	//
+	// GET /admin/api/users/{id}/device-names
+	DeviceNamesGet(ctx context.Context, params DeviceNamesGetParams) (DeviceNamesGetRes, error)
 	// Healthz implements healthz operation.
 	//
 	// Liveness probe.

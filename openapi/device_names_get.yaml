@@ -1,0 +1,44 @@
+get:
+  operationId: deviceNamesGet
+  summary: List saved device names for one user
+  security:
+    - adminSession: []
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    - name: page
+      in: query
+      schema:
+        type: integer
+        format: int32
+  responses:
+    '200':
+      description: Saved device names
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [devices, hasMore]
+            properties:
+              hasMore:
+                type: boolean
+              devices:
+                type: array
+                items:
+                  type: object
+                  required: [hwid, name]
+                  properties:
+                    hwid:
+                      type: string
+                    name:
+                      type: string
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

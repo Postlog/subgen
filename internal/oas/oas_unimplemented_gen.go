@@ -85,6 +85,33 @@ func (UnimplementedHandler) CustomDelete(ctx context.Context, req *CustomDeleteR
 	return r, ht.ErrNotImplemented
 }
 
+// DeviceNameDelete implements deviceNameDelete operation.
+//
+// Delete a saved device name.
+//
+// POST /admin/api/users/{id}/device-names/delete
+func (UnimplementedHandler) DeviceNameDelete(ctx context.Context, req *DeviceNameDeleteReq, params DeviceNameDeleteParams) (r DeviceNameDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeviceNameSave implements deviceNameSave operation.
+//
+// Save a saved device name.
+//
+// POST /admin/api/users/{id}/device-names/save
+func (UnimplementedHandler) DeviceNameSave(ctx context.Context, req *DeviceNameSaveReq, params DeviceNameSaveParams) (r DeviceNameSaveRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeviceNamesGet implements deviceNamesGet operation.
+//
+// List saved device names for one user.
+//
+// GET /admin/api/users/{id}/device-names
+func (UnimplementedHandler) DeviceNamesGet(ctx context.Context, params DeviceNamesGetParams) (r DeviceNamesGetRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Healthz implements healthz operation.
 //
 // Liveness probe.

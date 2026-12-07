@@ -640,6 +640,109 @@ type CustomDeleteUnauthorized ErrorResponse
 
 func (*CustomDeleteUnauthorized) customDeleteRes() {}
 
+type DeviceNameDeleteReq struct {
+	Hwid string `json:"hwid"`
+}
+
+// GetHwid returns the value of Hwid.
+func (s *DeviceNameDeleteReq) GetHwid() string {
+	return s.Hwid
+}
+
+// SetHwid sets the value of Hwid.
+func (s *DeviceNameDeleteReq) SetHwid(val string) {
+	s.Hwid = val
+}
+
+type DeviceNameSaveBadRequest ErrorResponse
+
+func (*DeviceNameSaveBadRequest) deviceNameSaveRes() {}
+
+type DeviceNameSaveNotFound ErrorResponse
+
+func (*DeviceNameSaveNotFound) deviceNameSaveRes() {}
+
+type DeviceNameSaveReq struct {
+	Name string `json:"name"`
+	Hwid string `json:"hwid"`
+}
+
+// GetName returns the value of Name.
+func (s *DeviceNameSaveReq) GetName() string {
+	return s.Name
+}
+
+// GetHwid returns the value of Hwid.
+func (s *DeviceNameSaveReq) GetHwid() string {
+	return s.Hwid
+}
+
+// SetName sets the value of Name.
+func (s *DeviceNameSaveReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetHwid sets the value of Hwid.
+func (s *DeviceNameSaveReq) SetHwid(val string) {
+	s.Hwid = val
+}
+
+type DeviceNameSaveUnauthorized ErrorResponse
+
+func (*DeviceNameSaveUnauthorized) deviceNameSaveRes() {}
+
+type DeviceNamesGetOK struct {
+	HasMore bool                          `json:"hasMore"`
+	Devices []DeviceNamesGetOKDevicesItem `json:"devices"`
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *DeviceNamesGetOK) GetHasMore() bool {
+	return s.HasMore
+}
+
+// GetDevices returns the value of Devices.
+func (s *DeviceNamesGetOK) GetDevices() []DeviceNamesGetOKDevicesItem {
+	return s.Devices
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *DeviceNamesGetOK) SetHasMore(val bool) {
+	s.HasMore = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *DeviceNamesGetOK) SetDevices(val []DeviceNamesGetOKDevicesItem) {
+	s.Devices = val
+}
+
+func (*DeviceNamesGetOK) deviceNamesGetRes() {}
+
+type DeviceNamesGetOKDevicesItem struct {
+	Hwid string `json:"hwid"`
+	Name string `json:"name"`
+}
+
+// GetHwid returns the value of Hwid.
+func (s *DeviceNamesGetOKDevicesItem) GetHwid() string {
+	return s.Hwid
+}
+
+// GetName returns the value of Name.
+func (s *DeviceNamesGetOKDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetHwid sets the value of Hwid.
+func (s *DeviceNamesGetOKDevicesItem) SetHwid(val string) {
+	s.Hwid = val
+}
+
+// SetName sets the value of Name.
+func (s *DeviceNamesGetOKDevicesItem) SetName(val string) {
+	s.Name = val
+}
+
 // Ref: #/components/schemas/ErrorResponse
 type ErrorResponse struct {
 	// Human-readable (generic) error message for the SPA to toast.
@@ -658,6 +761,8 @@ func (s *ErrorResponse) SetErrMessage(val string) {
 
 func (*ErrorResponse) configCustomsRes()                {}
 func (*ErrorResponse) configSchemaRes()                 {}
+func (*ErrorResponse) deviceNameDeleteRes()             {}
+func (*ErrorResponse) deviceNamesGetRes()               {}
 func (*ErrorResponse) loginRes()                        {}
 func (*ErrorResponse) nodesGetRes()                     {}
 func (*ErrorResponse) userSubscriptionClientDeleteRes() {}
@@ -796,6 +901,8 @@ func (s *MessageResponse) SetMessage(val string) {
 func (*MessageResponse) configSaveRes()                   {}
 func (*MessageResponse) customCreateRes()                 {}
 func (*MessageResponse) customDeleteRes()                 {}
+func (*MessageResponse) deviceNameDeleteRes()             {}
+func (*MessageResponse) deviceNameSaveRes()               {}
 func (*MessageResponse) nodeDeleteRes()                   {}
 func (*MessageResponse) nodeSaveRes()                     {}
 func (*MessageResponse) providerCheckRes()                {}
@@ -1902,6 +2009,52 @@ func (o OptInt) Or(d int) int {
 	return d
 }
 
+// NewOptInt32 returns new OptInt32 with value set to v.
+func NewOptInt32(v int32) OptInt32 {
+	return OptInt32{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInt32 is optional int32.
+type OptInt32 struct {
+	Value int32
+	Set   bool
+}
+
+// IsSet returns true if OptInt32 was set.
+func (o OptInt32) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInt32) Reset() {
+	var v int32
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInt32) SetTo(v int32) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInt32) Get() (v int32, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInt32) Or(d int32) int32 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInt64 returns new OptInt64 with value set to v.
 func NewOptInt64(v int64) OptInt64 {
 	return OptInt64{
@@ -2715,11 +2868,12 @@ type UserSubscriptionClientsOKClientsItem struct {
 	Personal bool  `json:"personal"`
 	Current  bool  `json:"current"`
 	// Unix milliseconds of the last recorded fetch.
-	FetchedAt int64  `json:"fetchedAt"`
-	UserAgent string `json:"userAgent"`
-	Label     string `json:"label"`
-	Platform  string `json:"platform"`
-	Hwid      string `json:"hwid"`
+	FetchedAt  int64     `json:"fetchedAt"`
+	UserAgent  string    `json:"userAgent"`
+	Label      string    `json:"label"`
+	Platform   string    `json:"platform"`
+	DeviceName OptString `json:"deviceName"`
+	Hwid       string    `json:"hwid"`
 }
 
 // GetRevision returns the value of Revision.
@@ -2755,6 +2909,11 @@ func (s *UserSubscriptionClientsOKClientsItem) GetLabel() string {
 // GetPlatform returns the value of Platform.
 func (s *UserSubscriptionClientsOKClientsItem) GetPlatform() string {
 	return s.Platform
+}
+
+// GetDeviceName returns the value of DeviceName.
+func (s *UserSubscriptionClientsOKClientsItem) GetDeviceName() OptString {
+	return s.DeviceName
 }
 
 // GetHwid returns the value of Hwid.
@@ -2795,6 +2954,11 @@ func (s *UserSubscriptionClientsOKClientsItem) SetLabel(val string) {
 // SetPlatform sets the value of Platform.
 func (s *UserSubscriptionClientsOKClientsItem) SetPlatform(val string) {
 	s.Platform = val
+}
+
+// SetDeviceName sets the value of DeviceName.
+func (s *UserSubscriptionClientsOKClientsItem) SetDeviceName(val OptString) {
+	s.DeviceName = val
 }
 
 // SetHwid sets the value of Hwid.

@@ -99,6 +99,20 @@ func (mr *MockusersRepoMockRecorder) ReplaceConnections(ctx, userID, inboundIDs 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceConnections", reflect.TypeOf((*MockusersRepo)(nil).ReplaceConnections), ctx, userID, inboundIDs)
 }
 
+// SaveDeviceName mocks base method.
+func (m *MockusersRepo) SaveDeviceName(ctx context.Context, userID int64, device entity.DeviceName) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveDeviceName", ctx, userID, device)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveDeviceName indicates an expected call of SaveDeviceName.
+func (mr *MockusersRepoMockRecorder) SaveDeviceName(ctx, userID, device any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveDeviceName", reflect.TypeOf((*MockusersRepo)(nil).SaveDeviceName), ctx, userID, device)
+}
+
 // SetDescription mocks base method.
 func (m *MockusersRepo) SetDescription(ctx context.Context, userID int64, description *string) error {
 	m.ctrl.T.Helper()

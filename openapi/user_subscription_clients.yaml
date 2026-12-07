@@ -47,6 +47,8 @@ get:
                       type: string
                     platform:
                       type: string
+                    deviceName:
+                      type: string
                     hwid:
                       type: string
     '401':

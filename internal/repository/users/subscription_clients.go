@@ -15,11 +15,12 @@ func (r *Repository) SubscriptionClients(ctx context.Context, userID int64) (ent
 	rows, err := r.db.QueryContext(ctx, `
  SELECT COALESCE(custom.id, base.id, 0), COALESCE(custom.revision, base.revision, 0), custom.id IS NOT NULL,
         c.user_agent, COALESCE(c.hwid, ''), COALESCE(c.config_id, 0), COALESCE(c.revision, 0),
-        COALESCE(c.personal, 0), COALESCE(c.fetched_at, 0)
+        COALESCE(c.personal, 0), COALESCE(c.fetched_at, 0), COALESCE(d.name, '')
  FROM users u
  LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = ?1
  LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = ?1
  LEFT JOIN subscription_clients c ON c.user_id = u.id AND c.kind = ?1
+ LEFT JOIN subscription_device_names d ON d.user_id = c.user_id AND d.hwid = c.hwid
  WHERE u.id = ?2
  ORDER BY c.user_agent, c.hwid`, entity.ConfigKindMihomo, userID)
 	if err != nil {
@@ -33,7 +34,7 @@ func (r *Repository) SubscriptionClients(ctx context.Context, userID int64) (ent
 		var ua sql.NullString
 
 		var c entity.SubscriptionClient
-		if err := rows.Scan(&target.ID, &target.Revision, &target.Personal, &ua, &c.HWID, &c.Version.ID, &c.Version.Revision, &c.Version.Personal, &c.FetchedAt); err != nil {
+		if err := rows.Scan(&target.ID, &target.Revision, &target.Personal, &ua, &c.HWID, &c.Version.ID, &c.Version.Revision, &c.Version.Personal, &c.FetchedAt, &c.DeviceName); err != nil {
 			return target, nil, fmt.Errorf("rows.Scan: %w", err)
 		}
 

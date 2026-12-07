@@ -14,6 +14,7 @@ import (
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/oas"
+	"github.com/postlog/subgen/internal/useragent"
 )
 
 // RenderMeta is the engine-specific response metadata for a rendered subscription.
@@ -81,8 +82,8 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 	}
 
 	client := entity.SubscriptionClient{
-		UserAgent:       strings.TrimSpace(params.UserAgent.Or("")),
-		HWID:            strings.TrimSpace(params.XHWID.Or("")),
+		UserAgent:       useragent.SanitizeHeader(params.UserAgent.Or(""), useragent.MaxUserAgentBytes),
+		HWID:            useragent.SanitizeHeader(params.XHWID.Or(""), useragent.MaxHWIDBytes),
 		Version:         meta.Version,
 		DeliveredDigest: meta.Digest,
 		FetchedAt:       fetchedAt,

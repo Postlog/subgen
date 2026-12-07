@@ -12,6 +12,12 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
+type fleetFlight struct {
+	ready chan struct{}
+	fleet *entity.Fleet
+	err   error
+}
+
 // Service fetches every node's inbounds and assembles the fleet.
 type Service struct {
 	client      panelService
@@ -19,6 +25,8 @@ type Service struct {
 	conns       connsRepo
 	mu          sync.RWMutex
 	observation *observation
+	inFlight    *fleetFlight
+	lastClientI time.Time
 
 	usage map[string]usageCounters
 }
@@ -28,8 +36,48 @@ func New(client panelService, nodes nodesRepo, conns connsRepo) *Service {
 	return &Service{client: client, nodes: nodes, conns: conns}
 }
 
-// Fleet lists every node's inbounds and assembles the fleet, fresh on every call.
+// Fleet lists every node's inbounds and assembles the fleet, coalescing concurrent
+// callers onto one in-flight panel scan to prevent panel stampedes.
 func (s *Service) Fleet(ctx context.Context) (*entity.Fleet, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	s.mu.Lock()
+
+	flight := s.inFlight
+	if flight == nil {
+		flight = &fleetFlight{ready: make(chan struct{})}
+		s.inFlight = flight
+
+		go func(f *fleetFlight) {
+			fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+
+			fl, err := s.fetchFleet(fetchCtx)
+
+			s.mu.Lock()
+
+			f.fleet, f.err = fl, err
+			if s.inFlight == f {
+				s.inFlight = nil
+			}
+
+			close(f.ready)
+			s.mu.Unlock()
+		}(flight)
+	}
+	s.mu.Unlock()
+
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-flight.ready:
+		return flight.fleet, flight.err
+	}
+}
+
+func (s *Service) fetchFleet(ctx context.Context) (*entity.Fleet, error) {
 	fleet, nodes, err := s.panels(ctx, subscriptionProxies)
 	if err != nil {
 		return nil, err

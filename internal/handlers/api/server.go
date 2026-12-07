@@ -32,6 +32,8 @@ import (
 	"github.com/postlog/subgen/internal/handlers/healthz"
 	"github.com/postlog/subgen/internal/handlers/login"
 	"github.com/postlog/subgen/internal/handlers/logout"
+	mcpSessionRevokeHandler "github.com/postlog/subgen/internal/handlers/mcp_session_revoke"
+	mcpSessionsGetHandler "github.com/postlog/subgen/internal/handlers/mcp_sessions_get"
 	nodeDeleteHandler "github.com/postlog/subgen/internal/handlers/node_delete"
 	nodeImportVlessHandler "github.com/postlog/subgen/internal/handlers/node_import_vless"
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
@@ -93,6 +95,9 @@ type Handlers struct {
 	CustomCreate  *customCreateHandler.Handler
 	CustomDelete  *customDeleteHandler.Handler
 	ProviderCheck *providerCheckHandler.Handler
+
+	McpSessionsGet   *mcpSessionsGetHandler.Handler
+	McpSessionRevoke *mcpSessionRevokeHandler.Handler
 }
 
 // Server implements oas.Handler (by forwarding to the per-action handlers) and
@@ -229,6 +234,14 @@ func (s *Server) CustomDelete(ctx context.Context, req *oas.CustomDeleteReq) (oa
 
 func (s *Server) ProviderCheck(ctx context.Context, req *oas.ProviderCheckReq) (oas.ProviderCheckRes, error) {
 	return s.h.ProviderCheck.ProviderCheck(ctx, req)
+}
+
+func (s *Server) McpSessionsGet(ctx context.Context) (oas.McpSessionsGetRes, error) {
+	return s.h.McpSessionsGet.McpSessionsGet(ctx)
+}
+
+func (s *Server) McpSessionRevoke(ctx context.Context, req *oas.McpSessionRevokeReq) (oas.McpSessionRevokeRes, error) {
+	return s.h.McpSessionRevoke.McpSessionRevoke(ctx, req)
 }
 
 // ---- security + errors ----------------------------------------------------------

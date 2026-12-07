@@ -21,6 +21,8 @@ const (
 	LoginOperation                        OperationName = "Login"
 	LoginPageOperation                    OperationName = "LoginPage"
 	LogoutOperation                       OperationName = "Logout"
+	McpSessionRevokeOperation             OperationName = "McpSessionRevoke"
+	McpSessionsGetOperation               OperationName = "McpSessionsGet"
 	NodeDeleteOperation                   OperationName = "NodeDelete"
 	NodeImportVlessOperation              OperationName = "NodeImportVless"
 	NodeSaveOperation                     OperationName = "NodeSave"

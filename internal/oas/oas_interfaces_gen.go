@@ -53,6 +53,14 @@ type LoginRes interface {
 	loginRes()
 }
 
+type McpSessionRevokeRes interface {
+	mcpSessionRevokeRes()
+}
+
+type McpSessionsGetRes interface {
+	mcpSessionsGetRes()
+}
+
 type NodeDeleteRes interface {
 	nodeDeleteRes()
 }

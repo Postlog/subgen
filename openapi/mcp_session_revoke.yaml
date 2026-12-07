@@ -1,0 +1,44 @@
+# POST /admin/api/mcp/sessions/revoke — revoke one MCP OAuth session family or all sessions.
+post:
+  operationId: mcpSessionRevoke
+  summary: Revoke MCP OAuth session(s)
+  security:
+    - adminSession: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          properties:
+            familyId:
+              type: string
+              description: Specific session family ID to revoke.
+            all:
+              type: boolean
+              description: When true, revoke every active MCP OAuth session.
+  responses:
+    '200':
+      description: revoked
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/MessageResponse'
+    '400':
+      description: bad request
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '404':
+      description: session not found
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

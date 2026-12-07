@@ -85,10 +85,24 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 		ib.ImportVLESS = in.ImportVless.Or(false)
 		if v, ok := in.Vless.Get(); ok {
 			ib.VLESS = &entity.VLESSSettings{Flow: v.Flow.Or(""), StreamInfo: entity.StreamInfo{
-				Network: v.Network, Security: v.Security, PublicKey: v.PublicKey.Or(""), ShortID: v.ShortId.Or(""),
+				Network: v.Network, Security: v.Security, PacketEncoding: strings.TrimSpace(v.PacketEncoding.Or("")),
+				PublicKey: v.PublicKey.Or(""), ShortID: v.ShortId.Or(""),
 				ServerName: v.ServerName.Or(""), Fingerprint: v.Fingerprint.Or(""), SNI: v.Sni.Or(""), ALPN: v.Alpn,
 				WSPath: v.WsPath.Or(""), WSHost: v.WsHost.Or(""), GRPCService: v.GrpcService.Or(""),
-				XHTTP: entity.XHTTPSettings{Path: v.XhttpPath.Or(""), Host: v.XhttpHost.Or(""), Mode: v.XhttpMode.Or("")},
+				XHTTP: entity.XHTTPSettings{
+					Path:          v.XhttpPath.Or(""),
+					Host:          v.XhttpHost.Or(""),
+					Mode:          v.XhttpMode.Or(""),
+					XPaddingBytes: strings.TrimSpace(v.XhttpPaddingBytes.Or("")),
+					Reuse: entity.XHTTPReuseSettings{
+						MaxConcurrency:   strings.TrimSpace(v.XhttpMaxConcurrency.Or("")),
+						MaxConnections:   strings.TrimSpace(v.XhttpMaxConnections.Or("")),
+						CMaxReuseTimes:   strings.TrimSpace(v.XhttpCMaxReuseTimes.Or("")),
+						HMaxRequestTimes: strings.TrimSpace(v.XhttpHMaxRequestTimes.Or("")),
+						HMaxReusableSecs: strings.TrimSpace(v.XhttpHMaxReusableSecs.Or("")),
+						HKeepAlivePeriod: strings.TrimSpace(v.XhttpHKeepAlivePeriod.Or("")),
+					},
+				},
 			}}
 		}
 

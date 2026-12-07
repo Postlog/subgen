@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -139,6 +141,10 @@ func validateVLESS(v *entity.VLESSSettings) error {
 		default:
 			return entity.ErrVLESSSettings
 		}
+
+		if !validateXHTTP(v.XHTTP) {
+			return entity.ErrVLESSSettings
+		}
 	case "tcp", "ws", "grpc":
 	default:
 		return entity.ErrVLESSSettings
@@ -165,5 +171,49 @@ func validateVLESS(v *entity.VLESSSettings) error {
 		return entity.ErrVLESSSettings
 	}
 
+	switch v.PacketEncoding {
+	case "", "xudp", "packetaddr":
+	default:
+		return entity.ErrVLESSSettings
+	}
+
 	return nil
+}
+
+func validateXHTTP(x entity.XHTTPSettings) bool {
+	for _, s := range []string{
+		x.XPaddingBytes,
+		x.Reuse.MaxConcurrency,
+		x.Reuse.MaxConnections,
+		x.Reuse.CMaxReuseTimes,
+		x.Reuse.HMaxRequestTimes,
+		x.Reuse.HMaxReusableSecs,
+	} {
+		if s != "" && !isNonNegIntOrRange(s) {
+			return false
+		}
+	}
+
+	if x.Reuse.HKeepAlivePeriod != "" && !isNonNegInt(x.Reuse.HKeepAlivePeriod) {
+		return false
+	}
+
+	return true
+}
+
+func isNonNegInt(s string) bool {
+	n, err := strconv.Atoi(s)
+	return err == nil && n >= 0
+}
+
+func isNonNegIntOrRange(s string) bool {
+	loStr, hiStr, ok := strings.Cut(s, "-")
+	if !ok {
+		return isNonNegInt(s)
+	}
+
+	lo, errLo := strconv.Atoi(loStr)
+	hi, errHi := strconv.Atoi(hiStr)
+
+	return errLo == nil && errHi == nil && lo >= 0 && hi >= lo
 }

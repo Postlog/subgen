@@ -1,6 +1,10 @@
 package render
 
-import "github.com/postlog/subgen/internal/entity"
+import (
+	"strconv"
+
+	"github.com/postlog/subgen/internal/entity"
+)
 
 // proxyToMap renders one proxy as a mihomo map. Exactly one protocol variant is set on the
 // proxy — the renderer switches on it.
@@ -33,6 +37,10 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 	m["network"] = network
 	if v.Flow != "" {
 		m["flow"] = v.Flow
+	}
+
+	if v.PacketEncoding != "" {
+		m["packet-encoding"] = v.PacketEncoding
 	}
 
 	switch v.Security {
@@ -73,20 +81,7 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 
 	switch network {
 	case entity.NetworkXHTTP:
-		opts := map[string]string{}
-		if v.XHTTP.Path != "" {
-			opts["path"] = v.XHTTP.Path
-		}
-
-		if v.XHTTP.Host != "" {
-			opts["host"] = v.XHTTP.Host
-		}
-
-		if v.XHTTP.Mode != "" {
-			opts["mode"] = v.XHTTP.Mode
-		}
-
-		if len(opts) > 0 {
+		if opts := xhttpOptsToMap(v.XHTTP); len(opts) > 0 {
 			m["xhttp-opts"] = opts
 		}
 	case "ws":
@@ -107,6 +102,64 @@ func vlessToMap(name string, v *entity.VLESSProxy) map[string]any {
 	}
 
 	return m
+}
+
+func xhttpOptsToMap(x entity.XHTTPSettings) map[string]any {
+	opts := map[string]any{}
+	if x.Path != "" {
+		opts["path"] = x.Path
+	}
+
+	if x.Host != "" {
+		opts["host"] = x.Host
+	}
+
+	if x.Mode != "" {
+		opts["mode"] = x.Mode
+	}
+
+	if x.XPaddingBytes != "" {
+		opts["x-padding-bytes"] = x.XPaddingBytes
+	}
+
+	if reuse := xhttpReuseToMap(x.Reuse); len(reuse) > 0 {
+		opts["reuse-settings"] = reuse
+	}
+
+	return opts
+}
+
+func xhttpReuseToMap(r entity.XHTTPReuseSettings) map[string]any {
+	reuse := map[string]any{}
+	if r.MaxConcurrency != "" {
+		reuse["max-concurrency"] = r.MaxConcurrency
+	}
+
+	if r.MaxConnections != "" {
+		reuse["max-connections"] = r.MaxConnections
+	}
+
+	if r.CMaxReuseTimes != "" {
+		reuse["c-max-reuse-times"] = r.CMaxReuseTimes
+	}
+
+	if r.HMaxRequestTimes != "" {
+		reuse["h-max-request-times"] = r.HMaxRequestTimes
+	}
+
+	if r.HMaxReusableSecs != "" {
+		reuse["h-max-reusable-secs"] = r.HMaxReusableSecs
+	}
+
+	if r.HKeepAlivePeriod != "" {
+		if n, err := strconv.Atoi(r.HKeepAlivePeriod); err == nil {
+			reuse["h-keep-alive-period"] = n
+		} else {
+			reuse["h-keep-alive-period"] = r.HKeepAlivePeriod
+		}
+	}
+
+	return reuse
 }
 
 // hysteria2ToMap renders a plain hysteria2 node (China dual-stack, Design A). No UUID and no

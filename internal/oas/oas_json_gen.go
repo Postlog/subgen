@@ -9042,6 +9042,12 @@ func (s *VlessSettings) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.PacketEncoding.Set {
+			e.FieldStart("packetEncoding")
+			s.PacketEncoding.Encode(e)
+		}
+	}
+	{
 		if s.PublicKey.Set {
 			e.FieldStart("publicKey")
 			s.PublicKey.Encode(e)
@@ -9117,24 +9123,74 @@ func (s *VlessSettings) encodeFields(e *jx.Encoder) {
 			s.XhttpMode.Encode(e)
 		}
 	}
+	{
+		if s.XhttpPaddingBytes.Set {
+			e.FieldStart("xhttpPaddingBytes")
+			s.XhttpPaddingBytes.Encode(e)
+		}
+	}
+	{
+		if s.XhttpMaxConcurrency.Set {
+			e.FieldStart("xhttpMaxConcurrency")
+			s.XhttpMaxConcurrency.Encode(e)
+		}
+	}
+	{
+		if s.XhttpMaxConnections.Set {
+			e.FieldStart("xhttpMaxConnections")
+			s.XhttpMaxConnections.Encode(e)
+		}
+	}
+	{
+		if s.XhttpCMaxReuseTimes.Set {
+			e.FieldStart("xhttpCMaxReuseTimes")
+			s.XhttpCMaxReuseTimes.Encode(e)
+		}
+	}
+	{
+		if s.XhttpHMaxRequestTimes.Set {
+			e.FieldStart("xhttpHMaxRequestTimes")
+			s.XhttpHMaxRequestTimes.Encode(e)
+		}
+	}
+	{
+		if s.XhttpHMaxReusableSecs.Set {
+			e.FieldStart("xhttpHMaxReusableSecs")
+			s.XhttpHMaxReusableSecs.Encode(e)
+		}
+	}
+	{
+		if s.XhttpHKeepAlivePeriod.Set {
+			e.FieldStart("xhttpHKeepAlivePeriod")
+			s.XhttpHKeepAlivePeriod.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfVlessSettings = [15]string{
+var jsonFieldsNameOfVlessSettings = [23]string{
 	0:  "network",
 	1:  "security",
 	2:  "flow",
-	3:  "publicKey",
-	4:  "shortId",
-	5:  "serverName",
-	6:  "fingerprint",
-	7:  "sni",
-	8:  "alpn",
-	9:  "wsPath",
-	10: "wsHost",
-	11: "grpcService",
-	12: "xhttpPath",
-	13: "xhttpHost",
-	14: "xhttpMode",
+	3:  "packetEncoding",
+	4:  "publicKey",
+	5:  "shortId",
+	6:  "serverName",
+	7:  "fingerprint",
+	8:  "sni",
+	9:  "alpn",
+	10: "wsPath",
+	11: "wsHost",
+	12: "grpcService",
+	13: "xhttpPath",
+	14: "xhttpHost",
+	15: "xhttpMode",
+	16: "xhttpPaddingBytes",
+	17: "xhttpMaxConcurrency",
+	18: "xhttpMaxConnections",
+	19: "xhttpCMaxReuseTimes",
+	20: "xhttpHMaxRequestTimes",
+	21: "xhttpHMaxReusableSecs",
+	22: "xhttpHKeepAlivePeriod",
 }
 
 // Decode decodes VlessSettings from json.
@@ -9142,7 +9198,7 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode VlessSettings to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -9179,6 +9235,16 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flow\"")
+			}
+		case "packetEncoding":
+			if err := func() error {
+				s.PacketEncoding.Reset()
+				if err := s.PacketEncoding.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"packetEncoding\"")
 			}
 		case "publicKey":
 			if err := func() error {
@@ -9309,6 +9375,76 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"xhttpMode\"")
 			}
+		case "xhttpPaddingBytes":
+			if err := func() error {
+				s.XhttpPaddingBytes.Reset()
+				if err := s.XhttpPaddingBytes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpPaddingBytes\"")
+			}
+		case "xhttpMaxConcurrency":
+			if err := func() error {
+				s.XhttpMaxConcurrency.Reset()
+				if err := s.XhttpMaxConcurrency.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpMaxConcurrency\"")
+			}
+		case "xhttpMaxConnections":
+			if err := func() error {
+				s.XhttpMaxConnections.Reset()
+				if err := s.XhttpMaxConnections.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpMaxConnections\"")
+			}
+		case "xhttpCMaxReuseTimes":
+			if err := func() error {
+				s.XhttpCMaxReuseTimes.Reset()
+				if err := s.XhttpCMaxReuseTimes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpCMaxReuseTimes\"")
+			}
+		case "xhttpHMaxRequestTimes":
+			if err := func() error {
+				s.XhttpHMaxRequestTimes.Reset()
+				if err := s.XhttpHMaxRequestTimes.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpHMaxRequestTimes\"")
+			}
+		case "xhttpHMaxReusableSecs":
+			if err := func() error {
+				s.XhttpHMaxReusableSecs.Reset()
+				if err := s.XhttpHMaxReusableSecs.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpHMaxReusableSecs\"")
+			}
+		case "xhttpHKeepAlivePeriod":
+			if err := func() error {
+				s.XhttpHKeepAlivePeriod.Reset()
+				if err := s.XhttpHKeepAlivePeriod.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"xhttpHKeepAlivePeriod\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -9318,8 +9454,9 @@ func (s *VlessSettings) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b00000011,
+		0b00000000,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

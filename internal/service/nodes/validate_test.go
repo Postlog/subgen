@@ -300,3 +300,63 @@ func TestIsBandwidth(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateVLESS_XHTTPAndPacketEncoding(t *testing.T) {
+	base := func() *entity.VLESSSettings {
+		return &entity.VLESSSettings{
+			StreamInfo: entity.StreamInfo{
+				Network:  entity.NetworkXHTTP,
+				Security: "tls",
+				SNI:      "kz1.example",
+				XHTTP: entity.XHTTPSettings{
+					Mode:          "auto",
+					Path:          "/wp-json/wc/store/v1/cart",
+					XPaddingBytes: "100-1000",
+					Reuse: entity.XHTTPReuseSettings{
+						MaxConcurrency:   "16-32",
+						MaxConnections:   "0",
+						CMaxReuseTimes:   "0",
+						HMaxRequestTimes: "600-900",
+						HMaxReusableSecs: "1800-3000",
+						HKeepAlivePeriod: "0",
+					},
+				},
+			},
+		}
+	}
+
+	tt := []struct {
+		name    string
+		mutate  func(*entity.VLESSSettings)
+		wantErr bool
+	}{
+		{name: "success.full", mutate: func(*entity.VLESSSettings) {}},
+		{name: "success.xudp", mutate: func(v *entity.VLESSSettings) { v.PacketEncoding = "xudp" }},
+		{name: "success.packetaddr", mutate: func(v *entity.VLESSSettings) { v.PacketEncoding = "packetaddr" }},
+		{name: "success.single_int_padding", mutate: func(v *entity.VLESSSettings) { v.XHTTP.XPaddingBytes = "256" }},
+		{name: "error.bad_packet_encoding", mutate: func(v *entity.VLESSSettings) { v.PacketEncoding = "bad" }, wantErr: true},
+		{name: "error.reversed_range", mutate: func(v *entity.VLESSSettings) { v.XHTTP.XPaddingBytes = "1000-100" }, wantErr: true},
+		{name: "error.non_numeric_range", mutate: func(v *entity.VLESSSettings) { v.XHTTP.Reuse.MaxConcurrency = "abc" }, wantErr: true},
+		{name: "error.negative_reuse", mutate: func(v *entity.VLESSSettings) { v.XHTTP.Reuse.HMaxRequestTimes = "-1" }, wantErr: true},
+		{name: "error.range_keep_alive", mutate: func(v *entity.VLESSSettings) { v.XHTTP.Reuse.HKeepAlivePeriod = "10-20" }, wantErr: true},
+	}
+
+	t.Parallel()
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			v := base()
+			tc.mutate(v)
+
+			err := validateVLESS(v)
+			if tc.wantErr {
+				require.ErrorIs(t, err, entity.ErrVLESSSettings)
+				return
+			}
+
+			require.NoError(t, err)
+		})
+	}
+}

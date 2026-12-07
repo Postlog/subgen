@@ -20,12 +20,13 @@ type Proxy struct {
 
 // VLESSProxy is a VLESS proxy resolved from a 3x-ui inbound + one client.
 type VLESSProxy struct {
-	Server   string
-	Port     int
-	UUID     uuid.UUID
-	Flow     string
-	Network  string // tcp | ws | grpc | xhttp
-	Security string // reality | tls | none
+	Server         string
+	Port           int
+	UUID           uuid.UUID
+	Flow           string
+	PacketEncoding string // "" | xudp | packetaddr
+	Network        string // tcp | ws | grpc | xhttp
+	Security       string // reality | tls | none
 
 	// REALITY
 	PublicKey   string

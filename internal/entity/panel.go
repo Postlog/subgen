@@ -51,17 +51,32 @@ type StreamInfo struct {
 	SNI  string
 	ALPN []string
 
-	WSPath      string
-	WSHost      string
-	GRPCService string
-	XHTTP       XHTTPSettings
+	WSPath         string
+	WSHost         string
+	GRPCService    string
+	PacketEncoding string // "" | xudp | packetaddr
+	XHTTP          XHTTPSettings
 }
 
 // XHTTPSettings are the client-facing HTTP transport parameters, independent of TLS and ALPN.
 type XHTTPSettings struct {
-	Path string
-	Host string
-	Mode string
+	Path          string
+	Host          string
+	Mode          string
+	XPaddingBytes string
+	Reuse         XHTTPReuseSettings
+}
+
+// XHTTPReuseSettings controls XHTTP connection reuse (xmux in Xray, reuse-settings in Mihomo).
+// Range fields accept a single non-negative integer or an inclusive "min-max" range;
+// HKeepAlivePeriod accepts a single non-negative integer in seconds.
+type XHTTPReuseSettings struct {
+	MaxConcurrency   string
+	MaxConnections   string
+	CMaxReuseTimes   string
+	HMaxRequestTimes string
+	HMaxReusableSecs string
+	HKeepAlivePeriod string
 }
 
 const NetworkXHTTP = "xhttp"

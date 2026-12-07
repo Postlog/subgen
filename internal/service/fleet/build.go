@@ -169,7 +169,8 @@ func streamToProxy(name, host string, port int, st entity.StreamInfo) entity.Pro
 		Name: name,
 		VLESS: &entity.VLESSProxy{
 			Server: host, Port: port,
-			Network: st.Network, Security: st.Security,
+			PacketEncoding: st.PacketEncoding,
+			Network:        st.Network, Security: st.Security,
 			PublicKey: st.PublicKey, ShortID: st.ShortID, ServerName: st.ServerName, Fingerprint: st.Fingerprint,
 			SNI: st.SNI, ALPN: st.ALPN,
 			WSPath: st.WSPath, WSHost: st.WSHost, GRPCService: st.GRPCService, XHTTP: st.XHTTP,

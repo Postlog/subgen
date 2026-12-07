@@ -3133,6 +3133,9 @@ type UserSubscriptionClientsOKClientsItem struct {
 	Revision int64 `json:"revision"`
 	Personal bool  `json:"personal"`
 	Current  bool  `json:"current"`
+	// True when the client holds the current config revision but the rendered subscription digest
+	// differs.
+	ContentChanged OptBool `json:"contentChanged"`
 	// Unix milliseconds of the last recorded fetch.
 	FetchedAt  int64     `json:"fetchedAt"`
 	UserAgent  string    `json:"userAgent"`
@@ -3155,6 +3158,11 @@ func (s *UserSubscriptionClientsOKClientsItem) GetPersonal() bool {
 // GetCurrent returns the value of Current.
 func (s *UserSubscriptionClientsOKClientsItem) GetCurrent() bool {
 	return s.Current
+}
+
+// GetContentChanged returns the value of ContentChanged.
+func (s *UserSubscriptionClientsOKClientsItem) GetContentChanged() OptBool {
+	return s.ContentChanged
 }
 
 // GetFetchedAt returns the value of FetchedAt.
@@ -3200,6 +3208,11 @@ func (s *UserSubscriptionClientsOKClientsItem) SetPersonal(val bool) {
 // SetCurrent sets the value of Current.
 func (s *UserSubscriptionClientsOKClientsItem) SetCurrent(val bool) {
 	s.Current = val
+}
+
+// SetContentChanged sets the value of ContentChanged.
+func (s *UserSubscriptionClientsOKClientsItem) SetContentChanged(val OptBool) {
+	s.ContentChanged = val
 }
 
 // SetFetchedAt sets the value of FetchedAt.

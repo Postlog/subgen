@@ -144,7 +144,7 @@ func TestService_ClientCounts(t *testing.T) {
 			},
 		},
 		{
-			name:  "success.legacy_binding_falls_back_to_version",
+			name:  "success.legacy_binding_skips_profiles_and_falls_back_to_version",
 			users: []entity.User{alice},
 			buildUsersMock: func(m *MockusersRepo) {
 				m.EXPECT().SubscriptionClientDeliveries(gomock.Any(), entity.ConfigKindMihomo, []int64{1}).Return([]entity.SubscriptionClientDelivery{
@@ -154,6 +154,65 @@ func TestService_ClientCounts(t *testing.T) {
 			buildNodesMock: func(m *MocknodesRepo) {
 				m.EXPECT().SubscriptionInboundsByUsers(gomock.Any(), []int64{1}).Return(map[int64][]entity.SubscriptionInbound{
 					1: {{NodeID: 1, Host: "n1.example", Inbound: entity.Inbound{ID: 10, Kind: entity.InboundKindVLESS}}},
+				}, nil)
+			},
+			result: map[int64]entity.SubscriptionClientCounts{
+				1: {Observed: 1, Current: 1},
+			},
+		},
+		{
+			name:  "success.mixed_digest_and_pre_digest_use_same_profile_snapshot",
+			users: []entity.User{alice},
+			buildUsersMock: func(m *MockusersRepo) {
+				// Deliveries saw revision 5, while SubscriptionProfiles sees concurrent bump to revision 6.
+				m.EXPECT().SubscriptionClientDeliveries(gomock.Any(), entity.ConfigKindMihomo, []int64{1}).Return([]entity.SubscriptionClientDelivery{
+					{UserID: 1, Version: baseVer, Target: baseVer, DeliveredDigest: aliceNewDigest},
+					{UserID: 1, Version: baseVer, Target: baseVer},
+				}, nil)
+			},
+			buildNodesMock: func(m *MocknodesRepo) {
+				m.EXPECT().SubscriptionInboundsByUsers(gomock.Any(), []int64{1}).Return(map[int64][]entity.SubscriptionInbound{
+					1: aliceRowNew,
+				}, nil)
+			},
+			buildRoutingMock: func(m *MockroutingRepo) {
+				bumped := entity.ConfigVersion{ID: 1, Revision: 6}
+				m.EXPECT().SubscriptionProfiles(gomock.Any(), []int64{1}).Return(
+					map[int64]mihomo.SubscriptionProfile{1: baseProfile},
+					map[int64]entity.ConfigVersion{1: bumped},
+					nil,
+				)
+			},
+			result: map[int64]entity.SubscriptionClientCounts{
+				// Digest row matches rendered profile; pre-digest row compares against bumped revision 6 -> stale.
+				1: {Observed: 2, Current: 1},
+			},
+		},
+		{
+			name:  "success.pending_and_hysteria2_inbounds",
+			users: []entity.User{alice},
+			buildUsersMock: func(m *MockusersRepo) {
+				hy2Rows := []entity.SubscriptionInbound{
+					{NodeID: 1, Host: "n1.example", Inbound: entity.Inbound{ID: 10, Kind: entity.InboundKindVLESS}, Pending: true},
+					{NodeID: 1, Host: "cn.example", Inbound: entity.Inbound{
+						ID: 20, Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,
+						Hysteria2: &entity.Hysteria2Settings{Password: "pw"},
+					}},
+				}
+				d := testDigest(t, 1, baseProfile, publicBase, alice, hy2Rows)
+				m.EXPECT().SubscriptionClientDeliveries(gomock.Any(), entity.ConfigKindMihomo, []int64{1}).Return([]entity.SubscriptionClientDelivery{
+					{UserID: 1, Version: baseVer, Target: baseVer, DeliveredDigest: d},
+				}, nil)
+			},
+			buildNodesMock: func(m *MocknodesRepo) {
+				m.EXPECT().SubscriptionInboundsByUsers(gomock.Any(), []int64{1}).Return(map[int64][]entity.SubscriptionInbound{
+					1: {
+						{NodeID: 1, Host: "n1.example", Inbound: entity.Inbound{ID: 10, Kind: entity.InboundKindVLESS}, Pending: true},
+						{NodeID: 1, Host: "cn.example", Inbound: entity.Inbound{
+							ID: 20, Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,
+							Hysteria2: &entity.Hysteria2Settings{Password: "pw"},
+						}},
+					},
 				}, nil)
 			},
 			buildRoutingMock: func(m *MockroutingRepo) {
@@ -279,11 +338,17 @@ func TestService_UserClients(t *testing.T) {
 			buildUsersMock: func(m *MockusersRepo) {
 				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.SubscriptionClientHistory{
 					UserName: alice.Name, SubID: alice.SubID, Target: baseVer,
-					Clients: []entity.SubscriptionClient{{UserAgent: "ua", Version: baseVer, Current: true}},
+					Clients: []entity.SubscriptionClient{
+						{UserAgent: "ua", Version: baseVer},
+						{UserAgent: "old", Version: entity.ConfigVersion{ID: 99, Revision: 5}},
+					},
 				}, nil)
 			},
-			wantTarget:  baseVer,
-			wantClients: []entity.SubscriptionClient{{UserAgent: "ua", Version: baseVer, Current: true}},
+			wantTarget: baseVer,
+			wantClients: []entity.SubscriptionClient{
+				{UserAgent: "ua", Version: baseVer, Current: true},
+				{UserAgent: "old", Version: entity.ConfigVersion{ID: 99, Revision: 5}, Current: false},
+			},
 		},
 		{
 			name: "success.mixed_digest_and_pre_digest",
@@ -291,9 +356,10 @@ func TestService_UserClients(t *testing.T) {
 				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.SubscriptionClientHistory{
 					UserName: alice.Name, SubID: alice.SubID, Target: baseVer,
 					Clients: []entity.SubscriptionClient{
-						{UserAgent: "stale", Version: baseVer, DeliveredDigest: oldDigest, Current: true},
-						{UserAgent: "fresh", Version: baseVer, DeliveredDigest: newDigest, Current: true},
-						{UserAgent: "legacy", Version: baseVer, Current: true},
+						{UserAgent: "stale-same-ver", Version: baseVer, DeliveredDigest: oldDigest},
+						{UserAgent: "stale-diff-cfg", Version: entity.ConfigVersion{ID: 99, Revision: 5}, DeliveredDigest: oldDigest},
+						{UserAgent: "fresh", Version: baseVer, DeliveredDigest: newDigest},
+						{UserAgent: "legacy", Version: baseVer},
 					},
 				}, nil)
 			},
@@ -305,7 +371,8 @@ func TestService_UserClients(t *testing.T) {
 			},
 			wantTarget: baseVer,
 			wantClients: []entity.SubscriptionClient{
-				{UserAgent: "stale", Version: baseVer, DeliveredDigest: oldDigest, Current: false},
+				{UserAgent: "stale-same-ver", Version: baseVer, DeliveredDigest: oldDigest, Current: false, ContentChanged: true},
+				{UserAgent: "stale-diff-cfg", Version: entity.ConfigVersion{ID: 99, Revision: 5}, DeliveredDigest: oldDigest, Current: false, ContentChanged: false},
 				{UserAgent: "fresh", Version: baseVer, DeliveredDigest: newDigest, Current: true},
 				{UserAgent: "legacy", Version: baseVer, Current: true},
 			},
@@ -315,7 +382,7 @@ func TestService_UserClients(t *testing.T) {
 			buildUsersMock: func(m *MockusersRepo) {
 				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.SubscriptionClientHistory{
 					UserName: alice.Name, SubID: alice.SubID, Target: baseVer,
-					Clients: []entity.SubscriptionClient{{UserAgent: "ua", Version: baseVer, DeliveredDigest: oldDigest, Current: true}},
+					Clients: []entity.SubscriptionClient{{UserAgent: "ua", Version: baseVer, DeliveredDigest: oldDigest}},
 				}, nil)
 			},
 			buildNodesMock: func(m *MocknodesRepo) {
@@ -325,6 +392,22 @@ func TestService_UserClients(t *testing.T) {
 			},
 			wantTarget:  baseVer,
 			wantClients: []entity.SubscriptionClient{{UserAgent: "ua", Version: baseVer, DeliveredDigest: oldDigest, Current: true}},
+		},
+		{
+			name: "error.not_found_concurrent_delete",
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().SubscriptionClients(gomock.Any(), int64(7)).Return(entity.SubscriptionClientHistory{
+					UserName: alice.Name, SubID: alice.SubID, Target: baseVer,
+					Clients: []entity.SubscriptionClient{{UserAgent: "ua", Version: baseVer, DeliveredDigest: oldDigest}},
+				}, nil)
+			},
+			buildNodesMock: func(m *MocknodesRepo) {
+				m.EXPECT().SubscriptionInbounds(gomock.Any(), int64(7)).Return(rowsNew, nil)
+			},
+			buildRoutingMock: func(m *MockroutingRepo) {
+				m.EXPECT().SubscriptionProfile(gomock.Any(), int64(7)).Return(mihomo.SubscriptionProfile{}, entity.ConfigVersion{}, entity.ErrUserNotFound)
+			},
+			err: entity.ErrUserNotFound,
 		},
 		{
 			name: "error.not_found",

@@ -33,7 +33,7 @@ func TestRepository_SubscriptionClientDeliveries(t *testing.T) {
 	d2 := []byte("fedcba9876543210fedcba9876543210")
 
 	require.NoError(t, repo.RecordSubscriptionClient(ctx, 1, entity.ConfigKindMihomo, entity.SubscriptionClient{
-		UserAgent: "ua1", HWID: "h1", Version: entity.ConfigVersion{ID: baseID, Revision: 1}, DeliveredDigest: d1,
+		UserAgent: "ua1", HWID: "h1", Version: entity.ConfigVersion{ID: baseID, Revision: 1}, DeliveredDigest: d1, FetchedAt: 1500,
 	}))
 	require.NoError(t, repo.RecordSubscriptionClient(ctx, 1, entity.ConfigKindMihomo, entity.SubscriptionClient{
 		UserAgent: "ua2", HWID: "h2", Version: entity.ConfigVersion{ID: baseID, Revision: 1},
@@ -63,11 +63,31 @@ func TestRepository_SubscriptionClientDeliveries(t *testing.T) {
 		{UserID: 2, Version: entity.ConfigVersion{ID: customID, Revision: 1, Personal: true}, Target: entity.ConfigVersion{ID: customID, Revision: 1, Personal: true}, DeliveredDigest: d2},
 	}, deliveries)
 
-	// Re-recording the same pair updates delivered_digest in place.
+	// Re-recording the same pair with a newer timestamp updates delivered_digest in place.
 	require.NoError(t, repo.RecordSubscriptionClient(ctx, 1, entity.ConfigKindMihomo, entity.SubscriptionClient{
-		UserAgent: "ua1", HWID: "h1", Version: entity.ConfigVersion{ID: baseID, Revision: 1}, DeliveredDigest: d2,
+		UserAgent: "ua1", HWID: "h1", Version: entity.ConfigVersion{ID: baseID, Revision: 1}, DeliveredDigest: d2, FetchedAt: 2000,
 	}))
 	hist, err = repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
 	assert.Equal(t, d2, hist.Clients[0].DeliveredDigest)
+
+	// An older overlapping fetch must not overwrite a newer recorded digest.
+	require.NoError(t, repo.RecordSubscriptionClient(ctx, 1, entity.ConfigKindMihomo, entity.SubscriptionClient{
+		UserAgent: "ua1", HWID: "h1", Version: entity.ConfigVersion{ID: baseID, Revision: 1}, DeliveredDigest: d1, FetchedAt: 1000,
+	}))
+	hist, err = repo.SubscriptionClients(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, d2, hist.Clients[0].DeliveredDigest)
+
+	// Other config kinds and empty userIDs are filtered out cleanly.
+	require.NoError(t, repo.RecordSubscriptionClient(ctx, 1, "other", entity.SubscriptionClient{
+		UserAgent: "ua-other", HWID: "h-other", DeliveredDigest: d1,
+	}))
+	otherKind, err := repo.SubscriptionClientDeliveries(ctx, entity.ConfigKindMihomo, []int64{1})
+	require.NoError(t, err)
+	assert.Len(t, otherKind, 2)
+
+	none, err := repo.SubscriptionClientDeliveries(ctx, entity.ConfigKindMihomo, nil)
+	require.NoError(t, err)
+	assert.Empty(t, none)
 }

@@ -40,6 +40,11 @@ func (r *Repository) RecordSubscriptionClient(ctx context.Context, userID int64,
 		digest = client.DeliveredDigest
 	}
 
+	fetchedAt := client.FetchedAt
+	if fetchedAt == 0 {
+		fetchedAt = time.Now().UnixMilli()
+	}
+
 	// SQLite serializes writers. The sequence orders refreshes even when their
 	// millisecond timestamps coincide.
 	_, err = tx.ExecContext(ctx, `INSERT INTO subscription_clients
@@ -50,7 +55,7 @@ func (r *Repository) RecordSubscriptionClient(ctx context.Context, userID int64,
      config_id = excluded.config_id, revision = excluded.revision, personal = excluded.personal,
      delivered_digest = excluded.delivered_digest,
      fetched_at = excluded.fetched_at, fetch_order = excluded.fetch_order
- WHERE excluded.fetched_at >= subscription_clients.fetched_at`, userID, kind, client.UserAgent, client.HWID, v.ID, v.Revision, v.Personal, digest, time.Now().UnixMilli())
+ WHERE excluded.fetched_at >= subscription_clients.fetched_at`, userID, kind, client.UserAgent, client.HWID, v.ID, v.Revision, v.Personal, digest, fetchedAt)
 	if err != nil {
 		return fmt.Errorf("tx.ExecContext record subscription client: %w", err)
 	}

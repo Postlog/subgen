@@ -63,18 +63,25 @@ func readProxyGroups(ctx context.Context, db querier, configID int64) ([]mihomo.
 		return nil, err
 	}
 
-	if err := loadMembers(ctx, db, groups, byID); err != nil {
+	if len(groups) == 0 {
+		return groups, nil
+	}
+
+	if err := loadMembers(ctx, db, configID, groups, byID); err != nil {
 		return nil, err
 	}
 
 	return groups, nil
 }
 
-// loadMembers attaches members to their groups (in position order).
-func loadMembers(ctx context.Context, db querier, groups []mihomo.ProxyGroup, byID map[int64]int) error {
+// loadMembers attaches members to this config's groups (in position order).
+func loadMembers(ctx context.Context, db querier, configID int64, groups []mihomo.ProxyGroup, byID map[int64]int) error {
 	rows, err := db.QueryContext(ctx,
-		`SELECT group_id,kind,inbound_id,ref_group_id,alias
-		   FROM mihomo_proxy_group_members ORDER BY group_id,position`)
+		`SELECT m.group_id,m.kind,m.inbound_id,m.ref_group_id,m.alias
+		   FROM mihomo_proxy_group_members m
+		   JOIN mihomo_proxy_groups g ON g.id=m.group_id
+		  WHERE g.config_id=?
+		  ORDER BY m.group_id,m.position`, configID)
 	if err != nil {
 		return err
 	}

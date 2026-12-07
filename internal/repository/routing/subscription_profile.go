@@ -3,6 +3,7 @@ package routing
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -12,12 +13,17 @@ import (
 // SubscriptionProfile selects the effective owner, version and content from one
 // SQLite snapshot, including when a concurrent save or custom deletion commits.
 func (r *Repository) SubscriptionProfile(ctx context.Context, userID int64) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
-	return r.readVersionedProfile(ctx, `
+	p, v, err := r.readVersionedProfile(ctx, `
  SELECT COALESCE(custom.id, base.id, 0), COALESCE(custom.revision, base.revision, 0), custom.id IS NOT NULL
  FROM users u
  LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = 'mihomo'
  LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = 'mihomo'
  WHERE u.id = ?`, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, v, entity.ErrUserNotFound
+	}
+
+	return p, v, err
 }
 
 func (r *Repository) readVersionedProfile(ctx context.Context, query string, owner any) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
@@ -45,6 +51,10 @@ func (r *Repository) readVersionedProfile(ctx context.Context, query string, own
 }
 
 func readProfileContent(ctx context.Context, tx *sql.Tx, configID int64) (mihomo.SubscriptionProfile, error) {
+	if configID == 0 {
+		return mihomo.SubscriptionProfile{}, nil
+	}
+
 	var (
 		p   mihomo.SubscriptionProfile
 		err error

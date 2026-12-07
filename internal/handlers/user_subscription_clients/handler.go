@@ -35,17 +35,23 @@ func (h *Handler) UserSubscriptionClients(ctx context.Context, params oas.UserSu
 			name.SetTo(client.DeviceName)
 		}
 
+		var contentChanged oas.OptBool
+		if client.ContentChanged {
+			contentChanged.SetTo(true)
+		}
+
 		label, platform := agentLabel(client.UserAgent)
 		response.Clients = append(response.Clients, oas.UserSubscriptionClientsOKClientsItem{
-			Revision:   client.Version.Revision,
-			Personal:   client.Version.Personal,
-			Current:    client.Current,
-			FetchedAt:  client.FetchedAt,
-			UserAgent:  client.UserAgent,
-			Label:      label,
-			Platform:   platform,
-			DeviceName: name,
-			Hwid:       client.HWID,
+			Revision:       client.Version.Revision,
+			Personal:       client.Version.Personal,
+			Current:        client.Current,
+			ContentChanged: contentChanged,
+			FetchedAt:      client.FetchedAt,
+			UserAgent:      client.UserAgent,
+			Label:          label,
+			Platform:       platform,
+			DeviceName:     name,
+			Hwid:           client.HWID,
 		})
 	}
 

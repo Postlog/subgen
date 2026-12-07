@@ -61,7 +61,6 @@ func (r *Repository) SubscriptionClients(ctx context.Context, userID int64) (ent
 			c.DeliveredDigest = append([]byte(nil), digest...)
 		}
 
-		c.Current = c.Version == history.Target
 		clients = append(clients, c)
 	}
 

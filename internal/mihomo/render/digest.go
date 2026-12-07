@@ -149,7 +149,9 @@ func (w *digestWriter) writeValue(v any) {
 	case []map[string]any:
 		w.writeMapSlice(val)
 	default:
-		// Fallback for any future scalar type added to proxy/group maps.
-		_, _ = fmt.Fprintf(w.h, "?:%T:%v;", val, val)
+		// Length-prefixed fallback for any future scalar type added to proxy/group maps.
+		w.writeByte('?')
+		w.writeString(fmt.Sprintf("%T", val))
+		w.writeString(fmt.Sprint(val))
 	}
 }

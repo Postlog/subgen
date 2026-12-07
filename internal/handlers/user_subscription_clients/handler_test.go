@@ -26,13 +26,13 @@ func TestHandler_UserSubscriptionClients(t *testing.T) {
 			name: "success.browser",
 			buildStatusMock: func(m *MocksubstatusService) {
 				clients := []entity.SubscriptionClient{
-					{UserAgent: browser, HWID: "test", DeviceName: "Desk"},
+					{UserAgent: browser, HWID: "test", DeviceName: "Desk", ContentChanged: true},
 					{UserAgent: "curl/8.9"},
 				}
 				m.EXPECT().UserClients(gomock.Any(), int64(7)).Return(entity.ConfigVersion{}, clients, nil)
 			},
 			result: &oas.UserSubscriptionClientsOK{Clients: []oas.UserSubscriptionClientsOKClientsItem{
-				{Label: "Firefox 134.0", Platform: "Linux x86_64", UserAgent: browser, Hwid: "test", DeviceName: oas.NewOptString("Desk")},
+				{Label: "Firefox 134.0", Platform: "Linux x86_64", UserAgent: browser, Hwid: "test", DeviceName: oas.NewOptString("Desk"), ContentChanged: oas.NewOptBool(true)},
 				{Label: "curl 8.9", UserAgent: "curl/8.9"},
 			}},
 		},

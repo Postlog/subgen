@@ -40,7 +40,14 @@ func TestRepository_SubscriptionInboundsByUsers(t *testing.T) {
 	for _, id := range []int64{u1.ID, u2.ID} {
 		single, err := nodesRepo.SubscriptionInbounds(ctx, id)
 		require.NoError(t, err)
-		assert.Equal(t, single, batch[id])
+		require.Len(t, batch[id], len(single))
+
+		for i := range single {
+			// Batch reads intentionally omit panel API credentials while matching every proxy field.
+			assert.Empty(t, batch[id][i].Target)
+			single[i].Target = entity.PanelTarget{}
+			assert.Equal(t, single[i], batch[id][i])
+		}
 	}
 
 	empty, err := nodesRepo.SubscriptionInboundsByUsers(ctx, nil)

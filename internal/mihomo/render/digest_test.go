@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/mihomo"
+	"github.com/postlog/subgen/internal/utils"
 )
 
 func TestPrepared_DeliveryDigest(t *testing.T) {
@@ -17,17 +19,30 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 	opts.HideGlobal = true
 	opts.BlockUnsupportedUDP = true
 	opts.InboundAliases = map[int64]string{30: "Smart Alias"}
+	// Include a no-resolve rule targeting a group so BlockUnsupportedUDP emits sub-rules.
+	opts.Rules = append([]mihomo.RoutingRule{{
+		Type:      mihomo.RuleIPCIDR,
+		Value:     utils.Ptr("10.0.0.0/8"),
+		NoResolve: utils.Ptr(true),
+		Target:    &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr[int64](2)},
+	}}, opts.Rules...)
 
 	prepared, err := Prepare(opts)
 	require.NoError(t, err)
 
 	sub := fullSub()
+	sub.Proxies = append(sub.Proxies, entity.Proxy{
+		Name: "hy2-CN", InboundID: 40,
+		Hysteria2: &entity.Hysteria2Proxy{Server: "cn.example", Port: 443, Password: "pw", SNI: "cn.example"},
+	})
+
 	body, want, err := prepared.RenderWithDigest(sub, "Freedom alice", "freedom_alice.yaml", 24)
 	require.NoError(t, err)
 
 	rendered, err := Render(sub, opts)
 	require.NoError(t, err)
 	assert.Equal(t, rendered, body)
+	assert.Contains(t, string(body), "sub-rules:")
 
 	// Fast digest without YAML encoding must match RenderWithDigest byte-for-byte.
 	got := prepared.DeliveryDigest(sub, "Freedom alice", "freedom_alice.yaml", 24)
@@ -100,6 +115,13 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 			updateInterval: 24,
 		},
 		{
+			name:           "hysteria2_password_changed",
+			mutateSub:      func(s *entity.Subscriber) { s.Proxies[3].Hysteria2.Password = "pw2" },
+			title:          "Freedom alice",
+			filename:       "freedom_alice.yaml",
+			updateInterval: 24,
+		},
+		{
 			name:           "title_changed",
 			title:          "Freedom2 alice",
 			filename:       "freedom_alice.yaml",
@@ -124,6 +146,11 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 			t.Parallel()
 
 			s := fullSub()
+			s.Proxies = append(s.Proxies, entity.Proxy{
+				Name: "hy2-CN", InboundID: 40,
+				Hysteria2: &entity.Hysteria2Proxy{Server: "cn.example", Port: 443, Password: "pw", SNI: "cn.example"},
+			})
+
 			if tc.mutateSub != nil {
 				tc.mutateSub(s)
 			}
@@ -133,17 +160,20 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 		})
 	}
 
-	// Config-level static changes (BaseYAML, PublicBase, ConfigID) must also change the digest.
-	staticCases := []struct {
+	// Config-level static and flag changes must also change the digest.
+	configCases := []struct {
 		name   string
 		mutate func(o *Options)
 	}{
 		{name: "base_yaml_changed", mutate: func(o *Options) { o.BaseYAML += "\nallow-lan: true\n" }},
 		{name: "public_base_changed", mutate: func(o *Options) { o.PublicBase = "https://other.example:2097" }},
 		{name: "config_id_changed", mutate: func(o *Options) { o.ConfigID = 99 }},
+		{name: "hide_global_changed", mutate: func(o *Options) { o.HideGlobal = false }},
+		{name: "block_udp_changed", mutate: func(o *Options) { o.BlockUnsupportedUDP = false }},
+		{name: "inbound_alias_changed", mutate: func(o *Options) { o.InboundAliases = map[int64]string{30: "Other Alias"} }},
 	}
 
-	for _, tc := range staticCases {
+	for _, tc := range configCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -155,4 +185,16 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 			assert.NotEqual(t, got, p2.DeliveryDigest(sub, "Freedom alice", "freedom_alice.yaml", 24))
 		})
 	}
+
+	// Comment-only changes or stripped generated keys in BaseYAML produce the same digest.
+	t.Run("cosmetic_base_yaml_keeps_digest", func(t *testing.T) {
+		t.Parallel()
+
+		o := opts
+		o.BaseYAML = "# leading comment\n" + o.BaseYAML + "\nproxies:\n  - name: ignored\n"
+
+		p2, err := Prepare(o)
+		require.NoError(t, err)
+		assert.Equal(t, got, p2.DeliveryDigest(sub, "Freedom alice", "freedom_alice.yaml", 24))
+	})
 }

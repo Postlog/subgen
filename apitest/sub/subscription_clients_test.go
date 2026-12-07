@@ -28,14 +28,15 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	path := func(id int64) string { return fmt.Sprintf("/admin/api/users/%d/subscription-clients", id) }
 
 	type observation struct {
-		UserAgent string
-		Label     string
-		Platform  string
-		Hwid      string
-		Personal  bool
-		Revision  int64
-		Current   bool
-		FetchedAt int64
+		UserAgent      string
+		Label          string
+		Platform       string
+		Hwid           string
+		Personal       bool
+		Revision       int64
+		Current        bool
+		ContentChanged bool
+		FetchedAt      int64
 	}
 
 	type history struct {
@@ -197,6 +198,7 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	s.Equal(beforeEdit.Revision, afterEdit.Revision)
 	s.Require().Len(afterEdit.Clients, 1)
 	s.False(afterEdit.Clients[0].Current)
+	s.True(afterEdit.Clients[0].ContentChanged)
 	checkCounts(alice, 0, 1)
 
 	fetch(ua, "abc")

@@ -37,6 +37,9 @@ get:
                       type: boolean
                     current:
                       type: boolean
+                    contentChanged:
+                      type: boolean
+                      description: True when the client holds the current config revision but the rendered subscription digest differs.
                     fetchedAt:
                       type: integer
                       format: int64

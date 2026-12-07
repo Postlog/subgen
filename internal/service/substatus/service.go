@@ -76,7 +76,7 @@ func (s *Service) ClientCounts(ctx context.Context, users []entity.User) (map[in
 		digestUserIDs = append(digestUserIDs, d.UserID)
 	}
 
-	expectedByUser, err := s.expectedDigests(ctx, digestUserIDs, userByID)
+	expectedByUser, versionByUser, err := s.expectedDigests(ctx, digestUserIDs, userByID)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,12 @@ func (s *Service) ClientCounts(ctx context.Context, users []entity.User) (map[in
 		if expected, ok := expectedByUser[d.UserID]; ok && len(d.DeliveredDigest) > 0 {
 			isCurrent = bytes.Equal(d.DeliveredDigest, expected[:])
 		} else {
-			isCurrent = d.Version == d.Target
+			target := d.Target
+			if v, ok := versionByUser[d.UserID]; ok {
+				target = v
+			}
+
+			isCurrent = d.Version == target
 		}
 
 		if isCurrent {
@@ -122,6 +127,7 @@ func (s *Service) UserClients(ctx context.Context, userID int64) (entity.ConfigV
 	}
 
 	if !hasDigest {
+		markByVersion(history.Clients, history.Target)
 		return history.Target, history.Clients, nil
 	}
 
@@ -136,6 +142,7 @@ func (s *Service) UserClients(ctx context.Context, userID int64) (entity.ConfigV
 	}
 
 	if !complete {
+		markByVersion(history.Clients, history.Target)
 		return history.Target, history.Clients, nil
 	}
 
@@ -156,46 +163,78 @@ func (s *Service) UserClients(ctx context.Context, userID int64) (entity.ConfigV
 		c := &history.Clients[i]
 		if len(c.DeliveredDigest) > 0 {
 			c.Current = bytes.Equal(c.DeliveredDigest, expected[:])
+			c.ContentChanged = !c.Current && c.Version == version
 		} else {
 			c.Current = c.Version == version
+			c.ContentChanged = false
 		}
 	}
 
 	return version, history.Clients, nil
 }
 
-func (s *Service) expectedDigests(ctx context.Context, userIDs []int64, userByID map[int64]entity.User) (map[int64][32]byte, error) {
+func markByVersion(clients []entity.SubscriptionClient, target entity.ConfigVersion) {
+	for i := range clients {
+		clients[i].Current = clients[i].Version == target
+		clients[i].ContentChanged = false
+	}
+}
+
+func (s *Service) expectedDigests(ctx context.Context, userIDs []int64, userByID map[int64]entity.User) (map[int64][32]byte, map[int64]entity.ConfigVersion, error) {
 	if len(userIDs) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	inboundsByUser, err := s.nodes.SubscriptionInboundsByUsers(ctx, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("nodes.SubscriptionInboundsByUsers: %w", err)
+		return nil, nil, fmt.Errorf("nodes.SubscriptionInboundsByUsers: %w", err)
 	}
 
-	profilesByConfig, versionByUser, err := s.routing.SubscriptionProfiles(ctx, userIDs)
-	if err != nil {
-		return nil, fmt.Errorf("routing.SubscriptionProfiles: %w", err)
-	}
+	// Filter to locally complete subscribers first so legacy panel-dependent users do
+	// not trigger unnecessary profile reads or YAML preparation.
+	subsByUser := make(map[int64]*entity.Subscriber, len(userIDs))
+	completeIDs := make([]int64, 0, len(userIDs))
 
-	preparedByConfig := make(map[int64]*render.Prepared, len(profilesByConfig))
-	for cfgID, stored := range profilesByConfig {
-		prepared, err := render.Prepare(render.OptionsFromProfile(cfgID, stored, s.publicBase))
-		if err != nil {
-			return nil, fmt.Errorf("render.Prepare: %w", err)
-		}
-
-		preparedByConfig[cfgID] = prepared
-	}
-
-	expected := make(map[int64][32]byte, len(userIDs))
 	for _, userID := range userIDs {
 		u, ok := userByID[userID]
 		if !ok {
 			continue
 		}
 
+		sub, complete, err := fleet.BuildLocalSubscriber(u.SubID, inboundsByUser[userID])
+		if err != nil {
+			return nil, nil, fmt.Errorf("fleet.BuildLocalSubscriber: %w", err)
+		}
+
+		if !complete {
+			continue
+		}
+
+		subsByUser[userID] = sub
+		completeIDs = append(completeIDs, userID)
+	}
+
+	if len(completeIDs) == 0 {
+		return nil, nil, nil
+	}
+
+	profilesByConfig, versionByUser, err := s.routing.SubscriptionProfiles(ctx, completeIDs)
+	if err != nil {
+		return nil, nil, fmt.Errorf("routing.SubscriptionProfiles: %w", err)
+	}
+
+	preparedByConfig := make(map[int64]*render.Prepared, len(profilesByConfig))
+	for cfgID, stored := range profilesByConfig {
+		prepared, err := render.Prepare(render.OptionsFromProfile(cfgID, stored, s.publicBase))
+		if err != nil {
+			return nil, nil, fmt.Errorf("render.Prepare: %w", err)
+		}
+
+		preparedByConfig[cfgID] = prepared
+	}
+
+	expected := make(map[int64][32]byte, len(completeIDs))
+	for _, userID := range completeIDs {
 		version, ok := versionByUser[userID]
 		if !ok {
 			continue
@@ -206,18 +245,10 @@ func (s *Service) expectedDigests(ctx context.Context, userIDs []int64, userByID
 			continue
 		}
 
-		sub, complete, err := fleet.BuildLocalSubscriber(u.SubID, inboundsByUser[userID])
-		if err != nil {
-			return nil, fmt.Errorf("fleet.BuildLocalSubscriber: %w", err)
-		}
-
-		if !complete {
-			continue
-		}
-
+		u := userByID[userID]
 		p := profilesByConfig[version.ID].Profile
-		expected[userID] = prepared.DeliveryDigest(sub, p.TitleFor(u.Name), p.FilenameFor(u.Name), p.UpdateInterval)
+		expected[userID] = prepared.DeliveryDigest(subsByUser[userID], p.TitleFor(u.Name), p.FilenameFor(u.Name), p.UpdateInterval)
 	}
 
-	return expected, nil
+	return expected, versionByUser, nil
 }

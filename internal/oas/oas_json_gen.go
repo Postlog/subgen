@@ -8298,6 +8298,12 @@ func (s *UserSubscriptionClientsOKClientsItem) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Current)
 	}
 	{
+		if s.ContentChanged.Set {
+			e.FieldStart("contentChanged")
+			s.ContentChanged.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("fetchedAt")
 		e.Int64(s.FetchedAt)
 	}
@@ -8325,16 +8331,17 @@ func (s *UserSubscriptionClientsOKClientsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserSubscriptionClientsOKClientsItem = [9]string{
+var jsonFieldsNameOfUserSubscriptionClientsOKClientsItem = [10]string{
 	0: "revision",
 	1: "personal",
 	2: "current",
-	3: "fetchedAt",
-	4: "userAgent",
-	5: "label",
-	6: "platform",
-	7: "deviceName",
-	8: "hwid",
+	3: "contentChanged",
+	4: "fetchedAt",
+	5: "userAgent",
+	6: "label",
+	7: "platform",
+	8: "deviceName",
+	9: "hwid",
 }
 
 // Decode decodes UserSubscriptionClientsOKClientsItem from json.
@@ -8382,8 +8389,18 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"current\"")
 			}
+		case "contentChanged":
+			if err := func() error {
+				s.ContentChanged.Reset()
+				if err := s.ContentChanged.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"contentChanged\"")
+			}
 		case "fetchedAt":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int64()
 				s.FetchedAt = int64(v)
@@ -8395,7 +8412,7 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"fetchedAt\"")
 			}
 		case "userAgent":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.UserAgent = string(v)
@@ -8407,7 +8424,7 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"userAgent\"")
 			}
 		case "label":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.Label = string(v)
@@ -8419,7 +8436,7 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"label\"")
 			}
 		case "platform":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Platform = string(v)
@@ -8441,7 +8458,7 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"deviceName\"")
 			}
 		case "hwid":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.Hwid = string(v)
@@ -8462,8 +8479,8 @@ func (s *UserSubscriptionClientsOKClientsItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b01111111,
-		0b00000001,
+		0b11110111,
+		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

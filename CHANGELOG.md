@@ -6,9 +6,9 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-07 — Track rendered delivery digests for subscription client freshness
+## 2026-12-07 — Track rendered delivery digests for subscription client freshness (#152)
 
-Store a canonical SHA-256 digest of each delivered Mihomo subscription (rendered YAML sections plus profile headers) on `subscription_clients` and compare against the user's current locally rendered subscription when computing outdated client counts and Info status. Inbound, node host, user connection, credential, `PUBLIC_BASE_URL`, and renderer changes now surface as outdated even when the editor revision `vN` stays unchanged, while non-YAML edits (panel tokens, admin descriptions) leave clients current.
+Store a canonical SHA-256 digest of each delivered Mihomo subscription (rendered YAML sections plus profile headers) on `subscription_clients` and compare against the user's current locally rendered subscription when computing outdated client counts and Info status. Inbound, node host, user connection, credential, `PUBLIC_BASE_URL`, and renderer changes now surface as outdated even when the editor revision `vN` stays unchanged, while non-YAML edits (panel tokens, admin descriptions) leave clients current. [OpenSpec change](openspec/changes/archive/2026-12-07-delivered-subscription-digest/).
 
 ## 2026-12-07 — Show subscription clients in user details (#145)
 

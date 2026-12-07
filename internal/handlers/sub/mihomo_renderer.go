@@ -39,12 +39,12 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, use
 
 	prepared, err := render.Prepare(render.OptionsFromProfile(version.ID, stored, m.publicBase))
 	if err != nil {
-		return nil, RenderMeta{}, err
+		return nil, RenderMeta{}, fmt.Errorf("render.Prepare: %w", err)
 	}
 
 	body, digest, err := prepared.RenderWithDigest(sub, title, filename, profile.UpdateInterval)
 	if err != nil {
-		return nil, RenderMeta{}, err
+		return nil, RenderMeta{}, fmt.Errorf("prepared.RenderWithDigest: %w", err)
 	}
 
 	meta := RenderMeta{

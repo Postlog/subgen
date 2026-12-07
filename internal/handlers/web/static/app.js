@@ -581,10 +581,7 @@ const app = createApp({
     },
     clientOutdatedLabel(client) {
       if (client.current) return "";
-      if (client.revision === this.subscription.targetRevision && client.personal === this.subscription.targetPersonal) {
-        return " (outdated · YAML changed)";
-      }
-      return " (outdated)";
+      return client.contentChanged ? " (outdated · YAML changed)" : " (outdated)";
     },
     fetchTime(timestamp) {
       return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -598,8 +595,6 @@ const app = createApp({
         const { clients, revision, personal } = await this.getJSON("/admin/api/users/" + form.id + "/subscription-clients");
         if (form.clientsRequest !== request) return;
         form.targetVersion = this.versionLabel(revision, personal);
-        form.targetRevision = revision;
-        form.targetPersonal = personal;
         form.clients = clients;
         form.clientsState = "ready";
       } catch (_) {

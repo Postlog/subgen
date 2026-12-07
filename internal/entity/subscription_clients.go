@@ -9,6 +9,7 @@ type SubscriptionClient struct {
 	DeliveredDigest []byte // SHA-256 of rendered body and profile metadata; nil for pre-digest records
 	FetchedAt       int64  // Unix milliseconds
 	Current         bool
+	ContentChanged  bool // true when Version matches target but DeliveredDigest differs
 }
 
 // SubscriptionClientHistory is a user's stored subscription client observations along

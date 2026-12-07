@@ -7,14 +7,15 @@ import "errors"
 // these; the handler maps each to a user-facing 400 message (constant by handler). They
 // carry no interpolated values — the offending field is known at the call site.
 var (
-	ErrValidationNodeName      = errors.New("invalid node name")
-	ErrValidationHost          = errors.New("invalid host")
-	ErrValidationPanelURL      = errors.New("invalid panel base url")
-	ErrValidationBasePath      = errors.New("panel base path required")
-	ErrValidationNoInbounds    = errors.New("no inbounds")
-	ErrValidationInboundName   = errors.New("invalid inbound name")
-	ErrValidationInboundPort   = errors.New("invalid inbound port")
-	ErrValidationInboundNameUq = errors.New("duplicate inbound name")
+	ErrValidationNodeName           = errors.New("invalid node name")
+	ErrValidationHost               = errors.New("invalid host")
+	ErrValidationPanelURL           = errors.New("invalid panel base url")
+	ErrValidationBasePath           = errors.New("panel base path required")
+	ErrValidationPanelTokenRequired = errors.New("panel API token required when changing panel URL or base path")
+	ErrValidationNoInbounds         = errors.New("no inbounds")
+	ErrValidationInboundName        = errors.New("invalid inbound name")
+	ErrValidationInboundPort        = errors.New("invalid inbound port")
+	ErrValidationInboundNameUq      = errors.New("duplicate inbound name")
 
 	// Inbound kind + hysteria2 creds + custom options.
 	ErrValidationHysteria2UDP    = errors.New("hysteria2 requires UDP support")

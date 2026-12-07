@@ -53,10 +53,14 @@ get:
                           hysteria2:
                             type: object
                             description: >
-                              Non-secret hysteria2 params (present only for kind=hysteria2).
-                              The password is write-only and never returned.
+                              Hysteria2 client parameters (present only for kind=hysteria2).
+                              These values are rendered into client YAML subscriptions.
                             properties:
+                              password:
+                                type: string
                               obfs:
+                                type: string
+                              obfsPassword:
                                 type: string
                               sni:
                                 type: string

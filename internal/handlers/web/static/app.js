@@ -659,6 +659,7 @@ const app = createApp({
       if (v.security === "tls") {
         settings.sni = v.sni;
         settings.alpn = inb.alpn.split(",").map(s => s.trim()).filter(Boolean);
+        settings.fingerprint = v.fingerprint;
       }
       if (v.security === "reality") Object.assign(settings, {
         publicKey: v.publicKey, shortId: v.shortId, serverName: v.serverName, fingerprint: v.fingerprint,

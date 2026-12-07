@@ -88,6 +88,9 @@ type RealitySettings struct {
 type TLSSettings struct {
 	ServerName string   `json:"serverName"`
 	ALPN       []string `json:"alpn"`
+	Settings   struct {
+		Fingerprint string `json:"fingerprint"`
+	} `json:"settings"`
 }
 
 // WSSettings is the decoded wsSettings.
@@ -204,6 +207,7 @@ func toStreamInfo(st *streamSettings) entity.StreamInfo {
 		if t := st.TLS; t != nil {
 			si.SNI = t.ServerName
 			si.ALPN = t.ALPN
+			si.Fingerprint = t.Settings.Fingerprint
 		}
 	}
 

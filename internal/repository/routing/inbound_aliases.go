@@ -66,6 +66,10 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 		}
 	}
 
+	if err := validateMemberAliasNames(ctx, tx, configID, draft.Groups); err != nil {
+		return err
+	}
+
 	// An alias can also mask another inbound that still uses its fleet name.
 	rows, err := tx.QueryContext(ctx, `SELECT a.name, EXISTS (
        SELECT 1 FROM node_inbounds n
@@ -106,4 +110,54 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 	}
 
 	return rows.Err()
+}
+
+func validateMemberAliasNames(ctx context.Context, tx *sql.Tx, configID int64, groups []mihomo.GroupDraft) error {
+	used := map[string]bool{"GLOBAL": true, "COMPATIBLE": true, "PASS-RULE": true}
+	for _, kind := range mihomo.BuiltinPolicyKinds() {
+		used[strings.ToUpper(string(kind))] = true
+	}
+
+	for _, g := range groups {
+		used[g.Name] = true
+	}
+
+	hasAlias := false
+
+	for _, g := range groups {
+		for _, m := range g.Members {
+			if m.Alias == "" {
+				continue
+			}
+
+			hasAlias = true
+
+			if used[m.Alias] {
+				return mihomo.AliasConflict{Name: m.Alias, Err: mihomo.ErrMemberAliasConflict}
+			}
+
+			used[m.Alias] = true
+		}
+	}
+
+	if !hasAlias {
+		return nil
+	}
+
+	var name string
+
+	err := tx.QueryRowContext(ctx, `SELECT m.alias FROM mihomo_proxy_group_members m
+		JOIN mihomo_proxy_groups g ON g.id=m.group_id
+		WHERE g.config_id=? AND m.alias<>'' AND m.alias IN (
+			SELECT COALESCE(a.name,n.name) FROM node_inbounds n
+			LEFT JOIN mihomo_inbound_aliases a ON a.inbound_id=n.id AND a.config_id=?
+		) LIMIT 1`, configID, configID).Scan(&name)
+	switch err {
+	case sql.ErrNoRows:
+		return nil
+	case nil:
+		return mihomo.AliasConflict{Name: name, Err: mihomo.ErrMemberAliasConflict}
+	default:
+		return fmt.Errorf("tx.QueryRowContext: %w", err)
+	}
 }

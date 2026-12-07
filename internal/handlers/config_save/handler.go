@@ -19,12 +19,13 @@ import (
 // decode/validate sentinels (4xx invalid config), plus the two store-level conflicts.
 // Exported so apitest can assert against them without duplicating the text.
 const (
-	MsgInvalidAlias       = "Enter a subscription name without commas or line breaks."
-	MsgInvalidAliasRef    = "Each custom name must refer to a different existing inbound."
-	MsgAliasProxyConflict = "Two inbounds use %q in this Mihomo config. Give them different names."
-	MsgAliasGroupConflict = "%q is already a proxy group in this Mihomo config. Choose another inbound name."
-	MsgAliasReserved      = "%q is a built-in Mihomo name. Choose another inbound name."
-	MsgSaved              = "Config saved"
+	MsgMemberAliasConflict = "%q is already used in this profile. Choose another group member alias."
+	MsgInvalidAlias        = "Enter a subscription name without commas or line breaks."
+	MsgInvalidAliasRef     = "Each custom name must refer to a different existing inbound."
+	MsgAliasProxyConflict  = "Two inbounds use %q in this Mihomo config. Give them different names."
+	MsgAliasGroupConflict  = "%q is already a proxy group in this Mihomo config. Choose another inbound name."
+	MsgAliasReserved       = "%q is a built-in Mihomo name. Choose another inbound name."
+	MsgSaved               = "Config saved"
 
 	MsgGroupNameEmpty   = "Enter a proxy-group name"
 	MsgGroupNameTaken   = "A proxy-group with this name already exists"
@@ -161,6 +162,8 @@ func validationMessage(err error) (string, bool) {
 	var conflict mihomo.AliasConflict
 	if errors.As(err, &conflict) {
 		switch conflict.Err {
+		case mihomo.ErrMemberAliasConflict:
+			return fmt.Sprintf(MsgMemberAliasConflict, conflict.Name), true
 		case mihomo.ErrAliasProxyConflict:
 			return fmt.Sprintf(MsgAliasProxyConflict, conflict.Name), true
 		case mihomo.ErrAliasGroupConflict:

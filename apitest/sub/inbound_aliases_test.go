@@ -23,9 +23,10 @@ func (s *SubPanelSuite) TestInboundAliases() {
 	s.T().Cleanup(func() { _, _ = client.DeleteUser(user.ID) })
 
 	ref := map[string]any{"kind": "inbound", "inboundId": id}
+	member := map[string]any{"kind": "inbound", "inboundId": id, "alias": "My route"}
 	cfg := map[string]any{
 		"profileTitle": "Aliased", "filename": "aliases.yaml", "profileUpdateInterval": 1, "baseYAML": "", "providers": []any{},
-		"groups": []any{map[string]any{"name": "Pick", "type": "select", "url": "", "members": []any{ref}}},
+		"groups": []any{map[string]any{"name": "Pick", "type": "select", "url": "", "members": []any{member}}},
 		"rules":  []any{map[string]any{"type": "MATCH", "target": ref}},
 	}
 	save := func(alias string, status int) {
@@ -51,14 +52,21 @@ func (s *SubPanelSuite) TestInboundAliases() {
 
 		var profile struct {
 			Proxies []struct{ Name string }
-			Groups  []struct{ Proxies []string } `yaml:"proxy-groups"`
-			Rules   []string
+			Groups  []struct {
+				Name    string
+				Hidden  bool
+				Proxies []string
+			} `yaml:"proxy-groups"`
+			Rules []string
 		}
 		s.Require().NoError(yaml.Unmarshal(resp.Body, &profile))
 		s.Require().Len(profile.Proxies, 1)
 		s.Equal(want, profile.Proxies[0].Name)
-		s.Require().Len(profile.Groups, 1)
-		s.Equal([]string{want}, profile.Groups[0].Proxies)
+		s.Require().Len(profile.Groups, 2)
+		s.Equal([]string{"My route"}, profile.Groups[0].Proxies)
+		s.Equal("My route", profile.Groups[1].Name)
+		s.True(profile.Groups[1].Hidden)
+		s.Equal([]string{want}, profile.Groups[1].Proxies)
 		s.Equal([]string{"MATCH," + want}, profile.Rules)
 	}
 
@@ -80,7 +88,7 @@ func (s *SubPanelSuite) TestInboundAliases() {
 	save("Personal smart", http.StatusOK)
 	check("Personal smart")
 
-	for _, conflict := range []string{"force", "Pick", "DIRECT"} {
+	for _, conflict := range []string{"force", "Pick", "DIRECT", "My route"} {
 		save(conflict, http.StatusBadRequest)
 	}
 

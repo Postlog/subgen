@@ -56,6 +56,7 @@ func PolicyCategories() []PolicyCategory {
 // a node inbound, or another proxy-group. Exactly one mode: a valid Kind, with
 // InboundID iff Kind==inbound, GroupID iff Kind==group.
 type PolicyRef struct {
+	Alias     string // Optional label on a proxy-group member.
 	Kind      PolicyKind
 	InboundID *int64 // node_inbounds.id when Kind==inbound
 	GroupID   *int64 // proxy_groups.id when Kind==group

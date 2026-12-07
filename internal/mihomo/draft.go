@@ -16,6 +16,7 @@ package mihomo
 // RefDraft is a PolicyRef at save time: a group ref carries the group's index in
 // ConfigDraft.Groups; an inbound ref carries the real inbound id.
 type RefDraft struct {
+	Alias     string // Optional label on a proxy-group member.
 	Kind      PolicyKind
 	InboundID *int64 // real node_inbounds.id when Kind==inbound
 	GroupIdx  *int   // index into ConfigDraft.Groups when Kind==group

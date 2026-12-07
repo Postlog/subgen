@@ -27,13 +27,16 @@ type ruleDTO struct {
 }
 
 type groupDTO struct {
-	Name      string         `json:"name"`
-	Type      string         `json:"type"`
-	URL       string         `json:"url"`
-	Interval  *int           `json:"interval"`
-	Tolerance *int           `json:"tolerance"`
-	Lazy      *bool          `json:"lazy"`
-	Members   []policyRefDTO `json:"members"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	URL       string `json:"url"`
+	Interval  *int   `json:"interval"`
+	Tolerance *int   `json:"tolerance"`
+	Lazy      *bool  `json:"lazy"`
+	Members   []struct {
+		policyRefDTO
+		Alias string `json:"alias"`
+	} `json:"members"`
 }
 
 type providerDTO struct {
@@ -77,7 +80,9 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 	for _, g := range dto.Groups {
 		members := make([]RefDraft, 0, len(g.Members))
 		for _, m := range g.Members {
-			members = append(members, refFromDTO(m))
+			member := refFromDTO(m.policyRefDTO)
+			member.Alias = strings.TrimSpace(m.Alias)
+			members = append(members, member)
 		}
 
 		groups = append(groups, GroupDraft{

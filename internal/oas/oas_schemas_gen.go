@@ -927,13 +927,13 @@ func (*MihomoConfig) configGetRes() {}
 
 // Ref: #/components/schemas/MihomoGroup
 type MihomoGroup struct {
-	Name      string      `json:"name"`
-	Type      string      `json:"type"`
-	URL       string      `json:"url"`
-	Interval  OptInt      `json:"interval"`
-	Tolerance OptInt      `json:"tolerance"`
-	Lazy      OptBool     `json:"lazy"`
-	Members   []PolicyRef `json:"members"`
+	Name      string              `json:"name"`
+	Type      string              `json:"type"`
+	URL       string              `json:"url"`
+	Interval  OptInt              `json:"interval"`
+	Tolerance OptInt              `json:"tolerance"`
+	Lazy      OptBool             `json:"lazy"`
+	Members   []MihomoGroupMember `json:"members"`
 }
 
 // GetName returns the value of Name.
@@ -967,7 +967,7 @@ func (s *MihomoGroup) GetLazy() OptBool {
 }
 
 // GetMembers returns the value of Members.
-func (s *MihomoGroup) GetMembers() []PolicyRef {
+func (s *MihomoGroup) GetMembers() []MihomoGroupMember {
 	return s.Members
 }
 
@@ -1002,8 +1002,57 @@ func (s *MihomoGroup) SetLazy(val OptBool) {
 }
 
 // SetMembers sets the value of Members.
-func (s *MihomoGroup) SetMembers(val []PolicyRef) {
+func (s *MihomoGroup) SetMembers(val []MihomoGroupMember) {
 	s.Members = val
+}
+
+// Merged schema.
+// Ref: #/components/schemas/MihomoGroupMember
+type MihomoGroupMember struct {
+	Kind      string    `json:"kind"`
+	InboundId OptInt64  `json:"inboundId"`
+	GroupIdx  OptInt    `json:"groupIdx"`
+	Alias     OptString `json:"alias"`
+}
+
+// GetKind returns the value of Kind.
+func (s *MihomoGroupMember) GetKind() string {
+	return s.Kind
+}
+
+// GetInboundId returns the value of InboundId.
+func (s *MihomoGroupMember) GetInboundId() OptInt64 {
+	return s.InboundId
+}
+
+// GetGroupIdx returns the value of GroupIdx.
+func (s *MihomoGroupMember) GetGroupIdx() OptInt {
+	return s.GroupIdx
+}
+
+// GetAlias returns the value of Alias.
+func (s *MihomoGroupMember) GetAlias() OptString {
+	return s.Alias
+}
+
+// SetKind sets the value of Kind.
+func (s *MihomoGroupMember) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetInboundId sets the value of InboundId.
+func (s *MihomoGroupMember) SetInboundId(val OptInt64) {
+	s.InboundId = val
+}
+
+// SetGroupIdx sets the value of GroupIdx.
+func (s *MihomoGroupMember) SetGroupIdx(val OptInt) {
+	s.GroupIdx = val
+}
+
+// SetAlias sets the value of Alias.
+func (s *MihomoGroupMember) SetAlias(val OptString) {
+	s.Alias = val
 }
 
 // Ref: #/components/schemas/MihomoProvider

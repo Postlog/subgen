@@ -111,6 +111,18 @@ type Invoker interface {
 	//
 	// POST /admin/api/logout
 	Logout(ctx context.Context) (*LogoutNoContent, error)
+	// McpSessionRevoke invokes mcpSessionRevoke operation.
+	//
+	// Revoke MCP OAuth session(s).
+	//
+	// POST /admin/api/mcp/sessions/revoke
+	McpSessionRevoke(ctx context.Context, request *McpSessionRevokeReq) (McpSessionRevokeRes, error)
+	// McpSessionsGet invokes mcpSessionsGet operation.
+	//
+	// List active MCP OAuth sessions.
+	//
+	// GET /admin/api/mcp/sessions
+	McpSessionsGet(ctx context.Context) (McpSessionsGetRes, error)
 	// NodeDelete invokes nodeDelete operation.
 	//
 	// Delete a node.
@@ -1308,6 +1320,149 @@ func (c *Client) sendLogout(ctx context.Context) (res *LogoutNoContent, err erro
 	defer body.Close()
 
 	result, err := decodeLogoutResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// McpSessionRevoke invokes mcpSessionRevoke operation.
+//
+// Revoke MCP OAuth session(s).
+//
+// POST /admin/api/mcp/sessions/revoke
+func (c *Client) McpSessionRevoke(ctx context.Context, request *McpSessionRevokeReq) (McpSessionRevokeRes, error) {
+	res, err := c.sendMcpSessionRevoke(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendMcpSessionRevoke(ctx context.Context, request *McpSessionRevokeReq) (res McpSessionRevokeRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/mcp/sessions/revoke"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeMcpSessionRevokeRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, McpSessionRevokeOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeMcpSessionRevokeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// McpSessionsGet invokes mcpSessionsGet operation.
+//
+// List active MCP OAuth sessions.
+//
+// GET /admin/api/mcp/sessions
+func (c *Client) McpSessionsGet(ctx context.Context) (McpSessionsGetRes, error) {
+	res, err := c.sendMcpSessionsGet(ctx)
+	return res, err
+}
+
+func (c *Client) sendMcpSessionsGet(ctx context.Context) (res McpSessionsGetRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/mcp/sessions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, McpSessionsGetOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeMcpSessionsGetResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

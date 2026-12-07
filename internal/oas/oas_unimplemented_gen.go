@@ -148,6 +148,24 @@ func (UnimplementedHandler) Logout(ctx context.Context) (r *LogoutNoContent, _ e
 	return r, ht.ErrNotImplemented
 }
 
+// McpSessionRevoke implements mcpSessionRevoke operation.
+//
+// Revoke MCP OAuth session(s).
+//
+// POST /admin/api/mcp/sessions/revoke
+func (UnimplementedHandler) McpSessionRevoke(ctx context.Context, req *McpSessionRevokeReq) (r McpSessionRevokeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// McpSessionsGet implements mcpSessionsGet operation.
+//
+// List active MCP OAuth sessions.
+//
+// GET /admin/api/mcp/sessions
+func (UnimplementedHandler) McpSessionsGet(ctx context.Context) (r McpSessionsGetRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // NodeDelete implements nodeDelete operation.
 //
 // Delete a node.

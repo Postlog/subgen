@@ -80,6 +80,11 @@ paths:
   /admin/api/config/mihomo/provider/check:
     $ref: './provider_check.yaml'
 
+  /admin/api/mcp/sessions:
+    $ref: './mcp_sessions_get.yaml'
+  /admin/api/mcp/sessions/revoke:
+    $ref: './mcp_session_revoke.yaml'
+
 components:
   securitySchemes:
     adminSession:

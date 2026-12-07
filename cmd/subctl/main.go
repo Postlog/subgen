@@ -20,9 +20,11 @@ import (
 	"github.com/postlog/subgen/internal/repository"
 	"github.com/postlog/subgen/internal/repository/configs"
 	"github.com/postlog/subgen/internal/repository/nodes"
+	oauthRepo "github.com/postlog/subgen/internal/repository/oauth"
 	"github.com/postlog/subgen/internal/repository/routing"
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
+	oauthService "github.com/postlog/subgen/internal/service/oauth"
 	"github.com/postlog/subgen/internal/service/xuipanel"
 	"github.com/postlog/subgen/internal/token"
 )
@@ -37,11 +39,13 @@ func run() error {
 	envFile := flag.String("env", ".env", "path to .env file (KEY=VALUE); the process environment takes precedence")
 	dumpFleet := flag.Bool("dump-fleet", false, "fetch the fleet, print subId/token/proxies, and exit")
 	printSub := flag.String("print", "", "render the config for a given subId to stdout and exit")
+	mcpSessions := flag.Bool("mcp-sessions", false, "list active MCP OAuth 2.1 sessions and exit")
+	revokeMCPSession := flag.String("revoke-mcp-session", "", "revoke an MCP OAuth session by family_id, or 'all' to revoke every session")
 
 	flag.Parse()
 
-	if !*dumpFleet && *printSub == "" {
-		return errors.New("nothing to do: pass -dump-fleet or -print <subId>")
+	if !*dumpFleet && *printSub == "" && !*mcpSessions && *revokeMCPSession == "" {
+		return errors.New("nothing to do: pass -dump-fleet, -print <subId>, -mcp-sessions, or -revoke-mcp-session <family_id|all>")
 	}
 
 	cfg, err := config.Load(*envFile)
@@ -58,6 +62,10 @@ func run() error {
 	}
 
 	defer db.Close()
+
+	if *mcpSessions || *revokeMCPSession != "" {
+		return handleMCPSessions(ctx, cfg, oauthRepo.New(db), *mcpSessions, *revokeMCPSession)
+	}
 
 	nodesRepo := nodes.New(db)
 	routingRepo := routing.New(db)
@@ -191,4 +199,66 @@ func renderOptions(ctx context.Context, cfg config.Config, routingRepo *routing.
 		PublicBase:          cfg.PublicBase,
 		Token:               token.Make(cfg.Secret, subID),
 	}, nil
+}
+
+func handleMCPSessions(ctx context.Context, cfg config.Config, repo *oauthRepo.Repository, list bool, revokeTarget string) error {
+	signingSecret := cfg.MCPOAuthSecret
+	if signingSecret == "" {
+		signingSecret = cfg.Secret
+	}
+
+	svc, err := oauthService.New(repo, oauthService.Params{
+		PublicBase:    cfg.PublicBase,
+		SigningSecret: signingSecret,
+		AdminUser:     cfg.AdminUser,
+		AdminPassword: cfg.AdminPassword,
+		MaxScope:      entity.MCPScope(cfg.MCPMaxScope),
+	})
+	if err != nil {
+		return fmt.Errorf("oauth service: %w", err)
+	}
+
+	if revokeTarget != "" {
+		if revokeTarget == "all" {
+			n, err := svc.RevokeAllSessions(ctx)
+			if err != nil {
+				return fmt.Errorf("revoke all sessions: %w", err)
+			}
+
+			fmt.Printf("revoked all MCP OAuth sessions (%d token rows updated)\n", n)
+
+			return nil
+		}
+
+		if err := svc.RevokeSession(ctx, revokeTarget); err != nil {
+			return fmt.Errorf("revoke session %s: %w", revokeTarget, err)
+		}
+
+		fmt.Printf("revoked MCP OAuth session %s\n", revokeTarget)
+
+		return nil
+	}
+
+	if list {
+		sessions, err := svc.ListSessions(ctx)
+		if err != nil {
+			return fmt.Errorf("list sessions: %w", err)
+		}
+
+		if len(sessions) == 0 {
+			fmt.Println("no active MCP OAuth sessions")
+			return nil
+		}
+
+		for _, s := range sessions {
+			fmt.Printf("family_id=%s client_id=%s client_name=%q scope=%q created=%s expires=%s family_expires=%s\n",
+				s.FamilyID, s.ClientID, s.ClientName, s.Scope,
+				time.Unix(s.CreatedAt, 0).UTC().Format(time.RFC3339),
+				time.Unix(s.ExpiresAt, 0).UTC().Format(time.RFC3339),
+				time.Unix(s.FamilyExpiresAt, 0).UTC().Format(time.RFC3339),
+			)
+		}
+	}
+
+	return nil
 }

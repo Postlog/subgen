@@ -40,11 +40,20 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 			// password is write-only and deliberately never sent back.
 			if v := in.VLESS; v != nil {
 				item.Vless = oas.NewOptVlessSettings(oas.VlessSettings{
-					Network: v.Network, Security: v.Security, Flow: oas.NewOptString(v.Flow), PublicKey: oas.NewOptString(v.PublicKey),
-					ShortId: oas.NewOptString(v.ShortID), ServerName: oas.NewOptString(v.ServerName),
+					Network: v.Network, Security: v.Security, Flow: oas.NewOptString(v.Flow),
+					PacketEncoding: oas.NewOptString(v.PacketEncoding),
+					PublicKey:      oas.NewOptString(v.PublicKey),
+					ShortId:        oas.NewOptString(v.ShortID), ServerName: oas.NewOptString(v.ServerName),
 					Fingerprint: oas.NewOptString(v.Fingerprint), Sni: oas.NewOptString(v.SNI), Alpn: v.ALPN,
 					WsPath: oas.NewOptString(v.WSPath), WsHost: oas.NewOptString(v.WSHost), GrpcService: oas.NewOptString(v.GRPCService),
 					XhttpPath: oas.NewOptString(v.XHTTP.Path), XhttpHost: oas.NewOptString(v.XHTTP.Host), XhttpMode: oas.NewOptString(v.XHTTP.Mode),
+					XhttpPaddingBytes:     oas.NewOptString(v.XHTTP.XPaddingBytes),
+					XhttpMaxConcurrency:   oas.NewOptString(v.XHTTP.Reuse.MaxConcurrency),
+					XhttpMaxConnections:   oas.NewOptString(v.XHTTP.Reuse.MaxConnections),
+					XhttpCMaxReuseTimes:   oas.NewOptString(v.XHTTP.Reuse.CMaxReuseTimes),
+					XhttpHMaxRequestTimes: oas.NewOptString(v.XHTTP.Reuse.HMaxRequestTimes),
+					XhttpHMaxReusableSecs: oas.NewOptString(v.XHTTP.Reuse.HMaxReusableSecs),
+					XhttpHKeepAlivePeriod: oas.NewOptString(v.XHTTP.Reuse.HKeepAlivePeriod),
 				})
 			}
 

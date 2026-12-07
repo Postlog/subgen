@@ -22,6 +22,8 @@ components:
           type: string
         flow:
           type: string
+        packetEncoding:
+          type: string
         publicKey:
           type: string
         shortId:
@@ -47,6 +49,20 @@ components:
         xhttpHost:
           type: string
         xhttpMode:
+          type: string
+        xhttpPaddingBytes:
+          type: string
+        xhttpMaxConcurrency:
+          type: string
+        xhttpMaxConnections:
+          type: string
+        xhttpCMaxReuseTimes:
+          type: string
+        xhttpHMaxRequestTimes:
+          type: string
+        xhttpHMaxReusableSecs:
+          type: string
+        xhttpHKeepAlivePeriod:
           type: string
 
     ErrorResponse:

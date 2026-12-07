@@ -432,6 +432,61 @@ rules: []
 `,
 		},
 		{
+			name: "success.xhttp_reality_padding_reuse_xudp",
+			sub: &entity.Subscriber{Proxies: []entity.Proxy{{
+				Name: "kz1-xhttp-reality", InboundID: 1,
+				VLESS: &entity.VLESSProxy{
+					Server: "kz1.example", Port: 443, UUID: uuidNL2smart,
+					PacketEncoding: "xudp",
+					Network:        entity.NetworkXHTTP, Security: "reality",
+					PublicKey: "PBK", ShortID: "9f6abb", ServerName: "yandex.ru", Fingerprint: "firefox",
+					XHTTP: entity.XHTTPSettings{
+						Path:          "/wp-json/wc/store/v1/cart",
+						Host:          "yandex.ru",
+						Mode:          "auto",
+						XPaddingBytes: "100-1000",
+						Reuse: entity.XHTTPReuseSettings{
+							MaxConcurrency:   "16-32",
+							HMaxRequestTimes: "600-900",
+							HMaxReusableSecs: "1800-3000",
+							HKeepAlivePeriod: "0",
+						},
+					},
+				},
+			}}},
+			opts: Options{},
+			wantYAML: `
+proxies:
+  - name: kz1-xhttp-reality
+    type: vless
+    server: kz1.example
+    port: 443
+    uuid: 11111111-1111-1111-1111-111111111111
+    udp: true
+    network: xhttp
+    packet-encoding: xudp
+    tls: true
+    servername: yandex.ru
+    client-fingerprint: firefox
+    reality-opts:
+      public-key: PBK
+      short-id: 9f6abb
+      support-x25519mlkem768: true
+    xhttp-opts:
+      mode: auto
+      host: yandex.ru
+      path: /wp-json/wc/store/v1/cart
+      x-padding-bytes: 100-1000
+      reuse-settings:
+        max-concurrency: 16-32
+        h-max-request-times: 600-900
+        h-max-reusable-secs: 1800-3000
+        h-keep-alive-period: 0
+proxy-groups: []
+rules: []
+`,
+		},
+		{
 			name:    "error.invalid_base_yaml",
 			sub:     &entity.Subscriber{SubID: "x"},
 			opts:    Options{BaseYAML: "mode: rule\n\tbad: : indent"},

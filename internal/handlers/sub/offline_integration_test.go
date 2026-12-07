@@ -33,7 +33,7 @@ import (
 func TestSubscriptionAfterPanelOutage(t *testing.T) {
 	t.Parallel()
 	const tcpPanel = `{"success":true,"obj":[{"id":7,"protocol":"vless","port":443,"enable":true,"streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"serverName":"vpn.test"}},"settings":{"clients":[{"email":"reference","flow":"xtls-rprx-vision"}]}}]}`
-	const xhttpPanel = `{"success":true,"obj":[{"id":7,"protocol":"vless","port":443,"enable":true,"streamSettings":{"network":"xhttp","security":"tls","tlsSettings":{"serverName":"vpn.test","alpn":["h2"],"settings":{"fingerprint":"chrome"}},"xhttpSettings":{"path":"/xhttp","mode":"stream-one"}}}]}`
+	const xhttpPanel = `{"success":true,"obj":[{"id":7,"protocol":"vless","port":443,"enable":true,"streamSettings":{"network":"xhttp","security":"tls","tlsSettings":{"serverName":"vpn.test","alpn":["h2"],"settings":{"fingerprint":"chrome"}},"xhttpSettings":{"path":"/xhttp","mode":"stream-one","extra":{"xPaddingBytes":"100-1000","xmux":{"maxConcurrency":"16-32","hKeepAlivePeriod":0}}}}}]}`
 	for _, tc := range []struct {
 		network  string
 		panel    string
@@ -41,7 +41,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 		want     map[string]any
 	}{
 		{"tcp", tcpPanel, entity.VLESSSettings{Flow: "xtls-rprx-vision", StreamInfo: entity.StreamInfo{Network: "tcp", Security: "tls", SNI: "vpn.test"}}, map[string]any{"flow": "xtls-rprx-vision"}},
-		{"xhttp", xhttpPanel, entity.VLESSSettings{StreamInfo: entity.StreamInfo{Network: "xhttp", Security: "tls", SNI: "vpn.test", ALPN: []string{"h2"}, Fingerprint: "chrome", XHTTP: entity.XHTTPSettings{Path: "/xhttp", Mode: "stream-one"}}}, map[string]any{"alpn": []any{"h2"}, "client-fingerprint": "chrome", "xhttp-opts": map[string]any{"mode": "stream-one", "path": "/xhttp"}}},
+		{"xhttp", xhttpPanel, entity.VLESSSettings{StreamInfo: entity.StreamInfo{Network: "xhttp", Security: "tls", SNI: "vpn.test", ALPN: []string{"h2"}, Fingerprint: "chrome", XHTTP: entity.XHTTPSettings{Path: "/xhttp", Mode: "stream-one", XPaddingBytes: "100-1000", Reuse: entity.XHTTPReuseSettings{MaxConcurrency: "16-32", HKeepAlivePeriod: "0"}}}}, map[string]any{"alpn": []any{"h2"}, "client-fingerprint": "chrome", "xhttp-opts": map[string]any{"mode": "stream-one", "path": "/xhttp", "x-padding-bytes": "100-1000", "reuse-settings": map[string]any{"max-concurrency": "16-32", "h-keep-alive-period": 0}}}},
 	} {
 		for _, mode := range []string{"manual", "import"} {
 			t.Run(tc.network+"/"+mode, func(t *testing.T) {

@@ -605,6 +605,9 @@
                 <label v-if="inb.vless.network==='tcp' && inb.vless.security!=='none'" class="field">Client flow<select class="form-select" v-model="inb.vless.flow">
                   <option value="">None</option><option value="xtls-rprx-vision">XTLS Vision</option>
                 </select></label>
+                <label class="field">Packet encoding<select class="form-select" v-model="inb.vless.packetEncoding">
+                  <option value="">Default</option><option value="xudp">xudp</option><option value="packetaddr">packetaddr</option>
+                </select></label>
                 <label v-if="inb.vless.security==='reality'" class="field">REALITY public key<input class="form-control" v-model.trim="inb.vless.publicKey"></label>
                 <label v-if="inb.vless.security==='reality'" class="field">REALITY server name<input class="form-control" v-model.trim="inb.vless.serverName"></label>
                 <label v-if="inb.vless.security==='reality'" class="field">Short ID<input class="form-control" v-model.trim="inb.vless.shortId"></label>
@@ -620,6 +623,13 @@
                     <option value="auto">Automatic</option><option value="stream-one">stream-one</option>
                     <option value="stream-up">stream-up</option><option value="packet-up">packet-up</option>
                   </select></label>
+                  <label class="field">XHTTP padding bytes<input class="form-control" v-model.trim="inb.vless.xhttpPaddingBytes" placeholder="e.g. 100-1000"></label>
+                  <label class="field">XHTTP max concurrency<input class="form-control" v-model.trim="inb.vless.xhttpMaxConcurrency" placeholder="e.g. 16-32"></label>
+                  <label class="field">XHTTP max connections<input class="form-control" v-model.trim="inb.vless.xhttpMaxConnections" placeholder="Optional"></label>
+                  <label class="field">XHTTP max reuse times<input class="form-control" v-model.trim="inb.vless.xhttpCMaxReuseTimes" placeholder="Optional"></label>
+                  <label class="field">XHTTP max request times<input class="form-control" v-model.trim="inb.vless.xhttpHMaxRequestTimes" placeholder="e.g. 600-900"></label>
+                  <label class="field">XHTTP max reusable secs<input class="form-control" v-model.trim="inb.vless.xhttpHMaxReusableSecs" placeholder="e.g. 1800-3000"></label>
+                  <label class="field">XHTTP keep-alive period<input class="form-control" v-model.trim="inb.vless.xhttpHKeepAlivePeriod" placeholder="Seconds, e.g. 0"></label>
                 </template>
                 <label v-if="inb.vless.network==='grpc'" class="field">gRPC service name<input class="form-control" v-model.trim="inb.vless.grpcService"></label>
               </template>

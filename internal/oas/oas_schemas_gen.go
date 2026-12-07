@@ -3337,21 +3337,29 @@ func (s *UsersLiveOKObservationsItemTrafficStatus) UnmarshalText(data []byte) er
 
 // Ref: #/components/schemas/VlessSettings
 type VlessSettings struct {
-	Network     string    `json:"network"`
-	Security    string    `json:"security"`
-	Flow        OptString `json:"flow"`
-	PublicKey   OptString `json:"publicKey"`
-	ShortId     OptString `json:"shortId"`
-	ServerName  OptString `json:"serverName"`
-	Fingerprint OptString `json:"fingerprint"`
-	Sni         OptString `json:"sni"`
-	Alpn        []string  `json:"alpn"`
-	WsPath      OptString `json:"wsPath"`
-	WsHost      OptString `json:"wsHost"`
-	GrpcService OptString `json:"grpcService"`
-	XhttpPath   OptString `json:"xhttpPath"`
-	XhttpHost   OptString `json:"xhttpHost"`
-	XhttpMode   OptString `json:"xhttpMode"`
+	Network               string    `json:"network"`
+	Security              string    `json:"security"`
+	Flow                  OptString `json:"flow"`
+	PacketEncoding        OptString `json:"packetEncoding"`
+	PublicKey             OptString `json:"publicKey"`
+	ShortId               OptString `json:"shortId"`
+	ServerName            OptString `json:"serverName"`
+	Fingerprint           OptString `json:"fingerprint"`
+	Sni                   OptString `json:"sni"`
+	Alpn                  []string  `json:"alpn"`
+	WsPath                OptString `json:"wsPath"`
+	WsHost                OptString `json:"wsHost"`
+	GrpcService           OptString `json:"grpcService"`
+	XhttpPath             OptString `json:"xhttpPath"`
+	XhttpHost             OptString `json:"xhttpHost"`
+	XhttpMode             OptString `json:"xhttpMode"`
+	XhttpPaddingBytes     OptString `json:"xhttpPaddingBytes"`
+	XhttpMaxConcurrency   OptString `json:"xhttpMaxConcurrency"`
+	XhttpMaxConnections   OptString `json:"xhttpMaxConnections"`
+	XhttpCMaxReuseTimes   OptString `json:"xhttpCMaxReuseTimes"`
+	XhttpHMaxRequestTimes OptString `json:"xhttpHMaxRequestTimes"`
+	XhttpHMaxReusableSecs OptString `json:"xhttpHMaxReusableSecs"`
+	XhttpHKeepAlivePeriod OptString `json:"xhttpHKeepAlivePeriod"`
 }
 
 // GetNetwork returns the value of Network.
@@ -3367,6 +3375,11 @@ func (s *VlessSettings) GetSecurity() string {
 // GetFlow returns the value of Flow.
 func (s *VlessSettings) GetFlow() OptString {
 	return s.Flow
+}
+
+// GetPacketEncoding returns the value of PacketEncoding.
+func (s *VlessSettings) GetPacketEncoding() OptString {
+	return s.PacketEncoding
 }
 
 // GetPublicKey returns the value of PublicKey.
@@ -3429,6 +3442,41 @@ func (s *VlessSettings) GetXhttpMode() OptString {
 	return s.XhttpMode
 }
 
+// GetXhttpPaddingBytes returns the value of XhttpPaddingBytes.
+func (s *VlessSettings) GetXhttpPaddingBytes() OptString {
+	return s.XhttpPaddingBytes
+}
+
+// GetXhttpMaxConcurrency returns the value of XhttpMaxConcurrency.
+func (s *VlessSettings) GetXhttpMaxConcurrency() OptString {
+	return s.XhttpMaxConcurrency
+}
+
+// GetXhttpMaxConnections returns the value of XhttpMaxConnections.
+func (s *VlessSettings) GetXhttpMaxConnections() OptString {
+	return s.XhttpMaxConnections
+}
+
+// GetXhttpCMaxReuseTimes returns the value of XhttpCMaxReuseTimes.
+func (s *VlessSettings) GetXhttpCMaxReuseTimes() OptString {
+	return s.XhttpCMaxReuseTimes
+}
+
+// GetXhttpHMaxRequestTimes returns the value of XhttpHMaxRequestTimes.
+func (s *VlessSettings) GetXhttpHMaxRequestTimes() OptString {
+	return s.XhttpHMaxRequestTimes
+}
+
+// GetXhttpHMaxReusableSecs returns the value of XhttpHMaxReusableSecs.
+func (s *VlessSettings) GetXhttpHMaxReusableSecs() OptString {
+	return s.XhttpHMaxReusableSecs
+}
+
+// GetXhttpHKeepAlivePeriod returns the value of XhttpHKeepAlivePeriod.
+func (s *VlessSettings) GetXhttpHKeepAlivePeriod() OptString {
+	return s.XhttpHKeepAlivePeriod
+}
+
 // SetNetwork sets the value of Network.
 func (s *VlessSettings) SetNetwork(val string) {
 	s.Network = val
@@ -3442,6 +3490,11 @@ func (s *VlessSettings) SetSecurity(val string) {
 // SetFlow sets the value of Flow.
 func (s *VlessSettings) SetFlow(val OptString) {
 	s.Flow = val
+}
+
+// SetPacketEncoding sets the value of PacketEncoding.
+func (s *VlessSettings) SetPacketEncoding(val OptString) {
+	s.PacketEncoding = val
 }
 
 // SetPublicKey sets the value of PublicKey.
@@ -3502,4 +3555,39 @@ func (s *VlessSettings) SetXhttpHost(val OptString) {
 // SetXhttpMode sets the value of XhttpMode.
 func (s *VlessSettings) SetXhttpMode(val OptString) {
 	s.XhttpMode = val
+}
+
+// SetXhttpPaddingBytes sets the value of XhttpPaddingBytes.
+func (s *VlessSettings) SetXhttpPaddingBytes(val OptString) {
+	s.XhttpPaddingBytes = val
+}
+
+// SetXhttpMaxConcurrency sets the value of XhttpMaxConcurrency.
+func (s *VlessSettings) SetXhttpMaxConcurrency(val OptString) {
+	s.XhttpMaxConcurrency = val
+}
+
+// SetXhttpMaxConnections sets the value of XhttpMaxConnections.
+func (s *VlessSettings) SetXhttpMaxConnections(val OptString) {
+	s.XhttpMaxConnections = val
+}
+
+// SetXhttpCMaxReuseTimes sets the value of XhttpCMaxReuseTimes.
+func (s *VlessSettings) SetXhttpCMaxReuseTimes(val OptString) {
+	s.XhttpCMaxReuseTimes = val
+}
+
+// SetXhttpHMaxRequestTimes sets the value of XhttpHMaxRequestTimes.
+func (s *VlessSettings) SetXhttpHMaxRequestTimes(val OptString) {
+	s.XhttpHMaxRequestTimes = val
+}
+
+// SetXhttpHMaxReusableSecs sets the value of XhttpHMaxReusableSecs.
+func (s *VlessSettings) SetXhttpHMaxReusableSecs(val OptString) {
+	s.XhttpHMaxReusableSecs = val
+}
+
+// SetXhttpHKeepAlivePeriod sets the value of XhttpHKeepAlivePeriod.
+func (s *VlessSettings) SetXhttpHKeepAlivePeriod(val OptString) {
+	s.XhttpHKeepAlivePeriod = val
 }

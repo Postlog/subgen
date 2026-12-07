@@ -56,6 +56,24 @@ type Handler interface {
 	//
 	// POST /admin/api/config/mihomo/custom/delete
 	CustomDelete(ctx context.Context, req *CustomDeleteReq) (CustomDeleteRes, error)
+	// DeviceNameDelete implements deviceNameDelete operation.
+	//
+	// Delete a saved device name.
+	//
+	// POST /admin/api/users/{id}/device-names/delete
+	DeviceNameDelete(ctx context.Context, req *DeviceNameDeleteReq, params DeviceNameDeleteParams) (DeviceNameDeleteRes, error)
+	// DeviceNameSave implements deviceNameSave operation.
+	//
+	// Save a saved device name.
+	//
+	// POST /admin/api/users/{id}/device-names/save
+	DeviceNameSave(ctx context.Context, req *DeviceNameSaveReq, params DeviceNameSaveParams) (DeviceNameSaveRes, error)
+	// DeviceNamesGet implements deviceNamesGet operation.
+	//
+	// List saved device names for one user.
+	//
+	// GET /admin/api/users/{id}/device-names
+	DeviceNamesGet(ctx context.Context, params DeviceNamesGetParams) (DeviceNamesGetRes, error)
 	// Healthz implements healthz operation.
 	//
 	// Liveness probe.
@@ -140,6 +158,24 @@ type Handler interface {
 	//
 	// POST /admin/api/users/recreate
 	UserRecreate(ctx context.Context, req *UserRecreateReq) (UserRecreateRes, error)
+	// UserSubscriptionClientDelete implements userSubscriptionClientDelete operation.
+	//
+	// Delete one subscription client observation.
+	//
+	// POST /admin/api/users/{id}/subscription-clients/delete
+	UserSubscriptionClientDelete(ctx context.Context, req *UserSubscriptionClientDeleteReq, params UserSubscriptionClientDeleteParams) (UserSubscriptionClientDeleteRes, error)
+	// UserSubscriptionClients implements userSubscriptionClients operation.
+	//
+	// Show clients observed fetching this user's subscription.
+	//
+	// GET /admin/api/users/{id}/subscription-clients
+	UserSubscriptionClients(ctx context.Context, params UserSubscriptionClientsParams) (UserSubscriptionClientsRes, error)
+	// UserSubscriptionClientsClear implements userSubscriptionClientsClear operation.
+	//
+	// Clear this user's subscription client observations.
+	//
+	// POST /admin/api/users/{id}/subscription-clients/clear
+	UserSubscriptionClientsClear(ctx context.Context, params UserSubscriptionClientsClearParams) (UserSubscriptionClientsClearRes, error)
 	// UsersGet implements usersGet operation.
 	//
 	// List users (paged, searchable, filterable).

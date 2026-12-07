@@ -190,8 +190,10 @@ func (*ConfigSaveBadRequest) configSaveRes() {}
 
 // Merged schema.
 type ConfigSaveReq struct {
-	HideGlobal          OptBool `json:"hideGlobal"`
-	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
+	// Saved version of this profile. Zero denotes the initial unsaved configuration.
+	Revision            OptInt64 `json:"revision"`
+	HideGlobal          OptBool  `json:"hideGlobal"`
+	BlockUnsupportedUDP OptBool  `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
 	// Per-config subscription names. An empty list clears all overrides.
@@ -204,6 +206,11 @@ type ConfigSaveReq struct {
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
 	UserId                OptInt64         `json:"userId"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *ConfigSaveReq) GetRevision() OptInt64 {
+	return s.Revision
 }
 
 // GetHideGlobal returns the value of HideGlobal.
@@ -264,6 +271,11 @@ func (s *ConfigSaveReq) GetProfileUpdateInterval() int {
 // GetUserId returns the value of UserId.
 func (s *ConfigSaveReq) GetUserId() OptInt64 {
 	return s.UserId
+}
+
+// SetRevision sets the value of Revision.
+func (s *ConfigSaveReq) SetRevision(val OptInt64) {
+	s.Revision = val
 }
 
 // SetHideGlobal sets the value of HideGlobal.
@@ -628,6 +640,109 @@ type CustomDeleteUnauthorized ErrorResponse
 
 func (*CustomDeleteUnauthorized) customDeleteRes() {}
 
+type DeviceNameDeleteReq struct {
+	Hwid string `json:"hwid"`
+}
+
+// GetHwid returns the value of Hwid.
+func (s *DeviceNameDeleteReq) GetHwid() string {
+	return s.Hwid
+}
+
+// SetHwid sets the value of Hwid.
+func (s *DeviceNameDeleteReq) SetHwid(val string) {
+	s.Hwid = val
+}
+
+type DeviceNameSaveBadRequest ErrorResponse
+
+func (*DeviceNameSaveBadRequest) deviceNameSaveRes() {}
+
+type DeviceNameSaveNotFound ErrorResponse
+
+func (*DeviceNameSaveNotFound) deviceNameSaveRes() {}
+
+type DeviceNameSaveReq struct {
+	Name string `json:"name"`
+	Hwid string `json:"hwid"`
+}
+
+// GetName returns the value of Name.
+func (s *DeviceNameSaveReq) GetName() string {
+	return s.Name
+}
+
+// GetHwid returns the value of Hwid.
+func (s *DeviceNameSaveReq) GetHwid() string {
+	return s.Hwid
+}
+
+// SetName sets the value of Name.
+func (s *DeviceNameSaveReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetHwid sets the value of Hwid.
+func (s *DeviceNameSaveReq) SetHwid(val string) {
+	s.Hwid = val
+}
+
+type DeviceNameSaveUnauthorized ErrorResponse
+
+func (*DeviceNameSaveUnauthorized) deviceNameSaveRes() {}
+
+type DeviceNamesGetOK struct {
+	HasMore bool                          `json:"hasMore"`
+	Devices []DeviceNamesGetOKDevicesItem `json:"devices"`
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *DeviceNamesGetOK) GetHasMore() bool {
+	return s.HasMore
+}
+
+// GetDevices returns the value of Devices.
+func (s *DeviceNamesGetOK) GetDevices() []DeviceNamesGetOKDevicesItem {
+	return s.Devices
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *DeviceNamesGetOK) SetHasMore(val bool) {
+	s.HasMore = val
+}
+
+// SetDevices sets the value of Devices.
+func (s *DeviceNamesGetOK) SetDevices(val []DeviceNamesGetOKDevicesItem) {
+	s.Devices = val
+}
+
+func (*DeviceNamesGetOK) deviceNamesGetRes() {}
+
+type DeviceNamesGetOKDevicesItem struct {
+	Hwid string `json:"hwid"`
+	Name string `json:"name"`
+}
+
+// GetHwid returns the value of Hwid.
+func (s *DeviceNamesGetOKDevicesItem) GetHwid() string {
+	return s.Hwid
+}
+
+// GetName returns the value of Name.
+func (s *DeviceNamesGetOKDevicesItem) GetName() string {
+	return s.Name
+}
+
+// SetHwid sets the value of Hwid.
+func (s *DeviceNamesGetOKDevicesItem) SetHwid(val string) {
+	s.Hwid = val
+}
+
+// SetName sets the value of Name.
+func (s *DeviceNamesGetOKDevicesItem) SetName(val string) {
+	s.Name = val
+}
+
 // Ref: #/components/schemas/ErrorResponse
 type ErrorResponse struct {
 	// Human-readable (generic) error message for the SPA to toast.
@@ -644,12 +759,16 @@ func (s *ErrorResponse) SetErrMessage(val string) {
 	s.ErrMessage = val
 }
 
-func (*ErrorResponse) configCustomsRes() {}
-func (*ErrorResponse) configSchemaRes()  {}
-func (*ErrorResponse) loginRes()         {}
-func (*ErrorResponse) nodesGetRes()      {}
-func (*ErrorResponse) usersGetRes()      {}
-func (*ErrorResponse) usersLiveRes()     {}
+func (*ErrorResponse) configCustomsRes()                {}
+func (*ErrorResponse) configSchemaRes()                 {}
+func (*ErrorResponse) deviceNameDeleteRes()             {}
+func (*ErrorResponse) deviceNamesGetRes()               {}
+func (*ErrorResponse) loginRes()                        {}
+func (*ErrorResponse) nodesGetRes()                     {}
+func (*ErrorResponse) userSubscriptionClientDeleteRes() {}
+func (*ErrorResponse) userSubscriptionClientsClearRes() {}
+func (*ErrorResponse) usersGetRes()                     {}
+func (*ErrorResponse) usersLiveRes()                    {}
 
 type HealthzOK struct {
 	Data io.Reader
@@ -779,16 +898,20 @@ func (s *MessageResponse) SetMessage(val string) {
 	s.Message = val
 }
 
-func (*MessageResponse) configSaveRes()    {}
-func (*MessageResponse) customCreateRes()  {}
-func (*MessageResponse) customDeleteRes()  {}
-func (*MessageResponse) nodeDeleteRes()    {}
-func (*MessageResponse) nodeSaveRes()      {}
-func (*MessageResponse) providerCheckRes() {}
-func (*MessageResponse) userCreateRes()    {}
-func (*MessageResponse) userDeleteRes()    {}
-func (*MessageResponse) userEditRes()      {}
-func (*MessageResponse) userRecreateRes()  {}
+func (*MessageResponse) configSaveRes()                   {}
+func (*MessageResponse) customCreateRes()                 {}
+func (*MessageResponse) customDeleteRes()                 {}
+func (*MessageResponse) deviceNameDeleteRes()             {}
+func (*MessageResponse) deviceNameSaveRes()               {}
+func (*MessageResponse) nodeDeleteRes()                   {}
+func (*MessageResponse) nodeSaveRes()                     {}
+func (*MessageResponse) providerCheckRes()                {}
+func (*MessageResponse) userCreateRes()                   {}
+func (*MessageResponse) userDeleteRes()                   {}
+func (*MessageResponse) userEditRes()                     {}
+func (*MessageResponse) userRecreateRes()                 {}
+func (*MessageResponse) userSubscriptionClientDeleteRes() {}
+func (*MessageResponse) userSubscriptionClientsClearRes() {}
 
 // MessageResponseHeaders wraps MessageResponse with response headers.
 type MessageResponseHeaders struct {
@@ -820,8 +943,10 @@ func (*MessageResponseHeaders) loginRes() {}
 
 // Ref: #/components/schemas/MihomoConfig
 type MihomoConfig struct {
-	HideGlobal          OptBool `json:"hideGlobal"`
-	BlockUnsupportedUDP OptBool `json:"blockUnsupportedUDP"`
+	// Saved version of this profile. Zero denotes the initial unsaved configuration.
+	Revision            OptInt64 `json:"revision"`
+	HideGlobal          OptBool  `json:"hideGlobal"`
+	BlockUnsupportedUDP OptBool  `json:"blockUnsupportedUDP"`
 	// Inbound assignments from Users for a personal config.
 	AssignedInboundIds []int64 `json:"assignedInboundIds"`
 	// Per-config subscription names. An empty list clears all overrides.
@@ -833,6 +958,11 @@ type MihomoConfig struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *MihomoConfig) GetRevision() OptInt64 {
+	return s.Revision
 }
 
 // GetHideGlobal returns the value of HideGlobal.
@@ -888,6 +1018,11 @@ func (s *MihomoConfig) GetFilename() string {
 // GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
 func (s *MihomoConfig) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
+}
+
+// SetRevision sets the value of Revision.
+func (s *MihomoConfig) SetRevision(val OptInt64) {
+	s.Revision = val
 }
 
 // SetHideGlobal sets the value of HideGlobal.
@@ -1874,6 +2009,52 @@ func (o OptInt) Or(d int) int {
 	return d
 }
 
+// NewOptInt32 returns new OptInt32 with value set to v.
+func NewOptInt32(v int32) OptInt32 {
+	return OptInt32{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInt32 is optional int32.
+type OptInt32 struct {
+	Value int32
+	Set   bool
+}
+
+// IsSet returns true if OptInt32 was set.
+func (o OptInt32) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInt32) Reset() {
+	var v int32
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInt32) SetTo(v int32) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInt32) Get() (v int32, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInt32) Or(d int32) int32 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInt64 returns new OptInt64 with value set to v.
 func NewOptInt64(v int64) OptInt64 {
 	return OptInt64{
@@ -2615,6 +2796,180 @@ type UserRecreateUnauthorized ErrorResponse
 
 func (*UserRecreateUnauthorized) userRecreateRes() {}
 
+type UserSubscriptionClientDeleteReq struct {
+	UserAgent string `json:"userAgent"`
+	Hwid      string `json:"hwid"`
+}
+
+// GetUserAgent returns the value of UserAgent.
+func (s *UserSubscriptionClientDeleteReq) GetUserAgent() string {
+	return s.UserAgent
+}
+
+// GetHwid returns the value of Hwid.
+func (s *UserSubscriptionClientDeleteReq) GetHwid() string {
+	return s.Hwid
+}
+
+// SetUserAgent sets the value of UserAgent.
+func (s *UserSubscriptionClientDeleteReq) SetUserAgent(val string) {
+	s.UserAgent = val
+}
+
+// SetHwid sets the value of Hwid.
+func (s *UserSubscriptionClientDeleteReq) SetHwid(val string) {
+	s.Hwid = val
+}
+
+type UserSubscriptionClientsNotFound ErrorResponse
+
+func (*UserSubscriptionClientsNotFound) userSubscriptionClientsRes() {}
+
+type UserSubscriptionClientsOK struct {
+	Revision int64                                  `json:"revision"`
+	Personal bool                                   `json:"personal"`
+	Clients  []UserSubscriptionClientsOKClientsItem `json:"clients"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *UserSubscriptionClientsOK) GetRevision() int64 {
+	return s.Revision
+}
+
+// GetPersonal returns the value of Personal.
+func (s *UserSubscriptionClientsOK) GetPersonal() bool {
+	return s.Personal
+}
+
+// GetClients returns the value of Clients.
+func (s *UserSubscriptionClientsOK) GetClients() []UserSubscriptionClientsOKClientsItem {
+	return s.Clients
+}
+
+// SetRevision sets the value of Revision.
+func (s *UserSubscriptionClientsOK) SetRevision(val int64) {
+	s.Revision = val
+}
+
+// SetPersonal sets the value of Personal.
+func (s *UserSubscriptionClientsOK) SetPersonal(val bool) {
+	s.Personal = val
+}
+
+// SetClients sets the value of Clients.
+func (s *UserSubscriptionClientsOK) SetClients(val []UserSubscriptionClientsOKClientsItem) {
+	s.Clients = val
+}
+
+func (*UserSubscriptionClientsOK) userSubscriptionClientsRes() {}
+
+type UserSubscriptionClientsOKClientsItem struct {
+	Revision int64 `json:"revision"`
+	Personal bool  `json:"personal"`
+	Current  bool  `json:"current"`
+	// Unix milliseconds of the last recorded fetch.
+	FetchedAt  int64     `json:"fetchedAt"`
+	UserAgent  string    `json:"userAgent"`
+	Label      string    `json:"label"`
+	Platform   string    `json:"platform"`
+	DeviceName OptString `json:"deviceName"`
+	Hwid       string    `json:"hwid"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *UserSubscriptionClientsOKClientsItem) GetRevision() int64 {
+	return s.Revision
+}
+
+// GetPersonal returns the value of Personal.
+func (s *UserSubscriptionClientsOKClientsItem) GetPersonal() bool {
+	return s.Personal
+}
+
+// GetCurrent returns the value of Current.
+func (s *UserSubscriptionClientsOKClientsItem) GetCurrent() bool {
+	return s.Current
+}
+
+// GetFetchedAt returns the value of FetchedAt.
+func (s *UserSubscriptionClientsOKClientsItem) GetFetchedAt() int64 {
+	return s.FetchedAt
+}
+
+// GetUserAgent returns the value of UserAgent.
+func (s *UserSubscriptionClientsOKClientsItem) GetUserAgent() string {
+	return s.UserAgent
+}
+
+// GetLabel returns the value of Label.
+func (s *UserSubscriptionClientsOKClientsItem) GetLabel() string {
+	return s.Label
+}
+
+// GetPlatform returns the value of Platform.
+func (s *UserSubscriptionClientsOKClientsItem) GetPlatform() string {
+	return s.Platform
+}
+
+// GetDeviceName returns the value of DeviceName.
+func (s *UserSubscriptionClientsOKClientsItem) GetDeviceName() OptString {
+	return s.DeviceName
+}
+
+// GetHwid returns the value of Hwid.
+func (s *UserSubscriptionClientsOKClientsItem) GetHwid() string {
+	return s.Hwid
+}
+
+// SetRevision sets the value of Revision.
+func (s *UserSubscriptionClientsOKClientsItem) SetRevision(val int64) {
+	s.Revision = val
+}
+
+// SetPersonal sets the value of Personal.
+func (s *UserSubscriptionClientsOKClientsItem) SetPersonal(val bool) {
+	s.Personal = val
+}
+
+// SetCurrent sets the value of Current.
+func (s *UserSubscriptionClientsOKClientsItem) SetCurrent(val bool) {
+	s.Current = val
+}
+
+// SetFetchedAt sets the value of FetchedAt.
+func (s *UserSubscriptionClientsOKClientsItem) SetFetchedAt(val int64) {
+	s.FetchedAt = val
+}
+
+// SetUserAgent sets the value of UserAgent.
+func (s *UserSubscriptionClientsOKClientsItem) SetUserAgent(val string) {
+	s.UserAgent = val
+}
+
+// SetLabel sets the value of Label.
+func (s *UserSubscriptionClientsOKClientsItem) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *UserSubscriptionClientsOKClientsItem) SetPlatform(val string) {
+	s.Platform = val
+}
+
+// SetDeviceName sets the value of DeviceName.
+func (s *UserSubscriptionClientsOKClientsItem) SetDeviceName(val OptString) {
+	s.DeviceName = val
+}
+
+// SetHwid sets the value of Hwid.
+func (s *UserSubscriptionClientsOKClientsItem) SetHwid(val string) {
+	s.Hwid = val
+}
+
+type UserSubscriptionClientsUnauthorized ErrorResponse
+
+func (*UserSubscriptionClientsUnauthorized) userSubscriptionClientsRes() {}
+
 type UsersGetOK struct {
 	Users   []UsersGetOKUsersItem `json:"users"`
 	Total   int64                 `json:"total"`
@@ -2766,12 +3121,34 @@ func (s *UsersGetOKUsersItemInboundsItem) SetPort(val int) {
 // plus app deeplinks that embed it. Titles and which links exist are decided by the backend; the UI
 // renders the list verbatim and hardcodes neither.
 type UsersGetOKUsersItemSub struct {
-	Links []UsersGetOKUsersItemSubLinksItem `json:"links"`
+	CurrentClients  int                               `json:"currentClients"`
+	ObservedClients int                               `json:"observedClients"`
+	Links           []UsersGetOKUsersItemSubLinksItem `json:"links"`
+}
+
+// GetCurrentClients returns the value of CurrentClients.
+func (s *UsersGetOKUsersItemSub) GetCurrentClients() int {
+	return s.CurrentClients
+}
+
+// GetObservedClients returns the value of ObservedClients.
+func (s *UsersGetOKUsersItemSub) GetObservedClients() int {
+	return s.ObservedClients
 }
 
 // GetLinks returns the value of Links.
 func (s *UsersGetOKUsersItemSub) GetLinks() []UsersGetOKUsersItemSubLinksItem {
 	return s.Links
+}
+
+// SetCurrentClients sets the value of CurrentClients.
+func (s *UsersGetOKUsersItemSub) SetCurrentClients(val int) {
+	s.CurrentClients = val
+}
+
+// SetObservedClients sets the value of ObservedClients.
+func (s *UsersGetOKUsersItemSub) SetObservedClients(val int) {
+	s.ObservedClients = val
 }
 
 // SetLinks sets the value of Links.

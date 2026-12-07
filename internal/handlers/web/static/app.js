@@ -38,7 +38,7 @@ const app = createApp({
       nodesFreshUntil: 0,
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
       uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
-      subLinks: { open: false, name: "", links: [] }, // subscription-links popup (links come from the backend)
+      subscription: { open: false, name: "", tab: "links", links: [] },
       nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [] },
       provForm: { open: false, idx: -1 }, // which provider the edit modal is editing
 
@@ -47,6 +47,7 @@ const app = createApp({
       // group:<groupUid>) so it binds straight to a <select>.
       scopeRequest: 0,
       scopeReady: false,
+      configRevision: null,
       assignedInboundIds: [],
       cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
 
@@ -284,6 +285,7 @@ const app = createApp({
       try {
         const config = await this.getJSON(url);
         if (request !== this.scopeRequest) return;
+        this.configRevision = config.revision;
         this.loadConfig(config);
         this.restoreDraft(scope);
         this.scopeReady = true;
@@ -487,11 +489,21 @@ const app = createApp({
       };
       if (this.cfgScope.kind === "user") payload.userId = this.cfgScope.userId;
       const scope = this.draftScope;
+      const request = this.scopeRequest;
       const saved = JSON.stringify(this.cfg);
       const result = await this.post("/admin/api/config/mihomo/save", payload);
-      if (result.ok && this.draftScope === scope) {
+      if (result.ok && this.scopeRequest === request && this.draftScope === scope) {
         this.draftBaseline = saved;
         this.drafts.delete(scope);
+        try {
+          const config = await this.getJSON("/admin/api/config/mihomo" + (scope ? "?user=" + scope : ""));
+          if (request === this.scopeRequest) this.configRevision = config.revision;
+        } catch {
+          if (request === this.scopeRequest) {
+            this.configRevision = null;
+            this.toast(false, "Config saved. Reload to see its version.");
+          }
+        }
       }
     },
 
@@ -518,7 +530,7 @@ const app = createApp({
         const ok = r.ok;
         const msg = ok ? (d.message || "Done") : (d.errMessage || "Error");
         this.toast(ok, msg);
-        return { ok, msg, data: d };
+        return { ok, msg, data: d, status: r.status };
       } catch (e) { this.toast(false, "Network: " + e); return { ok: false }; }
       finally { this.busy = false; }
     },
@@ -533,7 +545,7 @@ const app = createApp({
       setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); }, ok ? 2800 : 6000);
     },
     async copyLink(link, index) {
-      const list = this.subLinks;
+      const list = this.subscription;
       try {
         await navigator.clipboard.writeText(link.value);
         this.observeClipboard(null);
@@ -553,12 +565,60 @@ const app = createApp({
 
     // ---- users --------------------------------------------------------------
     openCreateUser() { this.uForm = { open: true, id: 0, name: "", description: "", inbounds: [] }; },
-    // openSubLinks shows the subscription-links popup for a user. The list (titles +
-    // values) is whatever the users API reported under sub.links — nothing is hardcoded
-    // here, so new link kinds appear automatically.
-    openSubLinks(u) { this.subLinks = { open: true, name: u.name, copied: null, links: (u.sub && u.sub.links) || [] }; },
+    openSubscription(u) {
+      this.subscription = { open: true, id: u.id, name: u.name, tab: "links", links: u.sub.links, copied: null, rawUA: false, clientsState: "idle" };
+    },
+    switchSubscriptionTab(tab, focus = false) {
+      this.subscription.tab = tab;
+      if (focus) document.getElementById("subscription-" + tab + "-tab").focus();
+      if (tab === "info" && this.subscription.clientsState === "idle") this.loadSubscriptionClients();
+    },
     openEdit(u) {
       this.uForm = { open: true, id: u.id, name: u.name, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
+    },
+    versionLabel(revision, personal) {
+      return (personal ? "Custom v" : "All v") + revision;
+    },
+    fetchTime(timestamp) {
+      return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    },
+    async loadSubscriptionClients(refresh = false) {
+      const form = this.subscription;
+      const request = (form.clientsRequest || 0) + 1;
+      form.clientsRequest = request;
+      if (!refresh) form.clientsState = "loading";
+      try {
+        const { clients, revision, personal } = await this.getJSON("/admin/api/users/" + form.id + "/subscription-clients");
+        if (form.clientsRequest !== request) return;
+        form.targetVersion = this.versionLabel(revision, personal);
+        form.clients = clients;
+        form.clientsState = "ready";
+      } catch (_) {
+        if (form.clientsRequest === request) form.clientsState = "error";
+      }
+    },
+    async setDeviceName(hwid, name) {
+      const form = this.subscription;
+      const path = "/admin/api/users/" + form.id + "/device-names/";
+      const result = name.trim()
+        ? await this.post(path + "save", { hwid, name })
+        : await this.post(path + "delete", { hwid });
+      if (form === this.subscription && form.open && (result.ok || result.status === 404)) {
+        await this.loadSubscriptionClients(true);
+      }
+      return result;
+    },
+    async deleteSubscriptionClients(client) {
+      const form = this.subscription;
+      if (!client && !await this.confirmDelete("Delete all client records?", form.name, "Saved device names are kept. Clients will appear again the next time they fetch this subscription.")) return;
+      const path = "/admin/api/users/" + form.id + "/subscription-clients/";
+      const result = client
+        ? await this.post(path + "delete", { userAgent: client.userAgent, hwid: client.hwid })
+        : await this.post(path + "clear");
+      if (result.ok) {
+        if (form === this.subscription && form.open) await this.loadSubscriptionClients();
+        await this.loadUsers();
+      }
     },
     async submitUser() {
       const f = this.uForm;
@@ -679,7 +739,7 @@ const app = createApp({
     dismissTouchHelp(event) {
       if (!event.target.closest(".option-help")) this.openTouchHelp = null;
     },
-    closeModals() { this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subLinks.open = false; this.navOpen = false; },
+    closeModals() { this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false; },
   },
   mounted() {
     this.load(this.tab);
@@ -818,6 +878,56 @@ app.component("duration-input", {
         <option :value="3600">hour</option>
         <option :value="86400">day</option>
       </select>
+    </div>`,
+});
+
+app.component("device-name-cell", {
+  props: { hwid: String, name: String, busy: Boolean, save: Function },
+  data() { return { editing: false, draft: "", error: "", pending: false }; },
+  methods: {
+    async edit() {
+      this.draft = this.name || "";
+      this.error = "";
+      this.editing = true;
+      await this.$nextTick();
+      this.$refs.input?.focus();
+    },
+    async cancel() {
+      this.editing = false;
+      await this.$nextTick();
+      this.$refs.editButton?.focus();
+    },
+    async submit(name) {
+      if (this.busy || this.pending) return;
+      if (!name.trim() && !this.name) return this.cancel();
+      this.pending = true;
+      try {
+        const result = await this.save(this.hwid, name);
+        if (result.ok) await this.cancel();
+        else this.error = result.msg || "Could not update device name.";
+      } finally { this.pending = false; }
+    },
+  },
+  template: `
+    <div class="device-cell">
+      <form v-if="editing" @submit.prevent="submit(draft)" @keydown.esc.stop.prevent="cancel">
+        <span class="client-hwid mono text-dim">{{ hwid }}</span>
+        <input ref="input" v-model="draft" class="form-control form-control-sm" aria-label="Device name" :aria-invalid="!!error" :disabled="pending">
+        <div class="client-actions">
+          <button type="submit" class="btn btn-sm btn-primary" :disabled="busy || pending">Save</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="pending" @click="cancel">Cancel</button>
+          <button v-if="name" type="button" class="btn btn-sm btn-danger-soft device-remove" :disabled="busy || pending" @click="submit('')">Remove</button>
+        </div>
+        <span v-if="error" role="alert" class="device-error">{{ error }}</span>
+      </form>
+      <template v-else>
+        <div v-if="name" class="device-title">
+          <strong>{{ name }}</strong>
+          <button ref="editButton" class="device-edit" type="button" aria-label="Edit device name" title="Edit device name" :disabled="busy" @click="edit">✎</button>
+        </div>
+        <span class="client-hwid mono" :class="{ 'text-dim': name }">{{ hwid }}</span>
+        <button v-if="!name" ref="editButton" class="device-edit" type="button" :disabled="busy" @click="edit">Add name</button>
+      </template>
     </div>`,
 });
 

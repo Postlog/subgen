@@ -57,6 +57,20 @@ func (mr *MockusersRepoMockRecorder) BySubscriptionToken(ctx, value any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BySubscriptionToken", reflect.TypeOf((*MockusersRepo)(nil).BySubscriptionToken), ctx, value)
 }
 
+// RecordSubscriptionClient mocks base method.
+func (m *MockusersRepo) RecordSubscriptionClient(ctx context.Context, userID int64, kind entity.ConfigKind, client entity.SubscriptionClient) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RecordSubscriptionClient", ctx, userID, kind, client)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecordSubscriptionClient indicates an expected call of RecordSubscriptionClient.
+func (mr *MockusersRepoMockRecorder) RecordSubscriptionClient(ctx, userID, kind, client any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordSubscriptionClient", reflect.TypeOf((*MockusersRepo)(nil).RecordSubscriptionClient), ctx, userID, kind, client)
+}
+
 // MockfleetService is a mock of fleetService interface.
 type MockfleetService struct {
 	ctrl     *gomock.Controller
@@ -95,62 +109,6 @@ func (m *MockfleetService) Subscriber(ctx context.Context, user entity.User) (*e
 func (mr *MockfleetServiceMockRecorder) Subscriber(ctx, user any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Subscriber", reflect.TypeOf((*MockfleetService)(nil).Subscriber), ctx, user)
-}
-
-// MockconfigsRepo is a mock of configsRepo interface.
-type MockconfigsRepo struct {
-	ctrl     *gomock.Controller
-	recorder *MockconfigsRepoMockRecorder
-	isgomock struct{}
-}
-
-// MockconfigsRepoMockRecorder is the mock recorder for MockconfigsRepo.
-type MockconfigsRepoMockRecorder struct {
-	mock *MockconfigsRepo
-}
-
-// NewMockconfigsRepo creates a new mock instance.
-func NewMockconfigsRepo(ctrl *gomock.Controller) *MockconfigsRepo {
-	mock := &MockconfigsRepo{ctrl: ctrl}
-	mock.recorder = &MockconfigsRepoMockRecorder{mock}
-	return mock
-}
-
-// EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockconfigsRepo) EXPECT() *MockconfigsRepoMockRecorder {
-	return m.recorder
-}
-
-// BaseConfigID mocks base method.
-func (m *MockconfigsRepo) BaseConfigID(ctx context.Context, kind entity.ConfigKind) (int64, bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "BaseConfigID", ctx, kind)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(bool)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// BaseConfigID indicates an expected call of BaseConfigID.
-func (mr *MockconfigsRepoMockRecorder) BaseConfigID(ctx, kind any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BaseConfigID", reflect.TypeOf((*MockconfigsRepo)(nil).BaseConfigID), ctx, kind)
-}
-
-// UserConfigID mocks base method.
-func (m *MockconfigsRepo) UserConfigID(ctx context.Context, userID int64, kind entity.ConfigKind) (int64, bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UserConfigID", ctx, userID, kind)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(bool)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// UserConfigID indicates an expected call of UserConfigID.
-func (mr *MockconfigsRepoMockRecorder) UserConfigID(ctx, userID, kind any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserConfigID", reflect.TypeOf((*MockconfigsRepo)(nil).UserConfigID), ctx, userID, kind)
 }
 
 // MockEngineRenderer is a mock of EngineRenderer interface.
@@ -192,9 +150,9 @@ func (mr *MockEngineRendererMockRecorder) Kind() *gomock.Call {
 }
 
 // Render mocks base method.
-func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber, configID int64, username string) ([]byte, RenderMeta, error) {
+func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber, userID int64, username string) ([]byte, RenderMeta, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Render", ctx, sub, configID, username)
+	ret := m.ctrl.Call(m, "Render", ctx, sub, userID, username)
 	ret0, _ := ret[0].([]byte)
 	ret1, _ := ret[1].(RenderMeta)
 	ret2, _ := ret[2].(error)
@@ -202,9 +160,9 @@ func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber,
 }
 
 // Render indicates an expected call of Render.
-func (mr *MockEngineRendererMockRecorder) Render(ctx, sub, configID, username any) *gomock.Call {
+func (mr *MockEngineRendererMockRecorder) Render(ctx, sub, userID, username any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Render", reflect.TypeOf((*MockEngineRenderer)(nil).Render), ctx, sub, configID, username)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Render", reflect.TypeOf((*MockEngineRenderer)(nil).Render), ctx, sub, userID, username)
 }
 
 // MockroutingRepo is a mock of routingRepo interface.
@@ -231,92 +189,18 @@ func (m *MockroutingRepo) EXPECT() *MockroutingRepoMockRecorder {
 	return m.recorder
 }
 
-// InboundAliases mocks base method.
-func (m *MockroutingRepo) InboundAliases(ctx context.Context, configID int64) (map[int64]string, error) {
+// SubscriptionProfile mocks base method.
+func (m *MockroutingRepo) SubscriptionProfile(ctx context.Context, userID int64) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InboundAliases", ctx, configID)
-	ret0, _ := ret[0].(map[int64]string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "SubscriptionProfile", ctx, userID)
+	ret0, _ := ret[0].(mihomo.SubscriptionProfile)
+	ret1, _ := ret[1].(entity.ConfigVersion)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
-// InboundAliases indicates an expected call of InboundAliases.
-func (mr *MockroutingRepoMockRecorder) InboundAliases(ctx, configID any) *gomock.Call {
+// SubscriptionProfile indicates an expected call of SubscriptionProfile.
+func (mr *MockroutingRepoMockRecorder) SubscriptionProfile(ctx, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InboundAliases", reflect.TypeOf((*MockroutingRepo)(nil).InboundAliases), ctx, configID)
-}
-
-// Profile mocks base method.
-func (m *MockroutingRepo) Profile(ctx context.Context, configID int64) (mihomo.Profile, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Profile", ctx, configID)
-	ret0, _ := ret[0].(mihomo.Profile)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Profile indicates an expected call of Profile.
-func (mr *MockroutingRepoMockRecorder) Profile(ctx, configID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Profile", reflect.TypeOf((*MockroutingRepo)(nil).Profile), ctx, configID)
-}
-
-// ProxyGroups mocks base method.
-func (m *MockroutingRepo) ProxyGroups(ctx context.Context, configID int64) ([]mihomo.ProxyGroup, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ProxyGroups", ctx, configID)
-	ret0, _ := ret[0].([]mihomo.ProxyGroup)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ProxyGroups indicates an expected call of ProxyGroups.
-func (mr *MockroutingRepoMockRecorder) ProxyGroups(ctx, configID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ProxyGroups", reflect.TypeOf((*MockroutingRepo)(nil).ProxyGroups), ctx, configID)
-}
-
-// RuleProviders mocks base method.
-func (m *MockroutingRepo) RuleProviders(ctx context.Context, configID int64) ([]mihomo.RuleProvider, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RuleProviders", ctx, configID)
-	ret0, _ := ret[0].([]mihomo.RuleProvider)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// RuleProviders indicates an expected call of RuleProviders.
-func (mr *MockroutingRepoMockRecorder) RuleProviders(ctx, configID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RuleProviders", reflect.TypeOf((*MockroutingRepo)(nil).RuleProviders), ctx, configID)
-}
-
-// Rules mocks base method.
-func (m *MockroutingRepo) Rules(ctx context.Context, configID int64) ([]mihomo.RoutingRule, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Rules", ctx, configID)
-	ret0, _ := ret[0].([]mihomo.RoutingRule)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Rules indicates an expected call of Rules.
-func (mr *MockroutingRepoMockRecorder) Rules(ctx, configID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Rules", reflect.TypeOf((*MockroutingRepo)(nil).Rules), ctx, configID)
-}
-
-// Setting mocks base method.
-func (m *MockroutingRepo) Setting(ctx context.Context, configID int64, key string) (string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Setting", ctx, configID, key)
-	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Setting indicates an expected call of Setting.
-func (mr *MockroutingRepoMockRecorder) Setting(ctx, configID, key any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Setting", reflect.TypeOf((*MockroutingRepo)(nil).Setting), ctx, configID, key)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionProfile", reflect.TypeOf((*MockroutingRepo)(nil).SubscriptionProfile), ctx, userID)
 }

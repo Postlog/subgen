@@ -3,12 +3,14 @@ package entity
 // User is a service-owned subscriber: a nickname + a subscription id, plus one
 // Connection per inbound it is provisioned on.
 type User struct {
-	ID          int64
-	Name        string  // admin nickname (unique)
-	SubID       string  // subscription id (shared across all the user's clients)
-	Description *string // optional free-text note, shown only in the admin UI; nil = unset
-	CreatedAt   int64
-	Connections []Connection
+	ID              int64
+	Name            string  // admin nickname (unique)
+	SubID           string  // subscription id (shared across all the user's clients)
+	Description     *string // optional free-text note, shown only in the admin UI; nil = unset
+	CurrentClients  int
+	ObservedClients int
+	CreatedAt       int64
+	Connections     []Connection
 }
 
 // UserCreateParams is the input to provisioning.CreateUser: the chosen nickname, the

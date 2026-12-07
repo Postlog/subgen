@@ -1,0 +1,37 @@
+post:
+  operationId: userSubscriptionClientDelete
+  summary: Delete one subscription client observation
+  security:
+    - adminSession: []
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [userAgent, hwid]
+          properties:
+            userAgent:
+              type: string
+            hwid:
+              type: string
+  responses:
+    '200':
+      description: Success
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/MessageResponse'
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

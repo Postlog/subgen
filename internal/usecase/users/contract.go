@@ -11,6 +11,7 @@ import (
 
 // usersRepo is the users repository subset provisioning needs.
 type usersRepo interface {
+	SaveDeviceName(ctx context.Context, userID int64, device entity.DeviceName) error
 	Get(ctx context.Context, id int64) (*entity.User, error)
 	Create(ctx context.Context, u *entity.User) error
 	ReplaceConnections(ctx context.Context, userID int64, inboundIDs []int64) error

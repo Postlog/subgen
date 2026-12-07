@@ -28,7 +28,6 @@ func TestHandler_Sub(t *testing.T) {
 		params oas.SubParams
 
 		buildUsersMock    func(m *MockusersRepo)
-		buildConfigsMock  func(m *MockconfigsRepo)
 		buildFleetMock    func(m *MockfleetService)
 		buildRendererMock func(m *MockEngineRenderer)
 
@@ -56,22 +55,19 @@ func TestHandler_Sub(t *testing.T) {
 			},
 		},
 		{
-			name:   "success",
-			params: oas.SubParams{Kind: "mihomo", Token: matchingToken},
+			name:   "success.recording_failure",
+			params: oas.SubParams{Kind: "mihomo", Token: matchingToken, UserAgent: oas.NewOptString("agent"), XHWID: oas.NewOptString("id")},
 			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().RecordSubscriptionClient(gomock.Any(), int64(7), entity.ConfigKindMihomo, entity.SubscriptionClient{UserAgent: "agent", HWID: "id", Version: entity.ConfigVersion{ID: 3, Revision: 7}}).Return(internalErr)
 				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
-			},
-			buildConfigsMock: func(m *MockconfigsRepo) {
-				m.EXPECT().UserConfigID(gomock.Any(), int64(7), entity.ConfigKindMihomo).Return(int64(0), false, nil)
-				m.EXPECT().BaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(3), true, nil)
 			},
 			buildFleetMock: func(m *MockfleetService) {
 				m.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(&entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, true, nil)
 			},
 			buildRendererMock: func(m *MockEngineRenderer) {
 				m.EXPECT().
-					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(3), "alice").
-					Return([]byte("yaml"), RenderMeta{Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)
+					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(7), "alice").
+					Return([]byte("yaml"), RenderMeta{Version: entity.ConfigVersion{ID: 3, Revision: 7}, Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)
 			},
 			assertRes: func(t *testing.T, res oas.SubRes) {
 				ok, isOK := res.(*oas.SubOKHeaders)
@@ -109,11 +105,6 @@ func TestHandler_Sub(t *testing.T) {
 				tc.buildUsersMock(users)
 			}
 
-			configs := NewMockconfigsRepo(ctrl)
-			if tc.buildConfigsMock != nil {
-				tc.buildConfigsMock(configs)
-			}
-
 			fleet := NewMockfleetService(ctrl)
 			if tc.buildFleetMock != nil {
 				tc.buildFleetMock(fleet)
@@ -126,7 +117,7 @@ func TestHandler_Sub(t *testing.T) {
 
 			renderers := map[entity.ConfigKind]EngineRenderer{entity.ConfigKindMihomo: renderer}
 
-			res, err := New(users, fleet, configs, renderers).
+			res, err := New(users, fleet, renderers).
 				Sub(context.Background(), tc.params)
 
 			require.ErrorIs(t, err, tc.err)

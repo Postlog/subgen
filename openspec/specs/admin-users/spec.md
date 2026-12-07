@@ -162,3 +162,55 @@ The Users page SHALL revalidate directory assignments on navigation. All readers
 
 - **WHEN** an administrator returns to Users after a user write that attempted to change a panel
 - **THEN** the directory reads current assignments and its panel observation is refreshed
+
+### Requirement: Inspect subscription clients
+
+The subscription dialog SHALL open on Links. Its Info tab SHALL show the effective All or Custom profile, its revision, and each observed user agent and hardware ID pair with its delivered revision and fetch time.
+
+#### Scenario: Inspect a subscription
+
+- **WHEN** an administrator opens Info in the Subscription column
+- **THEN** the directory shows "No fetches yet" below Info for an empty history, the outdated count when any client is behind, and only the button when all observed clients are current
+- **AND** Links is selected and offers the user's copyable links
+- **AND** selecting Info shows the observed clients, or an empty state, with a toggle for raw user agents
+- **AND** deleting the user removes their stored observations
+
+#### Scenario: Delete client records from Info
+
+- **WHEN** an administrator deletes one record or confirms clearing all records for the selected user
+- **THEN** the client list and directory count reflect the remaining Mihomo observations
+- **AND** a later fetch with a deleted pair records it again
+
+#### Scenario: Inspect the selected config
+
+- **WHEN** the administrator opens, switches or saves a profile in Mihomo Config
+- **THEN** the Config heading shows the saved revision of the selected profile as vN
+
+### Requirement: Name subscription devices
+
+Administrators SHALL be able to assign, edit and forget a plain-text display name for a user's reported, non-empty HWID in Info. The name SHALL apply to every observation of the same HWID for that user. The raw HWID and each observation's delivered revision and fetch time SHALL remain available.
+
+#### Scenario: Name an observed device
+
+- **WHEN** an administrator saves a name on one of two UA rows with the same HWID for one user
+- **THEN** both rows show the saved name and their original HWID
+- **AND** a different user reporting the same HWID keeps their own label
+- **AND** observations with an absent HWID offer no naming action
+
+#### Scenario: Manage a name after history removal
+
+- **WHEN** manual deletion, clearing or retention removes the last observation for a named device
+- **THEN** the saved mapping survives the removal
+- **AND** when the device returns, its name can be edited directly in the Device cell
+
+#### Scenario: Bound storage attributable to downloads
+
+- **WHEN** a client repeatedly supplies previously unseen hardware IDs
+- **THEN** these requests create no saved device names
+- **AND** the existing observation limit still applies
+
+#### Scenario: Forget a name
+
+- **WHEN** an administrator selects Remove in the editor or saves a blank name
+- **THEN** all affected observations show their raw HWID and retain their fetch history
+- **AND** deleting the subscription owner removes all of that owner's saved names

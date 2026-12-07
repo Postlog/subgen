@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-07 — Show subscription clients in user details (#145)
+
+Enable X-HWID in Clash Mi installation links. Show each client's user agent, hardware ID, last fetch and delivered profile revision. Keep the 32 most recently fetched pairs per user and engine. The directory labels empty fetch histories below Info. Info supports deleting one observation or clearing the list. Administrators can name devices by HWID for each user in the Device cell. Labels survive history cleanup. Saving a blank name or selecting Remove in the editor clears the label. The config editor shows the saved revision beside its title. [Subscription clients](openspec/changes/archive/2026-12-07-subscription-clients/) and [device names](openspec/changes/archive/2026-12-07-name-subscription-devices/).
+
 ## 2026-12-07 — Hide GLOBAL per subscription profile (#144)
 
 Add an optional proxy-groups setting that marks GLOBAL hidden for compatible clients while preserving its routing choices. [OpenSpec change](openspec/changes/archive/2026-12-07-hide-global/).

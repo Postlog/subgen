@@ -2,6 +2,7 @@ package sub
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/mihomo/render"
@@ -24,22 +25,26 @@ func NewMihomoRenderer(routing routingRepo, publicBase string) *MihomoRenderer {
 // Kind reports the engine this renderer serves.
 func (m *MihomoRenderer) Kind() entity.ConfigKind { return entity.ConfigKindMihomo }
 
-// Render builds the mihomo YAML for one subscriber against the given config and reads
-// the config's profile knobs (filename, title, update interval) for the response meta.
+// Render builds the subscriber YAML and response metadata from the same saved revision.
 // The title and filename combine the stored prefixes with the Subgen username.
-func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, configID int64, username string) ([]byte, RenderMeta, error) {
-	opts, err := m.options(ctx, configID)
+func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, userID int64, username string) ([]byte, RenderMeta, error) {
+	stored, version, err := m.routing.SubscriptionProfile(ctx, userID)
 	if err != nil {
-		return nil, RenderMeta{}, err
+		return nil, RenderMeta{}, fmt.Errorf("routing.SubscriptionProfile: %w", err)
 	}
 
-	profile, err := m.routing.Profile(ctx, configID)
-	if err != nil {
-		return nil, RenderMeta{}, err
+	profile := stored.Profile
+	opts := render.Options{
+		ConfigID:            version.ID,
+		InboundAliases:      stored.InboundAliases,
+		BaseYAML:            stored.BaseYAML,
+		Rules:               stored.Rules,
+		Groups:              stored.Groups,
+		Providers:           stored.Providers,
+		HideGlobal:          profile.HideGlobal,
+		BlockUnsupportedUDP: profile.BlockUnsupportedUDP,
+		PublicBase:          m.publicBase,
 	}
-
-	opts.HideGlobal = profile.HideGlobal
-	opts.BlockUnsupportedUDP = profile.BlockUnsupportedUDP
 
 	body, err := render.Render(sub, opts)
 	if err != nil {
@@ -47,6 +52,7 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, con
 	}
 
 	meta := RenderMeta{
+		Version:        version,
 		ContentType:    "text/yaml; charset=utf-8",
 		Filename:       profile.FilenameFor(username),
 		ProfileTitle:   profile.TitleFor(username),
@@ -54,42 +60,4 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, con
 	}
 
 	return body, meta, nil
-}
-
-// options assembles the config's mihomo content render needs from the store.
-func (m *MihomoRenderer) options(ctx context.Context, configID int64) (render.Options, error) {
-	rules, err := m.routing.Rules(ctx, configID)
-	if err != nil {
-		return render.Options{}, err
-	}
-
-	groups, err := m.routing.ProxyGroups(ctx, configID)
-	if err != nil {
-		return render.Options{}, err
-	}
-
-	provs, err := m.routing.RuleProviders(ctx, configID)
-	if err != nil {
-		return render.Options{}, err
-	}
-
-	base, err := m.routing.Setting(ctx, configID, "base_yaml")
-	if err != nil {
-		return render.Options{}, err
-	}
-
-	aliases, err := m.routing.InboundAliases(ctx, configID)
-	if err != nil {
-		return render.Options{}, err
-	}
-
-	return render.Options{
-		ConfigID:       configID,
-		InboundAliases: aliases,
-		BaseYAML:       base,
-		Rules:          rules,
-		Groups:         groups,
-		Providers:      provs,
-		PublicBase:     m.publicBase,
-	}, nil
 }

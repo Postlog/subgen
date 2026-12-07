@@ -7,6 +7,8 @@ import "errors"
 // interpolated values — identifying data is already in the caller's context. The
 // handler layer maps each sentinel to user-facing text.
 var (
+	ErrInvalidDeviceName     = errors.New("invalid device name")
+	ErrDeviceNotObserved     = errors.New("device not observed")
 	ErrMirrorUnavailable     = errors.New("mirror source unavailable")
 	ErrInvalidUserName       = errors.New("invalid name")
 	ErrPanelClientNotFound   = errors.New("panel client not found")
@@ -24,6 +26,7 @@ var (
 	ErrVLESSInbound          = errors.New("no matching VLESS panel inbound")
 	ErrIncompatibleFlows     = errors.New("incompatible client flows on one panel")
 	ErrVLESSFlow             = errors.New("ambiguous VLESS client flow")
+	ErrUserNotFound          = errors.New("user not found")
 	ErrUserConfigExists      = errors.New("user already has a custom config")
 	ErrUserConfigNotFound    = errors.New("user has no custom config")
 )

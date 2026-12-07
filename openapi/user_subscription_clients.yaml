@@ -1,0 +1,65 @@
+get:
+  operationId: userSubscriptionClients
+  summary: Show clients observed fetching this user's subscription
+  security:
+    - adminSession: []
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    '200':
+      description: Distinct User-Agent and X-HWID pairs from subscription requests
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [clients, revision, personal]
+            properties:
+              revision:
+                type: integer
+                format: int64
+              personal:
+                type: boolean
+              clients:
+                type: array
+                items:
+                  type: object
+                  required: [userAgent, label, platform, hwid, revision, personal, current, fetchedAt]
+                  properties:
+                    revision:
+                      type: integer
+                      format: int64
+                    personal:
+                      type: boolean
+                    current:
+                      type: boolean
+                    fetchedAt:
+                      type: integer
+                      format: int64
+                      description: Unix milliseconds of the last recorded fetch.
+                    userAgent:
+                      type: string
+                    label:
+                      type: string
+                    platform:
+                      type: string
+                    deviceName:
+                      type: string
+                    hwid:
+                      type: string
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '404':
+      description: unknown user
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

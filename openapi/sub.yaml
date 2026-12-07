@@ -20,6 +20,14 @@ get:
       description: HMAC subscription token.
       schema:
         type: string
+    - name: User-Agent
+      in: header
+      schema:
+        type: string
+    - name: X-HWID
+      in: header
+      schema:
+        type: string
   responses:
     '200':
       description: the subscription document

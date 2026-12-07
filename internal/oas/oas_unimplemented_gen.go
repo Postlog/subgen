@@ -85,6 +85,33 @@ func (UnimplementedHandler) CustomDelete(ctx context.Context, req *CustomDeleteR
 	return r, ht.ErrNotImplemented
 }
 
+// DeviceNameDelete implements deviceNameDelete operation.
+//
+// Delete a saved device name.
+//
+// POST /admin/api/users/{id}/device-names/delete
+func (UnimplementedHandler) DeviceNameDelete(ctx context.Context, req *DeviceNameDeleteReq, params DeviceNameDeleteParams) (r DeviceNameDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeviceNameSave implements deviceNameSave operation.
+//
+// Save a saved device name.
+//
+// POST /admin/api/users/{id}/device-names/save
+func (UnimplementedHandler) DeviceNameSave(ctx context.Context, req *DeviceNameSaveReq, params DeviceNameSaveParams) (r DeviceNameSaveRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeviceNamesGet implements deviceNamesGet operation.
+//
+// List saved device names for one user.
+//
+// GET /admin/api/users/{id}/device-names
+func (UnimplementedHandler) DeviceNamesGet(ctx context.Context, params DeviceNamesGetParams) (r DeviceNamesGetRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Healthz implements healthz operation.
 //
 // Liveness probe.
@@ -208,6 +235,33 @@ func (UnimplementedHandler) UserEdit(ctx context.Context, req *UserEditReq) (r U
 //
 // POST /admin/api/users/recreate
 func (UnimplementedHandler) UserRecreate(ctx context.Context, req *UserRecreateReq) (r UserRecreateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UserSubscriptionClientDelete implements userSubscriptionClientDelete operation.
+//
+// Delete one subscription client observation.
+//
+// POST /admin/api/users/{id}/subscription-clients/delete
+func (UnimplementedHandler) UserSubscriptionClientDelete(ctx context.Context, req *UserSubscriptionClientDeleteReq, params UserSubscriptionClientDeleteParams) (r UserSubscriptionClientDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UserSubscriptionClients implements userSubscriptionClients operation.
+//
+// Show clients observed fetching this user's subscription.
+//
+// GET /admin/api/users/{id}/subscription-clients
+func (UnimplementedHandler) UserSubscriptionClients(ctx context.Context, params UserSubscriptionClientsParams) (r UserSubscriptionClientsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UserSubscriptionClientsClear implements userSubscriptionClientsClear operation.
+//
+// Clear this user's subscription client observations.
+//
+// POST /admin/api/users/{id}/subscription-clients/clear
+func (UnimplementedHandler) UserSubscriptionClientsClear(ctx context.Context, params UserSubscriptionClientsClearParams) (r UserSubscriptionClientsClearRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

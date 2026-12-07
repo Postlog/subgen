@@ -33,6 +33,9 @@ import (
 	configSchemaHandler "github.com/postlog/subgen/internal/handlers/config_schema"
 	customCreateHandler "github.com/postlog/subgen/internal/handlers/custom_create"
 	customDeleteHandler "github.com/postlog/subgen/internal/handlers/custom_delete"
+	deviceNameDeleteHandler "github.com/postlog/subgen/internal/handlers/device_name_delete"
+	deviceNameSaveHandler "github.com/postlog/subgen/internal/handlers/device_name_save"
+	deviceNamesGetHandler "github.com/postlog/subgen/internal/handlers/device_names_get"
 	"github.com/postlog/subgen/internal/handlers/healthz"
 	"github.com/postlog/subgen/internal/handlers/login"
 	"github.com/postlog/subgen/internal/handlers/logout"
@@ -46,6 +49,9 @@ import (
 	userDeleteHandler "github.com/postlog/subgen/internal/handlers/user_delete"
 	userEditHandler "github.com/postlog/subgen/internal/handlers/user_edit"
 	userRecreateHandler "github.com/postlog/subgen/internal/handlers/user_recreate"
+	userSubscriptionClientDeleteHandler "github.com/postlog/subgen/internal/handlers/user_subscription_client_delete"
+	userSubscriptionClientsHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients"
+	userSubscriptionClientsClearHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients_clear"
 	usersGetHandler "github.com/postlog/subgen/internal/handlers/users_get"
 	usersLiveHandler "github.com/postlog/subgen/internal/handlers/users_live"
 	"github.com/postlog/subgen/internal/handlers/web"
@@ -188,24 +194,30 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 	composite := api.New(sess, api.Handlers{
 		Healthz: healthz.New(),
 		Sub: sub.New(
-			usersRepo, fleetSvc, configsRepo, renderers,
+			usersRepo, fleetSvc, renderers,
 		),
 		Rules:      rules.New(mirror),
 		Login:      loginHandler,
 		Logout:     logout.New(sess),
 		AdminShell: adminShellHandler.New(sess, cfg.StaticDir),
 
-		UsersGet:     usersGetHandler.New(usersRepo, subLinksSvc),
-		UsersLive:    usersLiveHandler.New(usersRepo, fleetSvc),
-		UserCreate:   userCreateHandler.New(userOps),
-		UserEdit:     userEditHandler.New(userOps),
-		UserDelete:   userDeleteHandler.New(userOps),
-		UserRecreate: userRecreateHandler.New(userOps),
-		NodesGet:     nodesGetHandler.New(nodesRepo),
-		NodeSave:     nodeSaveHandler.New(nodesSvc),
-		NodeDelete:   nodeDeleteHandler.New(nodesSvc),
+		DeviceNamesGet:               deviceNamesGetHandler.New(usersRepo),
+		DeviceNameDelete:             deviceNameDeleteHandler.New(usersRepo),
+		DeviceNameSave:               deviceNameSaveHandler.New(userOps),
+		UserSubscriptionClientDelete: userSubscriptionClientDeleteHandler.New(usersRepo),
+		UserSubscriptionClientsClear: userSubscriptionClientsClearHandler.New(usersRepo),
+		UserSubscriptionClients:      userSubscriptionClientsHandler.New(usersRepo),
+		UsersGet:                     usersGetHandler.New(usersRepo, subLinksSvc),
+		UsersLive:                    usersLiveHandler.New(usersRepo, fleetSvc),
+		UserCreate:                   userCreateHandler.New(userOps),
+		UserEdit:                     userEditHandler.New(userOps),
+		UserDelete:                   userDeleteHandler.New(userOps),
+		UserRecreate:                 userRecreateHandler.New(userOps),
+		NodesGet:                     nodesGetHandler.New(nodesRepo),
+		NodeSave:                     nodeSaveHandler.New(nodesSvc),
+		NodeDelete:                   nodeDeleteHandler.New(nodesSvc),
 
-		ConfigGet:     configGetHandler.New(configsRepo, routingRepo, usersRepo),
+		ConfigGet:     configGetHandler.New(routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),
 		ConfigCustoms: configCustomsHandler.New(configsRepo, usersRepo),
 		ConfigSave:    configSaveHandler.New(configsRepo, routingRepo),

@@ -56,8 +56,12 @@ get:
                         user — the raw subscription URL plus app deeplinks that embed it.
                         Titles and which links exist are decided by the backend; the UI
                         renders the list verbatim and hardcodes neither.
-                      required: [links]
+                      required: [links, currentClients, observedClients]
                       properties:
+                        currentClients:
+                          type: integer
+                        observedClients:
+                          type: integer
                         links:
                           type: array
                           items:

@@ -26,6 +26,9 @@ import (
 	configSchemaHandler "github.com/postlog/subgen/internal/handlers/config_schema"
 	customCreateHandler "github.com/postlog/subgen/internal/handlers/custom_create"
 	customDeleteHandler "github.com/postlog/subgen/internal/handlers/custom_delete"
+	deviceNameDeleteHandler "github.com/postlog/subgen/internal/handlers/device_name_delete"
+	deviceNameSaveHandler "github.com/postlog/subgen/internal/handlers/device_name_save"
+	deviceNamesGetHandler "github.com/postlog/subgen/internal/handlers/device_names_get"
 	"github.com/postlog/subgen/internal/handlers/healthz"
 	"github.com/postlog/subgen/internal/handlers/login"
 	"github.com/postlog/subgen/internal/handlers/logout"
@@ -39,6 +42,9 @@ import (
 	userDeleteHandler "github.com/postlog/subgen/internal/handlers/user_delete"
 	userEditHandler "github.com/postlog/subgen/internal/handlers/user_edit"
 	userRecreateHandler "github.com/postlog/subgen/internal/handlers/user_recreate"
+	userSubscriptionClientDeleteHandler "github.com/postlog/subgen/internal/handlers/user_subscription_client_delete"
+	userSubscriptionClientsHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients"
+	userSubscriptionClientsClearHandler "github.com/postlog/subgen/internal/handlers/user_subscription_clients_clear"
 	usersGetHandler "github.com/postlog/subgen/internal/handlers/users_get"
 	usersLiveHandler "github.com/postlog/subgen/internal/handlers/users_live"
 	"github.com/postlog/subgen/internal/handlers/web"
@@ -61,12 +67,18 @@ type Handlers struct {
 	Logout     *logout.Handler
 	AdminShell *adminShellHandler.Handler // GET /admin and /admin/{view}
 
-	UsersGet     *usersGetHandler.Handler
-	UsersLive    *usersLiveHandler.Handler
-	UserCreate   *userCreateHandler.Handler
-	UserEdit     *userEditHandler.Handler
-	UserDelete   *userDeleteHandler.Handler
-	UserRecreate *userRecreateHandler.Handler
+	DeviceNamesGet               *deviceNamesGetHandler.Handler
+	DeviceNameDelete             *deviceNameDeleteHandler.Handler
+	DeviceNameSave               *deviceNameSaveHandler.Handler
+	UserSubscriptionClientDelete *userSubscriptionClientDeleteHandler.Handler
+	UserSubscriptionClientsClear *userSubscriptionClientsClearHandler.Handler
+	UserSubscriptionClients      *userSubscriptionClientsHandler.Handler
+	UsersGet                     *usersGetHandler.Handler
+	UsersLive                    *usersLiveHandler.Handler
+	UserCreate                   *userCreateHandler.Handler
+	UserEdit                     *userEditHandler.Handler
+	UserDelete                   *userDeleteHandler.Handler
+	UserRecreate                 *userRecreateHandler.Handler
 
 	NodesGet   *nodesGetHandler.Handler
 	NodeSave   *nodeSaveHandler.Handler
@@ -123,6 +135,30 @@ func (s *Server) AdminShell(ctx context.Context, params oas.AdminShellParams) (o
 
 func (s *Server) AdminShellView(ctx context.Context, params oas.AdminShellViewParams) (oas.AdminShellViewRes, error) {
 	return s.h.AdminShell.AdminShellView(ctx, params)
+}
+
+func (s *Server) DeviceNamesGet(ctx context.Context, params oas.DeviceNamesGetParams) (oas.DeviceNamesGetRes, error) {
+	return s.h.DeviceNamesGet.DeviceNamesGet(ctx, params)
+}
+
+func (s *Server) DeviceNameDelete(ctx context.Context, req *oas.DeviceNameDeleteReq, params oas.DeviceNameDeleteParams) (oas.DeviceNameDeleteRes, error) {
+	return s.h.DeviceNameDelete.DeviceNameDelete(ctx, req, params)
+}
+
+func (s *Server) DeviceNameSave(ctx context.Context, req *oas.DeviceNameSaveReq, params oas.DeviceNameSaveParams) (oas.DeviceNameSaveRes, error) {
+	return s.h.DeviceNameSave.DeviceNameSave(ctx, req, params)
+}
+
+func (s *Server) UserSubscriptionClientDelete(ctx context.Context, req *oas.UserSubscriptionClientDeleteReq, params oas.UserSubscriptionClientDeleteParams) (oas.UserSubscriptionClientDeleteRes, error) {
+	return s.h.UserSubscriptionClientDelete.UserSubscriptionClientDelete(ctx, req, params)
+}
+
+func (s *Server) UserSubscriptionClientsClear(ctx context.Context, params oas.UserSubscriptionClientsClearParams) (oas.UserSubscriptionClientsClearRes, error) {
+	return s.h.UserSubscriptionClientsClear.UserSubscriptionClientsClear(ctx, params)
+}
+
+func (s *Server) UserSubscriptionClients(ctx context.Context, params oas.UserSubscriptionClientsParams) (oas.UserSubscriptionClientsRes, error) {
+	return s.h.UserSubscriptionClients.UserSubscriptionClients(ctx, params)
 }
 
 func (s *Server) UsersLive(ctx context.Context, params oas.UsersLiveParams) (oas.UsersLiveRes, error) {

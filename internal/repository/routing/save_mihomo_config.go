@@ -2,7 +2,9 @@ package routing
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -128,6 +130,19 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 
 	if err := saveInboundAliases(ctx, tx, configID, draft); err != nil {
 		return err
+	}
+
+	// The draft uses stable array indices for references. Its fingerprint excludes
+	// newly assigned row IDs so repeated saves keep the revision.
+	encoded, err := json.Marshal(draft)
+	if err != nil {
+		return fmt.Errorf("json.Marshal: %w", err)
+	}
+
+	digest := sha256.Sum256(encoded)
+	if _, err := tx.ExecContext(ctx, `UPDATE subscription_configs
+ SET revision=revision+1, draft_digest=? WHERE id=? AND draft_digest IS NOT ?`, digest[:], configID, digest[:]); err != nil {
+		return fmt.Errorf("tx.ExecContext: %w", err)
 	}
 
 	return tx.Commit()

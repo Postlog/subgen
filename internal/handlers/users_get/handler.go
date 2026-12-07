@@ -64,6 +64,9 @@ func (h *Handler) UsersGet(ctx context.Context, params oas.UsersGetParams) (oas.
 			row.Description.SetTo(*u.Description)
 		}
 
+		row.Sub.CurrentClients = u.CurrentClients
+		row.Sub.ObservedClients = u.ObservedClients
+
 		row.Sub.Links = make([]oas.UsersGetOKUsersItemSubLinksItem, 0, len(links[u.ID]))
 		for _, link := range links[u.ID] {
 			row.Sub.Links = append(row.Sub.Links, oas.UsersGetOKUsersItemSubLinksItem{Title: link.Title, Value: link.Value})

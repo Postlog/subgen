@@ -11,7 +11,7 @@ import (
 // ListPage returns one page of users (with their connections), filtered by name
 // substring and/or inbound membership and ordered by name, plus the total count
 // matching the filter. Each filter combination is its own complete, fixed query —
-// nothing is string-built: the name is a bound value wrapped DB-side ('%'||?||'%'),
+// all filters use bound parameters: the name is a bound value wrapped DB-side ('%'||?||'%'),
 // and the inbound set is a JSON array expanded by json_each. So the only thing that
 // ever varies is which constant query (and which bound args) we pick.
 func (r *Repository) ListPage(ctx context.Context, p entity.UserListParams) (entity.UserPage, error) {
@@ -56,8 +56,11 @@ func (r *Repository) ListPage(ctx context.Context, p entity.UserListParams) (ent
 	}
 
 	page.Users, err = r.readUsers(ctx, rows)
+	if err != nil {
+		return page, err
+	}
 
-	return page, err
+	return page, r.loadClientCounts(ctx, page.Users)
 }
 
 // escapeLike escapes the LIKE wildcards (and the escape char) in the search value so a

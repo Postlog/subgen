@@ -19,7 +19,6 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/handlers/sub"
 	"github.com/postlog/subgen/internal/oas"
-	"github.com/postlog/subgen/internal/repository/configs"
 	"github.com/postlog/subgen/internal/repository/dbtest"
 	"github.com/postlog/subgen/internal/repository/nodes"
 	"github.com/postlog/subgen/internal/repository/routing"
@@ -111,7 +110,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				stored.Token = ""
 				_, err = svc.Save(ctx, *stored)
 				require.NoError(t, err)
-				h := sub.New(ur, fleetSvc, configs.New(db, rr), map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")})
+				h := sub.New(ur, fleetSvc, map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")})
 				res, err := h.Sub(ctx, oas.SubParams{Kind: "mihomo", Token: token.Make("test-secret", u.SubID)})
 				require.NoError(t, err)
 				response := res.(*oas.SubOKHeaders)

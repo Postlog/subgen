@@ -58,7 +58,14 @@ func TestHandler_Sub(t *testing.T) {
 			name:   "success.recording_failure",
 			params: oas.SubParams{Kind: "mihomo", Token: matchingToken, UserAgent: oas.NewOptString("agent"), XHWID: oas.NewOptString("id")},
 			buildUsersMock: func(m *MockusersRepo) {
-				m.EXPECT().RecordSubscriptionClient(gomock.Any(), int64(7), entity.ConfigKindMihomo, entity.SubscriptionClient{UserAgent: "agent", HWID: "id", Version: entity.ConfigVersion{ID: 3, Revision: 7}}).Return(internalErr)
+				m.EXPECT().RecordSubscriptionClient(gomock.Any(), int64(7), entity.ConfigKindMihomo, gomock.AssignableToTypeOf(entity.SubscriptionClient{})).
+					DoAndReturn(func(_ context.Context, _ int64, _ entity.ConfigKind, c entity.SubscriptionClient) error {
+						assert.Positive(t, c.FetchedAt)
+						c.FetchedAt = 0
+						assert.Equal(t, entity.SubscriptionClient{UserAgent: "agent", HWID: "id", Version: entity.ConfigVersion{ID: 3, Revision: 7}, DeliveredDigest: []byte("digest")}, c)
+
+						return internalErr
+					})
 				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
 			},
 			buildFleetMock: func(m *MockfleetService) {
@@ -67,7 +74,7 @@ func TestHandler_Sub(t *testing.T) {
 			buildRendererMock: func(m *MockEngineRenderer) {
 				m.EXPECT().
 					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(7), "alice").
-					Return([]byte("yaml"), RenderMeta{Version: entity.ConfigVersion{ID: 3, Revision: 7}, Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)
+					Return([]byte("yaml"), RenderMeta{Version: entity.ConfigVersion{ID: 3, Revision: 7}, Digest: []byte("digest"), Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)
 			},
 			assertRes: func(t *testing.T, res oas.SubRes) {
 				ok, isOK := res.(*oas.SubOKHeaders)

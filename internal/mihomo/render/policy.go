@@ -18,31 +18,22 @@ type entityNameResolver struct {
 	providerName map[int64]string // rule_providers.id -> provider name (RULE-SET payload)
 }
 
-// newEntityNameResolver indexes a subscriber's proxies (by inbound id), the operator's
-// groups (id -> name) and rule-providers (id -> name).
-func newEntityNameResolver(sub *entity.Subscriber, groups []mihomo.ProxyGroup, providers []mihomo.RuleProvider) entityNameResolver {
-	r := entityNameResolver{
-		subID:        sub.SubID,
-		inboundName:  map[int64]string{},
-		groupName:    map[int64]string{},
-		providerName: map[int64]string{},
-	}
-
+// newEntityNameResolver indexes a subscriber's proxies (by inbound id) alongside
+// prebuilt config-level group and provider name maps.
+func newEntityNameResolver(sub *entity.Subscriber, groupName, providerName map[int64]string) entityNameResolver {
+	inboundName := make(map[int64]string, len(sub.Proxies))
 	for _, p := range sub.Proxies {
 		if p.InboundID != 0 {
-			r.inboundName[p.InboundID] = p.Name
+			inboundName[p.InboundID] = p.Name
 		}
 	}
 
-	for _, g := range groups {
-		r.groupName[g.ID] = g.Name
+	return entityNameResolver{
+		subID:        sub.SubID,
+		inboundName:  inboundName,
+		groupName:    groupName,
+		providerName: providerName,
 	}
-
-	for _, p := range providers {
-		r.providerName[p.ID] = p.Name
-	}
-
-	return r
 }
 
 // resolve returns the mihomo policy name for a ref and whether it is available for

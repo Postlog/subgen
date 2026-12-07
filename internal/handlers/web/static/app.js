@@ -579,6 +579,10 @@ const app = createApp({
     versionLabel(revision, personal) {
       return (personal ? "Custom v" : "All v") + revision;
     },
+    clientOutdatedLabel(client) {
+      if (client.current) return "";
+      return client.contentChanged ? " (outdated · YAML changed)" : " (outdated)";
+    },
     fetchTime(timestamp) {
       return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     },

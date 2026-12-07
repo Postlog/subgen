@@ -125,7 +125,7 @@ Subgen SHALL record distinct User-Agent and X-HWID pairs for the resolved owner 
 #### Scenario: An editor revision is served
 
 - **WHEN** a client fetches its effective profile
-- **THEN** its observation records the served config identity, revision and fetch time
+- **THEN** its observation records the served config identity, revision, canonical rendered delivery digest and fetch time
 - **AND** a concurrent save cannot acknowledge an unseen revision
 
 #### Scenario: Save or clone a profile

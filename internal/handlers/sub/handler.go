@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/oas"
@@ -20,6 +21,7 @@ import (
 // defaults already applied), not service-wide config.
 type RenderMeta struct {
 	Version        entity.ConfigVersion
+	Digest         []byte // SHA-256 of rendered body and profile headers
 	ContentType    string // e.g. "text/yaml; charset=utf-8"
 	Filename       string // Content-Disposition filename
 	ProfileTitle   string // Profile-Title header (plain text; base64-wrapped here)
@@ -65,6 +67,10 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 		return &oas.SubNotFound{Data: strings.NewReader("not found\n")}, nil
 	}
 
+	// Stamp fetch start before reading bindings/profile so a slower earlier request
+	// cannot overwrite a newer delivery recorded by an overlapping refresh.
+	fetchedAt := time.Now().UnixMilli()
+
 	sub, hasUsage, err := h.fleet.Subscriber(ctx, *user)
 	if err != nil {
 		return nil, fmt.Errorf("fleet.Subscriber: %w", err)
@@ -81,9 +87,11 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 	}
 
 	client := entity.SubscriptionClient{
-		UserAgent: strings.TrimSpace(params.UserAgent.Or("")),
-		HWID:      strings.TrimSpace(params.XHWID.Or("")),
-		Version:   meta.Version,
+		UserAgent:       strings.TrimSpace(params.UserAgent.Or("")),
+		HWID:            strings.TrimSpace(params.XHWID.Or("")),
+		Version:         meta.Version,
+		DeliveredDigest: meta.Digest,
+		FetchedAt:       fetchedAt,
 	}
 	if err := h.users.RecordSubscriptionClient(ctx, user.ID, kind, client); err != nil {
 		slog.WarnContext(ctx, "handler sub: recording subscription client failed", "userID", user.ID, "err", err)

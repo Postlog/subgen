@@ -22,8 +22,9 @@ func TestHandler_UsersGet(t *testing.T) {
 		name   string
 		params oas.UsersGetParams
 
-		buildUsersMock func(m *MockusersRepo)
-		buildLinksMock func(m *MocksublinksService)
+		buildUsersMock  func(m *MockusersRepo)
+		buildLinksMock  func(m *MocksublinksService)
+		buildStatusMock func(m *MocksubstatusService)
 
 		result oas.UsersGetRes
 		err    error
@@ -54,11 +55,18 @@ func TestHandler_UsersGet(t *testing.T) {
 					},
 				}, nil)
 			},
+			buildStatusMock: func(m *MocksubstatusService) {
+				m.EXPECT().ClientCounts(gomock.Any(), gomock.Any()).Return(map[int64]entity.SubscriptionClientCounts{
+					7: {Observed: 2, Current: 1},
+				}, nil)
+			},
 			result: &oas.UsersGetOK{
 				Users: []oas.UsersGetOKUsersItem{{
 					ID:   7,
 					Name: "alice",
 					Sub: oas.UsersGetOKUsersItemSub{
+						ObservedClients: 2,
+						CurrentClients:  1,
 						Links: []oas.UsersGetOKUsersItemSubLinksItem{
 							{Title: "Mihomo", Value: "http://base/sub/mihomo/tok"},
 							{Title: "Clashmi", Value: "clashmi://install-config?url=enc&name=Freedom&overwrite=false&xhwid=true"},
@@ -83,6 +91,9 @@ func TestHandler_UsersGet(t *testing.T) {
 			},
 			buildLinksMock: func(m *MocksublinksService) {
 				m.EXPECT().Links(gomock.Any(), gomock.Any()).Return(map[int64][]entity.SubLink{}, nil)
+			},
+			buildStatusMock: func(m *MocksubstatusService) {
+				m.EXPECT().ClientCounts(gomock.Any(), gomock.Any()).Return(map[int64]entity.SubscriptionClientCounts{}, nil)
 			},
 			result: &oas.UsersGetOK{
 				Users:   []oas.UsersGetOKUsersItem{},
@@ -112,6 +123,22 @@ func TestHandler_UsersGet(t *testing.T) {
 			},
 			err: internalErr,
 		},
+		{
+			name:   "error.status",
+			params: oas.UsersGetParams{},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().
+					ListPage(gomock.Any(), entity.UserListParams{Limit: 50, Offset: 0}).
+					Return(entity.UserPage{Users: []entity.User{{ID: 7, Name: "alice", SubID: subID}}, Total: 1}, nil)
+			},
+			buildLinksMock: func(m *MocksublinksService) {
+				m.EXPECT().Links(gomock.Any(), gomock.Any()).Return(map[int64][]entity.SubLink{}, nil)
+			},
+			buildStatusMock: func(m *MocksubstatusService) {
+				m.EXPECT().ClientCounts(gomock.Any(), gomock.Any()).Return(nil, internalErr)
+			},
+			err: internalErr,
+		},
 	}
 
 	t.Parallel()
@@ -131,7 +158,12 @@ func TestHandler_UsersGet(t *testing.T) {
 				tc.buildLinksMock(links)
 			}
 
-			res, err := New(users, links).UsersGet(context.Background(), tc.params)
+			status := NewMocksubstatusService(ctrl)
+			if tc.buildStatusMock != nil {
+				tc.buildStatusMock(status)
+			}
+
+			res, err := New(users, links, status).UsersGet(context.Background(), tc.params)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.result, res)

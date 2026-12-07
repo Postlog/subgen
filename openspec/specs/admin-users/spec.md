@@ -165,7 +165,7 @@ The Users page SHALL revalidate directory assignments on navigation. All readers
 
 ### Requirement: Inspect subscription clients
 
-The subscription dialog SHALL open on Links. Its Info tab SHALL show the effective All or Custom profile, its revision, and each observed user agent and hardware ID pair with its delivered revision and fetch time.
+The subscription dialog SHALL open on Links. Its Info tab SHALL show the effective All or Custom profile, its revision, and each observed user agent and hardware ID pair with its delivered revision, freshness, and fetch time. Freshness SHALL compare the client's recorded delivery digest against the user's current locally rendered subscription (falling back to config identity and revision for pre-digest rows or legacy panel-dependent bindings).
 
 #### Scenario: Inspect a subscription
 
@@ -174,6 +174,13 @@ The subscription dialog SHALL open on Links. Its Info tab SHALL show the effecti
 - **AND** Links is selected and offers the user's copyable links
 - **AND** selecting Info shows the observed clients, or an empty state, with a toggle for raw user agents
 - **AND** deleting the user removes their stored observations
+
+#### Scenario: Rendered subscription changes without a config editor revision bump
+
+- **WHEN** a user's assigned inbounds, credentials, inbound proxy settings, or node VPN host change while the Mihomo Config revision stays the same
+- **THEN** observed clients whose recorded delivery digest differs from the current rendered subscription are counted as outdated in the directory
+- **AND** Info labels those clients as outdated with a YAML-changed indicator alongside their delivered revision until they re-fetch
+- **AND** edits that do not change the rendered subscription (such as a panel token or admin description) keep clients current
 
 #### Scenario: Delete client records from Info
 

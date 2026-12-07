@@ -34,28 +34,25 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, use
 	}
 
 	profile := stored.Profile
-	opts := render.Options{
-		ConfigID:            version.ID,
-		InboundAliases:      stored.InboundAliases,
-		BaseYAML:            stored.BaseYAML,
-		Rules:               stored.Rules,
-		Groups:              stored.Groups,
-		Providers:           stored.Providers,
-		HideGlobal:          profile.HideGlobal,
-		BlockUnsupportedUDP: profile.BlockUnsupportedUDP,
-		PublicBase:          m.publicBase,
+	title := profile.TitleFor(username)
+	filename := profile.FilenameFor(username)
+
+	prepared, err := render.Prepare(render.OptionsFromProfile(version.ID, stored, m.publicBase))
+	if err != nil {
+		return nil, RenderMeta{}, fmt.Errorf("render.Prepare: %w", err)
 	}
 
-	body, err := render.Render(sub, opts)
+	body, digest, err := prepared.RenderWithDigest(sub, title, filename, profile.UpdateInterval)
 	if err != nil {
-		return nil, RenderMeta{}, err
+		return nil, RenderMeta{}, fmt.Errorf("prepared.RenderWithDigest: %w", err)
 	}
 
 	meta := RenderMeta{
 		Version:        version,
+		Digest:         digest[:],
 		ContentType:    "text/yaml; charset=utf-8",
-		Filename:       profile.FilenameFor(username),
-		ProfileTitle:   profile.TitleFor(username),
+		Filename:       filename,
+		ProfileTitle:   title,
 		UpdateInterval: profile.UpdateInterval,
 	}
 

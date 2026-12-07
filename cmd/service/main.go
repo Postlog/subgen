@@ -66,6 +66,7 @@ import (
 	nodesService "github.com/postlog/subgen/internal/service/nodes"
 	"github.com/postlog/subgen/internal/service/ruleset"
 	"github.com/postlog/subgen/internal/service/sublinks"
+	"github.com/postlog/subgen/internal/service/substatus"
 	"github.com/postlog/subgen/internal/service/xuipanel"
 	userUseCase "github.com/postlog/subgen/internal/usecase/users"
 )
@@ -185,6 +186,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 	// Subscription-link catalog (raw sub URLs + app deeplinks) for the users list; it
 	// resolves each user's effective profile title for the deeplink name.
 	subLinksSvc := sublinks.New(cfg.Secret, cfg.PublicBase, routingRepo)
+	subStatusSvc := substatus.New(usersRepo, nodesRepo, routingRepo, cfg.PublicBase)
 
 	// The login handler serves both the sign-in action (POST /admin/api/login) and the
 	// login PAGE (GET /admin/login).
@@ -207,8 +209,8 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		DeviceNameSave:               deviceNameSaveHandler.New(userOps),
 		UserSubscriptionClientDelete: userSubscriptionClientDeleteHandler.New(usersRepo),
 		UserSubscriptionClientsClear: userSubscriptionClientsClearHandler.New(usersRepo),
-		UserSubscriptionClients:      userSubscriptionClientsHandler.New(usersRepo),
-		UsersGet:                     usersGetHandler.New(usersRepo, subLinksSvc),
+		UserSubscriptionClients:      userSubscriptionClientsHandler.New(subStatusSvc),
+		UsersGet:                     usersGetHandler.New(usersRepo, subLinksSvc, subStatusSvc),
 		UsersLive:                    usersLiveHandler.New(usersRepo, fleetSvc),
 		UserCreate:                   userCreateHandler.New(userOps),
 		UserEdit:                     userEditHandler.New(userOps),

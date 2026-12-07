@@ -12,6 +12,68 @@ import (
 
 type usageCounters struct{ up, down, total, expiry int64 }
 
+type localProxyState int
+
+const (
+	localProxyReady localProxyState = iota
+	localProxyPending
+	localProxyLegacy
+)
+
+// BuildLocalSubscriber builds a subscriber solely from stored node/inbound settings and
+// provisioned credentials. It returns complete=false when any assignment still requires
+// a live 3x-ui panel read (missing stored VLESS settings or client UUID).
+func BuildLocalSubscriber(subID string, rows []entity.SubscriptionInbound) (*entity.Subscriber, bool, error) {
+	sub := &entity.Subscriber{SubID: subID, Proxies: make([]entity.Proxy, 0, len(rows))}
+
+	for _, r := range rows {
+		p, state, err := buildLocalProxy(r)
+		if err != nil {
+			return nil, false, err
+		}
+
+		switch state {
+		case localProxyReady:
+			sub.Proxies = append(sub.Proxies, p)
+		case localProxyPending:
+			continue
+		case localProxyLegacy:
+			return nil, false, nil
+		}
+	}
+
+	return sub, true, nil
+}
+
+func buildLocalProxy(r entity.SubscriptionInbound) (entity.Proxy, localProxyState, error) {
+	in := r.Inbound
+
+	switch {
+	case in.IsHysteria2():
+		if in.Hysteria2 == nil {
+			return entity.Proxy{}, localProxyLegacy, entity.ErrValidationInboundSettings
+		}
+
+		p := hysteria2Proxy(entity.Node{VPNHost: r.Host}, in)
+		p.InboundID = in.ID
+		p.UDPDisabled = in.UDP != nil && !*in.UDP
+
+		return p, localProxyReady, nil
+	case r.Pending:
+		return entity.Proxy{}, localProxyPending, nil
+	case in.VLESS != nil && r.UUID != uuid.Nil:
+		p := streamToProxy(in.Name, r.Host, in.Port, in.VLESS.StreamInfo)
+		p.VLESS.UUID, p.VLESS.Flow = r.UUID, r.Flow
+		p.Options = in.Options
+		p.InboundID = in.ID
+		p.UDPDisabled = in.UDP != nil && !*in.UDP
+
+		return p, localProxyReady, nil
+	default:
+		return entity.Proxy{}, localProxyLegacy, nil
+	}
+}
+
 // Subscriber renders stored bindings locally. Only assignments predating local settings
 // or credentials need a live read, limited to the affected panels and inbound IDs.
 func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Subscriber, bool, error) {
@@ -29,22 +91,17 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 	settings := map[int64]entity.SubscriptionInbound{}
 
 	for _, r := range rows {
-		in := r.Inbound
-		switch {
-		case in.IsHysteria2():
-			if in.Hysteria2 == nil {
-				return nil, false, entity.ErrValidationInboundSettings
-			}
+		p, state, err := buildLocalProxy(r)
+		if err != nil {
+			return nil, false, err
+		}
 
-			proxies[in.ID] = hysteria2Proxy(entity.Node{VPNHost: r.Host}, in)
-		case r.Pending:
+		switch state {
+		case localProxyReady:
+			proxies[r.Inbound.ID] = p
+		case localProxyPending:
 			continue
-		case in.VLESS != nil && r.UUID != uuid.Nil:
-			p := streamToProxy(in.Name, r.Host, in.Port, in.VLESS.StreamInfo)
-			p.VLESS.UUID, p.VLESS.Flow = r.UUID, r.Flow
-			p.Options = in.Options
-			proxies[in.ID] = p
-		default:
+		case localProxyLegacy:
 			i, ok := byNode[r.NodeID]
 			if !ok {
 				i = len(legacy)
@@ -52,8 +109,8 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 				legacy = append(legacy, entity.Node{ID: r.NodeID, Name: r.NodeName, VPNHost: r.Host, PanelBaseURL: r.Target.BaseURL, PanelBasePath: r.Target.BasePath, Token: r.Target.Token})
 			}
 
-			legacy[i].Inbounds = append(legacy[i].Inbounds, in)
-			settings[in.ID] = r
+			legacy[i].Inbounds = append(legacy[i].Inbounds, r.Inbound)
+			settings[r.Inbound.ID] = r
 		}
 	}
 

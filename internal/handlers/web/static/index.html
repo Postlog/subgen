@@ -533,7 +533,7 @@
                   <span v-else class="text-dim">—</span>
                 </td>
                 <td class="client-fetch-cell">
-                  <span class="client-version" :class="{ 'fetch-behind': !client.current }">{{ versionLabel(client.revision,client.personal) }}<span v-if="!client.current"> (outdated)</span></span>
+                  <span class="client-version" :class="{ 'fetch-behind': !client.current }">{{ versionLabel(client.revision,client.personal) }}<span v-if="!client.current">{{ clientOutdatedLabel(client) }}</span></span>
                   <time class="client-platform" :datetime="new Date(client.fetchedAt).toISOString()">{{ fetchTime(client.fetchedAt) }}</time>
                 </td>
                 <td class="client-delete-cell">

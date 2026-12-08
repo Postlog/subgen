@@ -124,12 +124,12 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 				return 0, false, err
 			}
 
-			memberRows = append(memberRows, []any{groupID[i], j, m.Kind, inbound, group, m.Alias})
+			memberRows = append(memberRows, []any{groupID[i], j, m.Kind, inbound, group, m.Alias, boolInt(m.Default)})
 		}
 	}
 
 	if err := batchInsert(ctx, tx, "mihomo_proxy_group_members",
-		[]string{"group_id", "position", "kind", "inbound_id", "ref_group_id", "alias"}, memberRows); err != nil {
+		[]string{"group_id", "position", "kind", "inbound_id", "ref_group_id", "alias", "is_default"}, memberRows); err != nil {
 		return 0, false, err
 	}
 
@@ -209,6 +209,7 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 		Lazy       *bool
 		Static     []mihomo.RefDraft
 		HasInbound bool
+		Default    *mihomo.RefDraft
 	}
 
 	groups := make([]groupDigest, len(draft.Groups))
@@ -218,6 +219,11 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 			Interval: g.Interval, Tolerance: g.Tolerance, Lazy: g.Lazy,
 		}
 		for _, m := range g.Members {
+			if m.Default {
+				def := m
+				gd.Default = &def
+			}
+
 			if m.Kind == mihomo.PolicyInbound {
 				gd.HasInbound = true
 				continue

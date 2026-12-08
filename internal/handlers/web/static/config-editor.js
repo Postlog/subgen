@@ -39,7 +39,7 @@ function transferRows(source, selected, dest, editor) {
       interval: g.interval, tolerance: g.tolerance, lazy: g.lazy, members: [] };
     groups.push(copy);
     groupMap.set(uid, copy._uid);
-    copy.members = g.members.map(m => ({ _uid: editor.uid(), pref: target(m.pref), alias: m.alias }));
+    copy.members = g.members.map(m => ({ _uid: editor.uid(), pref: target(m.pref), alias: m.alias, isDefault: !!m.isDefault }));
     visiting.delete(uid);
     return copy._uid;
   };

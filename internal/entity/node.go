@@ -46,10 +46,11 @@ const (
 // port and Hysteria2 carries the client creds (identity is server-side, by daemon port →
 // Xray inbound tag — see docs/hysteria2.md); it is never provisioned on a panel.
 type Inbound struct {
-	ID   int64  // node_inbounds.id (0 until persisted); referenced by user_connections
-	Name string // ASCII letters/digits/-/space and country flags, unique across the fleet (e.g. "force")
-	Port int
-	Kind string // InboundKindVLESS | InboundKindHysteria2 — always explicit (never empty)
+	ID         int64  // node_inbounds.id (0 until persisted); referenced by user_connections
+	Name       string // ASCII letters/digits/-/space and country flags, unique across the fleet (e.g. "force")
+	Port       int    // 3x-ui panel inbound port (used to match the panel inbound on VLESS)
+	PublicPort int    // optional client-facing port override for subscriptions (0 = use Port)
+	Kind       string // InboundKindVLESS | InboundKindHysteria2 — always explicit (never empty)
 
 	UDP         *bool // Omitted on older requests: keep existing value, default enabled on create.
 	VLESS       *VLESSSettings
@@ -112,3 +113,13 @@ type Hysteria2Settings struct {
 
 // IsHysteria2 reports whether this inbound is a hysteria2 node.
 func (in Inbound) IsHysteria2() bool { return in.Kind == InboundKindHysteria2 }
+
+// ClientPort returns the port clients should dial in rendered subscriptions: PublicPort
+// when set, otherwise Port.
+func (in Inbound) ClientPort() int {
+	if in.PublicPort > 0 {
+		return in.PublicPort
+	}
+
+	return in.Port
+}

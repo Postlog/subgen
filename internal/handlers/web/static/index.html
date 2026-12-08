@@ -166,7 +166,7 @@
               <td data-label="Panel"><a class="panel-link" :href="n.panelBaseURL + n.panelBasePath" target="_blank" rel="noopener" :title="n.panelBaseURL + n.panelBasePath">Panel ↗</a></td>
               <td data-label="Inbounds">
                 <div class="chips">
-                  <span v-for="i in n.inbounds" :key="i.id" class="badge tag inb">{{ i.name }}<span class="port">:{{ i.port }}</span></span>
+                  <span v-for="i in n.inbounds" :key="i.id" class="badge tag inb">{{ i.name }}<span class="port">:{{ i.publicPort ? (i.port + '→' + i.publicPort) : i.port }}</span></span>
                   <span v-if="!n.inbounds.length" class="text-dim small">—</span>
                 </div>
               </td>
@@ -253,6 +253,9 @@
           <section-select label="subscription settings" :active="activeSections.has('profile')" @toggle="toggleSection('profile')"></section-select>
         </div>
         <div class="card-body">
+          <div v-if="cfgWarnings.profile.length" class="cfg-warn">
+            <div v-for="(w,i) in cfgWarnings.profile" :key="i">⚠ {{ w }}</div>
+          </div>
           <div class="d-flex flex-wrap gap-3">
             <div class="flex-fill">
               <span class="profile-field-head"><input v-if="activeSections.has('profile')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('profile:profileTitle')" @click="selectBlock('profile','profileTitle',$event)" aria-label="Select Profile title prefix" title="Shift-click to select a range"><label class="text-dim small" for="block-profileTitle">Profile title prefix</label></span>
@@ -296,6 +299,9 @@
               <span class="udesc-pop" role="tooltip" id="groups-global-help"><strong>Hidden GLOBAL group</strong>Marks GLOBAL as hidden in the subscription. Clients that support this setting hide the group in their interface. Its routing choices remain available.</span>
             </span>
           </div>
+          <div v-if="cfgWarnings.groups.length" class="cfg-warn">
+            <div v-for="(w,i) in cfgWarnings.groups" :key="i">⚠ {{ w }}</div>
+          </div>
           <div v-sortable="{handle:'.h-grp', item:'.grp-card', list:cfg.groups}">
             <div v-for="(g,gi) in cfg.groups" :key="g._uid" class="grp-card">
               <div class="grp-head">
@@ -313,11 +319,18 @@
                 <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['groups:'+g._uid])" title="delete group">✕</button>
               </div>
               <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', list:g.members}">
-                <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row">
+                <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row" :class="{'is-default': isDefaultMember(g, mi)}">
                   <span class="drag h-mbr" title="drag">⋮⋮</span>
                   <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
                   <input class="form-control form-control-sm member-alias" v-model="m.alias" placeholder="Alias (optional)" aria-label="Group member alias">
                   <button class="btn btn-sm btn-danger-soft act" @click="confirmBlockRemoval('group member', () => g.members.splice(mi,1))">✕</button>
+                  <span v-if="g.type==='select'" class="mbr-default-cell">
+                    <span v-if="isDefaultMember(g, mi)" class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'grp-default-' + g._uid }">
+                      <button type="button" class="help-icon mbr-default-tag" @click="toggleTouchHelp($event, 'grp-default-' + g._uid)" aria-label="About default choice" :aria-describedby="'grp-default-' + g._uid">default</button>
+                      <span class="udesc-pop" role="tooltip" :id="'grp-default-' + g._uid"><strong>Default choice</strong>Selected by default for new clients. Rendered via <code>default-selected</code> in Mihomo YAML.</span>
+                    </span>
+                    <button v-else type="button" class="mbr-set-default" @click="setDefaultMember(g, mi)" title="Set as default choice for new clients">set default</button>
+                  </span>
                 </div>
               </div>
               <button class="btn btn-sm btn-outline-secondary mt-1" @click="addMember(g)">Add item</button>
@@ -342,8 +355,8 @@
               <span class="udesc-pop" role="tooltip" id="rules-udp-help"><strong>Generated UDP rules</strong>Adds fallback rules to the subscription. If the selected outbound cannot carry UDP, the next rule rejects the packet before it can take another route. DIRECT always supports UDP.</span>
             </span>
           </div>
-          <div v-if="cfgWarnings.length" class="cfg-warn">
-            <div v-for="(w,i) in cfgWarnings" :key="i">⚠ {{ w }}</div>
+          <div v-if="cfgWarnings.rules.length" class="cfg-warn">
+            <div v-for="(w,i) in cfgWarnings.rules" :key="i">⚠ {{ w }}</div>
           </div>
           <div v-sortable="{handle:'.h-rule', item:'.rule-item', list:cfg.rules}">
             <div v-for="(r,ri) in cfg.rules" :key="r._uid" class="rule-item" :class="{ 'block-picked': picked.includes('rules:'+r._uid) }">
@@ -384,19 +397,24 @@
           <section-select label="rule providers" :active="activeSections.has('providers')" @toggle="toggleSection('providers')"></section-select>
           <button class="btn btn-sm btn-outline-secondary ms-auto" @click="addProvider()">Add provider</button>
         </div>
-        <div class="card-body" v-sortable="{handle:'.h-provider', item:'.prov-item', list:cfg.providers}">
-          <div v-for="(p,i) in cfg.providers" :key="p._uid" class="prov-item">
-            <input v-if="activeSections.has('providers')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('providers:'+p._uid)" @click="selectBlock('providers',p._uid,$event)" :aria-label="'Select provider '+(p.name || i+1)" title="Shift-click to select a range">
-                <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
-            <span class="prov-name" :class="{'text-dim': !(p.name||'').trim()}">{{ (p.name||'').trim() || '(unnamed)' }}</span>
-            <span v-if="p.source==='authored'" class="prov-meta" title="authored in subgen, served as classical text">own list · {{ (p.matchers||[]).length }} {{ (p.matchers||[]).length===1 ? 'rule' : 'rules' }}</span>
-            <template v-else>
-              <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
-              <span v-if="p.mirror" class="prov-meta" title="mirrored through subgen">· mirror</span>
-            </template>
-            <button v-if="p.source!=='authored'" class="btn btn-sm btn-outline-secondary act prov-check" :disabled="p._checking" @click="checkProvider(p)" title="check URL availability and format"><span v-if="p._checking" class="spin me-1"></span>check</button>
-            <button class="btn btn-sm btn-outline-secondary act prov-edit" @click="openProvider(i)">edit</button>
-            <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['providers:'+p._uid])" title="delete">✕</button>
+        <div class="card-body">
+          <div v-if="cfgWarnings.providers.length" class="cfg-warn">
+            <div v-for="(w,i) in cfgWarnings.providers" :key="i">⚠ {{ w }}</div>
+          </div>
+          <div v-sortable="{handle:'.h-provider', item:'.prov-item', list:cfg.providers}">
+            <div v-for="(p,i) in cfg.providers" :key="p._uid" class="prov-item">
+              <input v-if="activeSections.has('providers')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('providers:'+p._uid)" @click="selectBlock('providers',p._uid,$event)" :aria-label="'Select provider '+(p.name || i+1)" title="Shift-click to select a range">
+              <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
+              <span class="prov-name" :class="{'text-dim': !(p.name||'').trim()}">{{ (p.name||'').trim() || '(unnamed)' }}</span>
+              <span v-if="p.source==='authored'" class="prov-meta" title="authored in subgen, served as classical text">own list · {{ (p.matchers||[]).length }} {{ (p.matchers||[]).length===1 ? 'rule' : 'rules' }}</span>
+              <template v-else>
+                <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
+                <span v-if="p.mirror" class="prov-meta" title="mirrored through subgen">· mirror</span>
+              </template>
+              <button v-if="p.source!=='authored'" class="btn btn-sm btn-outline-secondary act prov-check" :disabled="p._checking" @click="checkProvider(p)" title="check URL availability and format"><span v-if="p._checking" class="spin me-1"></span>check</button>
+              <button class="btn btn-sm btn-outline-secondary act prov-edit" @click="openProvider(i)">edit</button>
+              <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['providers:'+p._uid])" title="delete">✕</button>
+            </div>
           </div>
           <span v-if="!cfg.providers.length" class="text-dim small">no providers</span>
         </div>
@@ -405,6 +423,9 @@
       <div class="card">
         <div class="card-header">Other settings (YAML) <span class="sub">without {{ (schema?.generatedKeys||[]).join(' / ') }} — they are generated</span></div>
         <div class="card-body">
+          <div v-if="cfgWarnings.baseYAML.length" class="cfg-warn">
+            <div v-for="(w,i) in cfgWarnings.baseYAML" :key="i">⚠ {{ w }}</div>
+          </div>
           <yaml-editor v-model="cfg.baseYAML"></yaml-editor>
         </div>
       </div>
@@ -695,7 +716,27 @@
           <div v-for="(inb,i) in nodeForm.inbounds" :key="inb.key" class="inbound-editor">
             <div class="inbound-basics">
               <label class="field">Inbound name<input class="form-control" v-model="inb.name" placeholder="smart"></label>
-              <label class="field">Port<input class="form-control" type="number" v-model="inb.port" placeholder="443"></label>
+              <div class="field">
+                <span class="field-head">
+                  <label :for="'inb-port-' + inb.key">{{ inb.kind === 'hysteria2' ? 'Port' : 'Port on panel' }}</label>
+                  <span class="option-help help-center" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-port-help-' + inb.key }">
+                    <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'inbound-port-help-' + inb.key)" :aria-label="inb.kind === 'hysteria2' ? 'About Port' : 'About Port on panel'" :aria-describedby="'inbound-port-help-' + inb.key">?</button>
+                    <span v-if="inb.kind === 'hysteria2'" class="udesc-pop" role="tooltip" :id="'inbound-port-help-' + inb.key"><strong>Port</strong>The UDP port the Hysteria2 server listens on (managed outside 3x-ui).</span>
+                    <span v-else class="udesc-pop" role="tooltip" :id="'inbound-port-help-' + inb.key"><strong>Port on panel</strong>The port this VLESS inbound listens on in 3x-ui. Used to match the inbound on the panel for client provisioning and settings import.</span>
+                  </span>
+                </span>
+                <input :id="'inb-port-' + inb.key" class="form-control" type="number" v-model="inb.port" placeholder="443">
+              </div>
+              <div class="field">
+                <span class="field-head">
+                  <label :for="'inb-public-port-' + inb.key">Public port</label>
+                  <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-public-port-help-' + inb.key }">
+                    <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'inbound-public-port-help-' + inb.key)" aria-label="About Public port" :aria-describedby="'inbound-public-port-help-' + inb.key">?</button>
+                    <span class="udesc-pop" role="tooltip" :id="'inbound-public-port-help-' + inb.key"><strong>Public port</strong>Optional port clients connect to in rendered subscriptions. Leave empty to use {{ inb.kind === 'hysteria2' ? 'Port' : 'Port on panel' }}. Useful when a forwarder or L4 proxy (for example, Caddy L4 on 443) exposes a different public port.</span>
+                  </span>
+                </span>
+                <input :id="'inb-public-port-' + inb.key" class="form-control" type="number" v-model="inb.publicPort" placeholder="same">
+              </div>
               <label class="field">Protocol<select class="form-select" v-model="inb.kind">
                 <option value="vless">VLESS</option>
                 <option value="hysteria2">Hysteria2</option>

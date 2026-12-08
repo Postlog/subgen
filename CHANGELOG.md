@@ -8,9 +8,21 @@ the service is not released, deploy is continuous.
 
 ## 2026-12-08 — Manage dynamic outbound proxies in admin UI and MCP (#155)
 
-Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`, with separate optional username/password fields, bullet-masked display URLs, and a password reveal eye toggle) edited live from a new `Proxy` dialog in the admin header (with a `Test` reachability/handshake button, synchronized in both the node and rule-provider editors) and via scoped MCP tools (`subgen_list_proxies` with optional `mcp:admin` `show_password`, `subgen_save_proxy`, `subgen_delete_proxy`, `subgen_test_proxy`, plus `proxy_ids` on node, Mihomo config, and provider-check tools) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
+Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`, with separate optional username/password fields, bullet-masked display URLs, and a lazy password reveal eye toggle via `POST /admin/api/proxies/password`) edited live from a new `Proxy` dialog in the admin header (with a `Test` reachability/handshake button, synchronized in both the node and rule-provider editors) and via scoped MCP tools (`subgen_list_proxies` with optional `mcp:admin` `show_password`, `subgen_save_proxy`, `subgen_delete_proxy`, `subgen_test_proxy`, plus `proxy_ids` on node, Mihomo config, and provider-check tools) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
 
-## 2026-12-08 — Harden input validation across Mihomo config, nodes, and admin UI
+## 2026-12-08 — Refactor AGENTS.md into a 3-tier progressive-disclosure structure
+
+Shrink root `AGENTS.md` from ~40 KB (571 lines) to under 10 KB so it stays well within agent rule size limits, resolve contradictions (`web.UserMessage`, English-only error messages), remove stale references, extract domain/procedural checklists into `.agents/skills/subgen-*` (with bidirectional symlinks to `.claude/skills/`), and move 3x-ui API quirks and operator runbook notes to `docs/xui-and-ops.md`.
+
+## 2026-12-08 — Support explicit `default-selected` member on select proxy-groups (#161)
+
+Persist an optional `is_default` flag on `select` proxy-group members (`migrations/0026-group-member-default.sql`, OpenAPI, MCP, and config editor) so operators can choose any member as Mihomo's `default-selected` independently of display order, while keeping automatic `default-selected` fallback for mixed `select` groups where an inbound precedes static entries. Highlight the active default row in the admin UI with an interactive `default` hint badge and hover `set default` toggle on other members.
+
+## 2026-12-08 — Support inbound public port override (#153)
+
+Add an optional `public_port` (`PublicPort`) override on `node_inbounds` (exposed across Admin API, UI with `Port on panel` / `Public port` help hints, and MCP `subgen_list_nodes` / `subgen_get_node` / `subgen_save_node`) so inbounds sitting behind an L4 SNI proxy (e.g. Caddy L4 on `443/TCP` forwarding to 3x-ui on `24446/TCP`) keep matching 3x-ui by `inbound_port` while rendering `public_port` in Mihomo subscriptions.
+
+## 2026-12-08 — Harden input validation across Mihomo config, nodes, and admin UI (#159)
 
 Enforce positive refresh intervals on rule-providers and proxy-group health checks, validate health-check URLs and non-negative tolerances, reject control characters and syntax-breaking values on routing rules (including typed checks for CIDR/IPv6/port/network/ASN/DSCP/regex matchers), group member aliases, and profile titles, forbid reserved Mihomo policy names on proxy-groups and inbounds (plus group vs. unaliased inbound collisions), unify strict draft validation through `mihomo.ValidateDraft`, and add matching inline validation in the admin SPA (config warnings, rule-provider modal, user modal, and node modal).
 

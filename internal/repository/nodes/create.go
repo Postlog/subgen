@@ -58,14 +58,22 @@ func insertInbounds(ctx context.Context, tx *sql.Tx, nodeID int64, inbounds []en
 
 		kind, settings := inboundKindSettings(in)
 
-		if _, err := tx.ExecContext(ctx, `INSERT INTO node_inbounds(node_id,name,inbound_port,kind,settings,udp) VALUES(?,?,?,?,?,COALESCE(?,1))`,
-			nodeID, in.Name, in.Port, kind, settings, in.UDP); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO node_inbounds(node_id,name,inbound_port,public_port,kind,settings,udp) VALUES(?,?,?,?,?,?,COALESCE(?,1))`,
+			nodeID, in.Name, in.Port, nullablePort(in.PublicPort), kind, settings, in.UDP); err != nil {
 			if dberr.IsUniqueViolation(err) {
 				return entity.ErrInboundDuplicate
 			}
 
 			return err
 		}
+	}
+
+	return nil
+}
+
+func nullablePort(p int) any {
+	if p > 0 {
+		return p
 	}
 
 	return nil

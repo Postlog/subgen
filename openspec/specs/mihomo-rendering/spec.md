@@ -107,7 +107,7 @@ Rendering SHALL emit an authored rule-provider as a `classical`/`text` HTTP prov
 
 Rendering SHALL deliver subscriber nodes through per-token HTTP `proxy-providers` with digest-scoped
 `path:` values and the config's `proxiesInterval`:
-- each proxy-group with inbound members SHALL reference its collision-free `group-<name>` provider via `use:` with no client-side `filter:` regex, propagating `health-check:` for health-check group types (`url-test`, `fallback`, `load-balance`) and setting `exclude-filter: ^__subgen_empty__$` when mixed with static `proxies:`,
+- each proxy-group with inbound members SHALL reference its collision-free `group-<name>` provider via `use:` with no client-side `filter:` regex, propagating `health-check:` for health-check group types (`url-test`, `fallback`, `load-balance`), setting `exclude-filter: ^__subgen_empty__$` when mixed with static `proxies:`, and setting `default-selected` on `select` groups to the explicitly marked default member's effective name when available to the subscriber (or, when unset/unavailable on a mixed `select` group where an inbound precedes the first static member, the first subscriber-available inbound's effective name, respecting member and config inbound aliases),
 - each direct `PolicyInbound` routing rule target available to the subscriber SHALL synthesize a `hidden: true` `select` wrapper group backed by `inbound-<id>`,
 - configs with no groups and no direct inbound rule targets SHALL emit a general `proxies` provider pointing at `/sub/mihomo/{token}/proxies`.
 

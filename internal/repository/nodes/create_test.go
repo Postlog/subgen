@@ -71,6 +71,15 @@ func TestRepository_Create(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "success.public_port_override",
+			in: entity.Node{
+				Name: "NL1", VPNHost: "nl1.example", PanelBaseURL: "https://nl1.example:61001", PanelBasePath: "/", Token: "t",
+				Inbounds: []entity.Inbound{
+					{Name: "nl1-xhttp", Port: 24446, PublicPort: 443, Kind: entity.InboundKindVLESS},
+				},
+			},
+		},
 	}
 
 	t.Parallel()

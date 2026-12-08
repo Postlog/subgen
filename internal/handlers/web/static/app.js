@@ -129,41 +129,45 @@ const app = createApp({
     },
     authoredRuleTypes() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch && !t.takesProvider); },
     authoredLeafRuleTypes() { return this.authoredRuleTypes.filter((t) => !t.isLogical); },
-    // Inline validation hints for the routing config.
+    // Inline validation hints grouped by config section.
     cfgWarnings() {
-      const w = [];
-      if (!(this.cfg.profileTitle || "").trim()) w.push("Subscription profile title prefix is required.");
-      if (!(this.cfg.filename || "").trim()) w.push("Subscription filename prefix is required.");
-      if (!(Number(this.cfg.profileUpdateInterval) >= 1)) w.push("Profile update interval must be at least 1 hour.");
-      if (!(Number(this.cfg.proxiesInterval) >= 1)) w.push("Nodes refresh interval must be at least 1 second.");
+      const w = { profile: [], groups: [], rules: [], providers: [], baseYAML: [] };
+      if (!(this.cfg.profileTitle || "").trim()) w.profile.push("Subscription profile title prefix is required.");
+      if (!(this.cfg.filename || "").trim()) w.profile.push("Subscription filename prefix is required.");
+      if (!(Number(this.cfg.profileUpdateInterval) >= 1)) w.profile.push("Profile update interval must be at least 1 hour.");
+      if (!(Number(this.cfg.proxiesInterval) >= 1)) w.profile.push("Nodes refresh interval must be at least 1 second.");
 
       const seenGroups = new Set();
       const uids = new Set(this.cfg.groups.map((g) => g._uid));
+      const dangling = (pref) => pref.startsWith("group:") && !uids.has(+pref.slice(6));
       for (let gi = 0; gi < this.cfg.groups.length; gi++) {
         const g = this.cfg.groups[gi];
         const gName = (g.name || "").trim();
         const gLabel = gName ? `Group "${gName}"` : `Group #${gi + 1}`;
-        if (!gName) w.push(`${gLabel}: name is required.`);
-        else if (seenGroups.has(gName)) w.push(`Duplicate proxy-group name "${gName}".`);
+        if (!gName) w.groups.push(`${gLabel}: name is required.`);
+        else if (seenGroups.has(gName)) w.groups.push(`Duplicate proxy-group name "${gName}".`);
         else seenGroups.add(gName);
-        if (!g.members.length) w.push(`${gLabel}: add at least one member.`);
+        if (!g.members.length) w.groups.push(`${gLabel}: add at least one member.`);
         if (this.groupHealthCheck(g.type)) {
-          if ((g.url || "").trim() && !this.isValidHTTPURL(g.url.trim())) w.push(`${gLabel}: health-check URL must be http(s):// without credentials.`);
-          if (g.interval !== "" && g.interval != null && !(Number(g.interval) >= 1)) w.push(`${gLabel}: health-check interval must be >= 1 second.`);
+          if ((g.url || "").trim() && !this.isValidHTTPURL(g.url.trim())) w.groups.push(`${gLabel}: health-check URL must be http(s):// without credentials.`);
+          if (g.interval !== "" && g.interval != null && !(Number(g.interval) >= 1)) w.groups.push(`${gLabel}: health-check interval must be >= 1 second.`);
         }
         if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < 0) {
-          w.push(`${gLabel}: tolerance cannot be negative.`);
+          w.groups.push(`${gLabel}: tolerance cannot be negative.`);
         }
-        if (g.type === "fallback" || g.type === "select") {
+        if (g.type === "fallback") {
           let sawInbound = false;
           for (const m of g.members) {
             if (m.pref.startsWith("inbound:")) sawInbound = true;
             else if (sawInbound) {
-              w.push(`${gLabel}: in ${g.type} groups, Mihomo lists groups and built-in actions before inbounds.`);
+              w.groups.push(`${gLabel}: in fallback groups, Mihomo tests groups and built-in actions before inbounds.`);
               break;
             }
           }
         }
+      }
+      if (this.cfg.groups.some((g) => g.members.some((m) => dangling(m.pref)))) {
+        w.groups.push("There is a reference to a removed group.");
       }
 
       const seenProvs = new Set();
@@ -172,38 +176,37 @@ const app = createApp({
         const p = this.cfg.providers[pi];
         const pName = (p.name || "").trim();
         const pLabel = pName ? `Rule-provider "${pName}"` : `Rule-provider #${pi + 1}`;
-        if (!pName) w.push(`${pLabel}: name is required.`);
-        else if (seenProvs.has(pName)) w.push(`Duplicate rule-provider name "${pName}".`);
+        if (!pName) w.providers.push(`${pLabel}: name is required.`);
+        else if (seenProvs.has(pName)) w.providers.push(`Duplicate rule-provider name "${pName}".`);
         else seenProvs.add(pName);
-        if (!(Number(p.interval) >= 1)) w.push(`${pLabel}: refresh interval must be >= 1 second.`);
+        if (!(Number(p.interval) >= 1)) w.providers.push(`${pLabel}: refresh interval must be >= 1 second.`);
         if (p.source === "authored") {
-          if (!(p.matchers || []).length) w.push(`${pLabel}: add at least one rule.`);
+          if (!(p.matchers || []).length) w.providers.push(`${pLabel}: add at least one rule.`);
         } else if (!this.isValidHTTPURL((p.url || "").trim())) {
-          w.push(`${pLabel}: enter a valid http(s):// source URL.`);
+          w.providers.push(`${pLabel}: enter a valid http(s):// source URL.`);
         }
       }
 
       const matches = this.cfg.rules.filter((r) => r.type === "MATCH");
-      if (!matches.length) w.push("No MATCH rule — add a catch-all at the end.");
-      else if (this.cfg.rules[this.cfg.rules.length - 1].type !== "MATCH") w.push("The MATCH rule must be last.");
+      if (!matches.length) w.rules.push("No MATCH rule — add a catch-all at the end.");
+      else if (this.cfg.rules[this.cfg.rules.length - 1].type !== "MATCH") w.rules.push("The MATCH rule must be last.");
 
       const checkRuleNode = (node, label) => {
         if (this.isLogical(node.type)) {
           const n = (node.children || []).length;
-          if (node.type === "NOT" && n !== 1) w.push(`${label}: NOT must contain exactly 1 nested rule.`);
-          else if (node.type !== "NOT" && n < 2) w.push(`${label}: ${node.type} must contain at least 2 nested rules.`);
+          if (node.type === "NOT" && n !== 1) w.rules.push(`${label}: NOT must contain exactly 1 nested rule.`);
+          else if (node.type !== "NOT" && n < 2) w.rules.push(`${label}: ${node.type} must contain at least 2 nested rules.`);
           for (const c of (node.children || [])) checkRuleNode(c, label);
         } else if (this.isRuleSet(node.type)) {
-          if (node.providerUid == null || !pUids.has(node.providerUid)) w.push(`${label}: RULE-SET has no provider selected.`);
+          if (node.providerUid == null || !pUids.has(node.providerUid)) w.rules.push(`${label}: RULE-SET has no provider selected.`);
         } else if (!this.isMatch(node.type) && !(node.value || "").trim()) {
-          w.push(`${label} (${node.type}): value is required.`);
+          w.rules.push(`${label} (${node.type}): value is required.`);
         }
       };
       this.cfg.rules.forEach((r, ri) => checkRuleNode(r, `Rule #${ri + 1}`));
-
-      const dangling = (pref) => pref.startsWith("group:") && !uids.has(+pref.slice(6));
-      if (this.cfg.rules.some((r) => dangling(r.pref)) || this.cfg.groups.some((g) => g.members.some((m) => dangling(m.pref))))
-        w.push("There is a reference to a removed group.");
+      if (this.cfg.rules.some((r) => dangling(r.pref))) {
+        w.rules.push("There is a reference to a removed group.");
+      }
 
       const base = (this.cfg.baseYAML || "").trim();
       if (base && window.jsyaml) {
@@ -211,7 +214,7 @@ const app = createApp({
           const parsed = window.jsyaml.load(base);
           if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             const forbidden = (this.schema?.generatedKeys || []).filter((k) => Object.prototype.hasOwnProperty.call(parsed, k));
-            if (forbidden.length) w.push(`Base YAML must not define generated sections: ${forbidden.join(", ")}.`);
+            if (forbidden.length) w.baseYAML.push(`Base YAML must not define generated sections: ${forbidden.join(", ")}.`);
           }
         } catch {
           // Syntax errors are already underlined by Monaco.
@@ -438,7 +441,7 @@ const app = createApp({
       }));
       const gUid = groups.map((g) => g._uid); // returned index -> uid
       (c.groups || []).forEach((g, gi) => {
-        groups[gi].members = (g.members || []).map((m) => ({ _uid: this.uid(), pref: this.refToPref(m, gUid), alias: m.alias || "" }));
+        groups[gi].members = (g.members || []).map((m) => ({ _uid: this.uid(), pref: this.refToPref(m, gUid), alias: m.alias || "", isDefault: !!m.default }));
       });
       this.cfg.groups = groups;
       this.cfg.providers = (c.providers || []).map((p) => ({
@@ -512,8 +515,16 @@ const app = createApp({
     },
 
     // ---- config: editing -------------------------------------------------------
-    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: "", tolerance: "", lazy: false, members: [{ _uid: this.uid(), pref: "direct" }] }); },
-    addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct" }); },
+    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: "", tolerance: "", lazy: false, members: [{ _uid: this.uid(), pref: "direct", alias: "", isDefault: false }] }); },
+    addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct", alias: "", isDefault: false }); },
+    isDefaultMember(g, mi) {
+      if (g.type !== "select") return false;
+      const explicit = g.members.findIndex((m) => m.isDefault);
+      return explicit >= 0 ? mi === explicit : mi === 0;
+    },
+    setDefaultMember(g, mi) {
+      g.members.forEach((m, i) => { m.isDefault = i === mi; });
+    },
     addRule() { this.cfg.rules.unshift({ _uid: this.uid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, pref: "direct", children: [] }); },
     // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
     addChild(node) { node.children.unshift(newChild()); },
@@ -702,7 +713,11 @@ const app = createApp({
       const groups = this.cfg.groups.map((g) => {
         const grp = {
           name: g.name, type: g.type, url: g.url || "",
-          members: g.members.map((m) => ({ ...this.prefToRef(m.pref, uidToIdx), alias: m.alias?.trim() || undefined })),
+          members: g.members.map((m) => {
+            const member = { ...this.prefToRef(m.pref, uidToIdx), alias: m.alias?.trim() || undefined };
+            if (g.type === "select" && m.isDefault) member.default = true;
+            return member;
+          }),
         };
         // interval/lazy only for health-check types; tolerance only for url-test —
         // omit when unset so the backend stores NULL (not an invalid zero).
@@ -917,7 +932,7 @@ const app = createApp({
     // ---- nodes --------------------------------------------------------------
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
-    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
+    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", publicPort: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
     openCreateNode() {
       this.loadProxies().catch(() => {});
       this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", err: "", proxyIds: [], inbounds: [this.blankInbound()] };
@@ -928,7 +943,7 @@ const app = createApp({
         open: true, id: n.id, originalName: n.name, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
         panelBasePath: n.panelBasePath, token: "", err: "", proxyIds: [...(n.proxyIds || [])],
         inbounds: (n.inbounds || []).map((i) => ({
-          key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless", udp: i.udp !== false,
+          key: this.uid(), id: i.id, name: i.name, port: i.port, publicPort: i.publicPort || "", kind: i.kind || "vless", udp: i.udp !== false,
           hasSavedVless: !!i.vless, vlessTouched: false, importing: false, showAllOptions: false,
           vless: { network: "tcp", security: "none", flow: "", ...i.vless, xhttpMode: i.vless?.xhttpMode || "auto" }, alpn: (i.vless?.alpn || []).join(", "),
           hy2: {
@@ -1033,6 +1048,10 @@ const app = createApp({
         const port = Number(inb.port);
         if (!(inb.name || "").trim()) { f.err = "Each inbound needs a name."; return; }
         if (!Number.isInteger(port) || port < 1 || port > 65535) { f.err = `Inbound "${inb.name.trim()}": port must be 1–65535.`; return; }
+        if (inb.publicPort !== "" && inb.publicPort != null) {
+          const pub = Number(inb.publicPort);
+          if (!Number.isInteger(pub) || pub < 1 || pub > 65535) { f.err = `Inbound "${inb.name.trim()}": public port must be 1–65535.`; return; }
+        }
       }
       const inbounds = nonEmptyInbounds
         .map((inb) => {
@@ -1040,6 +1059,9 @@ const app = createApp({
             .map((opt) => ({ key: (opt.key || "").trim(), type: opt.type || "string", value: (opt.value || "").trim() }))
             .filter((opt) => opt.key !== "" || opt.value !== "");
           const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless", udp: inb.kind === "hysteria2" || inb.udp, options };
+          if (inb.publicPort !== "" && inb.publicPort != null) {
+            o.publicPort = Number(inb.publicPort);
+          }
           if (o.kind === "vless" && (inb.hasSavedVless || inb.vlessTouched)) {
             o.vless = this.manualVless(inb);
           }

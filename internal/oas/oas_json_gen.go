@@ -4330,13 +4330,20 @@ func (s *MihomoGroupMember) encodeFields(e *jx.Encoder) {
 			s.Alias.Encode(e)
 		}
 	}
+	{
+		if s.Default.Set {
+			e.FieldStart("default")
+			s.Default.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfMihomoGroupMember = [4]string{
+var jsonFieldsNameOfMihomoGroupMember = [5]string{
 	0: "kind",
 	1: "inboundId",
 	2: "groupIdx",
 	3: "alias",
+	4: "default",
 }
 
 // Decode decodes MihomoGroupMember from json.
@@ -4389,6 +4396,16 @@ func (s *MihomoGroupMember) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"alias\"")
+			}
+		case "default":
+			if err := func() error {
+				s.Default.Reset()
+				if err := s.Default.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default\"")
 			}
 		default:
 			return d.Skip()
@@ -5917,6 +5934,12 @@ func (s *NodeSaveReqInboundsItem) encodeFields(e *jx.Encoder) {
 		e.Int(s.Port)
 	}
 	{
+		if s.PublicPort.Set {
+			e.FieldStart("publicPort")
+			s.PublicPort.Encode(e)
+		}
+	}
+	{
 		if s.UDP.Set {
 			e.FieldStart("udp")
 			s.UDP.Encode(e)
@@ -5958,16 +5981,17 @@ func (s *NodeSaveReqInboundsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNodeSaveReqInboundsItem = [9]string{
+var jsonFieldsNameOfNodeSaveReqInboundsItem = [10]string{
 	0: "id",
 	1: "name",
 	2: "port",
-	3: "udp",
-	4: "kind",
-	5: "vless",
-	6: "importVless",
-	7: "hysteria2",
-	8: "options",
+	3: "publicPort",
+	4: "udp",
+	5: "kind",
+	6: "vless",
+	7: "importVless",
+	8: "hysteria2",
+	9: "options",
 }
 
 // Decode decodes NodeSaveReqInboundsItem from json.
@@ -6013,6 +6037,16 @@ func (s *NodeSaveReqInboundsItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"port\"")
+			}
+		case "publicPort":
+			if err := func() error {
+				s.PublicPort.Reset()
+				if err := s.PublicPort.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"publicPort\"")
 			}
 		case "udp":
 			if err := func() error {
@@ -6713,6 +6747,12 @@ func (s *NodesGetOKNodesItemInboundsItem) encodeFields(e *jx.Encoder) {
 		e.Int(s.Port)
 	}
 	{
+		if s.PublicPort.Set {
+			e.FieldStart("publicPort")
+			s.PublicPort.Encode(e)
+		}
+	}
+	{
 		if s.UDP.Set {
 			e.FieldStart("udp")
 			s.UDP.Encode(e)
@@ -6748,15 +6788,16 @@ func (s *NodesGetOKNodesItemInboundsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNodesGetOKNodesItemInboundsItem = [8]string{
+var jsonFieldsNameOfNodesGetOKNodesItemInboundsItem = [9]string{
 	0: "id",
 	1: "name",
 	2: "port",
-	3: "udp",
-	4: "kind",
-	5: "vless",
-	6: "hysteria2",
-	7: "options",
+	3: "publicPort",
+	4: "udp",
+	5: "kind",
+	6: "vless",
+	7: "hysteria2",
+	8: "options",
 }
 
 // Decode decodes NodesGetOKNodesItemInboundsItem from json.
@@ -6764,7 +6805,7 @@ func (s *NodesGetOKNodesItemInboundsItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode NodesGetOKNodesItemInboundsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -6803,6 +6844,16 @@ func (s *NodesGetOKNodesItemInboundsItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"port\"")
+			}
+		case "publicPort":
+			if err := func() error {
+				s.PublicPort.Reset()
+				if err := s.PublicPort.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"publicPort\"")
 			}
 		case "udp":
 			if err := func() error {
@@ -6870,8 +6921,9 @@ func (s *NodesGetOKNodesItemInboundsItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00000111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -37,7 +37,7 @@ func (r *Repository) List(ctx context.Context) ([]entity.Node, error) {
 		byID[nodes[i].ID] = &nodes[i]
 	}
 
-	inb, err := r.db.QueryContext(ctx, `SELECT id,node_id,name,inbound_port,kind,udp,settings FROM node_inbounds`)
+	inb, err := r.db.QueryContext(ctx, `SELECT id,node_id,name,inbound_port,public_port,kind,udp,settings FROM node_inbounds`)
 	if err != nil {
 		return nil, err
 	}
@@ -46,14 +46,19 @@ func (r *Repository) List(ctx context.Context) ([]entity.Node, error) {
 
 	for inb.Next() {
 		var (
-			nid      int64
-			in       entity.Inbound
-			kind     string
-			settings sql.NullString
+			nid        int64
+			in         entity.Inbound
+			publicPort sql.NullInt64
+			kind       string
+			settings   sql.NullString
 		)
 
-		if err := inb.Scan(&in.ID, &nid, &in.Name, &in.Port, &kind, &in.UDP, &settings); err != nil {
+		if err := inb.Scan(&in.ID, &nid, &in.Name, &in.Port, &publicPort, &kind, &in.UDP, &settings); err != nil {
 			return nil, err
+		}
+
+		if publicPort.Valid {
+			in.PublicPort = int(publicPort.Int64)
 		}
 
 		if err := applyKindSettings(&in, kind, settings); err != nil {

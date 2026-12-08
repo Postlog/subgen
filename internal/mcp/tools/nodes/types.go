@@ -49,15 +49,16 @@ type Hysteria2Settings struct {
 
 // InboundOut is the public representation of one node inbound.
 type InboundOut struct {
-	ID        int64              `json:"id"`
-	Name      string             `json:"name"`
-	Port      int                `json:"port"`
-	Kind      string             `json:"kind"`
-	UDP       bool               `json:"udp"`
-	VLESS     *VlessSettings     `json:"vless,omitempty"`
-	Hysteria2 *Hysteria2Settings `json:"hysteria2,omitempty"`
-	Options   []ProxyOption      `json:"options,omitempty"`
-	UserCount *int               `json:"user_count,omitempty"`
+	ID         int64              `json:"id"`
+	Name       string             `json:"name"`
+	Port       int                `json:"port"`
+	PublicPort int                `json:"public_port,omitempty"`
+	Kind       string             `json:"kind"`
+	UDP        bool               `json:"udp"`
+	VLESS      *VlessSettings     `json:"vless,omitempty"`
+	Hysteria2  *Hysteria2Settings `json:"hysteria2,omitempty"`
+	Options    []ProxyOption      `json:"options,omitempty"`
+	UserCount  *int               `json:"user_count,omitempty"`
 }
 
 // NodeOut represents a fleet node without exposing its write-only 3x-ui Bearer token.
@@ -75,14 +76,15 @@ func nodeToOut(n entity.Node, userCounts map[int64]int) NodeOut {
 	inbounds := make([]InboundOut, 0, len(n.Inbounds))
 	for _, in := range n.Inbounds {
 		item := InboundOut{
-			ID:        in.ID,
-			Name:      in.Name,
-			Port:      in.Port,
-			Kind:      in.Kind,
-			UDP:       in.UDP == nil || *in.UDP,
-			VLESS:     vlessToOut(in.VLESS),
-			Hysteria2: hysteria2ToOut(in.Hysteria2),
-			Options:   optionsToOut(in.Options),
+			ID:         in.ID,
+			Name:       in.Name,
+			Port:       in.Port,
+			PublicPort: in.PublicPort,
+			Kind:       in.Kind,
+			UDP:        in.UDP == nil || *in.UDP,
+			VLESS:      vlessToOut(in.VLESS),
+			Hysteria2:  hysteria2ToOut(in.Hysteria2),
+			Options:    optionsToOut(in.Options),
 		}
 
 		if userCounts != nil {
@@ -270,6 +272,7 @@ func mapNodeError(err error) error {
 		errors.Is(err, entity.ErrValidationNoInbounds),
 		errors.Is(err, entity.ErrValidationInboundName),
 		errors.Is(err, entity.ErrValidationInboundPort),
+		errors.Is(err, entity.ErrValidationPublicPort),
 		errors.Is(err, entity.ErrValidationInboundNameUq),
 		errors.Is(err, entity.ErrValidationInboundKind),
 		errors.Is(err, entity.ErrValidationInboundSettings),

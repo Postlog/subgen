@@ -48,6 +48,9 @@ get:
                             type: string
                           port:
                             type: integer
+                          publicPort:
+                            type: integer
+                            description: Optional client-facing port override rendered in subscriptions (absent when same as port).
                           udp:
                             type: boolean
                           kind:

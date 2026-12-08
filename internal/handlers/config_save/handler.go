@@ -38,6 +38,7 @@ const (
 	MsgGroupURLInvalid       = "Proxy-group health-check URL must be a valid http(s) URL without credentials"
 	MsgGroupIntervalInvalid  = "Proxy-group health-check interval must be a positive number of seconds"
 	MsgGroupToleranceInvalid = "Proxy-group tolerance must be a non-negative number of milliseconds"
+	MsgGroupMultipleDefaults = "Select at most one default member per proxy-group"
 	MsgBadRef                = "Invalid rule/group-member target"
 	MsgGroupRefRange         = "Reference to a non-existent group"
 	MsgUnknownRuleType       = "Unknown rule type"
@@ -203,6 +204,8 @@ func validationMessage(err error) (string, bool) {
 		return MsgGroupIntervalInvalid, true
 	case errors.Is(err, mihomo.ErrGroupToleranceInvalid):
 		return MsgGroupToleranceInvalid, true
+	case errors.Is(err, mihomo.ErrGroupMultipleDefaults):
+		return MsgGroupMultipleDefaults, true
 	case errors.Is(err, mihomo.ErrUDPGuardPass):
 		return "Generated UDP rules require routing groups without PASS members. Use PASS as a rule target instead.", true
 	case errors.Is(err, mihomo.ErrBadRef):

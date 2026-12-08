@@ -1,4 +1,4 @@
--- 0025: dynamic outbound proxies for 3x-ui panel calls and mirrored external rule-provider
+-- 0027: dynamic outbound proxies for 3x-ui panel calls and mirrored external rule-provider
 -- fetches. Multiple enabled proxies may target the same node or mirrored provider; each
 -- outbound request selects one of the matching enabled proxies at random.
 --

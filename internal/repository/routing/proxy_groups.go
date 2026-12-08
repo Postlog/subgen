@@ -77,7 +77,7 @@ func readProxyGroups(ctx context.Context, db querier, configID int64) ([]mihomo.
 // loadMembers attaches members to this config's groups (in position order).
 func loadMembers(ctx context.Context, db querier, configID int64, groups []mihomo.ProxyGroup, byID map[int64]int) error {
 	rows, err := db.QueryContext(ctx,
-		`SELECT m.group_id,m.kind,m.inbound_id,m.ref_group_id,m.alias
+		`SELECT m.group_id,m.kind,m.inbound_id,m.ref_group_id,m.alias,m.is_default
 		   FROM mihomo_proxy_group_members m
 		   JOIN mihomo_proxy_groups g ON g.id=m.group_id
 		  WHERE g.config_id=?
@@ -95,9 +95,10 @@ func loadMembers(ctx context.Context, db querier, configID int64, groups []mihom
 			inboundID sql.Null[int64]
 			refGroup  sql.Null[int64]
 			alias     string
+			isDefault int
 		)
 
-		if err := rows.Scan(&groupID, &kind, &inboundID, &refGroup, &alias); err != nil {
+		if err := rows.Scan(&groupID, &kind, &inboundID, &refGroup, &alias, &isDefault); err != nil {
 			return err
 		}
 
@@ -108,6 +109,7 @@ func loadMembers(ctx context.Context, db querier, configID int64, groups []mihom
 
 		member := policyRef(kind, inboundID, refGroup)
 		member.Alias = alias
+		member.Default = isDefault != 0
 		groups[idx].Members = append(groups[idx].Members, member)
 	}
 

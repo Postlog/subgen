@@ -372,6 +372,29 @@ func TestValidateProxyGroups(t *testing.T) {
 			}},
 			err: ErrMemberAliasInvalid,
 		},
+		{
+			name: "success.explicit_default_on_select",
+			groups: []GroupDraft{{
+				Name: "g", Type: GroupSelect,
+				Members: []RefDraft{{Kind: PolicyDirect}, {Kind: PolicyReject, Default: true}},
+			}},
+		},
+		{
+			name: "error.default_on_non_select",
+			groups: []GroupDraft{{
+				Name: "g", Type: GroupFallback,
+				Members: []RefDraft{{Kind: PolicyDirect, Default: true}},
+			}},
+			err: ErrGroupFieldNotAllowed,
+		},
+		{
+			name: "error.multiple_defaults",
+			groups: []GroupDraft{{
+				Name: "g", Type: GroupSelect,
+				Members: []RefDraft{{Kind: PolicyDirect, Default: true}, {Kind: PolicyReject, Default: true}},
+			}},
+			err: ErrGroupMultipleDefaults,
+		},
 	}
 
 	t.Parallel()

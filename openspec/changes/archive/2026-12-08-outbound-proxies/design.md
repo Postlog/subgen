@@ -12,7 +12,7 @@ Some 3x-ui panels and upstream rule-provider mirrors cannot be reached reliably 
 
 ## Decision
 
-Add migration `0025-outbound-proxies.sql` introducing `outbound_proxies`, `outbound_proxy_nodes`, and `outbound_proxy_rule_providers`. Node bindings use a cascading FK to `nodes(id)`. Mirrored rule-provider bindings use `(config_id, provider_name)` with a cascading FK to `subscription_configs(id)` rather than `mihomo_rule_providers.id`, because `SaveMihomoConfig` replaces provider rows with fresh IDs on every save.
+Add migration `0027-outbound-proxies.sql` introducing `outbound_proxies`, `outbound_proxy_nodes`, and `outbound_proxy_rule_providers`. Node bindings use a cascading FK to `nodes(id)`. Mirrored rule-provider bindings use `(config_id, provider_name)` with a cascading FK to `subscription_configs(id)` rather than `mihomo_rule_providers.id`, because `SaveMihomoConfig` replaces provider rows with fresh IDs on every save.
 
 Add `internal/netproxy` with a shared `http.Transport.Proxy` callback (`ProxyFunc`) that reads a per-request proxy URL from `req.Context()` and falls back to `http.ProxyFromEnvironment(req)` when unset. Both `clients/xui` and `ruleset` (`Checker` and `Mirror`, including `cmd/crons/refresh-rules`) share this transport mechanism: `net/http.Transport` natively keys connection pools by `(proxyURL, target)` so a single transport safely serves dynamic proxy changes without leaking pools. When multiple enabled proxies match a target, `netproxy.PickRandom` picks one uniformly at random per HTTP request.
 

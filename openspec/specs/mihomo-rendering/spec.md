@@ -71,6 +71,11 @@ Each proxy SHALL include an explicit UDP flag. A config MAY request generated re
 - **WHEN** a selector chooses a TCP-only VLESS proxy
 - **THEN** matching UDP is rejected before the next operator rule. Choosing DIRECT or Hysteria2 permits UDP.
 
+#### Scenario: Skip generated UDP guard on PASS-capable group
+
+- **WHEN** `blockUnsupportedUDP` is enabled and a top-level rule (including a non-last `MATCH` toggle) targets a group that directly or transitively contains `PASS`
+- **THEN** rendering omits the adjacent UDP `REJECT` guard (and any `udp-guard-*` sub-rule) for that rule so a selected `PASS` continues to subsequent rules for both TCP and UDP, while keeping UDP rejection guards on all non-`PASS` rules.
+
 ### Requirement: Render options on nested matchers
 
 Subscription YAML SHALL put `no-resolve` inside the parentheses of the child matcher that carries it.

@@ -217,8 +217,8 @@ The rules editor SHALL expose one opt-in setting per config. It defaults to off 
 
 #### Scenario: Generate UDP rejection rules
 
-- **WHEN** saving a guarded config targeting a group with a reachable PASS member
-- **THEN** the API reports a validation error. A standalone PASS rule remains valid.
+- **WHEN** saving a guarded config (`blockUnsupportedUDP: true`) containing non-last `MATCH` rules or a rule targeting a group with a reachable `PASS` member
+- **THEN** the API accepts and persists the config without rejecting `PASS` groups, and the renderer skips generated UDP rejection rules solely on those `PASS`-reachable targets.
 
 ### Requirement: Author nested matcher options
 

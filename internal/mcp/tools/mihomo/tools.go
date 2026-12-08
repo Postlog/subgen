@@ -91,7 +91,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "subgen_validate_mihomo_config",
-			Description: "Dry-run full Mihomo configuration validation (YAML syntax, generated keys, groups, cycles, rules, providers, UDP guards, and DB inbound/alias conflicts) without saving.",
+			Description: "Dry-run full Mihomo configuration validation (YAML syntax, generated keys, groups, cycles, rules, providers, and DB inbound/alias conflicts) without saving.",
 			InputSchema: mcpserver.InputSchemaFor[ValidateConfigInput](cfgSchemaOpts...),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Validate Mihomo config",
@@ -555,7 +555,7 @@ func (t *Tools) GetMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 type ValidateConfigInput struct {
 	HideGlobal            bool              `json:"hide_global,omitempty" jsonschema:"Hide Mihomo's built-in GLOBAL group in clients (sets global-client-fingerprint/hide behavior)."`
-	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for inbounds with udp=false."`
+	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for rules targeting groups/inbounds that may select udp=false proxies (skipped on rules whose target group can resolve to PASS)."`
 	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`
 	Groups                []GroupDTO        `json:"groups" jsonschema:"Ordered proxy-groups array (referenced by 0-based group_idx)."`
 	Rules                 []RuleDTO         `json:"rules" jsonschema:"Ordered routing rules array (top-level MATCH is allowed at any position; add a trailing catch-all MATCH if desired)."`
@@ -617,7 +617,7 @@ type SaveConfigInput struct {
 	UserID                *int64            `json:"user_id,omitempty" jsonschema:"Omit to save the shared base config; set to save an existing personal custom config for this user."`
 	ExpectedRevision      *int64            `json:"expected_revision,omitempty" jsonschema:"Optimistic-locking revision from get_mihomo_config; fails with conflict if the stored revision changed."`
 	HideGlobal            bool              `json:"hide_global,omitempty" jsonschema:"Hide Mihomo's built-in GLOBAL group in clients."`
-	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for inbounds with udp=false."`
+	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for rules targeting groups/inbounds that may select udp=false proxies (skipped on rules whose target group can resolve to PASS)."`
 	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`
 	Groups                []GroupDTO        `json:"groups" jsonschema:"Complete ordered proxy-groups array (referenced by 0-based group_idx)."`
 	Rules                 []RuleDTO         `json:"rules" jsonschema:"Complete ordered routing rules array (top-level MATCH is allowed at any position; add a trailing catch-all MATCH if desired)."`

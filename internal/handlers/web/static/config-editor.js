@@ -77,7 +77,6 @@ function transferRows(source, selected, dest, editor) {
   };
   const explicitGroups = selected.groups.map(resolveGroup), explicitProviders = selected.providers.map(resolveProvider);
   const rules = source.rules.filter(r => selected.rules.includes(r._uid)).map(r => copyRule(r, true));
-  if (rules.filter(r => editor.isMatch(r.type)).length > 1) throw Error("Select at most one MATCH rule.");
   return { groups, providers, rules, selected: { groups: explicitGroups, providers: explicitProviders, rules: rules.map(r => r._uid) } };
 }
 
@@ -220,8 +219,6 @@ const configEditor = {
         const selected = Object.fromEntries(["rules", "groups", "providers"].map(kind =>
           [kind, this.acceptsSection(kind) ? clip.selected[kind] : []]));
         const rows = transferRows(clip, selected, this.cfg, this);
-        const catchAll = rows.rules.find(r => this.isMatch(r.type)), existing = this.cfg.rules.find(r => this.isMatch(r.type));
-        if (catchAll && existing && catchAll.pref !== existing.pref) throw Error("This config already has a different MATCH target.");
         const available = new Set(this.editableAliasRows.map(row => row.id));
         const sourceAliases = this.acceptsSection("aliases") ? clip.aliases : [];
         const aliases = sourceAliases.filter(([id, name]) => available.has(id) && typeof name === "string");
@@ -238,8 +235,7 @@ const configEditor = {
         }
         this.trackDraft();
         this.cfg.groups.unshift(...rows.groups); this.cfg.providers.unshift(...rows.providers);
-        this.cfg.rules.unshift(...rows.rules.filter(r => !this.isMatch(r.type)));
-        if (catchAll && !existing) this.cfg.rules.push(catchAll);
+        this.cfg.rules.unshift(...rows.rules);
         for (const [id,name] of aliases) this.cfg.inboundAliases[id] = name;
         Object.assign(this.cfg, profile);
         const changed = this.draftHead !== draftState(this.cfg);

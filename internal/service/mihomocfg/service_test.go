@@ -187,3 +187,37 @@ func TestService_Get(t *testing.T) {
 		assert.ErrorIs(t, err, entity.ErrUserConfigNotFound)
 	})
 }
+
+func TestService_Validate_MultipleMatchAndPassUDPGuard(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	routing := buildRoutingStoreMock(ctrl, func(m *MockroutingStore) {
+		m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(nil)
+	})
+
+	issues, err := New(nil, routing, nil).Validate(t.Context(), mihomo.ConfigDraft{
+		Profile: mihomo.Profile{
+			Title:               "subgen",
+			Filename:            "subgen.yaml",
+			UpdateInterval:      24,
+			ProxiesInterval:     1800,
+			BlockUnsupportedUDP: true,
+		},
+		Groups: []mihomo.GroupDraft{
+			{Name: "PassHelper", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{{Kind: mihomo.PolicyPass}}},
+			{Name: "Toggle", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{
+				{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(0)},
+				{Kind: mihomo.PolicyDirect},
+			}},
+			{Name: "Default", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{{Kind: mihomo.PolicyDirect}}},
+		},
+		Rules: []mihomo.RuleDraft{
+			{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(1)}},
+			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("example.com"), Target: &mihomo.RefDraft{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(2)}},
+			{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(2)}},
+		},
+	})
+	require.NoError(t, err)
+	assert.Empty(t, issues)
+}

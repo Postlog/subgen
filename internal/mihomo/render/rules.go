@@ -11,50 +11,52 @@ import (
 // computePassGroups reports, for each group ID, whether the group directly or
 // transitively contains a PolicyPass member.
 //
-// Why this matters for BlockUnsupportedUDP:
-//   - When a rule targets a proxy with udp: false, Mihomo skips the rule and continues
-//     down the rules list, so subgen appends an adjacent UDP REJECT guard to prevent
-//     unsupported UDP from leaking into later rules or implicit DIRECT.
-//   - When a rule targets a group whose selected member resolves to PASS, Mihomo ALSO
-//     skips the rule and continues down the rules list — for BOTH TCP and UDP. An
-//     adjacent UDP REJECT guard would silently drop all UDP whenever PASS is selected
-//     (e.g., an upper MATCH toggle that falls through to regular rules when disabled).
-//   - Skipping UDP-guard emission on PASS-reachable groups preserves PASS fallthrough
-//     for both TCP and UDP while keeping UDP guards active on every non-PASS rule.
+// Why this matters for BlockUnsupportedUDP (and its intentional Mihomo trade-off):
+//   - In Mihomo's tunnel loop, a rule is skipped (`continue GetRules`) in two situations
+//     that produce the exact same fallthrough: (1) a UDP packet hits a proxy with
+//     `udp: false`, or (2) a group's selected member resolves to `PASS`.
+//   - For normal rules, subgen appends an adjacent UDP REJECT guard right after the rule
+//     to prevent unsupported UDP from leaking into later rules or implicit DIRECT.
+//   - For rules targeting a PASS-reachable group (e.g., an upper MATCH toggle with
+//     "No = PASS"), an adjacent UDP REJECT guard would kill all UDP whenever PASS is
+//     selected. Skipping the guard lets PASS fall through cleanly for both TCP and UDP.
+//   - Trade-off: if a user selects a `udp: false` outbound inside that same PASS-reachable
+//     group, Mihomo cannot distinguish it from PASS, so its UDP will fall through to later
+//     rules rather than being rejected immediately after that rule.
+//
+// Implemented as reverse BFS from groups with a direct PolicyPass member so it runs in
+// O(V+E), avoids recursion, and remains exact even if called on unvalidated cyclic graphs.
 func computePassGroups(groups []mihomo.ProxyGroup) map[int64]bool {
-	byID := make(map[int64]mihomo.ProxyGroup, len(groups))
+	parents := make(map[int64][]int64, len(groups))
+	canPass := make(map[int64]bool, len(groups))
+	queue := make([]int64, 0, len(groups))
+
 	for _, g := range groups {
-		byID[g.ID] = g
-	}
+		for _, m := range g.Members {
+			if m.Kind == mihomo.PolicyPass && !canPass[g.ID] {
+				canPass[g.ID] = true
+				queue = append(queue, g.ID)
+			}
 
-	memo := make(map[int64]bool, len(groups))
-
-	var visit func(id int64) bool
-
-	visit = func(id int64) bool {
-		if v, ok := memo[id]; ok {
-			return v
-		}
-
-		// Pre-mark false to guard against cycles if called on unvalidated input.
-		memo[id] = false
-
-		for _, m := range byID[id].Members {
-			if m.Kind == mihomo.PolicyPass ||
-				(m.Kind == mihomo.PolicyGroup && m.GroupID != nil && visit(*m.GroupID)) {
-				memo[id] = true
-				return true
+			if m.Kind == mihomo.PolicyGroup && m.GroupID != nil {
+				parents[*m.GroupID] = append(parents[*m.GroupID], g.ID)
 			}
 		}
-
-		return false
 	}
 
-	for _, g := range groups {
-		visit(g.ID)
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+
+		for _, parentID := range parents[cur] {
+			if !canPass[parentID] {
+				canPass[parentID] = true
+				queue = append(queue, parentID)
+			}
+		}
 	}
 
-	return memo
+	return canPass
 }
 
 // buildRules renders the routing rules as mihomo rule lines for one subscriber. Line

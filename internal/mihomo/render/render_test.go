@@ -1184,7 +1184,24 @@ func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
 		},
 		Rules: []mihomo.RoutingRule{
 			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2))}},
-			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("google.com"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3))}},
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyPass}},
+			// Non-last MATCH on an unavailable inbound (999) drops both the rule and its UDP guard.
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(999))}},
+			// Non-last MATCH on an available inbound (10) keeps its NETWORK,UDP,REJECT guard.
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))}},
+			// no-resolve rule targeting a transitive PASS group must NOT create a udp-guard sub-rule.
+			{Type: mihomo.RuleIPCIDR, Value: utils.Ptr("198.51.100.0/24"), NoResolve: utils.Ptr(true), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3))}},
+			// Logical rule targeting a transitive PASS group must NOT emit a UDP guard.
+			{
+				Type: mihomo.RuleOr,
+				Children: []mihomo.RoutingRule{
+					{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("google.com")},
+					{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("gstatic.com")},
+				},
+				Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3))},
+			},
+			// Non-PASS no-resolve rule still receives udp-guard-1.
+			{Type: mihomo.RuleIPCIDR, Value: utils.Ptr("203.0.113.0/24"), NoResolve: utils.Ptr(true), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
 			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("avito.ru"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
 			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(4))}},
 		},
@@ -1195,16 +1212,42 @@ func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
 	require.NoError(t, err)
 
 	var doc struct {
-		Rules []string `yaml:"rules"`
+		Rules    []string            `yaml:"rules"`
+		SubRules map[string][]string `yaml:"sub-rules"`
 	}
 	require.NoError(t, yaml.Unmarshal(out, &doc))
 
 	assert.Equal(t, []string{
 		"MATCH,AllThroughWork",
-		"DOMAIN-SUFFIX,google.com,NestedPass",
+		"MATCH,PASS",
+		"MATCH,_inbound_10",
+		"NETWORK,UDP,REJECT",
+		"IP-CIDR,198.51.100.0/24,NestedPass,no-resolve",
+		"OR,((DOMAIN-SUFFIX,google.com),(DOMAIN-SUFFIX,gstatic.com)),NestedPass",
+		"IP-CIDR,203.0.113.0/24,WorkVPN,no-resolve",
+		"SUB-RULE,(NETWORK,UDP),udp-guard-1",
 		"DOMAIN-SUFFIX,avito.ru,WorkVPN",
 		"AND,((NETWORK,UDP),(DOMAIN-SUFFIX,avito.ru)),REJECT",
 		"MATCH,Default",
 		"NETWORK,UDP,REJECT",
 	}, doc.Rules)
+	assert.Equal(t, map[string][]string{
+		"udp-guard-1": {"IP-CIDR,203.0.113.0/24,REJECT,no-resolve"},
+	}, doc.SubRules)
+}
+
+func TestComputePassGroups_ExactOnCycles(t *testing.T) {
+	t.Parallel()
+
+	// Even on an unvalidated cyclic graph (A -> [B, PASS], B -> [A], C -> [DIRECT]),
+	// reverse BFS accurately marks both A and B as PASS-reachable without recursing.
+	got := computePassGroups([]mihomo.ProxyGroup{
+		{ID: 1, Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2))}, {Kind: mihomo.PolicyPass}}},
+		{ID: 2, Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}}},
+		{ID: 3, Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyDirect}}},
+	})
+
+	assert.True(t, got[1])
+	assert.True(t, got[2])
+	assert.False(t, got[3])
 }

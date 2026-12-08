@@ -179,7 +179,7 @@ func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node, previous *en
 		return nil
 	}
 
-	target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token, ProxyURLs: n.ProxyURLs}
+	target := n.PanelTarget()
 	if previous != nil {
 		if target.Token == "" {
 			target.Token = previous.Token

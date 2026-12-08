@@ -46,7 +46,7 @@ func (r *Repository) Get(ctx context.Context, id int64) (*entity.Node, error) {
 		return nil, err
 	}
 
-	if err := r.loadNodeProxies(ctx, map[int64]*entity.Node{n.ID: &n}); err != nil {
+	if err := r.loadNodeProxiesForNode(ctx, &n); err != nil {
 		return nil, err
 	}
 

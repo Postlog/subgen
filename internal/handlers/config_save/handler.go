@@ -145,6 +145,11 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 			return &oas.ConfigSaveBadRequest{ErrMessage: MsgProviderNameTaken}, nil
 		}
 
+		if errors.Is(err, entity.ErrProxyNotFound) {
+			slog.Warn("handler config_save: referenced proxy not found", "configID", configID)
+			return &oas.ConfigSaveBadRequest{ErrMessage: "One or more selected outbound proxies do not exist."}, nil
+		}
+
 		slog.Error("handler config_save: save failed", "configID", configID, "err", err)
 
 		return nil, err

@@ -14,6 +14,8 @@ type proxiesRepo interface {
 	Update(ctx context.Context, p entity.OutboundProxy) error
 	Delete(ctx context.Context, id int64) error
 	ListMirroredProviders(ctx context.Context) ([]entity.MirroredProviderOption, error)
+	EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error)
+	EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error)
 }
 
 type fleetService interface {

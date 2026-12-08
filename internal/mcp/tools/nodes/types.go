@@ -254,6 +254,8 @@ func mapNodeError(err error) error {
 		return mcpserver.PanelUnreachableError("could not reach 3x-ui panel or read VLESS settings; verify panel URL, base path, and API token")
 	case errors.Is(err, entity.ErrNodeNotFound), errors.Is(err, sql.ErrNoRows):
 		return mcpserver.NotFoundError("node not found; call subgen_list_nodes to discover valid node IDs and names")
+	case errors.Is(err, entity.ErrProxyNotFound):
+		return mcpserver.NotFoundError("one or more proxy_ids do not exist; call subgen_list_proxies to discover valid proxy IDs")
 	case errors.Is(err, entity.ErrNodeNameTaken):
 		return mcpserver.ConflictError("a node with this name already exists; call subgen_list_nodes to inspect existing nodes")
 	case errors.Is(err, entity.ErrInboundDuplicate):

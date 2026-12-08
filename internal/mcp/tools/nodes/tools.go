@@ -424,11 +424,7 @@ func (t *Tools) ProbeNode(ctx context.Context, _ *mcp.CallToolRequest, in ProbeN
 		UnmatchedRegisteredVLESSInbounds: []UnmatchedInboundRef{},
 	}
 
-	target := entity.PanelTarget{
-		BaseURL:  node.PanelBaseURL,
-		BasePath: node.PanelBasePath,
-		Token:    node.Token,
-	}
+	target := node.PanelTarget()
 
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

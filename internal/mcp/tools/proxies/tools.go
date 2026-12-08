@@ -129,6 +129,8 @@ type ProxyNodeOption struct {
 // MirroredProviderOptionOut describes a selectable mirrored external rule-provider target.
 type MirroredProviderOptionOut struct {
 	ConfigID    int64  `json:"config_id"`
+	UserID      *int64 `json:"user_id,omitempty"`
+	UserName    string `json:"user_name,omitempty"`
 	ConfigLabel string `json:"config_label"`
 	Name        string `json:"name"`
 	URL         string `json:"url"`
@@ -214,9 +216,16 @@ func (t *Tools) ListProxies(ctx context.Context, _ *mcp.CallToolRequest, in List
 
 	outMirrored := make([]MirroredProviderOptionOut, 0, len(mirrored))
 	for _, m := range mirrored {
+		label := "All (base)"
+		if m.UserName != "" {
+			label = m.UserName
+		}
+
 		outMirrored = append(outMirrored, MirroredProviderOptionOut{
 			ConfigID:    m.ConfigID,
-			ConfigLabel: m.ConfigLabel,
+			UserID:      m.UserID,
+			UserName:    m.UserName,
+			ConfigLabel: label,
 			Name:        m.Name,
 			URL:         m.URL,
 		})
@@ -232,14 +241,14 @@ func (t *Tools) ListProxies(ctx context.Context, _ *mcp.CallToolRequest, in List
 // ---- save_proxy -------------------------------------------------------------
 
 type SaveProxyInput struct {
-	ID            int64                    `json:"id,omitempty" jsonschema:"Existing proxy ID to update; omit or pass 0 to create a new proxy."`
-	Name          string                   `json:"name" jsonschema:"Unique proxy display name (1-64 characters)."`
-	URL           string                   `json:"url,omitempty" jsonschema:"Outbound proxy URL without credentials (http://, https://, socks5://, or socks5h://; SOCKS5 requires explicit host:port). Required on create; omit on update to preserve stored URL."`
-	Username      *string                  `json:"username,omitempty" jsonschema:"Optional proxy authentication username. Omit on update to preserve stored username; pass empty string to clear."`
-	Password      *string                  `json:"password,omitempty" jsonschema:"Optional proxy authentication password. Omit on update to preserve stored password; pass empty string to clear."`
-	Enabled       *bool                    `json:"enabled,omitempty" jsonschema:"Whether routing through this proxy is active (defaults to true on create; preserves existing state when omitted on update)."`
-	NodeIDs       *[]int64                 `json:"node_ids,omitempty" jsonschema:"3x-ui node IDs from subgen_list_proxies to route through this proxy. Providing this array replaces all node bindings for this proxy; pass [] to clear; omit on update to preserve existing bindings."`
-	RuleProviders *[]RuleProviderTargetDTO `json:"rule_providers,omitempty" jsonschema:"Mirrored external rule-providers ({config_id, name}) from subgen_list_proxies to fetch through this proxy. Providing this array replaces all rule-provider bindings; pass [] to clear; omit on update to preserve existing bindings."`
+	ID            int64                   `json:"id,omitempty" jsonschema:"Existing proxy ID to update; omit or pass 0 to create a new proxy."`
+	Name          string                  `json:"name" jsonschema:"Unique proxy display name (1-64 characters)."`
+	URL           string                  `json:"url,omitempty" jsonschema:"Outbound proxy URL without credentials (http://, https://, socks5://, or socks5h://; SOCKS5 requires explicit host:port). Required on create; omit on update to preserve stored URL."`
+	Username      *string                 `json:"username,omitempty" jsonschema:"Optional proxy authentication username. Omit on update to preserve stored username; pass empty string to clear."`
+	Password      *string                 `json:"password,omitempty" jsonschema:"Optional proxy authentication password. Omit on update to preserve stored password; pass empty string to clear."`
+	Enabled       *bool                   `json:"enabled,omitempty" jsonschema:"Whether routing through this proxy is active (defaults to true on create; preserves existing state when omitted on update)."`
+	NodeIDs       []int64                 `json:"node_ids,omitempty" jsonschema:"3x-ui node IDs from subgen_list_proxies to route through this proxy. Providing this array replaces all node bindings for this proxy; pass [] to clear; omit on update to preserve existing bindings."`
+	RuleProviders []RuleProviderTargetDTO `json:"rule_providers,omitempty" jsonschema:"Mirrored external rule-providers ({config_id, name}) from subgen_list_proxies to fetch through this proxy. Providing this array replaces all rule-provider bindings; pass [] to clear; omit on update to preserve existing bindings."`
 }
 
 type SaveProxyOutput struct {
@@ -264,7 +273,7 @@ func (t *Tools) SaveProxy(ctx context.Context, _ *mcp.CallToolRequest, in SavePr
 
 	rawURL, err := resolveSaveURL(in, prev)
 	if err != nil {
-		return nil, SaveProxyOutput{}, mapProxyError(entity.ErrValidationProxyURL)
+		return nil, SaveProxyOutput{}, mapProxyError(err)
 	}
 
 	enabled := true
@@ -276,15 +285,15 @@ func (t *Tools) SaveProxy(ctx context.Context, _ *mcp.CallToolRequest, in SavePr
 
 	var nodeIDs []int64
 	if in.NodeIDs != nil {
-		nodeIDs = *in.NodeIDs
+		nodeIDs = in.NodeIDs
 	} else if prev != nil {
 		nodeIDs = prev.NodeIDs
 	}
 
 	var ruleProviders []entity.RuleProviderTarget
 	if in.RuleProviders != nil {
-		ruleProviders = make([]entity.RuleProviderTarget, 0, len(*in.RuleProviders))
-		for _, rp := range *in.RuleProviders {
+		ruleProviders = make([]entity.RuleProviderTarget, 0, len(in.RuleProviders))
+		for _, rp := range in.RuleProviders {
 			ruleProviders = append(ruleProviders, entity.RuleProviderTarget{
 				ConfigID: rp.ConfigID,
 				Name:     strings.TrimSpace(rp.Name),
@@ -329,6 +338,12 @@ func resolveSaveURL(in SaveProxyInput, prev *entity.OutboundProxy) (string, erro
 
 	if trimmed := strings.TrimSpace(in.URL); trimmed != "" {
 		inBase, inUser, inPass := netproxy.SplitURL(trimmed)
+
+		// Never silently forward a stored password to a modified proxy endpoint.
+		if prev != nil && prevPass != "" && in.Password == nil && inPass == "" && !netproxy.SameEndpoint(inBase, prevBase) {
+			return "", entity.ErrValidationProxyPasswordRequired
+		}
+
 		baseURL = inBase
 
 		if inUser != "" {
@@ -348,7 +363,12 @@ func resolveSaveURL(in SaveProxyInput, prev *entity.OutboundProxy) (string, erro
 		pass = *in.Password
 	}
 
-	return netproxy.ComposeURL(baseURL, user, pass)
+	composed, err := netproxy.ComposeURL(baseURL, user, pass)
+	if err != nil {
+		return "", entity.ErrValidationProxyURL
+	}
+
+	return composed, nil
 }
 
 // ---- delete_proxy -----------------------------------------------------------
@@ -443,7 +463,11 @@ func mapProxyError(err error) error {
 	case errors.Is(err, entity.ErrValidationProxyName):
 		return mcpserver.ValidationError("proxy name is required and must be at most 64 characters", nil)
 	case errors.Is(err, entity.ErrValidationProxyURL):
-		return mcpserver.ValidationError("invalid proxy URL; use http://, https://, socks5://, or socks5h:// with host (and port for SOCKS5)", nil)
+		return mcpserver.ValidationError("invalid proxy URL; use http://, https://, socks5://, or socks5h:// with host and port (port required for SOCKS5)", nil)
+	case errors.Is(err, entity.ErrValidationProxyTarget):
+		return mcpserver.ValidationError("one or more node_ids or rule_providers do not exist (or are not external mirrored providers); call subgen_list_proxies to inspect valid targets", nil)
+	case errors.Is(err, entity.ErrValidationProxyPasswordRequired):
+		return mcpserver.ValidationError("changing proxy address on a proxy with a saved password requires explicitly passing password (or empty string to clear)", nil)
 	default:
 		return err
 	}

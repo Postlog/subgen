@@ -9,12 +9,13 @@ type RuleProviderTarget struct {
 }
 
 // MirroredProviderOption describes a mirrored external rule-provider selectable in the
-// outbound proxy dialog.
+// outbound proxy dialog. UserID is nil for the shared base config.
 type MirroredProviderOption struct {
-	ConfigID    int64
-	ConfigLabel string // "All (base)" for base config, or the custom user's name
-	Name        string
-	URL         string
+	ConfigID int64
+	UserID   *int64
+	UserName string
+	Name     string
+	URL      string
 }
 
 // OutboundProxy is an operator-configured HTTP/HTTPS/SOCKS5 proxy stored in SQLite and

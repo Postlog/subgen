@@ -15,10 +15,12 @@ Operators SHALL be able to create, edit, enable/disable, and delete named outbou
 - **WHEN** an operator saves an outbound proxy with a unique name, a valid proxy URL, enabled state, and selected nodes and mirrored rule providers
 - **THEN** the proxy and its target assignments persist in SQLite and take effect immediately on the next request without restarting the service or the mirror refresh cron
 
-#### Scenario: Redact credentials in listings and logs
+#### Scenario: Redact credentials in listings and reveal only on demand
 
-- **WHEN** a proxy URL contains userinfo credentials
-- **THEN** API listing summaries and error/log outputs use redacted URLs without exposing the password
+- **WHEN** a proxy has a configured password
+- **THEN** `GET /admin/api/proxies` and default `subgen_list_proxies` return bare `url`, `username`, `hasPassword`, and bullet-redacted `redactedUrl` (`user:•••••@host`) without the plaintext password
+- **AND** the plaintext password is only returned on explicit admin request (`POST /admin/api/proxies/password` via the UI eye toggle, or `subgen_list_proxies(show_password=true)` under `mcp:admin`)
+- **AND** changing the proxy endpoint on update without explicitly providing a password (or clearing it) is rejected rather than forwarding the saved password to a new host
 
 #### Scenario: Test proxy reachability before saving
 
@@ -27,7 +29,7 @@ Operators SHALL be able to create, edit, enable/disable, and delete named outbou
 
 ### Requirement: Random selection on overlapping target assignments
 
-Multiple enabled outbound proxies MAY target the same 3x-ui panel or mirrored rule provider. On each outbound HTTP request, subgen SHALL pick one proxy uniformly at random from the target's enabled proxies. Disabled proxies SHALL be ignored. When no enabled proxy targets a destination, subgen SHALL fall back to direct / environment proxy routing (`http.ProxyFromEnvironment`).
+Multiple enabled outbound proxies MAY target the same 3x-ui panel or mirrored rule provider. On each outbound HTTP request, subgen SHALL pick one proxy uniformly at random from the target's enabled proxies. Disabled proxies SHALL be ignored. When no enabled proxy targets a destination, subgen SHALL connect directly (process `HTTP_PROXY`/`HTTPS_PROXY` environment variables are not read).
 
 #### Scenario: Multiple enabled proxies assigned to one panel or mirrored provider
 
@@ -37,7 +39,7 @@ Multiple enabled outbound proxies MAY target the same 3x-ui panel or mirrored ru
 #### Scenario: All assigned proxies are disabled
 
 - **WHEN** a target is only assigned to disabled proxies
-- **THEN** outbound requests ignore the disabled proxies and fall back to direct / environment routing
+- **THEN** outbound requests ignore the disabled proxies and connect directly
 
 ### Requirement: Synchronize panel proxy selection in the node editor
 

@@ -10,16 +10,17 @@ import (
 	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
-	"github.com/postlog/subgen/internal/netproxy"
 	"github.com/postlog/subgen/internal/oas"
 )
 
 // User-facing messages.
 const (
-	MsgProxyName      = "Proxy name is required (up to 64 characters)"
-	MsgProxyURL       = "Proxy URL must use http://, https://, socks5://, or socks5h:// with a valid host (and port for SOCKS5)"
-	MsgProxyNameTaken = "A proxy with this name already exists"
-	MsgProxyNotFound  = "Proxy not found"
+	MsgProxyName             = "Proxy name is required (up to 64 characters)"
+	MsgProxyURL              = "Proxy URL must use http://, https://, socks5://, or socks5h:// with a valid host and port (port required for SOCKS5)"
+	MsgProxyTarget           = "One or more selected panels or mirrored rule-providers no longer exist"
+	MsgProxyPasswordRequired = "Changing the proxy address requires re-entering the password (or clearing it)"
+	MsgProxyNameTaken        = "A proxy with this name already exists"
+	MsgProxyNotFound         = "Proxy not found"
 )
 
 // Handler creates or updates an outbound proxy.
@@ -40,13 +41,16 @@ func (h *Handler) ProxySave(ctx context.Context, req *oas.ProxySaveReq) (oas.Pro
 		})
 	}
 
-	rawURL, err := netproxy.ComposeURL(req.URL, req.Username.Or(""), req.Password.Or(""))
+	id := req.ID.Or(0)
+	keepSavedPassword := id > 0 && !req.Password.Set && !req.ClearPassword.Or(false)
+
+	rawURL, err := h.svc.ComposeURLForProxy(ctx, id, req.URL, req.Username.Or(""), req.Password.Or(""), keepSavedPassword)
 	if err != nil {
-		return &oas.ProxySaveBadRequest{ErrMessage: MsgProxyURL}, nil
+		return h.mapErr(id, req.Name, err)
 	}
 
 	p := entity.OutboundProxy{
-		ID:            req.ID.Or(0),
+		ID:            id,
 		Name:          strings.TrimSpace(req.Name),
 		URL:           rawURL,
 		Enabled:       req.Enabled,
@@ -67,6 +71,10 @@ func (h *Handler) mapErr(id int64, name string, err error) (oas.ProxySaveRes, er
 		return &oas.ProxySaveBadRequest{ErrMessage: MsgProxyName}, nil
 	case errors.Is(err, entity.ErrValidationProxyURL):
 		return &oas.ProxySaveBadRequest{ErrMessage: MsgProxyURL}, nil
+	case errors.Is(err, entity.ErrValidationProxyTarget):
+		return &oas.ProxySaveBadRequest{ErrMessage: MsgProxyTarget}, nil
+	case errors.Is(err, entity.ErrValidationProxyPasswordRequired):
+		return &oas.ProxySaveBadRequest{ErrMessage: MsgProxyPasswordRequired}, nil
 	case errors.Is(err, entity.ErrProxyNameTaken):
 		return &oas.ProxySaveConflict{ErrMessage: MsgProxyNameTaken}, nil
 	case errors.Is(err, entity.ErrProxyNotFound):

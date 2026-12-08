@@ -102,8 +102,8 @@ func TestTools_Mirrors(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
-		px := NewMockproxyResolver(ctrl)
-		px.EXPECT().EnabledURLsByIDs(gomock.Any(), []int64{4}).Return([]string{"socks5://127.0.0.1:1080"}, nil)
+		px := NewMockproxiesService(ctrl)
+		px.EXPECT().ResolveRuleProviderProxyURL(gomock.Any(), []int64{4}, int64(0), "").Return("socks5://127.0.0.1:1080", nil)
 
 		chk := buildCheckerMock(ctrl, func(m *MockproviderChecker) {
 			m.EXPECT().Check(gomock.Any(), "https://example.com/a.txt", "text").DoAndReturn(

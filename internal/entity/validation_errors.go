@@ -28,6 +28,8 @@ var (
 	ErrValidationHysteria2SNI    = errors.New("hysteria2 sni must be a valid host")
 
 	// Outbound proxy validation.
-	ErrValidationProxyName = errors.New("invalid proxy name")
-	ErrValidationProxyURL  = errors.New("invalid proxy url")
+	ErrValidationProxyName             = errors.New("invalid proxy name")
+	ErrValidationProxyURL              = errors.New("invalid proxy url")
+	ErrValidationProxyTarget           = errors.New("proxy target does not exist")
+	ErrValidationProxyPasswordRequired = errors.New("proxy password required when changing proxy address")
 )

@@ -3016,15 +3016,21 @@ func (s *ProxiesGetOK) SetMirroredProviders(val []ProxiesGetOKMirroredProvidersI
 func (*ProxiesGetOK) proxiesGetRes() {}
 
 type ProxiesGetOKMirroredProvidersItem struct {
-	ConfigId    int64  `json:"configId"`
-	ConfigLabel string `json:"configLabel"`
-	Name        string `json:"name"`
-	URL         string `json:"url"`
+	ConfigId    int64    `json:"configId"`
+	UserId      OptInt64 `json:"userId"`
+	ConfigLabel string   `json:"configLabel"`
+	Name        string   `json:"name"`
+	URL         string   `json:"url"`
 }
 
 // GetConfigId returns the value of ConfigId.
 func (s *ProxiesGetOKMirroredProvidersItem) GetConfigId() int64 {
 	return s.ConfigId
+}
+
+// GetUserId returns the value of UserId.
+func (s *ProxiesGetOKMirroredProvidersItem) GetUserId() OptInt64 {
+	return s.UserId
 }
 
 // GetConfigLabel returns the value of ConfigLabel.
@@ -3045,6 +3051,11 @@ func (s *ProxiesGetOKMirroredProvidersItem) GetURL() string {
 // SetConfigId sets the value of ConfigId.
 func (s *ProxiesGetOKMirroredProvidersItem) SetConfigId(val int64) {
 	s.ConfigId = val
+}
+
+// SetUserId sets the value of UserId.
+func (s *ProxiesGetOKMirroredProvidersItem) SetUserId(val OptInt64) {
+	s.UserId = val
 }
 
 // SetConfigLabel sets the value of ConfigLabel.
@@ -3103,7 +3114,7 @@ type ProxiesGetOKProxiesItem struct {
 	Name          string                                     `json:"name"`
 	URL           string                                     `json:"url"`
 	Username      OptString                                  `json:"username"`
-	Password      OptString                                  `json:"password"`
+	HasPassword   bool                                       `json:"hasPassword"`
 	RedactedUrl   string                                     `json:"redactedUrl"`
 	Enabled       bool                                       `json:"enabled"`
 	NodeIds       []int64                                    `json:"nodeIds"`
@@ -3130,9 +3141,9 @@ func (s *ProxiesGetOKProxiesItem) GetUsername() OptString {
 	return s.Username
 }
 
-// GetPassword returns the value of Password.
-func (s *ProxiesGetOKProxiesItem) GetPassword() OptString {
-	return s.Password
+// GetHasPassword returns the value of HasPassword.
+func (s *ProxiesGetOKProxiesItem) GetHasPassword() bool {
+	return s.HasPassword
 }
 
 // GetRedactedUrl returns the value of RedactedUrl.
@@ -3175,9 +3186,9 @@ func (s *ProxiesGetOKProxiesItem) SetUsername(val OptString) {
 	s.Username = val
 }
 
-// SetPassword sets the value of Password.
-func (s *ProxiesGetOKProxiesItem) SetPassword(val OptString) {
-	s.Password = val
+// SetHasPassword sets the value of HasPassword.
+func (s *ProxiesGetOKProxiesItem) SetHasPassword(val bool) {
+	s.HasPassword = val
 }
 
 // SetRedactedUrl sets the value of RedactedUrl.
@@ -3333,6 +3344,44 @@ func (s *ProxyOptionType) UnmarshalText(data []byte) error {
 	}
 }
 
+type ProxyPasswordNotFound ErrorResponse
+
+func (*ProxyPasswordNotFound) proxyPasswordRes() {}
+
+type ProxyPasswordOK struct {
+	Password string `json:"password"`
+}
+
+// GetPassword returns the value of Password.
+func (s *ProxyPasswordOK) GetPassword() string {
+	return s.Password
+}
+
+// SetPassword sets the value of Password.
+func (s *ProxyPasswordOK) SetPassword(val string) {
+	s.Password = val
+}
+
+func (*ProxyPasswordOK) proxyPasswordRes() {}
+
+type ProxyPasswordReq struct {
+	ID int64 `json:"id"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxyPasswordReq) GetID() int64 {
+	return s.ID
+}
+
+// SetID sets the value of ID.
+func (s *ProxyPasswordReq) SetID(val int64) {
+	s.ID = val
+}
+
+type ProxyPasswordUnauthorized ErrorResponse
+
+func (*ProxyPasswordUnauthorized) proxyPasswordRes() {}
+
 type ProxySaveBadRequest ErrorResponse
 
 func (*ProxySaveBadRequest) proxySaveRes() {}
@@ -3347,11 +3396,14 @@ func (*ProxySaveNotFound) proxySaveRes() {}
 
 type ProxySaveReq struct {
 	// 0/absent = create; >0 = update.
-	ID            OptInt64                        `json:"id"`
-	Name          string                          `json:"name"`
-	URL           string                          `json:"url"`
-	Username      OptString                       `json:"username"`
-	Password      OptString                       `json:"password"`
+	ID       OptInt64  `json:"id"`
+	Name     string    `json:"name"`
+	URL      string    `json:"url"`
+	Username OptString `json:"username"`
+	// Omit on update to preserve stored password (when endpoint is unchanged).
+	Password OptString `json:"password"`
+	// Set true on update to explicitly clear any stored password.
+	ClearPassword OptBool                         `json:"clearPassword"`
 	Enabled       bool                            `json:"enabled"`
 	NodeIds       []int64                         `json:"nodeIds"`
 	RuleProviders []ProxySaveReqRuleProvidersItem `json:"ruleProviders"`
@@ -3380,6 +3432,11 @@ func (s *ProxySaveReq) GetUsername() OptString {
 // GetPassword returns the value of Password.
 func (s *ProxySaveReq) GetPassword() OptString {
 	return s.Password
+}
+
+// GetClearPassword returns the value of ClearPassword.
+func (s *ProxySaveReq) GetClearPassword() OptBool {
+	return s.ClearPassword
 }
 
 // GetEnabled returns the value of Enabled.
@@ -3420,6 +3477,11 @@ func (s *ProxySaveReq) SetUsername(val OptString) {
 // SetPassword sets the value of Password.
 func (s *ProxySaveReq) SetPassword(val OptString) {
 	s.Password = val
+}
+
+// SetClearPassword sets the value of ClearPassword.
+func (s *ProxySaveReq) SetClearPassword(val OptBool) {
+	s.ClearPassword = val
 }
 
 // SetEnabled sets the value of Enabled.
@@ -3471,9 +3533,17 @@ type ProxyTestBadRequest ErrorResponse
 func (*ProxyTestBadRequest) proxyTestRes() {}
 
 type ProxyTestReq struct {
+	// Optional saved proxy ID; when set and password is omitted, tests with the stored password if
+	// endpoint matches.
+	ID       OptInt64  `json:"id"`
 	URL      string    `json:"url"`
 	Username OptString `json:"username"`
 	Password OptString `json:"password"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxyTestReq) GetID() OptInt64 {
+	return s.ID
 }
 
 // GetURL returns the value of URL.
@@ -3489,6 +3559,11 @@ func (s *ProxyTestReq) GetUsername() OptString {
 // GetPassword returns the value of Password.
 func (s *ProxyTestReq) GetPassword() OptString {
 	return s.Password
+}
+
+// SetID sets the value of ID.
+func (s *ProxyTestReq) SetID(val OptInt64) {
+	s.ID = val
 }
 
 // SetURL sets the value of URL.

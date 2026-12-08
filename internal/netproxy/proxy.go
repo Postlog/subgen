@@ -1,9 +1,9 @@
 // Package netproxy provides per-request outbound proxy routing on top of a single shared
 // http.Transport. Callers attach a chosen proxy URL to the request context via
-// WithProxyURL, and ProxyFunc resolves it in Transport.Proxy (falling back to
-// http.ProxyFromEnvironment when unset). Because Go's http.Transport keys idle connection
-// pools by (proxyURL, target), one transport safely serves dynamic proxy changes without
-// leaking pools.
+// WithProxyURL, and ProxyFunc resolves it in Transport.Proxy (connecting directly when
+// unset; process environment variables are not read). Because Go's http.Transport keys idle
+// connection pools by (proxyURL, target), one transport safely serves dynamic proxy
+// changes without leaking pools.
 package netproxy
 
 import (
@@ -12,13 +12,22 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+)
+
+// Supported outbound proxy URL schemes.
+const (
+	SchemeHTTP    = "http"
+	SchemeHTTPS   = "https"
+	SchemeSOCKS5  = "socks5"
+	SchemeSOCKS5H = "socks5h"
 )
 
 type ctxKey struct{}
 
 // WithProxyURL returns a derived context carrying rawURL for ProxyFunc. An empty rawURL
-// leaves the context unchanged so ProxyFunc falls back to environment variables.
+// leaves the context unchanged so requests connect directly.
 func WithProxyURL(ctx context.Context, rawURL string) context.Context {
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
@@ -38,13 +47,13 @@ func ProxyURLFromContext(ctx context.Context) string {
 }
 
 // ProxyFunc is an http.Transport.Proxy callback that honors a per-request proxy URL
-// attached with WithProxyURL and otherwise delegates to http.ProxyFromEnvironment.
+// attached with WithProxyURL and connects directly otherwise.
 func ProxyFunc(req *http.Request) (*url.URL, error) {
 	if raw := ProxyURLFromContext(req.Context()); raw != "" {
 		return url.Parse(raw)
 	}
 
-	return http.ProxyFromEnvironment(req)
+	return nil, nil
 }
 
 // PickRandom selects one proxy URL uniformly at random from candidates, or returns ""
@@ -61,8 +70,13 @@ func PickRandom(candidates []string) string {
 }
 
 // ValidateURL checks that raw is a supported outbound proxy URL (http, https, socks5,
-// or socks5h) with a host (and explicit port for SOCKS5 schemes).
+// or socks5h) without control characters, path, query, or fragment, with a valid host
+// and port (port 1-65535; required for SOCKS5 schemes).
 func ValidateURL(raw string) error {
+	if hasControlChar(raw) {
+		return errors.New("proxy URL contains control characters")
+	}
+
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return errors.New("proxy URL is required")
@@ -73,13 +87,17 @@ func ValidateURL(raw string) error {
 		return err
 	}
 
+	if u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("proxy URL must not contain path, query, or fragment")
+	}
+
 	scheme := strings.ToLower(u.Scheme)
 	switch scheme {
-	case "http", "https":
+	case SchemeHTTP, SchemeHTTPS:
 		if u.Hostname() == "" {
 			return errors.New("proxy host is required")
 		}
-	case "socks5", "socks5h":
+	case SchemeSOCKS5, SchemeSOCKS5H:
 		if u.Hostname() == "" || u.Port() == "" {
 			return errors.New("socks5 proxy requires host and port")
 		}
@@ -87,35 +105,70 @@ func ValidateURL(raw string) error {
 		return errors.New("unsupported proxy scheme")
 	}
 
+	if portStr := u.Port(); portStr != "" {
+		port, err := strconv.Atoi(portStr)
+		if err != nil || port < 1 || port > 65535 {
+			return errors.New("proxy port must be 1-65535")
+		}
+	}
+
 	return nil
 }
 
+func hasControlChar(s string) bool {
+	for i := range len(s) {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+
+	return false
+}
+
 // RedactURL masks any password in raw with bullet dots (user:•••••@host) for safe display
-// and logs.
+// and logs. Malformed inputs fail closed so unparsed credentials can never leak.
 func RedactURL(raw string) string {
-	u, err := url.Parse(strings.TrimSpace(raw))
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+
+	u, err := url.Parse(trimmed)
 	if err != nil {
-		return raw
+		return redactMalformed(trimmed)
 	}
 
 	if u.User == nil {
 		return u.String()
 	}
 
-	user := u.User.Username()
 	if _, hasPass := u.User.Password(); !hasPass {
 		return u.String()
 	}
 
+	encodedUser := url.User(u.User.Username()).String()
 	base := *u
 	base.User = nil
 	s := base.String()
 
 	if prefix, rest, ok := strings.Cut(s, "://"); ok {
-		return prefix + "://" + user + ":•••••@" + rest
+		return prefix + "://" + encodedUser + ":•••••@" + rest
 	}
 
-	return u.Redacted()
+	return "[invalid proxy URL]"
+}
+
+func redactMalformed(raw string) string {
+	prefix, rest, ok := strings.Cut(raw, "://")
+	if !ok {
+		return "[invalid proxy URL]"
+	}
+
+	if at := strings.LastIndex(rest, "@"); at >= 0 {
+		return prefix + "://•••••@" + rest[at+1:]
+	}
+
+	return "[invalid proxy URL]"
 }
 
 // SplitURL strips embedded userinfo from raw and returns the bare URL alongside the
@@ -177,4 +230,44 @@ func HasPassword(raw string) bool {
 	pass, ok := u.User.Password()
 
 	return ok && pass != ""
+}
+
+// SameEndpoint reports whether two proxy URLs target the same scheme, host, and effective
+// port (ignoring credentials). Used to prevent silently forwarding a saved password to a
+// different destination when the URL changes.
+func SameEndpoint(a, b string) bool {
+	ua, errA := url.Parse(strings.TrimSpace(a))
+	ub, errB := url.Parse(strings.TrimSpace(b))
+
+	if errA != nil || errB != nil {
+		return false
+	}
+
+	sa := strings.ToLower(ua.Scheme)
+
+	sb := strings.ToLower(ub.Scheme)
+	if sa != sb {
+		return false
+	}
+
+	if !strings.EqualFold(ua.Hostname(), ub.Hostname()) {
+		return false
+	}
+
+	return effectivePort(sa, ua.Port()) == effectivePort(sb, ub.Port())
+}
+
+func effectivePort(scheme, port string) string {
+	if port != "" {
+		return port
+	}
+
+	switch scheme {
+	case SchemeHTTP:
+		return "80"
+	case SchemeHTTPS:
+		return "443"
+	default:
+		return ""
+	}
 }

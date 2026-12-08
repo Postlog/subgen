@@ -70,6 +70,36 @@ func (mr *MockproxiesRepoMockRecorder) Delete(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockproxiesRepo)(nil).Delete), ctx, id)
 }
 
+// EnabledURLsByIDs mocks base method.
+func (m *MockproxiesRepo) EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnabledURLsByIDs", ctx, ids)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EnabledURLsByIDs indicates an expected call of EnabledURLsByIDs.
+func (mr *MockproxiesRepoMockRecorder) EnabledURLsByIDs(ctx, ids any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByIDs", reflect.TypeOf((*MockproxiesRepo)(nil).EnabledURLsByIDs), ctx, ids)
+}
+
+// EnabledURLsByRuleProvider mocks base method.
+func (m *MockproxiesRepo) EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnabledURLsByRuleProvider", ctx, configID, providerName)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EnabledURLsByRuleProvider indicates an expected call of EnabledURLsByRuleProvider.
+func (mr *MockproxiesRepoMockRecorder) EnabledURLsByRuleProvider(ctx, configID, providerName any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByRuleProvider", reflect.TypeOf((*MockproxiesRepo)(nil).EnabledURLsByRuleProvider), ctx, configID, providerName)
+}
+
 // Get mocks base method.
 func (m *MockproxiesRepo) Get(ctx context.Context, id int64) (entity.OutboundProxy, error) {
 	m.ctrl.T.Helper()

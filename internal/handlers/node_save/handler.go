@@ -177,6 +177,8 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 	case errors.Is(err, entity.ErrInboundReferenced):
 		slog.Warn("handler node_save: inbound still referenced", "name", name)
 		return &oas.NodeSaveBadRequest{ErrMessage: MsgInboundReferenced}, nil
+	case errors.Is(err, entity.ErrProxyNotFound):
+		return bad("One or more selected outbound proxies no longer exist.")
 	case errors.Is(err, entity.ErrValidationNodeName):
 		return bad(MsgNodeName)
 	case errors.Is(err, entity.ErrValidationHost):

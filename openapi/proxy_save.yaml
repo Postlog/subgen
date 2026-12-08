@@ -25,6 +25,10 @@ post:
               type: string
             password:
               type: string
+              description: Omit on update to preserve stored password (when endpoint is unchanged).
+            clearPassword:
+              type: boolean
+              description: Set true on update to explicitly clear any stored password.
             enabled:
               type: boolean
             nodeIds:

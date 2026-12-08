@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
-type proxyTester interface {
+type proxiesService interface {
+	ComposeURLForProxy(ctx context.Context, id int64, rawURL, username, password string, keepSavedPassword bool) (string, error)
 	Test(ctx context.Context, rawURL string) (time.Duration, error)
 }

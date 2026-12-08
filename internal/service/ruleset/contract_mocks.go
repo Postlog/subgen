@@ -87,32 +87,32 @@ func (mr *MockroutingRepoMockRecorder) MirroredProvidersDetailed(ctx, configID a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MirroredProvidersDetailed", reflect.TypeOf((*MockroutingRepo)(nil).MirroredProvidersDetailed), ctx, configID)
 }
 
-// MockproxyResolver is a mock of proxyResolver interface.
-type MockproxyResolver struct {
+// MockproxiesRepo is a mock of proxiesRepo interface.
+type MockproxiesRepo struct {
 	ctrl     *gomock.Controller
-	recorder *MockproxyResolverMockRecorder
+	recorder *MockproxiesRepoMockRecorder
 	isgomock struct{}
 }
 
-// MockproxyResolverMockRecorder is the mock recorder for MockproxyResolver.
-type MockproxyResolverMockRecorder struct {
-	mock *MockproxyResolver
+// MockproxiesRepoMockRecorder is the mock recorder for MockproxiesRepo.
+type MockproxiesRepoMockRecorder struct {
+	mock *MockproxiesRepo
 }
 
-// NewMockproxyResolver creates a new mock instance.
-func NewMockproxyResolver(ctrl *gomock.Controller) *MockproxyResolver {
-	mock := &MockproxyResolver{ctrl: ctrl}
-	mock.recorder = &MockproxyResolverMockRecorder{mock}
+// NewMockproxiesRepo creates a new mock instance.
+func NewMockproxiesRepo(ctrl *gomock.Controller) *MockproxiesRepo {
+	mock := &MockproxiesRepo{ctrl: ctrl}
+	mock.recorder = &MockproxiesRepoMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockproxyResolver) EXPECT() *MockproxyResolverMockRecorder {
+func (m *MockproxiesRepo) EXPECT() *MockproxiesRepoMockRecorder {
 	return m.recorder
 }
 
 // EnabledURLsByRuleProvider mocks base method.
-func (m *MockproxyResolver) EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error) {
+func (m *MockproxiesRepo) EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "EnabledURLsByRuleProvider", ctx, configID, providerName)
 	ret0, _ := ret[0].([]string)
@@ -121,7 +121,22 @@ func (m *MockproxyResolver) EnabledURLsByRuleProvider(ctx context.Context, confi
 }
 
 // EnabledURLsByRuleProvider indicates an expected call of EnabledURLsByRuleProvider.
-func (mr *MockproxyResolverMockRecorder) EnabledURLsByRuleProvider(ctx, configID, providerName any) *gomock.Call {
+func (mr *MockproxiesRepoMockRecorder) EnabledURLsByRuleProvider(ctx, configID, providerName any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByRuleProvider", reflect.TypeOf((*MockproxyResolver)(nil).EnabledURLsByRuleProvider), ctx, configID, providerName)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByRuleProvider", reflect.TypeOf((*MockproxiesRepo)(nil).EnabledURLsByRuleProvider), ctx, configID, providerName)
+}
+
+// EnabledURLsByRuleProviders mocks base method.
+func (m *MockproxiesRepo) EnabledURLsByRuleProviders(ctx context.Context) (map[entity.RuleProviderTarget][]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnabledURLsByRuleProviders", ctx)
+	ret0, _ := ret[0].(map[entity.RuleProviderTarget][]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EnabledURLsByRuleProviders indicates an expected call of EnabledURLsByRuleProviders.
+func (mr *MockproxiesRepoMockRecorder) EnabledURLsByRuleProviders(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByRuleProviders", reflect.TypeOf((*MockproxiesRepo)(nil).EnabledURLsByRuleProviders), ctx)
 }

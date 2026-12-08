@@ -26,7 +26,6 @@ type fleetService interface {
 	InvalidateObservations()
 }
 
-type proxyStore interface {
+type proxiesRepo interface {
 	EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error)
-	SetNodeProxies(ctx context.Context, nodeID int64, proxyIDs []int64) error
 }

@@ -30,6 +30,7 @@ const (
 	ProviderCheckOperation                OperationName = "ProviderCheck"
 	ProxiesGetOperation                   OperationName = "ProxiesGet"
 	ProxyDeleteOperation                  OperationName = "ProxyDelete"
+	ProxyPasswordOperation                OperationName = "ProxyPassword"
 	ProxySaveOperation                    OperationName = "ProxySave"
 	ProxyTestOperation                    OperationName = "ProxyTest"
 	RulesOperation                        OperationName = "Rules"

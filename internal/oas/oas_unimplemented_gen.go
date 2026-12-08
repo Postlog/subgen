@@ -229,6 +229,15 @@ func (UnimplementedHandler) ProxyDelete(ctx context.Context, req *ProxyDeleteReq
 	return r, ht.ErrNotImplemented
 }
 
+// ProxyPassword implements proxyPassword operation.
+//
+// Reveal one outbound proxy password.
+//
+// POST /admin/api/proxies/password
+func (UnimplementedHandler) ProxyPassword(ctx context.Context, req *ProxyPasswordReq) (r ProxyPasswordRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ProxySave implements proxySave operation.
 //
 // Create or update an outbound proxy.

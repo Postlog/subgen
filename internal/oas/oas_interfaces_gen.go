@@ -89,6 +89,10 @@ type ProxyDeleteRes interface {
 	proxyDeleteRes()
 }
 
+type ProxyPasswordRes interface {
+	proxyPasswordRes()
+}
+
 type ProxySaveRes interface {
 	proxySaveRes()
 }

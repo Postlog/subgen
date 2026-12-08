@@ -79,6 +79,8 @@ paths:
     $ref: './proxy_delete.yaml'
   /admin/api/proxies/test:
     $ref: './proxy_test.yaml'
+  /admin/api/proxies/password:
+    $ref: './proxy_password.yaml'
 
   /admin/api/config/mihomo:
     $ref: './config_get.yaml'

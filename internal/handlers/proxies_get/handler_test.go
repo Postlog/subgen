@@ -32,7 +32,7 @@ func TestHandler_ProxiesGet(t *testing.T) {
 		{ID: 2, Name: "NL1", PanelBaseURL: "https://nl1.example:61001"},
 	}, nil)
 	svc.EXPECT().ListMirroredProviders(gomock.Any()).Return([]entity.MirroredProviderOption{
-		{ConfigID: 1, ConfigLabel: "All (base)", Name: "ru", URL: "https://example.com/ru.mrs"},
+		{ConfigID: 1, Name: "ru", URL: "https://example.com/ru.mrs"},
 	}, nil)
 
 	res, err := New(svc, nodes).ProxiesGet(context.Background())
@@ -43,9 +43,10 @@ func TestHandler_ProxiesGet(t *testing.T) {
 	require.Len(t, ok.Proxies, 1)
 	require.Equal(t, "socks5://172.18.0.1:10898", ok.Proxies[0].URL)
 	require.Equal(t, "user", ok.Proxies[0].Username.Value)
-	require.Equal(t, "secret", ok.Proxies[0].Password.Value)
+	require.True(t, ok.Proxies[0].HasPassword)
 	require.Equal(t, "socks5://user:•••••@172.18.0.1:10898", ok.Proxies[0].RedactedUrl)
 	require.Equal(t, []int64{2}, ok.Proxies[0].NodeIds)
 	require.Len(t, ok.Nodes, 1)
 	require.Len(t, ok.MirroredProviders, 1)
+	require.Equal(t, "All (base)", ok.MirroredProviders[0].ConfigLabel)
 }

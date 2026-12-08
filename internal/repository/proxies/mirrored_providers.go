@@ -12,7 +12,7 @@ import (
 // base and custom configs, ordered with the base config first.
 func (r *Repository) ListMirroredProviders(ctx context.Context) ([]entity.MirroredProviderOption, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT p.config_id, u.name, p.name, p.url
+		`SELECT p.config_id, c.user_id, u.name, p.name, p.url
 		 FROM mihomo_rule_providers p
 		 JOIN subscription_configs c ON c.id = p.config_id
 		 LEFT JOIN users u ON u.id = c.user_id
@@ -30,17 +30,21 @@ func (r *Repository) ListMirroredProviders(ctx context.Context) ([]entity.Mirror
 	for rows.Next() {
 		var (
 			opt      entity.MirroredProviderOption
+			userID   sql.NullInt64
 			userName sql.NullString
 		)
 
-		if err := rows.Scan(&opt.ConfigID, &userName, &opt.Name, &opt.URL); err != nil {
+		if err := rows.Scan(&opt.ConfigID, &userID, &userName, &opt.Name, &opt.URL); err != nil {
 			return nil, fmt.Errorf("scan mirrored provider: %w", err)
 		}
 
-		if userName.Valid && userName.String != "" {
-			opt.ConfigLabel = userName.String
-		} else {
-			opt.ConfigLabel = "All (base)"
+		if userID.Valid {
+			id := userID.Int64
+			opt.UserID = &id
+		}
+
+		if userName.Valid {
+			opt.UserName = userName.String
 		}
 
 		out = append(out, opt)

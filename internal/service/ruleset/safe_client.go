@@ -131,10 +131,44 @@ func safeDialOrProxy(ctx context.Context, network, address string) (net.Conn, er
 	return safeDialContext(ctx, network, address)
 }
 
+// safeTargetTransport enforces literal non-public IP and localhost blocking on every
+// outbound request (including redirects), even when routed through an operator proxy
+// where dial-time checks only see the proxy address itself.
+type safeTargetTransport struct {
+	base http.RoundTripper
+}
+
+func (t safeTargetTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL != nil {
+		if err := validateSafeTargetHost(req.URL.Hostname()); err != nil {
+			return nil, err
+		}
+	}
+
+	return t.base.RoundTrip(req)
+}
+
+func validateSafeTargetHost(host string) error {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if h == "" {
+		return errors.New("invalid URL")
+	}
+
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return errSSRFBlocked
+	}
+
+	if ip, err := netip.ParseAddr(h); err == nil && !isPublicIP(ip) {
+		return errSSRFBlocked
+	}
+
+	return nil
+}
+
 // NewSafeHTTPClient builds an HTTP client that blocks all non-public IPs at dial time
-// (when connecting directly) and restricts redirects to at most 3 HTTPS hops without
-// embedded credentials. Per-request operator proxies attached via netproxy.WithProxyURL
-// are honored.
+// (when connecting directly), blocks literal private/loopback/metadata IPs and localhost
+// even when proxied, and restricts redirects to at most 3 HTTPS hops without embedded
+// credentials. Per-request operator proxies attached via netproxy.WithProxyURL are honored.
 func NewSafeHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
@@ -153,10 +187,12 @@ func NewSafeHTTPClient(timeout time.Duration) *http.Client {
 
 			return nil
 		},
-		Transport: &http.Transport{
-			Proxy:           netproxy.ProxyFunc,
-			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
-			DialContext:     safeDialOrProxy,
+		Transport: safeTargetTransport{
+			base: &http.Transport{
+				Proxy:           netproxy.ProxyFunc,
+				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+				DialContext:     safeDialOrProxy,
+			},
 		},
 	}
 }

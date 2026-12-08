@@ -103,6 +103,63 @@ func (s *Service) Test(ctx context.Context, rawURL string) (time.Duration, error
 	return netproxy.Probe(ctx, rawURL)
 }
 
+// ResolveRuleProviderProxyURL picks one enabled outbound proxy URL uniformly at random
+// for a rule-provider check: explicit proxyIDs (when non-nil, including empty = direct)
+// take precedence over saved bindings for (configID, providerName).
+func (s *Service) ResolveRuleProviderProxyURL(ctx context.Context, proxyIDs []int64, configID int64, providerName string) (string, error) {
+	if proxyIDs != nil {
+		urls, err := s.repo.EnabledURLsByIDs(ctx, proxyIDs)
+		if err != nil {
+			return "", fmt.Errorf("proxies.EnabledURLsByIDs: %w", err)
+		}
+
+		return netproxy.PickRandom(urls), nil
+	}
+
+	name := strings.TrimSpace(providerName)
+	if configID <= 0 || name == "" {
+		return "", nil
+	}
+
+	urls, err := s.repo.EnabledURLsByRuleProvider(ctx, configID, name)
+	if err != nil {
+		return "", fmt.Errorf("proxies.EnabledURLsByRuleProvider: %w", err)
+	}
+
+	return netproxy.PickRandom(urls), nil
+}
+
+// ComposeURLForProxy builds the final proxy URL from bare rawURL + username + password.
+// When keepSavedPassword is true and id > 0, the stored password is preserved ONLY if the
+// target scheme/host/port did not change; changing the endpoint while omitting password on
+// a proxy that has a stored password returns entity.ErrValidationProxyPasswordRequired.
+func (s *Service) ComposeURLForProxy(ctx context.Context, id int64, rawURL, username, password string, keepSavedPassword bool) (string, error) {
+	rawURL = strings.TrimSpace(rawURL)
+
+	if keepSavedPassword && id > 0 {
+		prev, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return "", fmt.Errorf("proxies.Get: %w", err)
+		}
+
+		_, _, prevPass := netproxy.SplitURL(prev.URL)
+		if prevPass != "" {
+			if !netproxy.SameEndpoint(rawURL, prev.URL) {
+				return "", entity.ErrValidationProxyPasswordRequired
+			}
+
+			password = prevPass
+		}
+	}
+
+	composed, err := netproxy.ComposeURL(rawURL, username, password)
+	if err != nil {
+		return "", entity.ErrValidationProxyURL
+	}
+
+	return composed, nil
+}
+
 func (s *Service) invalidate() {
 	if s.fleet != nil {
 		s.fleet.InvalidateObservations()

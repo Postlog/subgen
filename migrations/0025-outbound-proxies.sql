@@ -1,4 +1,4 @@
--- 0024: dynamic outbound proxies for 3x-ui panel calls and mirrored external rule-provider
+-- 0025: dynamic outbound proxies for 3x-ui panel calls and mirrored external rule-provider
 -- fetches. Multiple enabled proxies may target the same node or mirrored provider; each
 -- outbound request selects one of the matching enabled proxies at random.
 --
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS outbound_proxy_nodes (
     PRIMARY KEY (proxy_id, node_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_outbound_proxy_nodes_node ON outbound_proxy_nodes(node_id);
+CREATE INDEX IF NOT EXISTS idx_outbound_proxy_nodes_node ON outbound_proxy_nodes(node_id, proxy_id);
 
 CREATE TABLE IF NOT EXISTS outbound_proxy_rule_providers (
     proxy_id      INTEGER NOT NULL REFERENCES outbound_proxies(id) ON DELETE CASCADE,
@@ -29,4 +29,4 @@ CREATE TABLE IF NOT EXISTS outbound_proxy_rule_providers (
     PRIMARY KEY (proxy_id, config_id, provider_name)
 );
 
-CREATE INDEX IF NOT EXISTS idx_outbound_proxy_rp_target ON outbound_proxy_rule_providers(config_id, provider_name);
+CREATE INDEX IF NOT EXISTS idx_outbound_proxy_rp_target ON outbound_proxy_rule_providers(config_id, provider_name, proxy_id);

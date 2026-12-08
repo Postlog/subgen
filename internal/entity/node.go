@@ -18,6 +18,17 @@ type Node struct {
 	Inbounds      []Inbound
 }
 
+// PanelTarget builds the 3x-ui panel connection target for this node, including any
+// resolved outbound proxy URLs.
+func (n Node) PanelTarget() PanelTarget {
+	return PanelTarget{
+		BaseURL:   n.PanelBaseURL,
+		BasePath:  n.PanelBasePath,
+		Token:     n.Token,
+		ProxyURLs: n.ProxyURLs,
+	}
+}
+
 // Inbound kinds. Both are full inbounds — access is granted the same way (user_connections,
 // decided in the admin). They differ only in where the proxy PARAMS come from: VLESS (the
 // default, and every pre-0005 inbound) is panel-managed — the port bridges to a real 3x-ui

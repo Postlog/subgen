@@ -19,11 +19,11 @@ type Service struct {
 	nodes   nodesRepo
 	panel   panelService
 	fleet   fleetService
-	proxies proxyStore
+	proxies proxiesRepo
 }
 
 // New builds the service.
-func New(nodes nodesRepo, panel panelService, fleet fleetService, proxies proxyStore) *Service {
+func New(nodes nodesRepo, panel panelService, fleet fleetService, proxies proxiesRepo) *Service {
 	return &Service{nodes: nodes, panel: panel, fleet: fleet, proxies: proxies}
 }
 
@@ -45,7 +45,7 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 	}
 
 	if n.ID <= 0 {
-		target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token, ProxyURLs: n.ProxyURLs}
+		target := n.PanelTarget()
 		checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		err := s.panel.CheckCompatibility(checkCtx, target)
 
@@ -84,12 +84,6 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 			return 0, fmt.Errorf("nodes.Create: %w", err)
 		}
 
-		if n.ProxyIDs != nil && s.proxies != nil {
-			if err := s.proxies.SetNodeProxies(ctx, id, n.ProxyIDs); err != nil {
-				return 0, fmt.Errorf("proxies.SetNodeProxies: %w", err)
-			}
-		}
-
 		s.fleet.InvalidateObservations()
 
 		return id, nil
@@ -97,12 +91,6 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 
 	if err := s.nodes.Update(ctx, n.ID, n, n.Token != ""); err != nil {
 		return 0, fmt.Errorf("nodes.Update: %w", err)
-	}
-
-	if n.ProxyIDs != nil && s.proxies != nil {
-		if err := s.proxies.SetNodeProxies(ctx, n.ID, n.ProxyIDs); err != nil {
-			return 0, fmt.Errorf("proxies.SetNodeProxies: %w", err)
-		}
 	}
 
 	s.fleet.InvalidateObservations()

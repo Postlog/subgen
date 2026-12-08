@@ -20,12 +20,12 @@ import (
 type Tools struct {
 	mirror     mirrorService
 	checker    providerChecker
-	proxies    proxyResolver
+	proxies    proxiesService
 	publicBase string
 }
 
 // New constructs the mirrors MCP toolset.
-func New(mirror mirrorService, checker providerChecker, proxies proxyResolver, publicBase string) *Tools {
+func New(mirror mirrorService, checker providerChecker, proxies proxiesService, publicBase string) *Tools {
 	return &Tools{mirror: mirror, checker: checker, proxies: proxies, publicBase: publicBase}
 }
 
@@ -52,7 +52,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "subgen_check_rule_provider",
-			Description: "Probe an upstream rule-provider URL for reachability and format validity (mrs, yaml, text) without persisting anything. Non-public/private IPs are blocked.",
+			Description: "Probe an upstream rule-provider URL for reachability and format validity (mrs, yaml, text) without persisting anything. Non-public/private IPs and localhost are blocked (direct fetches also enforce connect-time DNS IP checks; remote proxy DNS follows the proxy's own egress policy).",
 			InputSchema: mcpserver.InputSchemaFor[CheckProviderInput](
 				mcpserver.SetEnum([]string{"format"}, mihomo.RuleProviderFormats()...),
 			),
@@ -183,21 +183,17 @@ func (t *Tools) CheckRuleProvider(ctx context.Context, _ *mcp.CallToolRequest, i
 	checkCtx := ctx
 
 	if t.proxies != nil {
-		if in.ProxyIDs != nil {
-			urls, err := t.proxies.EnabledURLsByIDs(ctx, in.ProxyIDs)
-			if err != nil {
-				return nil, CheckProviderOutput{}, fmt.Errorf("proxies.EnabledURLsByIDs: %w", err)
-			}
-
-			checkCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(urls))
-		} else if in.ConfigID != nil && *in.ConfigID > 0 && strings.TrimSpace(in.Name) != "" {
-			urls, err := t.proxies.EnabledURLsByRuleProvider(ctx, *in.ConfigID, strings.TrimSpace(in.Name))
-			if err != nil {
-				return nil, CheckProviderOutput{}, fmt.Errorf("proxies.EnabledURLsByRuleProvider: %w", err)
-			}
-
-			checkCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(urls))
+		var configID int64
+		if in.ConfigID != nil {
+			configID = *in.ConfigID
 		}
+
+		proxyURL, err := t.proxies.ResolveRuleProviderProxyURL(ctx, in.ProxyIDs, configID, in.Name)
+		if err != nil {
+			return nil, CheckProviderOutput{}, fmt.Errorf("proxies.ResolveRuleProviderProxyURL: %w", err)
+		}
+
+		checkCtx = netproxy.WithProxyURL(ctx, proxyURL)
 	}
 
 	res := t.checker.Check(checkCtx, strings.TrimSpace(in.URL), format)

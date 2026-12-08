@@ -16,7 +16,6 @@ type providerChecker interface {
 	Check(ctx context.Context, url, format string) entity.RulesetCheckResult
 }
 
-type proxyResolver interface {
-	EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error)
-	EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error)
+type proxiesService interface {
+	ResolveRuleProviderProxyURL(ctx context.Context, proxyIDs []int64, configID int64, providerName string) (string, error)
 }

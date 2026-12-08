@@ -294,17 +294,29 @@ func syncProviderProxies(ctx context.Context, tx *sql.Tx, configID int64, provid
 			return fmt.Errorf("clear provider proxies %s: %w", p.Name, err)
 		}
 
+		seen := make(map[int64]struct{}, len(p.ProxyIDs))
 		for _, proxyID := range p.ProxyIDs {
 			if proxyID <= 0 {
 				continue
 			}
 
-			if _, err := tx.ExecContext(ctx,
-				`INSERT OR IGNORE INTO outbound_proxy_rule_providers(proxy_id, config_id, provider_name)
+			if _, dup := seen[proxyID]; dup {
+				continue
+			}
+
+			seen[proxyID] = struct{}{}
+
+			res, err := tx.ExecContext(ctx,
+				`INSERT INTO outbound_proxy_rule_providers(proxy_id, config_id, provider_name)
 				 SELECT id, ?, ? FROM outbound_proxies WHERE id = ?`,
 				configID, p.Name, proxyID,
-			); err != nil {
+			)
+			if err != nil {
 				return fmt.Errorf("bind proxy %d to provider %s: %w", proxyID, p.Name, err)
+			}
+
+			if rows, _ := res.RowsAffected(); rows == 0 {
+				return entity.ErrProxyNotFound
 			}
 		}
 	}

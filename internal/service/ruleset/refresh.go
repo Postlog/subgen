@@ -98,6 +98,14 @@ func (m *Mirror) Refresh(ctx context.Context, opts entity.MirrorRefreshOptions) 
 
 	sort.Strings(paths)
 
+	var proxyMap map[entity.RuleProviderTarget][]string
+	if m.proxies != nil && len(paths) > 0 {
+		proxyMap, err = m.proxies.EnabledURLsByRuleProviders(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("load rule-provider proxies: %w", err)
+		}
+	}
+
 	results := make([]entity.MirrorRefreshResult, 0, len(paths))
 
 	for _, path := range paths {
@@ -133,7 +141,7 @@ func (m *Mirror) Refresh(ctx context.Context, opts entity.MirrorRefreshOptions) 
 			ttl = -1
 		}
 
-		err := m.update(ctx, s.provider, s.owners, path, ttl)
+		err := m.update(ctx, s.provider, s.owners, path, ttl, proxyMap)
 		res.DurationMS = time.Since(start).Milliseconds()
 
 		if err != nil {
@@ -155,7 +163,7 @@ func (m *Mirror) Refresh(ctx context.Context, opts entity.MirrorRefreshOptions) 
 
 // ttl == 0 is a cold API read: any existing copy satisfies it, even if stale.
 // ttl < 0 forces an unconditional refresh.
-func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, owners []mihomo.RuleProvider, path string, ttl time.Duration) error {
+func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, owners []mihomo.RuleProvider, path string, ttl time.Duration, proxyMap map[entity.RuleProviderTarget][]string) error {
 	if ttl >= 0 {
 		if ok, err := usable(path, ttl); err != nil || ok {
 			return err
@@ -191,7 +199,7 @@ func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, owners []mih
 
 	fetchCtx := ctx
 	if m.proxies != nil {
-		proxyURLs, err := m.resolveProxyURLs(ctx, owners)
+		proxyURLs, err := m.resolveProxyURLs(ctx, owners, proxyMap)
 		if err != nil {
 			return fmt.Errorf("resolve proxies: %w", err)
 		}
@@ -238,15 +246,24 @@ func usable(path string, ttl time.Duration) (bool, error) {
 	return ttl == 0 || time.Since(info.ModTime()) < ttl, nil
 }
 
-func (m *Mirror) resolveProxyURLs(ctx context.Context, owners []mihomo.RuleProvider) ([]string, error) {
+func (m *Mirror) resolveProxyURLs(ctx context.Context, owners []mihomo.RuleProvider, proxyMap map[entity.RuleProviderTarget][]string) ([]string, error) {
 	seen := make(map[string]struct{})
 
 	var out []string
 
 	for _, owner := range owners {
-		urls, err := m.proxies.EnabledURLsByRuleProvider(ctx, owner.ConfigID, owner.Name)
-		if err != nil {
-			return nil, err
+		var (
+			urls []string
+			err  error
+		)
+
+		if proxyMap != nil {
+			urls = proxyMap[entity.RuleProviderTarget{ConfigID: owner.ConfigID, Name: owner.Name}]
+		} else {
+			urls, err = m.proxies.EnabledURLsByRuleProvider(ctx, owner.ConfigID, owner.Name)
+			if err != nil {
+				return nil, err
+			}
 		}
 
 		for _, u := range urls {

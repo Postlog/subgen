@@ -41,6 +41,21 @@ func (m *MockproxiesService) EXPECT() *MockproxiesServiceMockRecorder {
 	return m.recorder
 }
 
+// ComposeURLForProxy mocks base method.
+func (m *MockproxiesService) ComposeURLForProxy(ctx context.Context, id int64, rawURL, username, password string, keepSavedPassword bool) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ComposeURLForProxy", ctx, id, rawURL, username, password, keepSavedPassword)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ComposeURLForProxy indicates an expected call of ComposeURLForProxy.
+func (mr *MockproxiesServiceMockRecorder) ComposeURLForProxy(ctx, id, rawURL, username, password, keepSavedPassword any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ComposeURLForProxy", reflect.TypeOf((*MockproxiesService)(nil).ComposeURLForProxy), ctx, id, rawURL, username, password, keepSavedPassword)
+}
+
 // Save mocks base method.
 func (m *MockproxiesService) Save(ctx context.Context, p entity.OutboundProxy) (int64, error) {
 	m.ctrl.T.Helper()

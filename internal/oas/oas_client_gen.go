@@ -165,6 +165,12 @@ type Invoker interface {
 	//
 	// POST /admin/api/proxies/delete
 	ProxyDelete(ctx context.Context, request *ProxyDeleteReq) (ProxyDeleteRes, error)
+	// ProxyPassword invokes proxyPassword operation.
+	//
+	// Reveal one outbound proxy password.
+	//
+	// POST /admin/api/proxies/password
+	ProxyPassword(ctx context.Context, request *ProxyPasswordReq) (ProxyPasswordRes, error)
 	// ProxySave invokes proxySave operation.
 	//
 	// Create or update an outbound proxy.
@@ -2010,6 +2016,79 @@ func (c *Client) sendProxyDelete(ctx context.Context, request *ProxyDeleteReq) (
 	defer body.Close()
 
 	result, err := decodeProxyDeleteResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ProxyPassword invokes proxyPassword operation.
+//
+// Reveal one outbound proxy password.
+//
+// POST /admin/api/proxies/password
+func (c *Client) ProxyPassword(ctx context.Context, request *ProxyPasswordReq) (ProxyPasswordRes, error) {
+	res, err := c.sendProxyPassword(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendProxyPassword(ctx context.Context, request *ProxyPasswordReq) (res ProxyPasswordRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/proxies/password"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeProxyPasswordRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, ProxyPasswordOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeProxyPasswordResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -18,7 +18,7 @@ get:
                 type: array
                 items:
                   type: object
-                  required: [id, name, url, redactedUrl, enabled, nodeIds, ruleProviders]
+                  required: [id, name, url, hasPassword, redactedUrl, enabled, nodeIds, ruleProviders]
                   properties:
                     id:
                       type: integer
@@ -29,8 +29,8 @@ get:
                       type: string
                     username:
                       type: string
-                    password:
-                      type: string
+                    hasPassword:
+                      type: boolean
                     redactedUrl:
                       type: string
                     enabled:
@@ -71,6 +71,9 @@ get:
                   required: [configId, configLabel, name, url]
                   properties:
                     configId:
+                      type: integer
+                      format: int64
+                    userId:
                       type: integer
                       format: int64
                     configLabel:

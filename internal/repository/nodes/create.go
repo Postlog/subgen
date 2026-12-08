@@ -43,6 +43,10 @@ func (r *Repository) Create(ctx context.Context, n entity.Node) (int64, error) {
 		return 0, err
 	}
 
+	if err := replaceNodeProxies(ctx, tx, id, n.ProxyIDs); err != nil {
+		return 0, err
+	}
+
 	return id, tx.Commit()
 }
 

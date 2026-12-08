@@ -107,6 +107,10 @@ func (r *Repository) Update(ctx context.Context, id int64, n entity.Node, setTok
 		return err
 	}
 
+	if err := replaceNodeProxies(ctx, tx, id, n.ProxyIDs); err != nil {
+		return err
+	}
+
 	return tx.Commit()
 }
 

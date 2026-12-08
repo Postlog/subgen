@@ -34,9 +34,9 @@ func Probe(ctx context.Context, rawURL string) (time.Duration, error) {
 
 	if port == "" {
 		switch scheme {
-		case "http":
+		case SchemeHTTP:
 			port = "80"
-		case "https":
+		case SchemeHTTPS:
 			port = "443"
 		}
 	}
@@ -50,7 +50,7 @@ func Probe(ctx context.Context, rawURL string) (time.Duration, error) {
 	dialer := &net.Dialer{Timeout: probeTimeout}
 
 	switch scheme {
-	case "http":
+	case SchemeHTTP:
 		conn, err := dialer.DialContext(probeCtx, "tcp", addr)
 		if err != nil {
 			return 0, err
@@ -59,7 +59,7 @@ func Probe(ctx context.Context, rawURL string) (time.Duration, error) {
 		_ = conn.Close()
 
 		return time.Since(start), nil
-	case "https":
+	case SchemeHTTPS:
 		tlsDialer := &tls.Dialer{
 			NetDialer: dialer,
 			Config:    &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12},
@@ -73,7 +73,7 @@ func Probe(ctx context.Context, rawURL string) (time.Duration, error) {
 		_ = conn.Close()
 
 		return time.Since(start), nil
-	case "socks5", "socks5h":
+	case SchemeSOCKS5, SchemeSOCKS5H:
 		conn, err := dialer.DialContext(probeCtx, "tcp", addr)
 		if err != nil {
 			return 0, err
@@ -142,6 +142,10 @@ func probeSOCKS5(conn net.Conn, user *url.Userinfo) error {
 		var authReply [2]byte
 		if _, err := io.ReadFull(conn, authReply[:]); err != nil {
 			return fmt.Errorf("SOCKS5 auth read: %w", err)
+		}
+
+		if authReply[0] != 0x01 {
+			return fmt.Errorf("unexpected SOCKS5 auth version %d", authReply[0])
 		}
 
 		if authReply[1] != 0x00 {

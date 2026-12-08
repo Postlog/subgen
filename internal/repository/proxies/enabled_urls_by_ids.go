@@ -2,8 +2,8 @@ package proxies
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"strings"
 )
 
 // EnabledURLsByIDs returns URLs of enabled outbound proxies matching the given IDs.
@@ -12,18 +12,14 @@ func (r *Repository) EnabledURLsByIDs(ctx context.Context, ids []int64) ([]strin
 		return nil, nil
 	}
 
-	placeholders := strings.Repeat("?,", len(ids))
-	placeholders = placeholders[:len(placeholders)-1]
-
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return nil, fmt.Errorf("marshal proxy ids: %w", err)
 	}
 
-	//nolint:gosec // placeholders contains only static "?" literals
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT url FROM outbound_proxies WHERE enabled = 1 AND id IN (`+placeholders+`) ORDER BY id`,
-		args...,
+		`SELECT url FROM outbound_proxies WHERE enabled = 1 AND id IN (SELECT value FROM json_each(?)) ORDER BY id`,
+		string(raw),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("query enabled proxy urls by ids: %w", err)

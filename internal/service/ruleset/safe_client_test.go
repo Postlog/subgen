@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/netproxy"
 )
 
 func TestIsPublicIP(t *testing.T) {
@@ -68,4 +69,22 @@ func TestNewChecker_BlocksLoopbackAndPrivateIPs(t *testing.T) {
 	// Embedded credentials are rejected.
 	cred := NewChecker().Check(context.Background(), "https://user:pass@example.com/rules.txt", "text")
 	assert.Equal(t, entity.RulesetCheckUnreachable, cred.Outcome)
+}
+
+func TestNewChecker_BlocksPrivateIPsAndLocalhostEvenWhenProxied(t *testing.T) {
+	t.Parallel()
+
+	proxiedCtx := netproxy.WithProxyURL(context.Background(), "http://127.0.0.1:1")
+
+	for _, target := range []string{
+		"http://127.0.0.1:8080/rules.txt",
+		"http://169.254.169.254/latest/meta-data/",
+		"http://[::1]:8080/rules.txt",
+		"http://localhost/rules.txt",
+		"http://sub.localhost/rules.txt",
+	} {
+		res := NewChecker().Check(proxiedCtx, target, "text")
+		assert.Equal(t, entity.RulesetCheckUnreachable, res.Outcome, "target=%s", target)
+		assert.Contains(t, res.Detail, "public IP", "target=%s", target)
+	}
 }

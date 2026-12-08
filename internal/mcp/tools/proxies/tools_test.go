@@ -49,9 +49,11 @@ func TestTools_ListProxies(t *testing.T) {
 					},
 				},
 			}, nil)
+
+			bobID := int64(2)
 			m.EXPECT().ListMirroredProviders(gomock.Any()).Return([]entity.MirroredProviderOption{
-				{ConfigID: 1, ConfigLabel: "All (base)", Name: "geo-ru", URL: "https://example.com/ru.mrs"},
-				{ConfigID: 2, ConfigLabel: "bob", Name: "direct-list", URL: "https://example.com/direct.txt"},
+				{ConfigID: 1, Name: "geo-ru", URL: "https://example.com/ru.mrs"},
+				{ConfigID: 2, UserID: &bobID, UserName: "bob", Name: "direct-list", URL: "https://example.com/direct.txt"},
 			}, nil)
 		})
 		nodes := buildNodesRepoMock(ctrl, func(m *MocknodesRepo) {
@@ -142,7 +144,7 @@ func TestTools_SaveProxy(t *testing.T) {
 			URL:      "socks5h://127.0.0.1:1080",
 			Username: utils.Ptr("bob"),
 			Password: utils.Ptr("p@ss"),
-			NodeIDs:  &nodeIDs,
+			NodeIDs:  nodeIDs,
 		})
 		require.NoError(t, err)
 		assert.True(t, out.Created)
@@ -192,6 +194,30 @@ func TestTools_SaveProxy(t *testing.T) {
 		assert.Equal(t, []int64{1, 2}, out.Proxy.NodeIDs)
 	})
 
+	t.Run("update_changing_endpoint_with_saved_password_rejected", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		svc := buildProxiesServiceMock(ctrl, func(m *MockproxiesService) {
+			m.EXPECT().Get(gomock.Any(), int64(5)).Return(entity.OutboundProxy{
+				ID:      5,
+				Name:    "Old",
+				URL:     "socks5://u:secret@10.0.0.2:1080",
+				Enabled: true,
+			}, nil)
+		})
+
+		_, _, err := New(svc, nil).SaveProxy(t.Context(), nil, SaveProxyInput{
+			ID:   5,
+			Name: "Old",
+			URL:  "socks5://attacker.example:1080",
+		})
+
+		var te *mcpserver.ToolError
+		require.ErrorAs(t, err, &te)
+		assert.Equal(t, mcpserver.ErrCodeValidation, te.Code)
+	})
+
 	t.Run("conflict_and_validation_map_to_tool_errors", func(t *testing.T) {
 		t.Parallel()
 
@@ -204,6 +230,7 @@ func TestTools_SaveProxy(t *testing.T) {
 			{name: "not_found", err: entity.ErrProxyNotFound, wantCode: mcpserver.ErrCodeNotFound},
 			{name: "bad_name", err: entity.ErrValidationProxyName, wantCode: mcpserver.ErrCodeValidation},
 			{name: "bad_url", err: entity.ErrValidationProxyURL, wantCode: mcpserver.ErrCodeValidation},
+			{name: "bad_target", err: entity.ErrValidationProxyTarget, wantCode: mcpserver.ErrCodeValidation},
 		}
 
 		for _, tc := range cases {

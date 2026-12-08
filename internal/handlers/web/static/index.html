@@ -839,7 +839,6 @@
               <span class="proxy-item-meta">{{ proxyTargetSummary(p) }}</span>
             </button>
           </div>
-          <p v-if="!proxyCatalog.proxies.length && proxyForm.id !== 0" class="proxy-empty">No outbound proxies yet. Click + Add to create one.</p>
         </aside>
 
         <section class="proxy-form-pane" aria-labelledby="proxy-form-heading">
@@ -890,9 +889,10 @@
             <div class="field">
               <label for="proxy-pass-input">Password <span class="text-dim fw-normal">(optional)</span></label>
               <div class="proxy-pass-row">
-                <input id="proxy-pass-input" class="form-control" :type="proxyShowPass ? 'text' : 'password'" autocomplete="new-password" v-model="proxyForm.password" placeholder="none">
-                <button type="button" class="btn btn-outline-secondary proxy-eye-btn" @click="proxyShowPass = !proxyShowPass" :aria-label="proxyShowPass ? 'Hide password' : 'Show password'" :aria-pressed="proxyShowPass" :title="proxyShowPass ? 'Hide password' : 'Show password'">
-                  <svg v-if="proxyShowPass" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <input id="proxy-pass-input" class="form-control" :type="proxyShowPass ? 'text' : 'password'" autocomplete="new-password" v-model="proxyForm.password" @input="proxyForm.passwordTouched = true" :placeholder="proxyForm.hasPassword && !proxyForm.passwordLoaded && !proxyForm.passwordTouched ? '••••• (saved)' : 'none'">
+                <button type="button" class="btn btn-outline-secondary proxy-eye-btn" :disabled="proxyRevealing" @click="toggleProxyPassword()" :aria-label="proxyShowPass ? 'Hide password' : 'Show password'" :aria-pressed="proxyShowPass" :title="proxyShowPass ? 'Hide password' : 'Show password'">
+                  <span v-if="proxyRevealing" class="spin"></span>
+                  <svg v-else-if="proxyShowPass" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                   <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
               </div>

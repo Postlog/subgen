@@ -152,6 +152,12 @@ type Handler interface {
 	//
 	// POST /admin/api/proxies/delete
 	ProxyDelete(ctx context.Context, req *ProxyDeleteReq) (ProxyDeleteRes, error)
+	// ProxyPassword implements proxyPassword operation.
+	//
+	// Reveal one outbound proxy password.
+	//
+	// POST /admin/api/proxies/password
+	ProxyPassword(ctx context.Context, req *ProxyPasswordReq) (ProxyPasswordRes, error)
 	// ProxySave implements proxySave operation.
 	//
 	// Create or update an outbound proxy.

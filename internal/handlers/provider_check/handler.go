@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/netproxy"
@@ -27,11 +26,11 @@ const (
 // Handler probes a rule-provider URL via the checker service.
 type Handler struct {
 	checker rulesetChecker
-	proxies proxyResolver
+	proxies proxiesService
 }
 
 // New builds the handler.
-func New(checker rulesetChecker, proxies proxyResolver) *Handler {
+func New(checker rulesetChecker, proxies proxiesService) *Handler {
 	return &Handler{checker: checker, proxies: proxies}
 }
 
@@ -42,28 +41,13 @@ func (h *Handler) ProviderCheck(ctx context.Context, req *oas.ProviderCheckReq) 
 	checkCtx := ctx
 
 	if h.proxies != nil {
-		if req.ProxyIds != nil {
-			urls, err := h.proxies.EnabledURLsByIDs(ctx, req.ProxyIds)
-			if err != nil {
-				slog.Error("handler provider_check: resolve selected proxies failed", "err", err)
-				return nil, err
-			}
-
-			checkCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(urls))
-		} else {
-			configID := req.ConfigId.Or(0)
-			name := strings.TrimSpace(req.Name.Or(""))
-
-			if configID > 0 && name != "" {
-				urls, err := h.proxies.EnabledURLsByRuleProvider(ctx, configID, name)
-				if err != nil {
-					slog.Error("handler provider_check: resolve proxies failed", "config_id", configID, "provider", name, "err", err)
-					return nil, err
-				}
-
-				checkCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(urls))
-			}
+		proxyURL, err := h.proxies.ResolveRuleProviderProxyURL(ctx, req.ProxyIds, req.ConfigId.Or(0), req.Name.Or(""))
+		if err != nil {
+			slog.Error("handler provider_check: resolve proxies failed", "err", err)
+			return nil, err
 		}
+
+		checkCtx = netproxy.WithProxyURL(ctx, proxyURL)
 	}
 
 	res := h.checker.Check(checkCtx, req.URL, req.Format)

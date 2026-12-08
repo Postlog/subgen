@@ -6,32 +6,43 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"net/url"
 
 	"github.com/postlog/subgen/internal/entity"
-	"github.com/postlog/subgen/internal/netproxy"
 	"github.com/postlog/subgen/internal/oas"
 )
 
 // User-facing messages.
 const (
-	MsgInvalidURL  = "Proxy URL must use http://, https://, socks5://, or socks5h:// with a valid host (and port for SOCKS5)"
-	MsgUnreachable = "Could not reach proxy: "
+	MsgInvalidURL       = "Proxy URL must use http://, https://, socks5://, or socks5h:// with a valid host and port (port required for SOCKS5)"
+	MsgPasswordRequired = "Changing the proxy address requires entering the password to test"
+	MsgNotFound         = "Proxy not found"
+	MsgUnreachable      = "Could not reach proxy: "
 )
 
 // Handler probes an outbound proxy URL via the proxies service.
 type Handler struct {
-	svc proxyTester
+	svc proxiesService
 }
 
 // New builds the handler.
-func New(svc proxyTester) *Handler { return &Handler{svc: svc} }
+func New(svc proxiesService) *Handler { return &Handler{svc: svc} }
 
 // ProxyTest implements oas.Handler.
 func (h *Handler) ProxyTest(ctx context.Context, req *oas.ProxyTestReq) (oas.ProxyTestRes, error) {
-	rawURL, err := netproxy.ComposeURL(req.URL, req.Username.Or(""), req.Password.Or(""))
+	id := req.ID.Or(0)
+	keepSavedPassword := id > 0 && !req.Password.Set
+
+	rawURL, err := h.svc.ComposeURLForProxy(ctx, id, req.URL, req.Username.Or(""), req.Password.Or(""), keepSavedPassword)
 	if err != nil {
-		return &oas.ProxyTestBadRequest{ErrMessage: MsgInvalidURL}, nil
+		switch {
+		case errors.Is(err, entity.ErrValidationProxyPasswordRequired):
+			return &oas.ProxyTestBadRequest{ErrMessage: MsgPasswordRequired}, nil
+		case errors.Is(err, entity.ErrProxyNotFound):
+			return &oas.ProxyTestBadRequest{ErrMessage: MsgNotFound}, nil
+		default:
+			return &oas.ProxyTestBadRequest{ErrMessage: MsgInvalidURL}, nil
+		}
 	}
 
 	latency, err := h.svc.Test(ctx, rawURL)
@@ -47,10 +58,10 @@ func (h *Handler) ProxyTest(ctx context.Context, req *oas.ProxyTestReq) (oas.Pro
 }
 
 func trimDetail(err error) string {
-	msg := err.Error()
-	if i := strings.LastIndex(msg, ": "); i >= 0 && i+2 < len(msg) {
-		return msg[i+2:]
+	var uErr *url.Error
+	if errors.As(err, &uErr) {
+		err = uErr.Err
 	}
 
-	return msg
+	return err.Error()
 }

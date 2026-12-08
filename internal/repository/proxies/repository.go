@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/repository/dberr"
 )
 
 // Repository accesses the outbound_proxies, outbound_proxy_nodes, and
@@ -30,19 +31,35 @@ func replaceBindings(ctx context.Context, tx *sql.Tx, proxyID int64, nodeIDs []i
 
 	for _, nodeID := range nodeIDs {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO outbound_proxy_nodes(proxy_id, node_id) VALUES(?, ?)`,
+			`INSERT INTO outbound_proxy_nodes(proxy_id, node_id) VALUES(?, ?)`,
 			proxyID, nodeID,
 		); err != nil {
+			if dberr.IsForeignKeyViolation(err) {
+				return entity.ErrValidationProxyTarget
+			}
+
 			return fmt.Errorf("insert node binding %d: %w", nodeID, err)
 		}
 	}
 
 	for _, rp := range providers {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO outbound_proxy_rule_providers(proxy_id, config_id, provider_name) VALUES(?, ?, ?)`,
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO outbound_proxy_rule_providers(proxy_id, config_id, provider_name)
+			 SELECT ?, config_id, name
+			 FROM mihomo_rule_providers
+			 WHERE config_id = ? AND name = ? AND source = 'external' AND mirror = 1`,
 			proxyID, rp.ConfigID, rp.Name,
-		); err != nil {
+		)
+		if err != nil {
+			if dberr.IsForeignKeyViolation(err) {
+				return entity.ErrValidationProxyTarget
+			}
+
 			return fmt.Errorf("insert rule-provider binding %d/%s: %w", rp.ConfigID, rp.Name, err)
+		}
+
+		if rows, _ := res.RowsAffected(); rows == 0 {
+			return entity.ErrValidationProxyTarget
 		}
 	}
 

@@ -43,8 +43,9 @@ const app = createApp({
       proxyModal: { open: false },
       proxyTesting: false,
       proxyShowPass: false,
+      proxyRevealing: false,
       proxyCatalog: { proxies: [], nodes: [], mirroredProviders: [] },
-      proxyForm: { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] },
+      proxyForm: { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", hasPassword: false, passwordLoaded: true, passwordTouched: false, enabled: true, nodeIds: [], ruleProviders: [] },
       provForm: { open: false, idx: -1, nameErr: "", err: "", bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
 
       // cfg: structured mihomo config. groups/rules carry a client-side _uid; a
@@ -667,11 +668,6 @@ const app = createApp({
         if (p.mirror) {
           payload.proxyIds = Array.isArray(p.proxyIds) ? p.proxyIds : [];
         }
-        if (p.mirror && p.name && payload.proxyIds === undefined) {
-          const scopeLabel = this.cfgScope.kind === "user" ? this.cfgScope.name : "All (base)";
-          const matched = (this.proxyCatalog.mirroredProviders || []).find((m) => m.name === p.name && m.configLabel === scopeLabel);
-          if (matched) { payload.configId = matched.configId; payload.name = matched.name; }
-        }
         const r = await fetch("/admin/api/config/mihomo/provider/check", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -1088,7 +1084,8 @@ const app = createApp({
     },
     startNewProxy() {
       this.proxyShowPass = false;
-      this.proxyForm = { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] };
+      this.proxyRevealing = false;
+      this.proxyForm = { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", hasPassword: false, passwordLoaded: true, passwordTouched: false, enabled: true, nodeIds: [], ruleProviders: [] };
       this.$nextTick(() => this.$refs.proxyNameInput?.focus());
     },
     splitProxyEndpoint(raw) {
@@ -1114,10 +1111,11 @@ const app = createApp({
       if (!m) return;
       this.proxyForm.protocol = m[1].toLowerCase();
       let rest = m[2];
-      const at = rest.indexOf("@");
       const slash = rest.indexOf("/");
-      if (at >= 0 && (slash < 0 || at < slash)) {
-        const userinfo = rest.slice(0, at);
+      const authority = slash >= 0 ? rest.slice(0, slash) : rest;
+      const at = authority.lastIndexOf("@");
+      if (at >= 0) {
+        const userinfo = authority.slice(0, at);
         rest = rest.slice(at + 1);
         const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
         const colon = userinfo.indexOf(":");
@@ -1126,28 +1124,63 @@ const app = createApp({
           this.proxyForm.password = safeDecode(userinfo.slice(colon + 1));
         } else {
           this.proxyForm.username = safeDecode(userinfo);
+          this.proxyForm.password = "";
         }
+        this.proxyForm.passwordLoaded = true;
+        this.proxyForm.passwordTouched = true;
       }
       this.proxyForm.address = rest;
     },
     selectProxy(p) {
       this.proxyShowPass = false;
+      this.proxyRevealing = false;
       const ep = this.splitProxyEndpoint(p.url);
       this.proxyForm = {
         id: p.id, originalName: p.name, name: p.name, protocol: ep.protocol, address: ep.address,
-        username: p.username || "", password: p.password || "", enabled: !!p.enabled,
+        username: p.username || "", password: "", hasPassword: !!p.hasPassword,
+        passwordLoaded: !p.hasPassword, passwordTouched: false, enabled: !!p.enabled,
         nodeIds: [...(p.nodeIds || [])],
         ruleProviders: (p.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
       };
+    },
+    async toggleProxyPassword() {
+      if (this.proxyShowPass) { this.proxyShowPass = false; return; }
+      const f = this.proxyForm;
+      if (f.id > 0 && f.hasPassword && !f.passwordLoaded && !f.passwordTouched) {
+        const targetId = f.id;
+        this.proxyRevealing = true;
+        try {
+          const r = await fetch("/admin/api/proxies/password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ id: targetId }),
+          });
+          if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { this.toast(false, d.errMessage || "Could not reveal password"); return; }
+          if (this.proxyForm.id === targetId && !this.proxyForm.passwordTouched) {
+            this.proxyForm.password = d.password || "";
+            this.proxyForm.passwordLoaded = true;
+            this.proxyShowPass = true;
+          }
+        } catch (e) {
+          this.toast(false, "Network: " + e);
+        } finally {
+          this.proxyRevealing = false;
+        }
+        return;
+      }
+      this.proxyShowPass = true;
     },
     proxyDraftPreviewUrl(f) {
       const raw = this.composeProxyBaseUrl(f);
       if (!raw) return "Not saved yet";
       const sep = raw.indexOf("://");
-      if (sep < 0 || (!f.username && !f.password)) return raw;
+      const hasPass = !!(f.password || (f.hasPassword && !f.passwordLoaded && !f.passwordTouched));
+      if (sep < 0 || (!f.username && !hasPass)) return raw;
       const scheme = raw.slice(0, sep);
       const rest = raw.slice(sep + 3).replace(/^[^@/]*@/, "");
-      const creds = f.password ? `${f.username || ""}:•••••@` : `${f.username}@`;
+      const creds = hasPass ? `${f.username || ""}:•••••@` : `${f.username}@`;
       return `${scheme}://${creds}${rest}`;
     },
     toggleNodeProxy(proxyId) {
@@ -1187,14 +1220,21 @@ const app = createApp({
       return parts.length ? parts.join(" · ") : "No targets";
     },
     async testProxy() {
-      const url = this.composeProxyBaseUrl(this.proxyForm);
+      const f = this.proxyForm;
+      const url = this.composeProxyBaseUrl(f);
       if (!url) { this.toast(false, "Enter a proxy address first"); return; }
+      const body = { url, username: f.username || "" };
+      if (f.id > 0 && f.hasPassword && !f.passwordLoaded && !f.passwordTouched) {
+        body.id = f.id;
+      } else {
+        body.password = f.password || "";
+      }
       this.proxyTesting = true;
       try {
         const r = await fetch("/admin/api/proxies/test", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ url, username: this.proxyForm.username || "", password: this.proxyForm.password || "" }),
+          body: JSON.stringify(body),
         });
         if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
         const d = await r.json().catch(() => ({}));
@@ -1207,16 +1247,20 @@ const app = createApp({
     },
     async saveProxy() {
       const f = this.proxyForm;
-      const d = await this.post("/admin/api/proxies/save", {
+      const payload = {
         id: f.id || 0,
         name: f.name,
         url: this.composeProxyBaseUrl(f),
         username: f.username || "",
-        password: f.password || "",
         enabled: !!f.enabled,
         nodeIds: f.nodeIds || [],
         ruleProviders: (f.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
-      });
+      };
+      if (!(f.id > 0 && f.hasPassword && !f.passwordLoaded && !f.passwordTouched)) {
+        payload.password = f.password || "";
+        if (f.id > 0 && payload.password === "") payload.clearPassword = true;
+      }
+      const d = await this.post("/admin/api/proxies/save", payload);
       if (!d.ok) return;
       await this.loadProxies();
       this.nodesFreshUntil = 0;
@@ -1230,19 +1274,21 @@ const app = createApp({
       if (saved) this.selectProxy(saved);
     },
     syncConfigProviderProxies() {
-      const scopeLabel = this.cfgScope.kind === "user" ? this.cfgScope.name : "All (base)";
+      const targetUserId = this.cfgScope.kind === "user" ? this.cfgScope.userId : 0;
       const configIds = new Set(
         (this.proxyCatalog.mirroredProviders || [])
-          .filter((m) => m.configLabel === scopeLabel)
+          .filter((m) => (m.userId || 0) === targetUserId)
           .map((m) => m.configId),
       );
       if (!configIds.size) return;
+      const wasClean = this.draftBaseline === JSON.stringify(this.cfg);
       for (const prov of (this.cfg.providers || [])) {
         if (prov.source === "authored" || !prov.mirror || !prov.name) continue;
         prov.proxyIds = (this.proxyCatalog.proxies || [])
           .filter((p) => (p.ruleProviders || []).some((rp) => configIds.has(rp.configId) && rp.name === prov.name))
           .map((p) => p.id);
       }
+      if (wasClean) this.draftBaseline = JSON.stringify(this.cfg);
     },
     async deleteProxy(p) {
       if (!p.id) return;
@@ -1255,9 +1301,11 @@ const app = createApp({
       if (this.nodeForm.open) {
         this.nodeForm.proxyIds = (this.nodeForm.proxyIds || []).filter((id) => id !== p.id);
       }
+      const wasClean = this.draftBaseline === JSON.stringify(this.cfg);
       for (const prov of (this.cfg.providers || [])) {
         if (Array.isArray(prov.proxyIds)) prov.proxyIds = prov.proxyIds.filter((id) => id !== p.id);
       }
+      if (wasClean) this.draftBaseline = JSON.stringify(this.cfg);
       if (this.proxyCatalog.proxies.length) this.selectProxy(this.proxyCatalog.proxies[0]);
       else this.startNewProxy();
     },
@@ -1304,8 +1352,8 @@ const app = createApp({
     closeModals() {
       if (this.deletePrompt) { this.answerDelete(false); return; }
       if (this.openTouchHelp) { this.openTouchHelp = null; return; }
-      this.proxyShowPass = false;
-      this.uForm.open = false; this.nodeForm.open = false; this.proxyModal.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
+      if (this.proxyModal.open) { this.proxyModal.open = false; this.proxyShowPass = false; return; }
+      this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
     },
   },
   mounted() {

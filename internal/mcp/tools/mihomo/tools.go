@@ -1202,6 +1202,8 @@ func mapMihomoError(err error, currentRev int64) error {
 		return mcpserver.ConflictError("user already has a custom mihomo config; call subgen_get_mihomo_config with user_id to inspect it")
 	case errors.Is(err, entity.ErrRuleProviderNameTaken):
 		return mcpserver.ConflictError("rule-provider name already exists in this config")
+	case errors.Is(err, entity.ErrProxyNotFound):
+		return mcpserver.NotFoundError("one or more proxy_ids do not exist; call subgen_list_proxies to discover valid proxy IDs")
 	default:
 		if iss, ok := mihomocfg.ClassifyValidationErr(err); ok {
 			var details map[string]any

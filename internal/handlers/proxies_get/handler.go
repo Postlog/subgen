@@ -61,6 +61,7 @@ func (h *Handler) ProxiesGet(ctx context.Context) (oas.ProxiesGetRes, error) {
 			ID:            p.ID,
 			Name:          p.Name,
 			URL:           baseURL,
+			HasPassword:   password != "",
 			RedactedUrl:   netproxy.RedactURL(p.URL),
 			Enabled:       p.Enabled,
 			NodeIds:       nodeIDs,
@@ -68,10 +69,6 @@ func (h *Handler) ProxiesGet(ctx context.Context) (oas.ProxiesGetRes, error) {
 		}
 		if username != "" {
 			item.Username = oas.NewOptString(username)
-		}
-
-		if password != "" {
-			item.Password = oas.NewOptString(password)
 		}
 
 		outProxies = append(outProxies, item)
@@ -88,12 +85,22 @@ func (h *Handler) ProxiesGet(ctx context.Context) (oas.ProxiesGetRes, error) {
 
 	outMirrored := make([]oas.ProxiesGetOKMirroredProvidersItem, 0, len(mirrored))
 	for _, m := range mirrored {
-		outMirrored = append(outMirrored, oas.ProxiesGetOKMirroredProvidersItem{
+		label := "All (base)"
+		if m.UserName != "" {
+			label = m.UserName
+		}
+
+		item := oas.ProxiesGetOKMirroredProvidersItem{
 			ConfigId:    m.ConfigID,
-			ConfigLabel: m.ConfigLabel,
+			ConfigLabel: label,
 			Name:        m.Name,
 			URL:         m.URL,
-		})
+		}
+		if m.UserID != nil {
+			item.UserId = oas.NewOptInt64(*m.UserID)
+		}
+
+		outMirrored = append(outMirrored, item)
 	}
 
 	return &oas.ProxiesGetOK{

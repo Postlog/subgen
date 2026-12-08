@@ -15,10 +15,11 @@ func TestHandler_ProxySave(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name     string
-		req      *oas.ProxySaveReq
-		svcErr   error
-		wantType any
+		name       string
+		req        *oas.ProxySaveReq
+		composeErr error
+		svcErr     error
+		wantType   any
 	}{
 		{
 			name: "success.create",
@@ -36,6 +37,18 @@ func TestHandler_ProxySave(t *testing.T) {
 			req:      &oas.ProxySaveReq{Name: "RU1", URL: "bad", Enabled: true, NodeIds: []int64{}, RuleProviders: []oas.ProxySaveReqRuleProvidersItem{}},
 			svcErr:   entity.ErrValidationProxyURL,
 			wantType: &oas.ProxySaveBadRequest{},
+		},
+		{
+			name:     "error.bad_target",
+			req:      &oas.ProxySaveReq{Name: "RU1", URL: "socks5://127.0.0.1:1080", Enabled: true, NodeIds: []int64{999}, RuleProviders: []oas.ProxySaveReqRuleProvidersItem{}},
+			svcErr:   entity.ErrValidationProxyTarget,
+			wantType: &oas.ProxySaveBadRequest{},
+		},
+		{
+			name:       "error.password_required",
+			req:        &oas.ProxySaveReq{ID: oas.NewOptInt64(3), Name: "RU1", URL: "socks5://other:1080", Enabled: true, NodeIds: []int64{}, RuleProviders: []oas.ProxySaveReqRuleProvidersItem{}},
+			composeErr: entity.ErrValidationProxyPasswordRequired,
+			wantType:   &oas.ProxySaveBadRequest{},
 		},
 		{
 			name:     "error.conflict",
@@ -57,7 +70,11 @@ func TestHandler_ProxySave(t *testing.T) {
 
 			ctrl := gomock.NewController(t)
 			svc := NewMockproxiesService(ctrl)
-			svc.EXPECT().Save(gomock.Any(), gomock.Any()).Return(int64(1), tc.svcErr)
+			svc.EXPECT().ComposeURLForProxy(gomock.Any(), tc.req.ID.Or(0), tc.req.URL, tc.req.Username.Or(""), tc.req.Password.Or(""), gomock.Any()).Return(tc.req.URL, tc.composeErr)
+
+			if tc.composeErr == nil {
+				svc.EXPECT().Save(gomock.Any(), gomock.Any()).Return(int64(1), tc.svcErr)
+			}
 
 			res, err := New(svc).ProxySave(context.Background(), tc.req)
 			require.NoError(t, err)

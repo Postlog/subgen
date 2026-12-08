@@ -12,6 +12,10 @@ post:
           type: object
           required: [url]
           properties:
+            id:
+              type: integer
+              format: int64
+              description: Optional saved proxy ID; when set and password is omitted, tests with the stored password if endpoint matches.
             url:
               type: string
             username:

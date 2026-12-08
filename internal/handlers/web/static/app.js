@@ -120,6 +120,10 @@ const app = createApp({
       const selected = new Set(this.nodeForm.proxyIds || []);
       return (this.proxyCatalog.proxies || []).filter((p) => p.enabled && selected.has(p.id)).length;
     },
+    providerEnabledProxyCount() {
+      const selected = new Set(this.editProv?.proxyIds || []);
+      return (this.proxyCatalog.proxies || []).filter((p) => p.enabled && selected.has(p.id)).length;
+    },
     authoredRuleTypes() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch && !t.takesProvider); },
     authoredLeafRuleTypes() { return this.authoredRuleTypes.filter((t) => !t.isLogical); },
     // Inline validation hints for the routing config.
@@ -364,6 +368,7 @@ const app = createApp({
         _uid: this.uid(), name: p.name || "", source: p.source || "external",
         behavior: p.behavior || "domain", format: p.format || "mrs", url: p.url || "",
         interval: p.interval || 0, mirror: !!p.mirror, mirrorInterval: p.mirrorInterval || 0,
+        proxyIds: [...(p.proxyIds || [])],
         matchers: this.loadMatchers(p.matchers),
       }));
       const pUid = this.cfg.providers.map((p) => p._uid); // providerIdx -> uid
@@ -435,8 +440,18 @@ const app = createApp({
     // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
     addChild(node) { node.children.unshift(newChild()); },
     addMatcher(p) { p.matchers.unshift({ _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", noResolve: false, children: [] }); },
-    addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", source: "external", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400, matchers: [] }); this.openProvider(0); },
-    openProvider(i) { this.provForm = { open: true, idx: i, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }; },
+    addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", source: "external", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400, proxyIds: [], matchers: [] }); this.openProvider(0); },
+    openProvider(i) {
+      this.loadProxies().catch(() => {});
+      this.provForm = { open: true, idx: i, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" };
+    },
+    toggleProviderProxy(proxyId) {
+      if (!this.editProv) return;
+      if (!Array.isArray(this.editProv.proxyIds)) this.editProv.proxyIds = [];
+      const ids = this.editProv.proxyIds;
+      const idx = ids.indexOf(proxyId);
+      if (idx >= 0) ids.splice(idx, 1); else ids.push(proxyId);
+    },
     applyAuthoredBulk() {
       if (!this.editProv) return;
       this.provForm.bulkErr = "";
@@ -505,7 +520,10 @@ const app = createApp({
       p._checking = true;
       try {
         const payload = { url: p.url, format: p.format };
-        if (p.mirror && p.name) {
+        if (p.mirror) {
+          payload.proxyIds = Array.isArray(p.proxyIds) ? p.proxyIds : [];
+        }
+        if (p.mirror && p.name && payload.proxyIds === undefined) {
           const scopeLabel = this.cfgScope.kind === "user" ? this.cfgScope.name : "All (base)";
           const matched = (this.proxyCatalog.mirroredProviders || []).find((m) => m.name === p.name && m.configLabel === scopeLabel);
           if (matched) { payload.configId = matched.configId; payload.name = matched.name; }
@@ -575,6 +593,7 @@ const app = createApp({
           name: p.name, source: "external", behavior: p.behavior || "", format: p.format || "",
           url: p.url || "", interval: p.interval || 0,
           mirror: !!p.mirror, mirrorInterval: p.mirror ? (p.mirrorInterval || 0) : 0,
+          proxyIds: p.mirror ? (p.proxyIds || []) : [],
         };
       });
 
@@ -595,6 +614,7 @@ const app = createApp({
       if (result.ok && this.scopeRequest === request && this.draftScope === scope) {
         this.draftBaseline = saved;
         this.drafts.delete(scope);
+        this.loadProxies().catch(() => {});
         try {
           const config = await this.getJSON("/admin/api/config/mihomo" + (scope ? "?user=" + scope : ""));
           if (request === this.scopeRequest) this.configRevision = config.revision;
@@ -966,8 +986,24 @@ const app = createApp({
         const updatedNode = this.nodes.find((n) => n.id === this.nodeForm.id);
         if (updatedNode) this.nodeForm.proxyIds = [...(updatedNode.proxyIds || [])];
       }
+      this.syncConfigProviderProxies();
       const saved = this.proxyCatalog.proxies.find((p) => (f.id ? p.id === f.id : p.name === f.name.trim()));
       if (saved) this.selectProxy(saved);
+    },
+    syncConfigProviderProxies() {
+      const scopeLabel = this.cfgScope.kind === "user" ? this.cfgScope.name : "All (base)";
+      const configIds = new Set(
+        (this.proxyCatalog.mirroredProviders || [])
+          .filter((m) => m.configLabel === scopeLabel)
+          .map((m) => m.configId),
+      );
+      if (!configIds.size) return;
+      for (const prov of (this.cfg.providers || [])) {
+        if (prov.source === "authored" || !prov.mirror || !prov.name) continue;
+        prov.proxyIds = (this.proxyCatalog.proxies || [])
+          .filter((p) => (p.ruleProviders || []).some((rp) => configIds.has(rp.configId) && rp.name === prov.name))
+          .map((p) => p.id);
+      }
     },
     async deleteProxy(p) {
       if (!p.id) return;
@@ -979,6 +1015,9 @@ const app = createApp({
       await this.loadNodes();
       if (this.nodeForm.open) {
         this.nodeForm.proxyIds = (this.nodeForm.proxyIds || []).filter((id) => id !== p.id);
+      }
+      for (const prov of (this.cfg.providers || [])) {
+        if (Array.isArray(prov.proxyIds)) prov.proxyIds = prov.proxyIds.filter((id) => id !== p.id);
       }
       if (this.proxyCatalog.proxies.length) this.selectProxy(this.proxyCatalog.proxies[0]);
       else this.startNewProxy();

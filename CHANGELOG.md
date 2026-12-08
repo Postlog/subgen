@@ -8,7 +8,7 @@ the service is not released, deploy is continuous.
 
 ## 2026-12-08 — Manage dynamic outbound proxies in admin UI
 
-Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`) edited live from a new `Proxy` dialog in the admin header (and synchronized in the node create/edit modal) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
+Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`) edited live from a new `Proxy` dialog in the admin header (and synchronized in both the node and rule-provider editors) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
 
 ## 2026-12-07 — Author and serve live classical rule-providers (#150)
 

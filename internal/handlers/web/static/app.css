@@ -835,6 +835,10 @@ td.user-actions{text-align:right;}
 .node-proxy-opt input{margin:0;flex:none;}
 .node-proxy-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .node-proxy-empty{margin:.4rem 0 0;color:var(--bs-secondary-color);font-size:.8rem;font-weight:400;}
+.provider-editor{min-height:100%;}
+.provider-proxy-field{margin-top:1.15rem;padding-top:1rem;border-top:1px solid var(--divider);}
+.provider-proxy-list{max-height:13rem;}
+.provider-proxy-url{margin-left:auto;font:400 .75rem/1.3 var(--font-mono);color:#9aa1ad;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
 .proxy-editor{display:grid;grid-template-columns:minmax(16rem,.9fr) minmax(0,1.75fr);min-height:100%;}
 .proxy-sidebar,.proxy-form-pane{min-width:0;padding:1.35rem;}

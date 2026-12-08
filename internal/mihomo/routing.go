@@ -40,6 +40,7 @@ type RuleProvider struct {
 	URL            string
 	Interval       int
 	MirrorInterval int
+	ProxyIDs       []int64 `json:"-"` // server-side outbound proxy bindings (excluded from client config revision hash)
 	Matchers       []RoutingRule
 }
 

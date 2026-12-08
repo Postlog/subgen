@@ -1228,15 +1228,18 @@ func (s *MihomoGroupMember) SetAlias(val OptString) {
 
 // Ref: #/components/schemas/MihomoProvider
 type MihomoProvider struct {
-	Name           string       `json:"name"`
-	Source         OptString    `json:"source"`
-	Behavior       string       `json:"behavior"`
-	Format         string       `json:"format"`
-	URL            string       `json:"url"`
-	Interval       int          `json:"interval"`
-	Mirror         bool         `json:"mirror"`
-	MirrorInterval int          `json:"mirrorInterval"`
-	Matchers       []MihomoRule `json:"matchers"`
+	Name           string    `json:"name"`
+	Source         OptString `json:"source"`
+	Behavior       string    `json:"behavior"`
+	Format         string    `json:"format"`
+	URL            string    `json:"url"`
+	Interval       int       `json:"interval"`
+	Mirror         bool      `json:"mirror"`
+	MirrorInterval int       `json:"mirrorInterval"`
+	// Optional outbound proxy IDs assigned to this mirrored external provider; omitted preserves
+	// existing bindings.
+	ProxyIds []int64      `json:"proxyIds"`
+	Matchers []MihomoRule `json:"matchers"`
 }
 
 // GetName returns the value of Name.
@@ -1277,6 +1280,11 @@ func (s *MihomoProvider) GetMirror() bool {
 // GetMirrorInterval returns the value of MirrorInterval.
 func (s *MihomoProvider) GetMirrorInterval() int {
 	return s.MirrorInterval
+}
+
+// GetProxyIds returns the value of ProxyIds.
+func (s *MihomoProvider) GetProxyIds() []int64 {
+	return s.ProxyIds
 }
 
 // GetMatchers returns the value of Matchers.
@@ -1322,6 +1330,11 @@ func (s *MihomoProvider) SetMirror(val bool) {
 // SetMirrorInterval sets the value of MirrorInterval.
 func (s *MihomoProvider) SetMirrorInterval(val int) {
 	s.MirrorInterval = val
+}
+
+// SetProxyIds sets the value of ProxyIds.
+func (s *MihomoProvider) SetProxyIds(val []int64) {
+	s.ProxyIds = val
 }
 
 // SetMatchers sets the value of Matchers.
@@ -2723,6 +2736,9 @@ type ProviderCheckReq struct {
 	ConfigId OptInt64 `json:"configId"`
 	// Optional rule-provider name paired with configId for proxy resolution.
 	Name OptString `json:"name"`
+	// Optional outbound proxy IDs selected in the rule-provider form; takes precedence over
+	// configId/name lookup.
+	ProxyIds []int64 `json:"proxyIds"`
 }
 
 // GetURL returns the value of URL.
@@ -2745,6 +2761,11 @@ func (s *ProviderCheckReq) GetName() OptString {
 	return s.Name
 }
 
+// GetProxyIds returns the value of ProxyIds.
+func (s *ProviderCheckReq) GetProxyIds() []int64 {
+	return s.ProxyIds
+}
+
 // SetURL sets the value of URL.
 func (s *ProviderCheckReq) SetURL(val string) {
 	s.URL = val
@@ -2763,6 +2784,11 @@ func (s *ProviderCheckReq) SetConfigId(val OptInt64) {
 // SetName sets the value of Name.
 func (s *ProviderCheckReq) SetName(val OptString) {
 	s.Name = val
+}
+
+// SetProxyIds sets the value of ProxyIds.
+func (s *ProviderCheckReq) SetProxyIds(val []int64) {
+	s.ProxyIds = val
 }
 
 type ProviderCheckUnauthorized ErrorResponse

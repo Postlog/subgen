@@ -113,6 +113,22 @@ func TestRepository_CRUDAndBindings(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []entity.RuleProviderTarget{{ConfigID: baseID, Name: "mirrored-list"}}, got.RuleProviders)
 
+	// Editing ProxyIDs on SaveMihomoConfig updates outbound_proxy_rule_providers and
+	// round-trips through RuleProviders.
+	err = routingRepo.SaveMihomoConfig(ctx, baseID, dbtest.Draft(nil, nil, []mihomo.RuleProvider{
+		{
+			Name: "mirrored-list", Source: mihomo.RuleProviderExternal, Behavior: "domain",
+			Format: "mrs", Mirror: true, URL: "https://example.com/a-v2.mrs",
+			Interval: 3600, MirrorInterval: 3600, ProxyIDs: []int64{p1ID, p2ID},
+		},
+	}, "", mihomo.Profile{}))
+	require.NoError(t, err)
+
+	savedProviders, err := routingRepo.RuleProviders(ctx, baseID)
+	require.NoError(t, err)
+	require.Len(t, savedProviders, 1)
+	require.Equal(t, []int64{p1ID, p2ID}, savedProviders[0].ProxyIDs)
+
 	// SetNodeProxies replaces bindings for the node cleanly.
 	err = repo.SetNodeProxies(ctx, nodeID, []int64{p2ID})
 	require.NoError(t, err)

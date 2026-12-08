@@ -13,5 +13,6 @@ type rulesetChecker interface {
 }
 
 type proxyResolver interface {
+	EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error)
 	EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error)
 }

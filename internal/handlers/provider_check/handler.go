@@ -41,17 +41,29 @@ func New(checker rulesetChecker, proxies proxyResolver) *Handler {
 func (h *Handler) ProviderCheck(ctx context.Context, req *oas.ProviderCheckReq) (oas.ProviderCheckRes, error) {
 	checkCtx := ctx
 
-	configID := req.ConfigId.Or(0)
-	name := strings.TrimSpace(req.Name.Or(""))
+	if h.proxies != nil {
+		if req.ProxyIds != nil {
+			urls, err := h.proxies.EnabledURLsByIDs(ctx, req.ProxyIds)
+			if err != nil {
+				slog.Error("handler provider_check: resolve selected proxies failed", "err", err)
+				return nil, err
+			}
 
-	if h.proxies != nil && configID > 0 && name != "" {
-		urls, err := h.proxies.EnabledURLsByRuleProvider(ctx, configID, name)
-		if err != nil {
-			slog.Error("handler provider_check: resolve proxies failed", "config_id", configID, "provider", name, "err", err)
-			return nil, err
+			checkCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(urls))
+		} else {
+			configID := req.ConfigId.Or(0)
+			name := strings.TrimSpace(req.Name.Or(""))
+
+			if configID > 0 && name != "" {
+				urls, err := h.proxies.EnabledURLsByRuleProvider(ctx, configID, name)
+				if err != nil {
+					slog.Error("handler provider_check: resolve proxies failed", "config_id", configID, "provider", name, "err", err)
+					return nil, err
+				}
+
+				checkCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(urls))
+			}
 		}
-
-		checkCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(urls))
 	}
 
 	res := h.checker.Check(checkCtx, req.URL, req.Format)

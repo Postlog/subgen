@@ -43,6 +43,15 @@ The node create/edit modal SHALL display the configured outbound proxies and all
 - **WHEN** an operator creates a new node and selects one or more enabled proxies in the node modal
 - **THEN** the compatibility check and VLESS import route through the selected proxies and the node-to-proxy assignments are persisted atomically with the node
 
+### Requirement: Synchronize proxy selection in the rule-provider editor
+
+The rule-provider edit modal SHALL allow selecting outbound proxies for mirrored external rule providers directly in the Delivery section, synchronized bidirectionally with the Proxy dialog and persisted on config save without changing the client subscription revision. Probing the provider URL via Check SHALL use the currently selected proxies before saving.
+
+#### Scenario: Assign proxies in the rule-provider modal
+
+- **WHEN** an operator opens a mirrored external rule provider in the edit modal, selects one or more outbound proxies, and saves the config
+- **THEN** the bindings persist in SQLite, appear in the Proxy dialog, and route mirror downloads and URL checks through the selected proxies
+
 ### Requirement: Only mirrored external rule providers are selectable
 
 The Proxy dialog SHALL list only external rule providers with mirroring enabled (`source = 'external' AND mirror = 1`). Authored rule providers (served locally without upstream fetches) and non-mirrored external providers SHALL not appear as proxy targets.

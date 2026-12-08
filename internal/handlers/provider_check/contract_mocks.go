@@ -79,6 +79,21 @@ func (m *MockproxyResolver) EXPECT() *MockproxyResolverMockRecorder {
 	return m.recorder
 }
 
+// EnabledURLsByIDs mocks base method.
+func (m *MockproxyResolver) EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnabledURLsByIDs", ctx, ids)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EnabledURLsByIDs indicates an expected call of EnabledURLsByIDs.
+func (mr *MockproxyResolverMockRecorder) EnabledURLsByIDs(ctx, ids any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByIDs", reflect.TypeOf((*MockproxyResolver)(nil).EnabledURLsByIDs), ctx, ids)
+}
+
 // EnabledURLsByRuleProvider mocks base method.
 func (m *MockproxyResolver) EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error) {
 	m.ctrl.T.Helper()

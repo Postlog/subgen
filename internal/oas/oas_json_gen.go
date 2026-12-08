@@ -3958,6 +3958,16 @@ func (s *MihomoProvider) encodeFields(e *jx.Encoder) {
 		e.Int(s.MirrorInterval)
 	}
 	{
+		if s.ProxyIds != nil {
+			e.FieldStart("proxyIds")
+			e.ArrStart()
+			for _, elem := range s.ProxyIds {
+				e.Int64(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.Matchers != nil {
 			e.FieldStart("matchers")
 			e.ArrStart()
@@ -3969,7 +3979,7 @@ func (s *MihomoProvider) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfMihomoProvider = [9]string{
+var jsonFieldsNameOfMihomoProvider = [10]string{
 	0: "name",
 	1: "source",
 	2: "behavior",
@@ -3978,7 +3988,8 @@ var jsonFieldsNameOfMihomoProvider = [9]string{
 	5: "interval",
 	6: "mirror",
 	7: "mirrorInterval",
-	8: "matchers",
+	8: "proxyIds",
+	9: "matchers",
 }
 
 // Decode decodes MihomoProvider from json.
@@ -4083,6 +4094,25 @@ func (s *MihomoProvider) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mirrorInterval\"")
+			}
+		case "proxyIds":
+			if err := func() error {
+				s.ProxyIds = make([]int64, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int64
+					v, err := d.Int64()
+					elem = int64(v)
+					if err != nil {
+						return err
+					}
+					s.ProxyIds = append(s.ProxyIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxyIds\"")
 			}
 		case "matchers":
 			if err := func() error {
@@ -7037,13 +7067,24 @@ func (s *ProviderCheckReq) encodeFields(e *jx.Encoder) {
 			s.Name.Encode(e)
 		}
 	}
+	{
+		if s.ProxyIds != nil {
+			e.FieldStart("proxyIds")
+			e.ArrStart()
+			for _, elem := range s.ProxyIds {
+				e.Int64(elem)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfProviderCheckReq = [4]string{
+var jsonFieldsNameOfProviderCheckReq = [5]string{
 	0: "url",
 	1: "format",
 	2: "configId",
 	3: "name",
+	4: "proxyIds",
 }
 
 // Decode decodes ProviderCheckReq from json.
@@ -7098,6 +7139,25 @@ func (s *ProviderCheckReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "proxyIds":
+			if err := func() error {
+				s.ProxyIds = make([]int64, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int64
+					v, err := d.Int64()
+					elem = int64(v)
+					if err != nil {
+						return err
+					}
+					s.ProxyIds = append(s.ProxyIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxyIds\"")
 			}
 		default:
 			return d.Skip()

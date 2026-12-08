@@ -426,7 +426,7 @@
     </modal>
 
         <!-- ============ RULE-PROVIDER EDIT MODAL ============ -->
-    <modal :open="provForm.open" wide :title="(editProv && editProv.name) ? ('Rule provider · ' + editProv.name) : 'Rule provider'" @close="provForm.open=false">
+    <modal :open="provForm.open" lg :title="(editProv && editProv.name) ? ('Rule provider · ' + editProv.name) : 'Rule provider'" @close="provForm.open=false">
       <div v-if="editProv" class="provider-editor" :class="{authored: editProv.source==='authored'}">
         <section class="provider-source">
           <h3>Rule source</h3>
@@ -484,6 +484,26 @@
           <div v-if="editProv.mirror" class="provider-interval">
             <label class="form-label" for="mirror-refresh">Mirror cache TTL</label>
             <duration-input input-id="mirror-refresh" v-model="editProv.mirrorInterval"></duration-input>
+          </div>
+          <div v-if="editProv.mirror" class="field provider-proxy-field">
+            <span class="field-head">
+              <span>Outbound proxies</span>
+              <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'provider-proxy-help' }">
+                <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'provider-proxy-help')" aria-label="About Outbound proxies" aria-describedby="provider-proxy-help">?</button>
+                <span class="udesc-pop" role="tooltip" id="provider-proxy-help"><strong>Outbound proxies</strong>Optional proxies used when subgen downloads or checks this mirrored rule provider. If multiple enabled proxies are selected, one is picked randomly per request. Changes persist when you save the config.</span>
+              </span>
+              <button type="button" class="btn btn-sm btn-link node-proxy-manage" @click="openProxyModal()">Manage…</button>
+            </span>
+            <div v-if="proxyCatalog.proxies.length" class="node-proxy-list provider-proxy-list">
+              <label v-for="p in proxyCatalog.proxies" :key="p.id" class="node-proxy-opt" :class="{ off: !p.enabled }">
+                <input class="form-check-input" type="checkbox" :checked="(editProv.proxyIds || []).includes(p.id)" @change="toggleProviderProxy(p.id)">
+                <span class="node-proxy-name">{{ p.name }}</span>
+                <span class="provider-proxy-url">{{ p.redactedUrl }}</span>
+                <span v-if="!p.enabled" class="proxy-pill off">Off</span>
+              </label>
+            </div>
+            <p v-else class="node-proxy-empty">Direct connection (no proxies configured).</p>
+            <p v-if="providerEnabledProxyCount > 1" class="proxy-collision-note">Multiple enabled proxies selected — one is picked randomly per request.</p>
           </div>
         </section>
         <section v-else class="provider-delivery authored-rules">

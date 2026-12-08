@@ -122,6 +122,12 @@ components:
           type: boolean
         mirrorInterval:
           type: integer
+        proxyIds:
+          type: array
+          description: Optional outbound proxy IDs assigned to this mirrored external provider; omitted preserves existing bindings.
+          items:
+            type: integer
+            format: int64
         matchers:
           type: array
           items:

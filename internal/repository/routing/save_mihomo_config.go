@@ -141,6 +141,10 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 		return err
 	}
 
+	if err := syncProviderProxies(ctx, tx, configID, draft.Providers); err != nil {
+		return err
+	}
+
 	// Fingerprint only what affects the rendered /sub YAML (excluding live-delivered
 	// authored rule-provider matchers) using stable array indices so repeated saves and
 	// live-only edits keep the subscription revision unchanged.
@@ -181,6 +185,55 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 	}
 
 	return sha256.Sum256(encoded), nil
+}
+
+// syncProviderProxies updates outbound_proxy_rule_providers for mirrored external
+// providers whose ProxyIDs slice was explicitly sent (non-nil), drops bindings for
+// non-mirrored/authored providers, and prunes bindings for removed provider names.
+func syncProviderProxies(ctx context.Context, tx *sql.Tx, configID int64, providers []mihomo.RuleProvider) error {
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM outbound_proxy_rule_providers
+		 WHERE config_id = ?
+		   AND NOT EXISTS (
+		     SELECT 1 FROM mihomo_rule_providers p
+		     WHERE p.config_id = outbound_proxy_rule_providers.config_id
+		       AND p.name = outbound_proxy_rule_providers.provider_name
+		       AND p.source = 'external'
+		       AND p.mirror = 1
+		   )`,
+		configID,
+	); err != nil {
+		return fmt.Errorf("prune provider proxies: %w", err)
+	}
+
+	for _, p := range providers {
+		if p.Source != mihomo.RuleProviderExternal || !p.Mirror || p.ProxyIDs == nil {
+			continue
+		}
+
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM outbound_proxy_rule_providers WHERE config_id = ? AND provider_name = ?`,
+			configID, p.Name,
+		); err != nil {
+			return fmt.Errorf("clear provider proxies %s: %w", p.Name, err)
+		}
+
+		for _, proxyID := range p.ProxyIDs {
+			if proxyID <= 0 {
+				continue
+			}
+
+			if _, err := tx.ExecContext(ctx,
+				`INSERT OR IGNORE INTO outbound_proxy_rule_providers(proxy_id, config_id, provider_name)
+				 SELECT id, ?, ? FROM outbound_proxies WHERE id = ?`,
+				configID, p.Name, proxyID,
+			); err != nil {
+				return fmt.Errorf("bind proxy %d to provider %s: %w", proxyID, p.Name, err)
+			}
+		}
+	}
+
+	return nil
 }
 
 // insertRules inserts the whole rule tree (top-level rules + their logical sub-rules, all

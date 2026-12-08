@@ -47,7 +47,55 @@ func readRuleProviders(ctx context.Context, db querier, configID int64, withMatc
 		if err := attachAuthoredMatchers(ctx, db, out); err != nil {
 			return nil, err
 		}
+
+		if err := attachProviderProxies(ctx, db, configID, out); err != nil {
+			return nil, err
+		}
 	}
 
 	return out, nil
+}
+
+func attachProviderProxies(ctx context.Context, db querier, configID int64, providers []mihomo.RuleProvider) error {
+	if len(providers) == 0 {
+		return nil
+	}
+
+	byName := make(map[string]int, len(providers))
+	for i, p := range providers {
+		if p.Source == mihomo.RuleProviderExternal && p.Mirror {
+			byName[p.Name] = i
+		}
+	}
+
+	if len(byName) == 0 {
+		return nil
+	}
+
+	rows, err := db.QueryContext(ctx,
+		`SELECT provider_name, proxy_id FROM outbound_proxy_rule_providers WHERE config_id=? ORDER BY proxy_id`,
+		configID,
+	)
+	if err != nil {
+		return err
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			name    string
+			proxyID int64
+		)
+
+		if err := rows.Scan(&name, &proxyID); err != nil {
+			return err
+		}
+
+		if idx, ok := byName[name]; ok {
+			providers[idx].ProxyIDs = append(providers[idx].ProxyIDs, proxyID)
+		}
+	}
+
+	return rows.Err()
 }

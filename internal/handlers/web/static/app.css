@@ -342,6 +342,7 @@ body:has(.modal-backdrop-custom){overflow:hidden;}
   overflow-wrap:anywhere;word-break:normal;
 }
 .option-help.help-left .udesc-pop{left:auto;right:calc(100% + var(--help-offset,5px));}
+.option-help.help-center .udesc-pop{top:calc(100% + 6px);left:50%;right:auto;transform:translateX(-50%);max-width:min(320px,calc(100vw - 24px));}
 @media (max-width:767.98px), (hover:none){
   .inbound-editor .option-help .udesc-pop{
     left:50%;width:clamp(230px,calc(100vw - 150px),300px);

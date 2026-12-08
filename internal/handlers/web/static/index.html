@@ -638,7 +638,7 @@
               <div class="field">
                 <span class="field-head">
                   <label :for="'inb-port-' + inb.key">Port on panel</label>
-                  <span class="option-help" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-port-help-' + inb.key }">
+                  <span class="option-help help-center" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-port-help-' + inb.key }">
                     <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'inbound-port-help-' + inb.key)" aria-label="About Port on panel" :aria-describedby="'inbound-port-help-' + inb.key">?</button>
                     <span class="udesc-pop" role="tooltip" :id="'inbound-port-help-' + inb.key"><strong>Port on panel</strong>The port this inbound listens on in 3x-ui (or the Hysteria2 daemon). Used to match the VLESS inbound on the panel for client provisioning and settings import.</span>
                   </span>

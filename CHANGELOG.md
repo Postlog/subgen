@@ -6,11 +6,15 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Support explicit `default-selected` member on select proxy-groups
+
+Persist an optional `is_default` flag on `select` proxy-group members (`migrations/0026-group-member-default.sql`, OpenAPI, MCP, and config editor) so operators can choose any member as Mihomo's `default-selected` independently of display order, while keeping automatic `default-selected` fallback for mixed `select` groups where an inbound precedes static entries. Highlight the active default row in the admin UI with an interactive `default` hint badge and hover `set default` toggle on other members.
+
 ## 2026-12-08 — Support inbound public port override (#153)
 
 Add an optional `public_port` (`PublicPort`) override on `node_inbounds` (exposed across Admin API, UI with `Port on panel` / `Public port` help hints, and MCP `subgen_list_nodes` / `subgen_get_node` / `subgen_save_node`) so inbounds sitting behind an L4 SNI proxy (e.g. Caddy L4 on `443/TCP` forwarding to 3x-ui on `24446/TCP`) keep matching 3x-ui by `inbound_port` while rendering `public_port` in Mihomo subscriptions.
 
-## 2026-12-08 — Harden input validation across Mihomo config, nodes, and admin UI
+## 2026-12-08 — Harden input validation across Mihomo config, nodes, and admin UI (#159)
 
 Enforce positive refresh intervals on rule-providers and proxy-group health checks, validate health-check URLs and non-negative tolerances, reject control characters and syntax-breaking values on routing rules (including typed checks for CIDR/IPv6/port/network/ASN/DSCP/regex matchers), group member aliases, and profile titles, forbid reserved Mihomo policy names on proxy-groups and inbounds (plus group vs. unaliased inbound collisions), unify strict draft validation through `mihomo.ValidateDraft`, and add matching inline validation in the admin SPA (config warnings, rule-provider modal, user modal, and node modal).
 

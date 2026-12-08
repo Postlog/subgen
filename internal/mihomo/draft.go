@@ -19,6 +19,7 @@ import "strings"
 // ConfigDraft.Groups; an inbound ref carries the real inbound id.
 type RefDraft struct {
 	Alias     string // Optional label on a proxy-group member.
+	Default   bool   // Optional explicit default-selected member on a select proxy-group.
 	Kind      PolicyKind
 	InboundID *int64 // real node_inbounds.id when Kind==inbound
 	GroupIdx  *int   // index into ConfigDraft.Groups when Kind==group
@@ -173,9 +174,22 @@ func (g GroupDraft) Valid() error {
 		return ErrGroupToleranceInvalid
 	}
 
+	defaults := 0
+
 	for _, m := range g.Members {
 		if m.Alias != "" && (strings.ContainsAny(m.Alias, ",") || strings.IndexFunc(m.Alias, isControl) >= 0) {
 			return ErrMemberAliasInvalid
+		}
+
+		if m.Default {
+			if g.Type != GroupSelect {
+				return ErrGroupFieldNotAllowed
+			}
+
+			defaults++
+			if defaults > 1 {
+				return ErrGroupMultipleDefaults
+			}
 		}
 	}
 

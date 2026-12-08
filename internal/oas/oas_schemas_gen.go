@@ -1340,6 +1340,7 @@ type MihomoGroupMember struct {
 	InboundId OptInt64  `json:"inboundId"`
 	GroupIdx  OptInt    `json:"groupIdx"`
 	Alias     OptString `json:"alias"`
+	Default   OptBool   `json:"default"`
 }
 
 // GetKind returns the value of Kind.
@@ -1362,6 +1363,11 @@ func (s *MihomoGroupMember) GetAlias() OptString {
 	return s.Alias
 }
 
+// GetDefault returns the value of Default.
+func (s *MihomoGroupMember) GetDefault() OptBool {
+	return s.Default
+}
+
 // SetKind sets the value of Kind.
 func (s *MihomoGroupMember) SetKind(val string) {
 	s.Kind = val
@@ -1380,6 +1386,11 @@ func (s *MihomoGroupMember) SetGroupIdx(val OptInt) {
 // SetAlias sets the value of Alias.
 func (s *MihomoGroupMember) SetAlias(val OptString) {
 	s.Alias = val
+}
+
+// SetDefault sets the value of Default.
+func (s *MihomoGroupMember) SetDefault(val OptBool) {
+	s.Default = val
 }
 
 // Ref: #/components/schemas/MihomoProvider

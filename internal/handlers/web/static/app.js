@@ -140,12 +140,12 @@ const app = createApp({
         if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < 0) {
           w.groups.push(`${gLabel}: tolerance cannot be negative.`);
         }
-        if (g.type === "fallback" || g.type === "select") {
+        if (g.type === "fallback") {
           let sawInbound = false;
           for (const m of g.members) {
             if (m.pref.startsWith("inbound:")) sawInbound = true;
             else if (sawInbound) {
-              w.groups.push(`${gLabel}: in ${g.type} groups, Mihomo lists groups and built-in actions before inbounds.`);
+              w.groups.push(`${gLabel}: in fallback groups, Mihomo tests groups and built-in actions before inbounds.`);
               break;
             }
           }
@@ -426,7 +426,7 @@ const app = createApp({
       }));
       const gUid = groups.map((g) => g._uid); // returned index -> uid
       (c.groups || []).forEach((g, gi) => {
-        groups[gi].members = (g.members || []).map((m) => ({ _uid: this.uid(), pref: this.refToPref(m, gUid), alias: m.alias || "" }));
+        groups[gi].members = (g.members || []).map((m) => ({ _uid: this.uid(), pref: this.refToPref(m, gUid), alias: m.alias || "", isDefault: !!m.default }));
       });
       this.cfg.groups = groups;
       this.cfg.providers = (c.providers || []).map((p) => ({
@@ -499,8 +499,16 @@ const app = createApp({
     },
 
     // ---- config: editing -------------------------------------------------------
-    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: "", tolerance: "", lazy: false, members: [{ _uid: this.uid(), pref: "direct" }] }); },
-    addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct" }); },
+    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: "", tolerance: "", lazy: false, members: [{ _uid: this.uid(), pref: "direct", alias: "", isDefault: false }] }); },
+    addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct", alias: "", isDefault: false }); },
+    isDefaultMember(g, mi) {
+      if (g.type !== "select") return false;
+      const explicit = g.members.findIndex((m) => m.isDefault);
+      return explicit >= 0 ? mi === explicit : mi === 0;
+    },
+    setDefaultMember(g, mi) {
+      g.members.forEach((m, i) => { m.isDefault = i === mi; });
+    },
     addRule() { this.cfg.rules.unshift({ _uid: this.uid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, pref: "direct", children: [] }); },
     // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
     addChild(node) { node.children.unshift(newChild()); },
@@ -675,7 +683,11 @@ const app = createApp({
       const groups = this.cfg.groups.map((g) => {
         const grp = {
           name: g.name, type: g.type, url: g.url || "",
-          members: g.members.map((m) => ({ ...this.prefToRef(m.pref, uidToIdx), alias: m.alias?.trim() || undefined })),
+          members: g.members.map((m) => {
+            const member = { ...this.prefToRef(m.pref, uidToIdx), alias: m.alias?.trim() || undefined };
+            if (g.type === "select" && m.isDefault) member.default = true;
+            return member;
+          }),
         };
         // interval/lazy only for health-check types; tolerance only for url-test —
         // omit when unset so the backend stores NULL (not an invalid zero).

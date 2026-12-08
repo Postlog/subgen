@@ -26,6 +26,7 @@ type Options struct {
 	HideGlobal          bool
 	BlockUnsupportedUDP bool
 	ConfigID            int64
+	InboundAliases      map[int64]string
 	BaseYAML            string
 	Rules               []mihomo.RoutingRule
 	Groups              []mihomo.ProxyGroup
@@ -40,6 +41,7 @@ type Options struct {
 func OptionsFromProfile(configID int64, stored mihomo.SubscriptionProfile, publicBase string) Options {
 	return Options{
 		ConfigID:            configID,
+		InboundAliases:      stored.InboundAliases,
 		BaseYAML:            stored.BaseYAML,
 		Rules:               stored.Rules,
 		Groups:              stored.Groups,
@@ -62,6 +64,7 @@ type Prepared struct {
 	publicBase          string
 	proxiesInterval     int
 	staticDigest        [32]byte
+	inboundAliases      map[int64]string
 	groupName           map[int64]string
 	providerName        map[int64]string
 	takenGroups         map[string]bool
@@ -143,6 +146,12 @@ func Prepare(o Options) (*Prepared, error) {
 	maps.Copy(takenProviderKeys, takenGroups)
 	takenProviderKeys["default"] = true
 
+	var inboundAliases map[int64]string
+	if len(o.InboundAliases) > 0 {
+		inboundAliases = make(map[int64]string, len(o.InboundAliases))
+		maps.Copy(inboundAliases, o.InboundAliases)
+	}
+
 	return &Prepared{
 		base:                base,
 		externalProviders:   extRP,
@@ -150,6 +159,7 @@ func Prepare(o Options) (*Prepared, error) {
 		publicBase:          o.PublicBase,
 		proxiesInterval:     o.ProxiesInterval,
 		staticDigest:        staticDigest,
+		inboundAliases:      inboundAliases,
 		groupName:           groupName,
 		providerName:        providerName,
 		takenGroups:         takenGroups,
@@ -201,7 +211,7 @@ func (p *Prepared) DeliveryDigest(sub *entity.Subscriber, token, title, filename
 }
 
 func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscriberSections {
-	res := newEntityNameResolver(sub, p.groupName, p.providerName)
+	res := newEntityNameResolver(sub, p.inboundAliases, p.groupName, p.providerName)
 	o := Options{
 		HideGlobal:          p.hideGlobal,
 		BlockUnsupportedUDP: p.blockUnsupportedUDP,

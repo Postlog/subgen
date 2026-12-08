@@ -98,6 +98,10 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 				member.Alias = oas.NewOptString(m.Alias)
 			}
 
+			if m.Default {
+				member.Default = oas.NewOptBool(true)
+			}
+
 			members = append(members, member)
 		}
 

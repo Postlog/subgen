@@ -314,11 +314,18 @@
                 <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['groups:'+g._uid])" title="delete group">✕</button>
               </div>
               <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', list:g.members}">
-                <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row">
+                <div v-for="(m,mi) in g.members" :key="m._uid" class="mbr-row" :class="{'is-default': isDefaultMember(g, mi)}">
                   <span class="drag h-mbr" title="drag">⋮⋮</span>
                   <policy-picker v-model="m.pref" :allowed="groupItems(g.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
                   <input class="form-control form-control-sm member-alias" v-model="m.alias" placeholder="Alias (optional)" aria-label="Group member alias">
                   <button class="btn btn-sm btn-danger-soft act" @click="confirmBlockRemoval('group member', () => g.members.splice(mi,1))">✕</button>
+                  <span v-if="g.type==='select'" class="mbr-default-cell">
+                    <span v-if="isDefaultMember(g, mi)" class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'grp-default-' + g._uid }">
+                      <button type="button" class="help-icon mbr-default-tag" @click="toggleTouchHelp($event, 'grp-default-' + g._uid)" aria-label="About default choice" :aria-describedby="'grp-default-' + g._uid">default</button>
+                      <span class="udesc-pop" role="tooltip" :id="'grp-default-' + g._uid"><strong>Default choice</strong>Selected by default for new clients. Rendered via <code>default-selected</code> in Mihomo YAML.</span>
+                    </span>
+                    <button v-else type="button" class="mbr-set-default" @click="setDefaultMember(g, mi)" title="Set as default choice for new clients">set default</button>
+                  </span>
                 </div>
               </div>
               <button class="btn btn-sm btn-outline-secondary mt-1" @click="addMember(g)">Add item</button>

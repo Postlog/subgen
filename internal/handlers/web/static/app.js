@@ -44,7 +44,7 @@ const app = createApp({
       proxyTesting: false,
       proxyShowPass: false,
       proxyCatalog: { proxies: [], nodes: [], mirroredProviders: [] },
-      proxyForm: { id: 0, originalName: "", name: "", url: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] },
+      proxyForm: { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] },
       provForm: { open: false, idx: -1, nameErr: "", err: "", bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
 
       // cfg: structured mihomo config. groups/rules carry a client-side _uid; a
@@ -1088,19 +1088,60 @@ const app = createApp({
     },
     startNewProxy() {
       this.proxyShowPass = false;
-      this.proxyForm = { id: 0, originalName: "", name: "", url: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] };
+      this.proxyForm = { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] };
       this.$nextTick(() => this.$refs.proxyNameInput?.focus());
+    },
+    splitProxyEndpoint(raw) {
+      const trimmed = (raw || "").trim();
+      const m = trimmed.match(/^(socks5h?|https?):\/\/(.*)$/i);
+      if (m) return { protocol: m[1].toLowerCase(), address: m[2] };
+      return { protocol: "socks5", address: trimmed };
+    },
+    composeProxyBaseUrl(f) {
+      const addr = (f.address || "").trim();
+      if (!addr) return "";
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(addr)) return addr;
+      return `${f.protocol || "socks5"}://${addr}`;
+    },
+    proxyAddressPlaceholder(proto) {
+      if (proto === "http") return "proxy.internal:3128";
+      if (proto === "https") return "proxy.example.com:8443";
+      return "172.18.0.1:10898";
+    },
+    onProxyAddressInput() {
+      const raw = (this.proxyForm.address || "").trim();
+      const m = raw.match(/^(socks5h?|https?):\/\/(.+)$/i);
+      if (!m) return;
+      this.proxyForm.protocol = m[1].toLowerCase();
+      let rest = m[2];
+      const at = rest.indexOf("@");
+      const slash = rest.indexOf("/");
+      if (at >= 0 && (slash < 0 || at < slash)) {
+        const userinfo = rest.slice(0, at);
+        rest = rest.slice(at + 1);
+        const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+        const colon = userinfo.indexOf(":");
+        if (colon >= 0) {
+          this.proxyForm.username = safeDecode(userinfo.slice(0, colon));
+          this.proxyForm.password = safeDecode(userinfo.slice(colon + 1));
+        } else {
+          this.proxyForm.username = safeDecode(userinfo);
+        }
+      }
+      this.proxyForm.address = rest;
     },
     selectProxy(p) {
       this.proxyShowPass = false;
+      const ep = this.splitProxyEndpoint(p.url);
       this.proxyForm = {
-        id: p.id, originalName: p.name, name: p.name, url: p.url, username: p.username || "", password: p.password || "", enabled: !!p.enabled,
+        id: p.id, originalName: p.name, name: p.name, protocol: ep.protocol, address: ep.address,
+        username: p.username || "", password: p.password || "", enabled: !!p.enabled,
         nodeIds: [...(p.nodeIds || [])],
         ruleProviders: (p.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
       };
     },
     proxyDraftPreviewUrl(f) {
-      const raw = (f.url || "").trim();
+      const raw = this.composeProxyBaseUrl(f);
       if (!raw) return "Not saved yet";
       const sep = raw.indexOf("://");
       if (sep < 0 || (!f.username && !f.password)) return raw;
@@ -1146,8 +1187,8 @@ const app = createApp({
       return parts.length ? parts.join(" · ") : "No targets";
     },
     async testProxy() {
-      const url = (this.proxyForm.url || "").trim();
-      if (!url) { this.toast(false, "Enter a proxy URL first"); return; }
+      const url = this.composeProxyBaseUrl(this.proxyForm);
+      if (!url) { this.toast(false, "Enter a proxy address first"); return; }
       this.proxyTesting = true;
       try {
         const r = await fetch("/admin/api/proxies/test", {
@@ -1169,7 +1210,7 @@ const app = createApp({
       const d = await this.post("/admin/api/proxies/save", {
         id: f.id || 0,
         name: f.name,
-        url: f.url,
+        url: this.composeProxyBaseUrl(f),
         username: f.username || "",
         password: f.password || "",
         enabled: !!f.enabled,

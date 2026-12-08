@@ -22,15 +22,7 @@ func (s *MCPSuite) TestUsersAndSubs_BasicAndScopes() {
 	s.Require().False(fleetRes.IsError)
 
 	// Read-only OAuth token is forbidden from mcp:write user mutation.
-	redirectURI := "http://127.0.0.1:41997/cb"
-	client := s.registerClient("ReadOnly Users Client", redirectURI, "none")
-
-	v, c := pkce("ro-users")
-	code := s.authorizeAndGetCode(client.ClientID, redirectURI, c, "mcp:read", "st-rou")
-	st, pair := s.exchangeCode(client.ClientID, redirectURI, code, v)
-	s.Require().Equal(http.StatusOK, st)
-
-	createRes := s.callTool(pair.AccessToken, "subgen_create_user", map[string]any{
+	createRes := s.callTool(s.readOnlyToken(), "subgen_create_user", map[string]any{
 		"name":        "bob",
 		"inbound_ids": []int64{1},
 	})

@@ -864,14 +864,15 @@ td.user-actions{text-align:right;}
 .proxy-pill.draft{background:rgba(22,104,220,.2);color:#8fbdff;border:1px solid rgba(104,166,255,.45);}
 .proxy-enable-toggle{display:inline-flex;align-items:center;gap:.45rem;margin:0;cursor:pointer;font-size:.86rem;}
 .proxy-enable-toggle input{margin:0;}
-.proxy-basics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:.85rem 1rem;margin-top:1rem;}
+.proxy-name-row{margin-top:1rem;}
+.proxy-endpoint{display:grid;grid-template-columns:7.8rem minmax(0,1fr);gap:.85rem .75rem;margin-top:.85rem;}
 .proxy-auth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem 1rem;margin-top:.85rem;}
 .proxy-url-row{display:flex;align-items:stretch;gap:.5rem;margin-top:.4rem;}
 .proxy-url-row input{margin-top:0;flex:1;min-width:0;}
 .proxy-pass-row{display:flex;align-items:stretch;gap:.4rem;margin-top:.4rem;}
 .proxy-pass-row input{margin-top:0;flex:1;min-width:0;}
-.proxy-eye-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.55rem;min-height:2.55rem;padding:0;}
-.proxy-test-btn{flex:none;min-height:2.55rem;padding-inline:.85rem;white-space:nowrap;}
+.proxy-eye-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.55rem;min-height:2.375rem;padding:0;}
+.proxy-test-btn{flex:none;min-height:2.375rem;padding-inline:.85rem;white-space:nowrap;}
 .proxy-target-group{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--divider);}
 .proxy-target-list{display:flex;flex-direction:column;margin-top:.55rem;border:1px solid var(--divider);border-radius:8px;overflow:hidden;}
 .proxy-target-row{display:flex;align-items:flex-start;gap:.65rem;padding:.6rem .8rem;background:var(--card-bg);border-bottom:1px solid var(--divider);margin:0;cursor:pointer;}
@@ -888,5 +889,5 @@ td.user-actions{text-align:right;}
 @media(max-width:800px){
   .proxy-editor{grid-template-columns:1fr;}
   .proxy-sidebar{border-right:0;border-bottom:1px solid var(--divider);}
-  .proxy-basics,.proxy-auth{grid-template-columns:1fr;}
+  .proxy-endpoint,.proxy-auth{grid-template-columns:1fr;}
 }

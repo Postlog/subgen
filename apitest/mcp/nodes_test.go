@@ -19,20 +19,14 @@ import (
 
 func (s *MCPSuite) TestNodes_ScopeEnforcement_And_BasicErrors() {
 	// Obtain a read-only OAuth token and verify mcp:admin tools are forbidden.
-	redirectURI := "http://127.0.0.1:41998/cb"
-	client := s.registerClient("ReadOnly Client", redirectURI, "none")
-
-	v, c := pkce("ro-nodes")
-	code := s.authorizeAndGetCode(client.ClientID, redirectURI, c, "mcp:read", "st-ro")
-	st, pair := s.exchangeCode(client.ClientID, redirectURI, code, v)
-	s.Require().Equal(http.StatusOK, st)
+	roToken := s.readOnlyToken()
 
 	// subgen_list_nodes succeeds with mcp:read.
-	listRes := s.callTool(pair.AccessToken, "subgen_list_nodes", nil)
+	listRes := s.callTool(roToken, "subgen_list_nodes", nil)
 	s.False(listRes.IsError)
 
 	// subgen_save_node requires mcp:admin -> structured forbidden ToolError.
-	saveRes := s.callTool(pair.AccessToken, "subgen_save_node", map[string]any{
+	saveRes := s.callTool(roToken, "subgen_save_node", map[string]any{
 		"name":            "X",
 		"vpn_host":        "1.2.3.4",
 		"panel_base_url":  "https://1.2.3.4:2053",

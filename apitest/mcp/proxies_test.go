@@ -4,26 +4,19 @@ package mcp_test
 
 import (
 	"encoding/json"
-	"net/http"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func (s *MCPSuite) TestProxies_ScopeEnforcement_And_Lifecycle() {
 	// Read-only OAuth token can list proxies (without passwords), but cannot reveal passwords, mutate, or probe.
-	redirectURI := "http://127.0.0.1:41996/cb"
-	client := s.registerClient("ReadOnly Proxies Client", redirectURI, "none")
+	roToken := s.readOnlyToken()
 
-	v, c := pkce("ro-proxies")
-	code := s.authorizeAndGetCode(client.ClientID, redirectURI, c, "mcp:read", "st-ro-px")
-	st, pair := s.exchangeCode(client.ClientID, redirectURI, code, v)
-	s.Require().Equal(http.StatusOK, st)
-
-	listRes := s.callTool(pair.AccessToken, "subgen_list_proxies", nil)
+	listRes := s.callTool(roToken, "subgen_list_proxies", nil)
 	s.False(listRes.IsError)
 
 	// show_password=true requires mcp:admin.
-	revealRO := s.callTool(pair.AccessToken, "subgen_list_proxies", map[string]any{"show_password": true})
+	revealRO := s.callTool(roToken, "subgen_list_proxies", map[string]any{"show_password": true})
 	s.Require().True(revealRO.IsError)
 
 	var te struct {
@@ -45,7 +38,7 @@ func (s *MCPSuite) TestProxies_ScopeEnforcement_And_Lifecycle() {
 			args = map[string]any{"url": "socks5://127.0.0.1:1080"}
 		}
 
-		res := s.callTool(pair.AccessToken, toolName, args)
+		res := s.callTool(roToken, toolName, args)
 		s.Require().True(res.IsError, "tool %s must be forbidden for mcp:read", toolName)
 
 		s.Require().NoError(json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &te))

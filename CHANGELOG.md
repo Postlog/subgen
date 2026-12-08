@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Remove obsolete mixed fallback-order warning in admin UI
+
+Remove the outdated client-side warning in `internal/handlers/web/static/app.js` claiming Mihomo tests groups and built-in actions before inbounds in `fallback` groups, now that #163/#164 preserve exact operator member order via hidden `_inbound_<id>` wrappers.
+
 ## 2026-12-08 — Simplify hidden inbound wrappers and add `empty-fallback: REJECT` (#164)
 
 Remove redundant provider-level `health-check:` from synthesized `inbound-<id>` providers (parent `fallback` groups in Mihomo already probe `_inbound_<id>` directly per test URL, so one `_inbound_<id>` wrapper and one `inbound-<id>` provider now serve all rules and groups for the same inbound without duplicate health-check probes). Emit `exclude-filter: ^__subgen_empty__$` and `empty-fallback: REJECT` on synthesized `_inbound_<id>` wrappers so revoked inbounds fail closed on Mihomo v1.19+ (immediately failing over in `fallback` groups even when the probe URL is reachable via `DIRECT`) while degrading gracefully on older clients.

@@ -155,16 +155,6 @@ const app = createApp({
         if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < 0) {
           w.groups.push(`${gLabel}: tolerance cannot be negative.`);
         }
-        if (g.type === "fallback") {
-          let sawInbound = false;
-          for (const m of g.members) {
-            if (m.pref.startsWith("inbound:")) sawInbound = true;
-            else if (sawInbound) {
-              w.groups.push(`${gLabel}: in fallback groups, Mihomo tests groups and built-in actions before inbounds.`);
-              break;
-            }
-          }
-        }
       }
       if (this.cfg.groups.some((g) => g.members.some((m) => dangling(m.pref)))) {
         w.groups.push("There is a reference to a removed group.");

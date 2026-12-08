@@ -18,7 +18,7 @@ import (
 	"github.com/postlog/subgen/apitest/api"
 )
 
-func (s *MCPSuite) TestToolCatalog_Exactly33TypedTools() {
+func (s *MCPSuite) TestToolCatalog_Exactly35TypedTools() {
 	client := mcp.NewClient(&mcp.Implementation{Name: "apitest-catalog", Version: "1.0.0"}, nil)
 	tr := &mcp.StreamableClientTransport{
 		Endpoint: s.server.BaseURL() + "/mcp",
@@ -42,7 +42,7 @@ func (s *MCPSuite) TestToolCatalog_Exactly33TypedTools() {
 
 	listed, err := sess.ListTools(context.Background(), nil)
 	s.Require().NoError(err)
-	s.Len(listed.Tools, 33)
+	s.Len(listed.Tools, 35)
 
 	byName := make(map[string]*mcp.Tool, len(listed.Tools))
 	for _, t := range listed.Tools {
@@ -57,8 +57,14 @@ func (s *MCPSuite) TestToolCatalog_Exactly33TypedTools() {
 	s.Contains(byName, "subgen_save_node")
 	s.Contains(byName, "subgen_edit_user")
 	s.Contains(byName, "subgen_render_user_subscription")
+	s.Contains(byName, "subgen_render_user_proxy_provider")
+	s.Contains(byName, "subgen_render_user_rule_provider")
 	s.Contains(byName, "subgen_patch_mihomo_config")
 	s.Contains(byName, "subgen_refresh_rule_mirrors")
+
+	proxyProvRaw, err := json.Marshal(byName["subgen_render_user_proxy_provider"].InputSchema)
+	s.Require().NoError(err)
+	s.Contains(string(proxyProvRaw), `"enum":["all","group","inbound"]`)
 
 	// Verify schema quality improvements: descriptions, enums, non-null required arrays, clean bounds.
 	s.Contains(byName["subgen_patch_mihomo_config"].Description, "replaces that entire array")

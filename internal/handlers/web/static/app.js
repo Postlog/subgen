@@ -916,27 +916,38 @@ const app = createApp({
       help.style.setProperty("--help-offset", (gap - Math.max(minimum - available, 0)) + "px");
     },
     toggleTouchHelp(event, id) {
-      if (event.pointerType === "touch" || (event.detail && window.matchMedia("(hover: none)").matches)) {
-        this.openTouchHelp = this.openTouchHelp === id ? null : id;
+      event.stopPropagation();
+      if (this.openTouchHelp === id) {
+        this.openTouchHelp = null;
+        event.currentTarget?.blur();
+        return;
       }
+      const host = event.currentTarget?.closest(".option-help");
+      if (host) this.positionHelp({ currentTarget: host });
+      this.openTouchHelp = id;
     },
     dismissTouchHelp(event) {
-      if (!event.target.closest(".option-help")) this.openTouchHelp = null;
+      if (!this.openTouchHelp) return;
+      const host = event.target.closest(".option-help");
+      if (host && host.classList.contains("touch-open")) return;
+      if (event.target.closest(".help-icon")) return;
+      this.openTouchHelp = null;
     },
     closeModals() {
       if (this.deletePrompt) { this.answerDelete(false); return; }
-      this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
+      if (this.openTouchHelp) { this.openTouchHelp = null; return; }
+      this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
     },
   },
   mounted() {
     this.load(this.tab);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
-    document.addEventListener("pointerdown", this.dismissTouchHelp);
+    document.addEventListener("pointerdown", this.dismissTouchHelp, true);
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeModals(); });
   },
   beforeUnmount() {
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    document.removeEventListener("pointerdown", this.dismissTouchHelp);
+    document.removeEventListener("pointerdown", this.dismissTouchHelp, true);
   },
 });
 

@@ -640,3 +640,201 @@ rules:
 		})
 	}
 }
+
+func TestRender_SelectDefaultSelected(t *testing.T) {
+	t.Parallel()
+
+	sub := &entity.Subscriber{
+		SubID: "sub-1",
+		Proxies: []entity.Proxy{
+			{InboundID: 10, Name: "RU1-hy2", Hysteria2: &entity.Hysteria2Proxy{Server: "1.1.1.1", Port: 443, Password: "pw"}},
+			{InboundID: 11, Name: "RU1-vless", VLESS: &entity.VLESSProxy{Server: "1.1.1.1", Port: 443, Network: "tcp", Security: "none"}},
+		},
+	}
+
+	tt := []struct {
+		name        string
+		sub         *entity.Subscriber
+		aliases     map[int64]string
+		group       mihomo.ProxyGroup
+		wantDefault string
+	}{
+		{
+			name: "mixed_select_inbound_first",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyDirect, Alias: "No VPN"},
+				},
+			},
+			wantDefault: "RU1-hy2",
+		},
+		{
+			name:    "mixed_select_uses_inbound_alias",
+			sub:     sub,
+			aliases: map[int64]string{10: "Work Hy2"},
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyDirect},
+				},
+			},
+			wantDefault: "Work Hy2",
+		},
+		{
+			name:    "mixed_select_member_alias_overrides_inbound_alias",
+			sub:     sub,
+			aliases: map[int64]string{10: "Work Hy2"},
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10)), Alias: "Primary Work"},
+					{Kind: mihomo.PolicyDirect},
+				},
+			},
+			wantDefault: "Primary Work",
+		},
+		{
+			name: "mixed_select_falls_through_missing_first_inbound",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(99))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(11))},
+					{Kind: mihomo.PolicyDirect},
+				},
+			},
+			wantDefault: "RU1-vless",
+		},
+		{
+			name: "mixed_select_no_available_inbound_before_static",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(99))},
+					{Kind: mihomo.PolicyDirect},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+				},
+			},
+			wantDefault: "",
+		},
+		{
+			name: "mixed_select_static_first_omits_default_selected",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Main", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyDirect},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+				},
+			},
+			wantDefault: "",
+		},
+		{
+			name: "pure_use_select_omits_default_selected",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "VPN", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(11))},
+				},
+			},
+			wantDefault: "",
+		},
+		{
+			name: "mixed_fallback_omits_default_selected",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "FB", Type: mihomo.GroupFallback,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyDirect},
+				},
+			},
+			wantDefault: "",
+		},
+		{
+			name: "explicit_default_second_inbound_in_pure_use",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "VPN", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(11)), Default: true},
+				},
+			},
+			wantDefault: "RU1-vless",
+		},
+		{
+			name: "explicit_default_second_static_in_pure_proxies",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Mode", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyDirect},
+					{Kind: mihomo.PolicyReject, Default: true},
+				},
+			},
+			wantDefault: "REJECT",
+		},
+		{
+			name: "explicit_default_static_alias_in_mixed",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyDirect, Alias: "No VPN", Default: true},
+				},
+			},
+			wantDefault: "No VPN",
+		},
+		{
+			name: "explicit_default_unavailable_inbound_falls_back_to_first",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(99)), Default: true},
+					{Kind: mihomo.PolicyDirect},
+				},
+			},
+			wantDefault: "RU1-hy2",
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			out, err := Render(tc.sub, Options{
+				InboundAliases:  tc.aliases,
+				Groups:          []mihomo.ProxyGroup{tc.group},
+				PublicBase:      "https://sub.example:2097",
+				Token:           "tok1",
+				ProxiesInterval: 3600,
+			})
+			require.NoError(t, err)
+
+			var doc struct {
+				ProxyGroups []map[string]any `yaml:"proxy-groups"`
+			}
+			require.NoError(t, yaml.Unmarshal(out, &doc))
+			require.NotEmpty(t, doc.ProxyGroups)
+
+			got, exists := doc.ProxyGroups[0]["default-selected"]
+			if tc.wantDefault == "" {
+				assert.False(t, exists, "unexpected default-selected=%v", got)
+			} else {
+				assert.Equal(t, tc.wantDefault, got)
+			}
+		})
+	}
+}

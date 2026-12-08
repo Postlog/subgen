@@ -18,13 +18,18 @@ type entityNameResolver struct {
 	providerName map[int64]string // rule_providers.id -> provider name (RULE-SET payload)
 }
 
-// newEntityNameResolver indexes a subscriber's proxies (by inbound id) alongside
-// prebuilt config-level group and provider name maps.
-func newEntityNameResolver(sub *entity.Subscriber, groupName, providerName map[int64]string) entityNameResolver {
+// newEntityNameResolver indexes a subscriber's proxies (by inbound id, applying any
+// config-wide inbound alias) alongside prebuilt config-level group and provider name maps.
+func newEntityNameResolver(sub *entity.Subscriber, inboundAliases, groupName, providerName map[int64]string) entityNameResolver {
 	inboundName := make(map[int64]string, len(sub.Proxies))
 	for _, p := range sub.Proxies {
 		if p.InboundID != 0 {
-			inboundName[p.InboundID] = p.Name
+			name := p.Name
+			if alias := inboundAliases[p.InboundID]; alias != "" {
+				name = alias
+			}
+
+			inboundName[p.InboundID] = name
 		}
 	}
 

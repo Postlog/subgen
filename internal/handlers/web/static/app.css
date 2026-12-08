@@ -269,9 +269,16 @@ tr.acting{opacity:.5;}
 .grp-card{border:1px solid var(--split);border-radius:var(--bs-border-radius);background:var(--input-bg);padding:.7rem .8rem;margin-bottom:.65rem;}
 .grp-head{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;}
 .grp-members{display:flex;flex-direction:column;gap:.4rem;margin:.6rem 0 .15rem 1.1rem;padding-left:.7rem;border-left:2px solid var(--divider);}
-.mbr-row{display:flex;gap:.45rem;align-items:center;}
+.mbr-row{display:flex;gap:.45rem;align-items:center;padding:.28rem .5rem .28rem .35rem;border:1px solid transparent;border-radius:var(--bs-border-radius);transition:border-color .15s,background-color .15s;}
+.mbr-row.is-default{border:1px dashed rgba(255,255,255,.14);background:rgba(255,255,255,.025);}
 .mbr-row .form-select{max-width:340px;}
 .mbr-row .member-alias{flex:1 1 10rem;min-width:0;max-width:22rem;}
+.mbr-default-cell{margin-left:auto;display:inline-flex;align-items:center;flex:0 0 auto;}
+.help-icon.mbr-default-tag{width:auto;height:auto;border:0;border-radius:4px;padding:.2rem .45rem;font-family:inherit;font-size:.72rem;font-weight:500;line-height:1;letter-spacing:.01em;background:rgba(255,255,255,.06);user-select:none;}
+.mbr-set-default{border:0;border-radius:4px;padding:.2rem .45rem;background:transparent;color:var(--bs-secondary-color);font-size:.72rem;line-height:1;cursor:pointer;white-space:nowrap;opacity:0;transition:opacity .15s,color .15s,background-color .15s;}
+.mbr-row:hover .mbr-set-default,.mbr-row:focus-within .mbr-set-default{opacity:.75;}
+.mbr-set-default:hover,.mbr-set-default:focus-visible{opacity:1!important;color:#fff;background:rgba(255,255,255,.06);}
+.udesc-pop code{font-family:var(--font-mono);font-size:.78rem;color:#e6edf3;background:rgba(255,255,255,.07);padding:.05rem .3rem;border-radius:4px;}
 
 .rule-item{margin-bottom:.45rem;}
 .rule-row{display:flex;gap:.45rem;align-items:center;}
@@ -601,6 +608,10 @@ code{overflow-wrap:anywhere;}
   .rule-row>.form-select,.mbr-row>.form-select,.cond-row>.form-select{min-width:0;}
   /* shrink the recursive tree indent so depth doesn't starve width */
   .grp-members,.rule-conds,.cond-children{margin-left:.5rem;padding-left:.55rem;}
+  .mbr-row{padding:.35rem;}
+  .mbr-default-cell{flex:1 1 100%;margin-left:0;order:-1;}
+  .mbr-set-default{opacity:.55;padding-left:0;}
+  .mbr-default-cell .option-help.help-left .udesc-pop{left:0;right:auto;max-width:calc(100vw - 64px);}
   /* rule-provider rows: name on its own line, buttons stretch & stay tappable */
   .prov-item{row-gap:.5rem;}
   .prov-name{flex:1 1 100%;}

@@ -101,6 +101,8 @@ components:
           properties:
             alias:
               type: string
+            default:
+              type: boolean
 
     MihomoProvider:
       type: object

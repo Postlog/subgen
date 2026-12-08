@@ -382,8 +382,9 @@ func storedToDraft(stored mihomo.SubscriptionProfile) mihomo.ConfigDraft {
 
 func policyRefToDraft(ref mihomo.PolicyRef, groupIdx map[int64]int) mihomo.RefDraft {
 	d := mihomo.RefDraft{
-		Kind:  ref.Kind,
-		Alias: ref.Alias,
+		Kind:    ref.Kind,
+		Alias:   ref.Alias,
+		Default: ref.Default,
 	}
 
 	if ref.Kind == mihomo.PolicyInbound && ref.InboundID != nil {
@@ -460,6 +461,7 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrGroupURLInvalid) ||
 		errors.Is(err, mihomo.ErrGroupIntervalInvalid) ||
 		errors.Is(err, mihomo.ErrGroupToleranceInvalid) ||
+		errors.Is(err, mihomo.ErrGroupMultipleDefaults) ||
 		errors.Is(err, mihomo.ErrBadRef) ||
 		errors.Is(err, mihomo.ErrGroupRefRange) ||
 		errors.Is(err, mihomo.ErrUnknownRuleType) ||

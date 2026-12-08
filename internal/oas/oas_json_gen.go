@@ -4330,13 +4330,20 @@ func (s *MihomoGroupMember) encodeFields(e *jx.Encoder) {
 			s.Alias.Encode(e)
 		}
 	}
+	{
+		if s.Default.Set {
+			e.FieldStart("default")
+			s.Default.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfMihomoGroupMember = [4]string{
+var jsonFieldsNameOfMihomoGroupMember = [5]string{
 	0: "kind",
 	1: "inboundId",
 	2: "groupIdx",
 	3: "alias",
+	4: "default",
 }
 
 // Decode decodes MihomoGroupMember from json.
@@ -4389,6 +4396,16 @@ func (s *MihomoGroupMember) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"alias\"")
+			}
+		case "default":
+			if err := func() error {
+				s.Default.Reset()
+				if err := s.Default.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default\"")
 			}
 		default:
 			return d.Skip()

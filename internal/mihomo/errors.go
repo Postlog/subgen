@@ -26,6 +26,7 @@ var (
 	ErrGroupURLInvalid       = errors.New("proxy-group health-check url must be http or https without userinfo")
 	ErrGroupIntervalInvalid  = errors.New("proxy-group interval must be a positive number of seconds")
 	ErrGroupToleranceInvalid = errors.New("proxy-group tolerance must be a non-negative number of milliseconds")
+	ErrGroupMultipleDefaults = errors.New("proxy-group can have at most one default member")
 
 	// Policy refs (a rule target / group member).
 	ErrBadRef        = errors.New("malformed policy ref")

@@ -21,13 +21,35 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 
 	for _, g := range groups {
 		var (
-			static     []string
-			hasInbound bool
+			static           []string
+			hasInbound       bool
+			explicitDefault  string
+			autoFirstInbound string
 		)
 
 		for _, m := range g.Members {
 			if m.Kind == mihomo.PolicyInbound {
 				hasInbound = true
+
+				if g.Type == mihomo.GroupSelect {
+					if name, ok := res.resolve(m); ok {
+						if m.Alias != "" {
+							name = m.Alias
+						}
+
+						if m.Default {
+							explicitDefault = name
+						}
+
+						// In mixed select groups, Mihomo places static proxies: before use: providers.
+						// Remember the first subscriber-available inbound before any static member so
+						// default-selected preserves operator order when no explicit default is set.
+						if autoFirstInbound == "" && len(static) == 0 {
+							autoFirstInbound = name
+						}
+					}
+				}
+
 				continue
 			}
 
@@ -42,6 +64,10 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 					"name": m.Alias, "type": mihomo.GroupSelect.String(), "hidden": true, "proxies": []string{name},
 				})
 				name = m.Alias
+			}
+
+			if g.Type == mihomo.GroupSelect && m.Default {
+				explicitDefault = name
 			}
 
 			static = append(static, name)
@@ -67,6 +93,15 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 			}
 
 			gm["proxies"] = static
+		}
+
+		if g.Type == mihomo.GroupSelect {
+			switch {
+			case explicitDefault != "":
+				gm["default-selected"] = explicitDefault
+			case hasInbound && len(static) > 0 && autoFirstInbound != "":
+				gm["default-selected"] = autoFirstInbound
+			}
 		}
 
 		if g.Type.UsesHealthCheck() {

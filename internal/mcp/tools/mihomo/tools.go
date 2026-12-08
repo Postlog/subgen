@@ -296,6 +296,7 @@ type GroupMemberDTO struct {
 	InboundID *int64 `json:"inbound_id,omitempty" jsonschema:"Registered inbound ID from subgen_list_nodes (required when kind=inbound)."`
 	GroupIdx  *int   `json:"group_idx,omitempty" jsonschema:"0-based index into the groups array (required when kind=group)."`
 	Alias     string `json:"alias,omitempty" jsonschema:"Optional per-group-member display name override for an inbound (shadows inbound_aliases only inside this group)."`
+	Default   bool   `json:"default,omitempty" jsonschema:"Mark this member as the default-selected choice on a select group (at most one per select group; forbidden on other group types)."`
 }
 
 type GroupDTO struct {
@@ -864,6 +865,7 @@ func groupsFromDTO(in []GroupDTO) []mihomo.GroupDraft {
 				InboundID: m.InboundID,
 				GroupIdx:  m.GroupIdx,
 				Alias:     strings.TrimSpace(m.Alias),
+				Default:   m.Default,
 			})
 		}
 
@@ -891,6 +893,7 @@ func groupsToDTO(in []mihomo.GroupDraft) []GroupDTO {
 				InboundID: m.InboundID,
 				GroupIdx:  m.GroupIdx,
 				Alias:     m.Alias,
+				Default:   m.Default,
 			})
 		}
 

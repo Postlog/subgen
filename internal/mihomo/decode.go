@@ -35,7 +35,8 @@ type groupDTO struct {
 	Lazy      *bool  `json:"lazy"`
 	Members   []struct {
 		policyRefDTO
-		Alias string `json:"alias"`
+		Alias   string `json:"alias"`
+		Default bool   `json:"default"`
 	} `json:"members"`
 }
 
@@ -86,6 +87,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 		for _, m := range g.Members {
 			member := refFromDTO(m.policyRefDTO)
 			member.Alias = strings.TrimSpace(m.Alias)
+			member.Default = m.Default
 			members = append(members, member)
 		}
 

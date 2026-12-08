@@ -302,6 +302,70 @@ func (m *MockroutingRepo) EXPECT() *MockroutingRepoMockRecorder {
 	return m.recorder
 }
 
+// AuthoredRuleProviderMatchers mocks base method.
+func (m *MockroutingRepo) AuthoredRuleProviderMatchers(ctx context.Context, userID int64, name string) ([]mihomo.RoutingRule, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AuthoredRuleProviderMatchers", ctx, userID, name)
+	ret0, _ := ret[0].([]mihomo.RoutingRule)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// AuthoredRuleProviderMatchers indicates an expected call of AuthoredRuleProviderMatchers.
+func (mr *MockroutingRepoMockRecorder) AuthoredRuleProviderMatchers(ctx, userID, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AuthoredRuleProviderMatchers", reflect.TypeOf((*MockroutingRepo)(nil).AuthoredRuleProviderMatchers), ctx, userID, name)
+}
+
+// EffectiveInboundAliases mocks base method.
+func (m *MockroutingRepo) EffectiveInboundAliases(ctx context.Context, userID int64) (map[int64]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EffectiveInboundAliases", ctx, userID)
+	ret0, _ := ret[0].(map[int64]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EffectiveInboundAliases indicates an expected call of EffectiveInboundAliases.
+func (mr *MockroutingRepoMockRecorder) EffectiveInboundAliases(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EffectiveInboundAliases", reflect.TypeOf((*MockroutingRepo)(nil).EffectiveInboundAliases), ctx, userID)
+}
+
+// GroupForProxies mocks base method.
+func (m *MockroutingRepo) GroupForProxies(ctx context.Context, userID int64, groupName string) (mihomo.ProxyGroup, map[int64]string, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GroupForProxies", ctx, userID, groupName)
+	ret0, _ := ret[0].(mihomo.ProxyGroup)
+	ret1, _ := ret[1].(map[int64]string)
+	ret2, _ := ret[2].(bool)
+	ret3, _ := ret[3].(error)
+	return ret0, ret1, ret2, ret3
+}
+
+// GroupForProxies indicates an expected call of GroupForProxies.
+func (mr *MockroutingRepoMockRecorder) GroupForProxies(ctx, userID, groupName any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GroupForProxies", reflect.TypeOf((*MockroutingRepo)(nil).GroupForProxies), ctx, userID, groupName)
+}
+
+// InboundProxyAlias mocks base method.
+func (m *MockroutingRepo) InboundProxyAlias(ctx context.Context, userID, inboundID int64) (string, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InboundProxyAlias", ctx, userID, inboundID)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// InboundProxyAlias indicates an expected call of InboundProxyAlias.
+func (mr *MockroutingRepoMockRecorder) InboundProxyAlias(ctx, userID, inboundID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InboundProxyAlias", reflect.TypeOf((*MockroutingRepo)(nil).InboundProxyAlias), ctx, userID, inboundID)
+}
+
 // SubscriptionProfile mocks base method.
 func (m *MockroutingRepo) SubscriptionProfile(ctx context.Context, userID int64) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
 	m.ctrl.T.Helper()

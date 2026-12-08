@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Add MCP render tools for live proxy-providers and authored rule-providers (#158)
+
+Add `subgen_render_user_proxy_provider` (`scope`: `all`, `group`, `inbound`) and `subgen_render_user_rule_provider` read-only MCP tools to inspect rendered live proxy-provider YAML and authored classical rule-provider text without recording client fetches.
+
 ## 2026-12-08 — Allow clicking to pin help and admin-note popovers
 
 Allow clicking any help `?` icon or user admin-note icon in the admin UI (on desktop as well as touch) to pin its popover open so text can be selected and copied. Clicking outside the popover, pressing Escape, or clicking the icon again unpins it back to show-on-hover behavior.

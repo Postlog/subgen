@@ -177,9 +177,30 @@ const app = createApp({
         }
       }
 
+      const groupsByUid = new Map(this.cfg.groups.map((g) => [g._uid, g]));
+      const prefCanPass = (pref, seen = new Set()) => {
+        if (pref === "pass") return true;
+        if (!pref || !pref.startsWith("group:")) return false;
+        const gid = +pref.slice(6);
+        if (seen.has(gid)) return false;
+        seen.add(gid);
+        const g = groupsByUid.get(gid);
+        return !!g && g.members.some((m) => prefCanPass(m.pref, seen));
+      };
+
       const matches = this.cfg.rules.filter((r) => r.type === "MATCH");
-      if (!matches.length) w.rules.push("No MATCH rule — add a catch-all at the end.");
-      else if (this.cfg.rules[this.cfg.rules.length - 1].type !== "MATCH") w.rules.push("The MATCH rule must be last.");
+      if (!matches.length) {
+        w.rules.push("No MATCH rule — add a catch-all at the end.");
+      } else {
+        if (this.cfg.rules[this.cfg.rules.length - 1].type !== "MATCH") {
+          w.rules.push("Last rule is not MATCH — unmatched traffic will fall back to DIRECT.");
+        }
+        this.cfg.rules.forEach((r, ri) => {
+          if (r.type === "MATCH" && ri < this.cfg.rules.length - 1 && !prefCanPass(r.pref)) {
+            w.rules.push(`Rule #${ri + 1} (MATCH): rules below it will be unreachable unless the target can return PASS.`);
+          }
+        });
+      }
 
       const checkRuleNode = (node, label) => {
         if (this.isLogical(node.type)) {

@@ -130,15 +130,18 @@ func TestHandler_ConfigSave(t *testing.T) {
 		{
 			name: "error.invalid_config",
 			req: &oas.ConfigSaveReq{
-				// MATCH not last → validation fails before any scope is resolved.
+				// MATCH inside a logical rule → validation fails before any scope is resolved.
 				Rules: []oas.MihomoRule{
-					{Type: "MATCH", Target: oas.NewOptPolicyRef(oas.PolicyRef{Kind: "direct"})},
-					{Type: "DOMAIN", Value: oas.NewOptString("example.com"), Target: oas.NewOptPolicyRef(oas.PolicyRef{Kind: "direct"})},
+					{
+						Type:     "NOT",
+						Target:   oas.NewOptPolicyRef(oas.PolicyRef{Kind: "direct"}),
+						Children: []oas.MihomoRule{{Type: "MATCH"}},
+					},
 				},
 				Groups:    []oas.MihomoGroup{},
 				Providers: []oas.MihomoProvider{},
 			},
-			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgMatchNotLast},
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgMatchChild},
 		},
 		{
 			// Profile is validated last: a valid config with an empty title is rejected.

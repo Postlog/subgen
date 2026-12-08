@@ -35,10 +35,6 @@ func ValidateDraft(d ConfigDraft) error {
 		return err
 	}
 
-	if err := ValidateUDPGuards(d); err != nil {
-		return err
-	}
-
 	if err := ValidateProfile(d.Profile); err != nil {
 		return err
 	}
@@ -111,16 +107,14 @@ func ValidateProxyGroups(groups []GroupDraft) error {
 }
 
 // ValidateRoutingRules validates each top-level rule and its subtree (RuleDraft is
-// recursive), then the one cross-rule check: MATCH (if present) is last. A logical rule's
-// sub-rules (Children) are validated recursively as sub-rules (no target, no MATCH).
+// recursive). Top-level MATCH rules are allowed at any position (e.g., an upper MATCH
+// targeting a select group with PASS followed by specific rules and a final catch-all
+// MATCH). A logical rule's sub-rules (Children) are validated recursively as sub-rules
+// (no target, no MATCH).
 func ValidateRoutingRules(rules []RuleDraft, numGroups, numProviders int) error {
-	for i, rule := range rules {
+	for _, rule := range rules {
 		if err := validateRule(rule, true, 1, numGroups, numProviders); err != nil {
 			return err
-		}
-
-		if rule.Type.IsMatch() && i != len(rules)-1 {
-			return ErrMatchNotLast
 		}
 	}
 
@@ -175,45 +169,6 @@ func validateRule(r RuleDraft, top bool, depth, numGroups, numProviders int) err
 			if err := validateRule(c, false, depth+1, numGroups, numProviders); err != nil {
 				return err
 			}
-		}
-	}
-
-	return nil
-}
-
-// ValidateUDPGuards checks a validated rule/group graph. A selected PASS skips
-// its rule even for supported UDP, so an adjacent rejection would shadow PASS.
-func ValidateUDPGuards(d ConfigDraft) error {
-	if !d.Profile.BlockUnsupportedUDP {
-		return nil
-	}
-
-	seen := make(map[int]bool)
-
-	var visit func(RefDraft) bool
-
-	visit = func(ref RefDraft) bool {
-		if ref.Kind == PolicyPass {
-			return true
-		}
-
-		if ref.GroupIdx == nil || seen[*ref.GroupIdx] {
-			return false
-		}
-
-		seen[*ref.GroupIdx] = true
-		for _, member := range d.Groups[*ref.GroupIdx].Members {
-			if visit(member) {
-				return true
-			}
-		}
-
-		return false
-	}
-
-	for _, rule := range d.Rules {
-		if rule.Target != nil && rule.Target.Kind == PolicyGroup && visit(*rule.Target) {
-			return ErrUDPGuardPass
 		}
 	}
 

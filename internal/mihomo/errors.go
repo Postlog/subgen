@@ -7,7 +7,6 @@ import "errors"
 // messages (see web.UserMessage). Lower layers return these; never interpolate a
 // name/value into the error text.
 var (
-	ErrUDPGuardPass        = errors.New("UDP guard cannot distinguish selected PASS from an unsupported outbound")
 	ErrMemberAliasConflict = errors.New("group member alias in use")
 	ErrMemberAliasInvalid  = errors.New("invalid group member alias")
 	ErrInboundAliasInvalid = errors.New("invalid inbound alias")
@@ -34,7 +33,6 @@ var (
 
 	// Routing rules.
 	ErrUnknownRuleType       = errors.New("unknown rule type")
-	ErrMatchNotLast          = errors.New("MATCH rule must be last")
 	ErrRuleValueRequired     = errors.New("rule needs a value")
 	ErrRuleValueInvalid      = errors.New("rule value is invalid")
 	ErrRulePayloadNotAllowed = errors.New("rule type does not take this payload")

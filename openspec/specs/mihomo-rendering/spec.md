@@ -64,7 +64,7 @@ Rendering SHALL keep the operator's base YAML preamble and append the generated 
 
 ### Requirement: Generated UDP rejection rules
 
-Each proxy SHALL include an explicit UDP flag. A config MAY request generated rejection rules for UDP skipped by group and inbound targets. Rules SHALL retain order, per-subscriber filtering and no-resolve semantics.
+Each proxy SHALL include an explicit UDP flag. A config MAY request generated rejection rules for UDP skipped by group and inbound targets, omitting the generated rejection rule on targets that directly or transitively contain `PASS` so a selected `PASS` continues to subsequent rules for both TCP and UDP (including upper `MATCH` toggle rules). Rules SHALL retain order, per-subscriber filtering and no-resolve semantics.
 
 #### Scenario: Generated UDP rejection rules
 

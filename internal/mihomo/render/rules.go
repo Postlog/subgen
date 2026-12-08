@@ -8,6 +8,55 @@ import (
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
+// computePassGroups reports, for each group ID, whether the group directly or
+// transitively contains a PolicyPass member.
+//
+// Why this matters for BlockUnsupportedUDP:
+//   - When a rule targets a proxy with udp: false, Mihomo skips the rule and continues
+//     down the rules list, so subgen appends an adjacent UDP REJECT guard to prevent
+//     unsupported UDP from leaking into later rules or implicit DIRECT.
+//   - When a rule targets a group whose selected member resolves to PASS, Mihomo ALSO
+//     skips the rule and continues down the rules list — for BOTH TCP and UDP. An
+//     adjacent UDP REJECT guard would silently drop all UDP whenever PASS is selected
+//     (e.g., an upper MATCH toggle that falls through to regular rules when disabled).
+//   - Skipping UDP-guard emission on PASS-reachable groups preserves PASS fallthrough
+//     for both TCP and UDP while keeping UDP guards active on every non-PASS rule.
+func computePassGroups(groups []mihomo.ProxyGroup) map[int64]bool {
+	byID := make(map[int64]mihomo.ProxyGroup, len(groups))
+	for _, g := range groups {
+		byID[g.ID] = g
+	}
+
+	memo := make(map[int64]bool, len(groups))
+
+	var visit func(id int64) bool
+
+	visit = func(id int64) bool {
+		if v, ok := memo[id]; ok {
+			return v
+		}
+
+		// Pre-mark false to guard against cycles if called on unvalidated input.
+		memo[id] = false
+
+		for _, m := range byID[id].Members {
+			if m.Kind == mihomo.PolicyPass ||
+				(m.Kind == mihomo.PolicyGroup && m.GroupID != nil && visit(*m.GroupID)) {
+				memo[id] = true
+				return true
+			}
+		}
+
+		return false
+	}
+
+	for _, g := range groups {
+		visit(g.ID)
+	}
+
+	return memo
+}
+
 // buildRules renders the routing rules as mihomo rule lines for one subscriber. Line
 // shape: MATCHER,TARGET[,no-resolve], where MATCHER is TYPE[,VALUE] for a plain rule,
 // RULE-SET,<provider name> for a rule-set, or TYPE,((c1),(c2),…) for a logical rule
@@ -18,7 +67,7 @@ import (
 // that inbound, a hidden select wrapper group backed by /proxies/inbounds/{id} is
 // synthesized so Mihomo rules never target a proxy-provider item directly and live edits
 // propagate without a profile reload.
-func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, wrappers *inboundWrapperPool) ([]string, map[string][]string) {
+func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, wrappers *inboundWrapperPool, passGroups map[int64]bool) ([]string, map[string][]string) {
 	subRules := make(map[string][]string)
 	out := make([]string, 0, len(rules))
 
@@ -57,6 +106,13 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, w
 		out = append(out, line)
 
 		if !o.BlockUnsupportedUDP || (rule.Target.Kind != mihomo.PolicyInbound && rule.Target.Kind != mihomo.PolicyGroup) {
+			continue
+		}
+
+		// Do not emit an adjacent UDP REJECT guard when the target group can resolve to
+		// PASS; otherwise a selected PASS would hit the guard and drop all UDP packets
+		// instead of continuing to rules below (see computePassGroups).
+		if rule.Target.Kind == mihomo.PolicyGroup && rule.Target.GroupID != nil && passGroups[*rule.Target.GroupID] {
 			continue
 		}
 

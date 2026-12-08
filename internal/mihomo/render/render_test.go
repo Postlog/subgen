@@ -1139,3 +1139,72 @@ func TestRender_OrderedMixedGroups(t *testing.T) {
 		assert.Equal(t, "REJECT", byName["_inbound_24"]["empty-fallback"])
 	})
 }
+
+func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
+	t.Parallel()
+
+	sub := &entity.Subscriber{
+		Proxies: []entity.Proxy{
+			{InboundID: 10, Name: "WorkVLESS", UDPDisabled: true, VLESS: &entity.VLESSProxy{Server: "ru1.example", Port: 10583, UUID: uuidRU1force}},
+			{InboundID: 20, Name: "NL2", Hysteria2: &entity.Hysteria2Proxy{Server: "nl2.example", Port: 443, Password: "pw"}},
+		},
+	}
+
+	out, err := Render(sub, Options{
+		BlockUnsupportedUDP: true,
+		Groups: []mihomo.ProxyGroup{
+			{
+				ID: 1, Name: "WorkVPN", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))}},
+			},
+			{
+				// Direct PASS member -> upper MATCH must NOT emit NETWORK,UDP,REJECT.
+				ID: 2, Name: "AllThroughWork", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyPass, Alias: "No"},
+					{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1)), Alias: "Yes"},
+				},
+			},
+			{
+				// Transitive PASS via group 2 -> DOMAIN-SUFFIX must NOT emit UDP guard.
+				ID: 3, Name: "NestedPass", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(20))},
+				},
+			},
+			{
+				// Normal group without PASS -> keeps its UDP guard.
+				ID: 4, Name: "Default", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyDirect},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(20))},
+				},
+			},
+		},
+		Rules: []mihomo.RoutingRule{
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2))}},
+			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("google.com"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3))}},
+			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("avito.ru"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(4))}},
+		},
+		PublicBase:      "https://sub.example:2097",
+		Token:           "tok1",
+		ProxiesInterval: 1800,
+	})
+	require.NoError(t, err)
+
+	var doc struct {
+		Rules []string `yaml:"rules"`
+	}
+	require.NoError(t, yaml.Unmarshal(out, &doc))
+
+	assert.Equal(t, []string{
+		"MATCH,AllThroughWork",
+		"DOMAIN-SUFFIX,google.com,NestedPass",
+		"DOMAIN-SUFFIX,avito.ru,WorkVPN",
+		"AND,((NETWORK,UDP),(DOMAIN-SUFFIX,avito.ru)),REJECT",
+		"MATCH,Default",
+		"NETWORK,UDP,REJECT",
+	}, doc.Rules)
+}

@@ -311,7 +311,7 @@ type GroupDTO struct {
 }
 
 type RuleDTO struct {
-	Type        string           `json:"type" jsonschema:"Mihomo rule type from subgen_get_mihomo_schema (e.g. DOMAIN-SUFFIX, IP-CIDR, DST-PORT, NETWORK, RULE-SET, AND, OR, NOT, MATCH). MATCH must be last."`
+	Type        string           `json:"type" jsonschema:"Mihomo rule type from subgen_get_mihomo_schema (e.g. DOMAIN-SUFFIX, IP-CIDR, DST-PORT, NETWORK, RULE-SET, AND, OR, NOT, MATCH). Top-level MATCH is allowed at any position (for example, paired with a PASS group before later rules)."`
 	Value       *string          `json:"value,omitempty" jsonschema:"Rule match value in Mihomo syntax (e.g. example.com, 10.0.0.0/8, 443, udp). Omit for MATCH, RULE-SET, and logical rules."`
 	ProviderIdx *int             `json:"provider_idx,omitempty" jsonschema:"0-based index into the providers array (required when type=RULE-SET). Recompute if providers change order."`
 	NoResolve   *bool            `json:"no_resolve,omitempty" jsonschema:"Append no-resolve to IP-based rules (IP-CIDR, IP-CIDR6, GEOIP, etc.) to avoid DNS lookups."`
@@ -558,7 +558,7 @@ type ValidateConfigInput struct {
 	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for inbounds with udp=false."`
 	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`
 	Groups                []GroupDTO        `json:"groups" jsonschema:"Ordered proxy-groups array (referenced by 0-based group_idx)."`
-	Rules                 []RuleDTO         `json:"rules" jsonschema:"Ordered routing rules array (MATCH, if present, must be last)."`
+	Rules                 []RuleDTO         `json:"rules" jsonschema:"Ordered routing rules array (top-level MATCH is allowed at any position; add a trailing catch-all MATCH if desired)."`
 	Providers             []ProviderDTO     `json:"providers" jsonschema:"Ordered rule-providers array (referenced by 0-based provider_idx)."`
 	BaseYAML              string            `json:"base_yaml" jsonschema:"Base Mihomo YAML snippet (max 256 KiB; must not contain generated keys like proxies, proxy-groups, rules, rule-providers)."`
 	ProfileTitle          string            `json:"profile_title" jsonschema:"Subscription profile display title (supports {user} placeholder)."`
@@ -620,7 +620,7 @@ type SaveConfigInput struct {
 	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for inbounds with udp=false."`
 	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`
 	Groups                []GroupDTO        `json:"groups" jsonschema:"Complete ordered proxy-groups array (referenced by 0-based group_idx)."`
-	Rules                 []RuleDTO         `json:"rules" jsonschema:"Complete ordered routing rules array (MATCH, if present, must be last)."`
+	Rules                 []RuleDTO         `json:"rules" jsonschema:"Complete ordered routing rules array (top-level MATCH is allowed at any position; add a trailing catch-all MATCH if desired)."`
 	Providers             []ProviderDTO     `json:"providers" jsonschema:"Complete ordered rule-providers array (referenced by 0-based provider_idx)."`
 	BaseYAML              string            `json:"base_yaml" jsonschema:"Base Mihomo YAML snippet (max 256 KiB; must not contain generated keys)."`
 	ProfileTitle          string            `json:"profile_title" jsonschema:"Subscription profile display title (supports {user} placeholder)."`

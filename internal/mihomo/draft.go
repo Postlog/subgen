@@ -66,7 +66,7 @@ type RuleDraft struct {
 // neither value nor provider; RULE-SET carries a provider and no value; every other type
 // carries a value and no provider. Children are allowed only on a logical type, and
 // no-resolve only where the type supports it. The positional rules (a top-level rule has a
-// target, a sub-rule does not; MATCH only at the top and last; index ranges; arity) are
+// target, a sub-rule does not; MATCH only at the top; index ranges; arity) are
 // checked by ValidateRoutingRules, which knows a node's position and the counts.
 func (r RuleDraft) Valid() error {
 	if !r.Type.Valid() {

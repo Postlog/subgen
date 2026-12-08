@@ -46,7 +46,7 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, w
 		}
 
 		if rule.Target.Kind == mihomo.PolicyInbound && rule.Target.InboundID != nil {
-			target = wrappers.ensure(*rule.Target.InboundID, nil)
+			target = wrappers.ensure(*rule.Target.InboundID)
 		}
 
 		line := matcher + "," + target

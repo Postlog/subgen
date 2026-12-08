@@ -182,7 +182,6 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 // order; inbounds the subscriber does not have are silently omitted.
 func buildOrderedGroupMembers(g mihomo.ProxyGroup, res entityNameResolver, wrappers *inboundWrapperPool, hidden *[]map[string]any) []string {
 	ordered := make([]string, 0, len(g.Members))
-	hc := groupProviderHealthCheck(g)
 
 	for _, m := range g.Members {
 		if m.Kind == mihomo.PolicyInbound {
@@ -196,7 +195,7 @@ func buildOrderedGroupMembers(g mihomo.ProxyGroup, res entityNameResolver, wrapp
 				continue
 			}
 
-			ordered = append(ordered, wrappers.ensure(*m.InboundID, hc))
+			ordered = append(ordered, wrappers.ensure(*m.InboundID))
 
 			continue
 		}

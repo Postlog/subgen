@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Simplify hidden inbound wrappers and add `empty-fallback: REJECT` (#164)
+
+Remove redundant provider-level `health-check:` from synthesized `inbound-<id>` providers (parent `fallback` groups in Mihomo already probe `_inbound_<id>` directly per test URL, so one `_inbound_<id>` wrapper and one `inbound-<id>` provider now serve all rules and groups for the same inbound without duplicate health-check probes). Emit `exclude-filter: ^__subgen_empty__$` and `empty-fallback: REJECT` on synthesized `_inbound_<id>` wrappers so revoked inbounds fail closed on Mihomo v1.19+ (immediately failing over in `fallback` groups even when the probe URL is reachable via `DIRECT`) while degrading gracefully on older clients.
+
 ## 2026-12-08 — Support hidden proxy-groups and preserve member order in mixed fallback/relay groups (#163)
 
 Add an optional `hidden` flag (`migrations/0028-group-hidden.sql`, OpenAPI, MCP `GroupDTO`, and config editor checkbox) to emit Mihomo's `hidden: true` on any operator-defined proxy-group (useful for transparent automatic `fallback` or `relay` groups). Preserve exact operator-defined member order in mixed `fallback` and `relay` groups where an inbound precedes a static member (`group`, `DIRECT`, etc.) by wrapping each subscriber-available inbound in a hidden `_inbound_<id>` `select` group backed by its live `/proxies/inbounds/{id}` provider (deduplicated with direct inbound rule wrappers and isolating distinct cache paths per health-check probe), avoiding Mihomo's implicit `proxies:`-before-`use:` reordering without sacrificing live proxy updates.

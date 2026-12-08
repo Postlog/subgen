@@ -205,6 +205,7 @@ type ConfigSaveReq struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+	ProxiesInterval       int              `json:"proxiesInterval"`
 	UserId                OptInt64         `json:"userId"`
 }
 
@@ -266,6 +267,11 @@ func (s *ConfigSaveReq) GetFilename() string {
 // GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
 func (s *ConfigSaveReq) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
+}
+
+// GetProxiesInterval returns the value of ProxiesInterval.
+func (s *ConfigSaveReq) GetProxiesInterval() int {
+	return s.ProxiesInterval
 }
 
 // GetUserId returns the value of UserId.
@@ -331,6 +337,11 @@ func (s *ConfigSaveReq) SetFilename(val string) {
 // SetProfileUpdateInterval sets the value of ProfileUpdateInterval.
 func (s *ConfigSaveReq) SetProfileUpdateInterval(val int) {
 	s.ProfileUpdateInterval = val
+}
+
+// SetProxiesInterval sets the value of ProxiesInterval.
+func (s *ConfigSaveReq) SetProxiesInterval(val int) {
+	s.ProxiesInterval = val
 }
 
 // SetUserId sets the value of UserId.
@@ -1106,6 +1117,7 @@ type MihomoConfig struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+	ProxiesInterval       int              `json:"proxiesInterval"`
 }
 
 // GetRevision returns the value of Revision.
@@ -1168,6 +1180,11 @@ func (s *MihomoConfig) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
 }
 
+// GetProxiesInterval returns the value of ProxiesInterval.
+func (s *MihomoConfig) GetProxiesInterval() int {
+	return s.ProxiesInterval
+}
+
 // SetRevision sets the value of Revision.
 func (s *MihomoConfig) SetRevision(val OptInt64) {
 	s.Revision = val
@@ -1226,6 +1243,11 @@ func (s *MihomoConfig) SetFilename(val string) {
 // SetProfileUpdateInterval sets the value of ProfileUpdateInterval.
 func (s *MihomoConfig) SetProfileUpdateInterval(val int) {
 	s.ProfileUpdateInterval = val
+}
+
+// SetProxiesInterval sets the value of ProxiesInterval.
+func (s *MihomoConfig) SetProxiesInterval(val int) {
+	s.ProxiesInterval = val
 }
 
 func (*MihomoConfig) configGetRes() {}
@@ -3025,6 +3047,122 @@ func (s RulesServiceUnavailable) Read(p []byte) (n int, err error) {
 
 func (*RulesServiceUnavailable) rulesRes() {}
 
+type SubGroupProxiesNotFound struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubGroupProxiesNotFound) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*SubGroupProxiesNotFound) subGroupProxiesRes() {}
+
+type SubGroupProxiesOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubGroupProxiesOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// SubGroupProxiesOKHeaders wraps SubGroupProxiesOK with response headers.
+type SubGroupProxiesOKHeaders struct {
+	XContentTypeOptions OptString
+	Response            SubGroupProxiesOK
+}
+
+// GetXContentTypeOptions returns the value of XContentTypeOptions.
+func (s *SubGroupProxiesOKHeaders) GetXContentTypeOptions() OptString {
+	return s.XContentTypeOptions
+}
+
+// GetResponse returns the value of Response.
+func (s *SubGroupProxiesOKHeaders) GetResponse() SubGroupProxiesOK {
+	return s.Response
+}
+
+// SetXContentTypeOptions sets the value of XContentTypeOptions.
+func (s *SubGroupProxiesOKHeaders) SetXContentTypeOptions(val OptString) {
+	s.XContentTypeOptions = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubGroupProxiesOKHeaders) SetResponse(val SubGroupProxiesOK) {
+	s.Response = val
+}
+
+func (*SubGroupProxiesOKHeaders) subGroupProxiesRes() {}
+
+type SubInboundProxiesNotFound struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubInboundProxiesNotFound) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*SubInboundProxiesNotFound) subInboundProxiesRes() {}
+
+type SubInboundProxiesOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubInboundProxiesOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// SubInboundProxiesOKHeaders wraps SubInboundProxiesOK with response headers.
+type SubInboundProxiesOKHeaders struct {
+	XContentTypeOptions OptString
+	Response            SubInboundProxiesOK
+}
+
+// GetXContentTypeOptions returns the value of XContentTypeOptions.
+func (s *SubInboundProxiesOKHeaders) GetXContentTypeOptions() OptString {
+	return s.XContentTypeOptions
+}
+
+// GetResponse returns the value of Response.
+func (s *SubInboundProxiesOKHeaders) GetResponse() SubInboundProxiesOK {
+	return s.Response
+}
+
+// SetXContentTypeOptions sets the value of XContentTypeOptions.
+func (s *SubInboundProxiesOKHeaders) SetXContentTypeOptions(val OptString) {
+	s.XContentTypeOptions = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubInboundProxiesOKHeaders) SetResponse(val SubInboundProxiesOK) {
+	s.Response = val
+}
+
+func (*SubInboundProxiesOKHeaders) subInboundProxiesRes() {}
+
 type SubNotFound struct {
 	Data io.Reader
 }
@@ -3115,6 +3253,64 @@ func (s *SubOKHeaders) SetResponse(val SubOK) {
 }
 
 func (*SubOKHeaders) subRes() {}
+
+type SubProxiesNotFound struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubProxiesNotFound) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*SubProxiesNotFound) subProxiesRes() {}
+
+type SubProxiesOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubProxiesOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// SubProxiesOKHeaders wraps SubProxiesOK with response headers.
+type SubProxiesOKHeaders struct {
+	XContentTypeOptions OptString
+	Response            SubProxiesOK
+}
+
+// GetXContentTypeOptions returns the value of XContentTypeOptions.
+func (s *SubProxiesOKHeaders) GetXContentTypeOptions() OptString {
+	return s.XContentTypeOptions
+}
+
+// GetResponse returns the value of Response.
+func (s *SubProxiesOKHeaders) GetResponse() SubProxiesOK {
+	return s.Response
+}
+
+// SetXContentTypeOptions sets the value of XContentTypeOptions.
+func (s *SubProxiesOKHeaders) SetXContentTypeOptions(val OptString) {
+	s.XContentTypeOptions = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubProxiesOKHeaders) SetResponse(val SubProxiesOK) {
+	s.Response = val
+}
+
+func (*SubProxiesOKHeaders) subProxiesRes() {}
 
 type SubRulesNotFound struct {
 	Data io.Reader

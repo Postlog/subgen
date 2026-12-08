@@ -147,10 +147,10 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO mihomo_profile(config_id,title,filename,hide_global,block_unsupported_udp,update_interval) VALUES(?,?,?,?,?,?)
+		`INSERT INTO mihomo_profile(config_id,title,filename,hide_global,block_unsupported_udp,update_interval,proxies_interval) VALUES(?,?,?,?,?,?,?)
 		 ON CONFLICT(config_id) DO UPDATE SET
-		   title=excluded.title, filename=excluded.filename, hide_global=excluded.hide_global, block_unsupported_udp=excluded.block_unsupported_udp, update_interval=excluded.update_interval`,
-		configID, draft.Profile.Title, draft.Profile.Filename, draft.Profile.HideGlobal, draft.Profile.BlockUnsupportedUDP, draft.Profile.UpdateInterval); err != nil {
+		   title=excluded.title, filename=excluded.filename, hide_global=excluded.hide_global, block_unsupported_udp=excluded.block_unsupported_udp, update_interval=excluded.update_interval, proxies_interval=excluded.proxies_interval`,
+		configID, draft.Profile.Title, draft.Profile.Filename, draft.Profile.HideGlobal, draft.Profile.BlockUnsupportedUDP, draft.Profile.UpdateInterval, draft.Profile.ProxiesInterval); err != nil {
 		return 0, false, err
 	}
 
@@ -159,8 +159,8 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 	}
 
 	// Fingerprint only what affects the rendered /sub YAML (excluding live-delivered
-	// authored rule-provider matchers) using stable array indices so repeated saves and
-	// live-only edits keep the subscription revision unchanged.
+	// authored matchers, inbound aliases, and per-inbound group member details) so
+	// repeated saves and live-only edits keep the subscription revision unchanged.
 	digest, err := subscriptionDraftDigest(draft)
 	if err != nil {
 		return 0, false, fmt.Errorf("subscriptionDraftDigest: %w", err)
@@ -192,12 +192,42 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 }
 
 // subscriptionDraftDigest fingerprints the portions of draft that change the main
-// /sub/{kind}/{token} YAML. Authored rule-provider matchers are served live via
-// /sub/{kind}/{token}/rules/{name}, so editing them without changing provider metadata
-// does not invalidate subscribed clients.
+// /sub/{kind}/{token} YAML. Live-delivered inputs (authored rule-provider matchers,
+// inbound aliases, and inbound member lists/aliases inside groups whose has-inbound flag
+// did not change) are excluded so editing them does not mark subscribed clients outdated.
 func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
+	type groupDigest struct {
+		Name       string
+		Type       mihomo.ProxyGroupType
+		URL        string
+		Interval   *int
+		Tolerance  *int
+		Lazy       *bool
+		Static     []mihomo.RefDraft
+		HasInbound bool
+	}
+
+	groups := make([]groupDigest, len(draft.Groups))
+	for i, g := range draft.Groups {
+		gd := groupDigest{
+			Name: g.Name, Type: g.Type, URL: g.URL,
+			Interval: g.Interval, Tolerance: g.Tolerance, Lazy: g.Lazy,
+		}
+		for _, m := range g.Members {
+			if m.Kind == mihomo.PolicyInbound {
+				gd.HasInbound = true
+				continue
+			}
+
+			gd.Static = append(gd.Static, m)
+		}
+
+		groups[i] = gd
+	}
+
+	var provs []mihomo.RuleProvider
 	if len(draft.Providers) > 0 {
-		provs := make([]mihomo.RuleProvider, len(draft.Providers))
+		provs = make([]mihomo.RuleProvider, len(draft.Providers))
 		copy(provs, draft.Providers)
 
 		for i := range provs {
@@ -205,11 +235,23 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 				provs[i].Matchers = nil
 			}
 		}
-
-		draft.Providers = provs
 	}
 
-	encoded, err := json.Marshal(draft)
+	payload := struct {
+		Groups    []groupDigest
+		Rules     []mihomo.RuleDraft
+		Providers []mihomo.RuleProvider
+		BaseYAML  string
+		Profile   mihomo.Profile
+	}{
+		Groups:    groups,
+		Rules:     draft.Rules,
+		Providers: provs,
+		BaseYAML:  draft.BaseYAML,
+		Profile:   draft.Profile,
+	}
+
+	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return [32]byte{}, fmt.Errorf("json.Marshal: %w", err)
 	}

@@ -62,7 +62,26 @@ func TestLoad(t *testing.T) {
 			env: map[string]string{
 				"SUBGEN_SECRET":          "s3cr3t",
 				"SUBGEN_ADMIN_PASSWORD":  "pw",
+				"SUBGEN_PUBLIC_BASE":     "https://subgen.example.com",
 				"SUBGEN_TRUSTED_PROXIES": "not-an-ip",
+			},
+			wantErr: true,
+		},
+		{
+			name: "error.missing_public_base",
+			env: map[string]string{
+				"SUBGEN_SECRET":         "s3cr3t",
+				"SUBGEN_ADMIN_PASSWORD": "pw",
+				"SUBGEN_PUBLIC_BASE":    "",
+			},
+			wantErr: true,
+		},
+		{
+			name: "error.invalid_public_base",
+			env: map[string]string{
+				"SUBGEN_SECRET":         "s3cr3t",
+				"SUBGEN_ADMIN_PASSWORD": "pw",
+				"SUBGEN_PUBLIC_BASE":    "not-a-url",
 			},
 			wantErr: true,
 		},
@@ -125,6 +144,7 @@ func TestLoad(t *testing.T) {
 			env: map[string]string{
 				"SUBGEN_SECRET":         "s3cr3t",
 				"SUBGEN_ADMIN_PASSWORD": "pw",
+				"SUBGEN_PUBLIC_BASE":    "https://sub.example:2097",
 				"SUBGEN_TLS_CERT":       "",
 				"SUBGEN_TLS_KEY":        "",
 			},
@@ -132,6 +152,7 @@ func TestLoad(t *testing.T) {
 				Database:      Database{DBPath: "db/subgen.db"},
 				StaticDir:     "",
 				Listen:        "0.0.0.0:2097",
+				PublicBase:    "https://sub.example:2097",
 				Secret:        "s3cr3t",
 				AdminUser:     "admin",
 				AdminPassword: "pw",
@@ -144,6 +165,7 @@ func TestLoad(t *testing.T) {
 			env: map[string]string{
 				"SUBGEN_SECRET":         "s3cr3t",
 				"SUBGEN_ADMIN_PASSWORD": "pw",
+				"SUBGEN_PUBLIC_BASE":    "https://sub.example:2097/",
 				"SUBGEN_STATIC_DIR":     "/srv/static",
 				"SUBGEN_TLS_CERT":       "/etc/cert.pem",
 				"SUBGEN_TLS_KEY":        "/etc/key.pem",
@@ -153,6 +175,7 @@ func TestLoad(t *testing.T) {
 				Database:      Database{DBPath: "db/subgen.db"},
 				StaticDir:     "/srv/static",
 				Listen:        "127.0.0.1:9999",
+				PublicBase:    "https://sub.example:2097/",
 				TLSCert:       "/etc/cert.pem",
 				TLSKey:        "/etc/key.pem",
 				Secret:        "s3cr3t",

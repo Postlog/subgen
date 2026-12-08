@@ -48,7 +48,7 @@ func TestHandler_ConfigGet(t *testing.T) {
 			buildRoutingMock: func(m *MockroutingRepo) {
 				m.EXPECT().EditorProfile(gomock.Any(), (*int64)(nil)).Return(mihomo.SubscriptionProfile{
 					Rules:    []mihomo.RoutingRule{{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyDirect}}},
-					BaseYAML: "mode: rule\n", Profile: mihomo.Profile{HideGlobal: true, BlockUnsupportedUDP: true, Title: "X", Filename: "x.yaml", UpdateInterval: 12},
+					BaseYAML: "mode: rule\n", Profile: mihomo.Profile{HideGlobal: true, BlockUnsupportedUDP: true, Title: "X", Filename: "x.yaml", UpdateInterval: 12, ProxiesInterval: 1800},
 				}, entity.ConfigVersion{ID: 7, Revision: 3}, nil)
 			},
 			result: &oas.MihomoConfig{
@@ -62,6 +62,7 @@ func TestHandler_ConfigGet(t *testing.T) {
 				ProfileTitle:          "X",
 				Filename:              "x.yaml",
 				ProfileUpdateInterval: 12,
+				ProxiesInterval:       1800,
 			},
 		},
 		{

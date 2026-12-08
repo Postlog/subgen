@@ -152,6 +152,24 @@ type Handler interface {
 	//
 	// GET /sub/{kind}/{token}
 	Sub(ctx context.Context, params SubParams) (SubRes, error)
+	// SubGroupProxies implements subGroupProxies operation.
+	//
+	// Fetch a proxy-group's inbound proxies (mihomo proxy-provider YAML).
+	//
+	// GET /sub/{kind}/{token}/proxies/groups/{name}
+	SubGroupProxies(ctx context.Context, params SubGroupProxiesParams) (SubGroupProxiesRes, error)
+	// SubInboundProxies implements subInboundProxies operation.
+	//
+	// Fetch a single rule-referenced inbound proxy (mihomo proxy-provider YAML).
+	//
+	// GET /sub/{kind}/{token}/proxies/inbounds/{id}
+	SubInboundProxies(ctx context.Context, params SubInboundProxiesParams) (SubInboundProxiesRes, error)
+	// SubProxies implements subProxies operation.
+	//
+	// Fetch all subscriber proxies (mihomo proxy-provider YAML).
+	//
+	// GET /sub/{kind}/{token}/proxies
+	SubProxies(ctx context.Context, params SubProxiesParams) (SubProxiesRes, error)
 	// SubRules implements subRules operation.
 	//
 	// Fetch an authored rule-provider's list (classical text).

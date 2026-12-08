@@ -6,26 +6,34 @@ import (
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
-// buildGroups renders the operator-defined proxy-groups for one subscriber. Each group's
-// members are resolved via the per-client resolver; an inbound a subscriber lacks is the
-// expected miss and is dropped silently, while any other unresolved member is logged at
-// Error (invalid stored config). A group left with no members falls back to DIRECT
-// (mihomo requires ≥1). interval/tolerance/lazy are emitted when set (non-nil) — a nil
-// field means "not set / not applicable to the type" and is omitted.
-func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver) []map[string]any {
+// buildGroups renders the operator-defined proxy-groups for one subscriber and the
+// server-filtered per-group proxy-providers backing any group that contains inbound
+// members. Built-in policies and group references stay inline under proxies: (wrapping
+// any aliased static member in a hidden selector); inbound members are pulled via use:
+// with no client-side filter regex so adding, renaming, aliasing, or reordering inbounds
+// updates live without a profile reload. When a group mixes static proxies: and use:,
+// exclude-filter hides the provider's empty-state sentinel without stripping built-in DIRECT.
+func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, takenProviderKeys map[string]bool) ([]map[string]any, map[string]any) {
 	out := make([]map[string]any, 0, len(groups))
+	providers := map[string]any{}
 
 	var hidden []map[string]any
 
 	for _, g := range groups {
-		members := make([]string, 0, len(g.Members))
+		var (
+			static     []string
+			hasInbound bool
+		)
+
 		for _, m := range g.Members {
+			if m.Kind == mihomo.PolicyInbound {
+				hasInbound = true
+				continue
+			}
+
 			name, ok := res.resolve(m)
 			if !ok {
-				if m.Kind != mihomo.PolicyInbound {
-					slog.Error("render: group member did not resolve", "subID", res.subID, "group", g.Name, "kind", string(m.Kind))
-				}
-
+				slog.Error("render: group member did not resolve", "subID", res.subID, "group", g.Name, "kind", string(m.Kind))
 				continue
 			}
 
@@ -36,17 +44,29 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver) []map[strin
 				name = m.Alias
 			}
 
-			members = append(members, name)
-		}
-
-		if len(members) == 0 {
-			members = []string{"DIRECT"}
+			static = append(static, name)
 		}
 
 		gm := map[string]any{
-			"name":    g.Name,
-			"type":    g.Type.String(),
-			"proxies": members,
+			"name": g.Name,
+			"type": g.Type.String(),
+		}
+
+		if hasInbound {
+			provKey := allocProviderKey("group-"+g.Name, takenProviderKeys)
+			providers[provKey] = proxyProviderEntry(groupProviderURL(o, g.Name), o.ProxiesInterval, groupProviderHealthCheck(g))
+			gm["use"] = []string{provKey}
+
+			if len(static) > 0 {
+				gm["proxies"] = static
+				gm["exclude-filter"] = emptyProxyExcludeFilter
+			}
+		} else {
+			if len(static) == 0 {
+				static = []string{"DIRECT"}
+			}
+
+			gm["proxies"] = static
 		}
 
 		if g.Type.UsesHealthCheck() {
@@ -70,18 +90,16 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver) []map[strin
 		out = append(out, gm)
 	}
 
-	return append(out, hidden...)
+	return append(out, hidden...), providers
 }
 
-// Mihomo builds its default GLOBAL in this order. Use the rendered names so
-// per-subscriber filtering and member/inbound aliases are reflected here too.
-func hideGlobalGroup(groups, proxies []map[string]any) []map[string]any {
+// hideGlobalGroup marks an explicit GLOBAL group hidden, or synthesizes a hidden GLOBAL
+// selector referencing DIRECT, REJECT, and every rendered group (without creating an
+// extra background proxy-provider when operator groups already exist).
+func hideGlobalGroup(groups []map[string]any) []map[string]any {
 	const global = "GLOBAL"
 
 	members := []string{"DIRECT", "REJECT"}
-	for _, proxy := range proxies {
-		members = append(members, proxy["name"].(string))
-	}
 
 	for _, group := range groups {
 		name := group["name"].(string)
@@ -94,6 +112,34 @@ func hideGlobalGroup(groups, proxies []map[string]any) []map[string]any {
 	}
 
 	return append(groups, map[string]any{
-		"name": global, "type": mihomo.GroupSelect.String(), "hidden": true, "proxies": members,
+		"name":    global,
+		"type":    mihomo.GroupSelect.String(),
+		"hidden":  true,
+		"proxies": members,
 	})
+}
+
+// minimalGlobalGroup synthesizes an explicit GLOBAL selector for configs with no
+// operator-defined proxy-groups so Mihomo exposes the subscriber's live proxies provider
+// (Mihomo's implicit GLOBAL only includes inline proxies and proxy-groups, not providers).
+func minimalGlobalGroup(groups []map[string]any, allKey string, hidden bool) []map[string]any {
+	members := make([]string, 0, 2+len(groups))
+	members = append(members, "DIRECT", "REJECT")
+
+	for _, group := range groups {
+		members = append(members, group["name"].(string))
+	}
+
+	gm := map[string]any{
+		"name":           "GLOBAL",
+		"type":           mihomo.GroupSelect.String(),
+		"proxies":        members,
+		"use":            []string{allKey},
+		"exclude-filter": emptyProxyExcludeFilter,
+	}
+	if hidden {
+		gm["hidden"] = true
+	}
+
+	return append(groups, gm)
 }

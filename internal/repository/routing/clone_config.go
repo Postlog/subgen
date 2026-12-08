@@ -449,8 +449,8 @@ func cloneSettings(ctx context.Context, tx *sql.Tx, src, dst int64) error {
 // back to defaults like any config without a profile row.
 func cloneProfile(ctx context.Context, tx *sql.Tx, src, dst int64) error {
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO mihomo_profile(config_id,title,filename,hide_global,block_unsupported_udp,update_interval)
-		 SELECT ?,title,filename,hide_global,block_unsupported_udp,update_interval FROM mihomo_profile WHERE config_id=?`, dst, src); err != nil {
+		`INSERT INTO mihomo_profile(config_id,title,filename,hide_global,block_unsupported_udp,update_interval,proxies_interval)
+		 SELECT ?,title,filename,hide_global,block_unsupported_udp,update_interval,proxies_interval FROM mihomo_profile WHERE config_id=?`, dst, src); err != nil {
 		return err
 	}
 

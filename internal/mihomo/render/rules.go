@@ -14,14 +14,16 @@ import (
 // (AND/OR/NOT). For RULE-SET the value is the provider name, resolved from the id.
 //
 // A rule whose target is a per-client inbound the subscriber lacks is the one EXPECTED
-// miss — it is dropped silently (per-subscriber filtering). Any other unresolved ref (a
-// group target, or a RULE-SET whose provider id is missing — at the top level or inside a
-// logical rule) means stored config that validation should have made impossible: it is
-// logged at Error with context, then the rule is dropped so the subscription still
-// renders.
-func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, blockUDP bool) ([]string, map[string][]string) {
+// miss — it is dropped silently (per-subscriber filtering). When the subscriber DOES have
+// that inbound, a hidden select wrapper group backed by /proxies/inbounds/{id} is
+// synthesized so Mihomo rules never target a proxy-provider item directly and live edits
+// propagate without a profile reload.
+func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, takenGroups, takenProviderKeys map[string]bool) ([]string, map[string][]string, []map[string]any, map[string]any) {
 	subRules := make(map[string][]string)
 	out := make([]string, 0, len(rules))
+	hiddenGroups := make([]map[string]any, 0)
+	inboundProviders := map[string]any{}
+	wrapperByInbound := map[int64]string{}
 
 	for _, rule := range rules {
 		// Only top-level rules are iterated here; a top-level rule always has a target
@@ -46,6 +48,27 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, blockUDP boo
 			continue // a RULE-SET provider did not resolve (logged inside) → drop the rule
 		}
 
+		if rule.Target.Kind == mihomo.PolicyInbound && rule.Target.InboundID != nil {
+			id := *rule.Target.InboundID
+
+			wrapper, exists := wrapperByInbound[id]
+			if !exists {
+				wrapper = inboundWrapperName(id, takenGroups)
+				takenProviderKeys[wrapper] = true
+				wrapperByInbound[id] = wrapper
+				provKey := allocProviderKey("inbound-"+strconv.FormatInt(id, 10), takenProviderKeys)
+				inboundProviders[provKey] = proxyProviderEntry(inboundProviderURL(o, id), o.ProxiesInterval, nil)
+				hiddenGroups = append(hiddenGroups, map[string]any{
+					"name":   wrapper,
+					"type":   mihomo.GroupSelect.String(),
+					"hidden": true,
+					"use":    []string{provKey},
+				})
+			}
+
+			target = wrapper
+		}
+
 		line := matcher + "," + target
 		if rule.NoResolve != nil && *rule.NoResolve {
 			line += ",no-resolve"
@@ -53,7 +76,7 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, blockUDP boo
 
 		out = append(out, line)
 
-		if !blockUDP || (rule.Target.Kind != mihomo.PolicyInbound && rule.Target.Kind != mihomo.PolicyGroup) {
+		if !o.BlockUnsupportedUDP || (rule.Target.Kind != mihomo.PolicyInbound && rule.Target.Kind != mihomo.PolicyGroup) {
 			continue
 		}
 
@@ -70,7 +93,7 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, blockUDP boo
 		}
 	}
 
-	return out, subRules
+	return out, subRules, hiddenGroups, inboundProviders
 }
 
 // renderMatcher renders a rule's (or a sub-rule's) matcher WITHOUT the target: "MATCH"

@@ -19,10 +19,10 @@ type digestWriter struct {
 func (p *Prepared) hashSections(sec subscriberSections, title, filename string, updateInterval int) [32]byte {
 	w := digestWriter{h: sha256.New()}
 	w.writeByte('v')
-	w.writeByte('1')
+	w.writeByte('2')
 	_, _ = w.h.Write(p.staticDigest[:])
 
-	w.writeMapSlice(sec.proxies)
+	w.writeMap(sec.proxyProviders)
 	w.writeMapSlice(sec.groups)
 	w.writeStrings(sec.rules)
 	w.writeSubRules(sec.subRules)

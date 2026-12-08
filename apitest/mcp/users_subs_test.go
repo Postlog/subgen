@@ -130,7 +130,7 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	})
 	s.Require().False(editRes.IsError, "subgen_edit_user failed: %+v", editRes.Content)
 
-	// subgen_render_user_subscription returns full YAML including hy2 password and does NOT record a fetch.
+	// subgen_render_user_subscription returns subscription YAML with live proxy-providers and does NOT record a fetch.
 	renderRes := s.callTool("subgen_render_user_subscription", map[string]any{"user_id": userID})
 	s.Require().False(renderRes.IsError, "render failed: %+v", renderRes.Content)
 
@@ -141,7 +141,9 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 
 	s.Require().NoError(json.Unmarshal([]byte(renderRes.Content[0].(*mcp.TextContent).Text), &rendered))
 	s.Equal(1, rendered.ProxiesCount)
-	s.Contains(rendered.YAML, "hy2-user-test-pass")
+	s.Contains(rendered.YAML, "proxy-providers:")
+	s.Contains(rendered.YAML, "/proxies")
+	s.NotContains(rendered.YAML, "hy2-user-test-pass")
 
 	clientsRes := s.callTool("subgen_list_user_subscription_clients", map[string]any{"user_id": userID})
 	s.Require().False(clientsRes.IsError)

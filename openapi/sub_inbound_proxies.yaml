@@ -1,0 +1,43 @@
+# GET /sub/{kind}/{token}/proxies/inbounds/{id} — a single inbound proxy referenced directly
+# by a routing rule, served as a mihomo proxy-provider YAML document (`proxies: [...]`).
+# Public (the HMAC token is the credential).
+get:
+  operationId: subInboundProxies
+  summary: Fetch a single rule-referenced inbound proxy (mihomo proxy-provider YAML)
+  parameters:
+    - name: kind
+      in: path
+      required: true
+      description: Engine/config kind (e.g. mihomo).
+      schema:
+        type: string
+    - name: token
+      in: path
+      required: true
+      description: HMAC subscription token.
+      schema:
+        type: string
+    - name: id
+      in: path
+      required: true
+      description: Node inbound numeric id referenced by a routing rule.
+      schema:
+        type: integer
+        format: int64
+  responses:
+    '200':
+      description: the proxy-provider YAML document
+      headers:
+        X-Content-Type-Options:
+          schema:
+            type: string
+      content:
+        text/yaml:
+          schema:
+            type: string
+    '404':
+      description: unknown token, kind or unreferenced inbound id
+      content:
+        text/plain:
+          schema:
+            type: string

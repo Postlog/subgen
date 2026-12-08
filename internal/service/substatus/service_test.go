@@ -15,6 +15,7 @@ import (
 	"github.com/postlog/subgen/internal/mihomo/render"
 	"github.com/postlog/subgen/internal/service/fleet"
 	"github.com/postlog/subgen/internal/token"
+	"github.com/postlog/subgen/internal/utils"
 )
 
 const testSecret = "test-secret"
@@ -64,7 +65,11 @@ func TestService_ClientCounts(t *testing.T) {
 
 	baseProfile := mihomo.SubscriptionProfile{
 		BaseYAML: "mode: rule\n",
-		Profile:  mihomo.Profile{Title: "VPN", Filename: "vpn", UpdateInterval: 24},
+		Rules: []mihomo.RoutingRule{
+			{Type: mihomo.RuleDomain, Value: utils.Ptr("direct.example"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](20)}},
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyDirect}},
+		},
+		Profile: mihomo.Profile{Title: "VPN", Filename: "vpn", UpdateInterval: 24},
 	}
 	customProfile := mihomo.SubscriptionProfile{
 		BaseYAML: "mode: global\n",
@@ -72,7 +77,7 @@ func TestService_ClientCounts(t *testing.T) {
 	}
 
 	aliceRowOld := []entity.SubscriptionInbound{vlessRow(10, "smart", 8443, uid1)}
-	aliceRowNew := []entity.SubscriptionInbound{vlessRow(10, "smart", 9443, uid1)}
+	aliceRowNew := []entity.SubscriptionInbound{vlessRow(10, "smart", 9443, uid1), vlessRow(20, "force", 9443, uid1)}
 	bobRows := []entity.SubscriptionInbound{vlessRow(10, "smart", 9443, uid2)}
 
 	aliceOldDigest := testDigest(t, 1, baseProfile, publicBase, alice, aliceRowOld)
@@ -307,11 +312,15 @@ func TestService_UserClients(t *testing.T) {
 	baseVer := entity.ConfigVersion{ID: 1, Revision: 5}
 	baseProfile := mihomo.SubscriptionProfile{
 		BaseYAML: "mode: rule\n",
-		Profile:  mihomo.Profile{Title: "VPN", Filename: "vpn", UpdateInterval: 24},
+		Rules: []mihomo.RoutingRule{
+			{Type: mihomo.RuleDomain, Value: utils.Ptr("direct.example"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](20)}},
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyDirect}},
+		},
+		Profile: mihomo.Profile{Title: "VPN", Filename: "vpn", UpdateInterval: 24},
 	}
 
 	rowsOld := []entity.SubscriptionInbound{vlessRow(10, "smart", 8443, uid)}
-	rowsNew := []entity.SubscriptionInbound{vlessRow(10, "smart", 9443, uid)}
+	rowsNew := []entity.SubscriptionInbound{vlessRow(10, "smart", 9443, uid), vlessRow(20, "force", 9443, uid)}
 	oldDigest := testDigest(t, 1, baseProfile, publicBase, alice, rowsOld)
 	newDigest := testDigest(t, 1, baseProfile, publicBase, alice, rowsNew)
 

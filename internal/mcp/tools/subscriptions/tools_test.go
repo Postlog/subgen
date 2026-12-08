@@ -175,7 +175,7 @@ func TestTools_RenderUserSubscription(t *testing.T) {
 	routing := buildRoutingMock(ctrl, func(m *MockroutingRepo) {
 		m.EXPECT().SubscriptionProfile(gomock.Any(), int64(1)).Return(
 			mihomo.SubscriptionProfile{
-				Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24},
+				Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 1800},
 				Providers: []mihomo.RuleProvider{
 					{
 						ID:       7,
@@ -200,7 +200,10 @@ func TestTools_RenderUserSubscription(t *testing.T) {
 	assert.Equal(t, int64(3), out.Revision)
 	assert.Equal(t, 1, out.ProxiesCount)
 	assert.Equal(t, []string{"ru-vless"}, out.ProxyNames)
-	assert.Contains(t, out.YAML, uid.String())
+	assert.Contains(t, out.YAML, "proxy-providers:")
+	assert.Contains(t, out.YAML, "/proxies")
+	assert.Contains(t, out.YAML, "interval: 1800")
+	assert.NotContains(t, out.YAML, uid.String())
 	assert.Contains(t, out.YAML, "/sub/mihomo/")
 	assert.Contains(t, out.YAML, "/rules/custom-direct")
 	assert.Contains(t, out.AuthoredRuleProviders["custom-direct"], "DOMAIN-SUFFIX,example.org")

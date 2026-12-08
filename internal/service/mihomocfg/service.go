@@ -54,6 +54,7 @@ type PatchInput struct {
 	ProfileTitle          *string
 	Filename              *string
 	ProfileUpdateInterval *int
+	ProxiesInterval       *int
 }
 
 // Service coordinates Mihomo configuration read/write/validate operations.
@@ -298,6 +299,10 @@ func (s *Service) Patch(ctx context.Context, userID *int64, expectedRevision *in
 		draft.Profile.UpdateInterval = *patch.ProfileUpdateInterval
 	}
 
+	if patch.ProxiesInterval != nil {
+		draft.Profile.ProxiesInterval = *patch.ProxiesInterval
+	}
+
 	return s.Save(ctx, userID, expectedRevision, draft)
 }
 
@@ -484,6 +489,7 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrAliasGroupConflict) ||
 		errors.Is(err, mihomo.ErrAliasReserved) ||
 		errors.Is(err, mihomo.ErrGroupNameEmpty) ||
+		errors.Is(err, mihomo.ErrGroupNameInvalid) ||
 		errors.Is(err, mihomo.ErrGroupNameTaken) ||
 		errors.Is(err, mihomo.ErrGroupUnknownType) ||
 		errors.Is(err, mihomo.ErrGroupNoMembers) ||
@@ -522,6 +528,7 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrProfileFilenameEmpty) ||
 		errors.Is(err, mihomo.ErrProfileFilenameInvalid) ||
 		errors.Is(err, mihomo.ErrProfileUpdateIntervalInvalid) ||
+		errors.Is(err, mihomo.ErrProfileProxiesIntervalInvalid) ||
 		errors.Is(err, entity.ErrRuleProviderNameTaken)
 }
 

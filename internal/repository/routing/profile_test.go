@@ -32,7 +32,7 @@ func TestRepository_Profile(t *testing.T) {
 		{
 			name: "present.returns_values",
 			set:  true,
-			want: mihomo.Profile{Title: "My VPN", Filename: "vpn.yaml", UpdateInterval: 6},
+			want: mihomo.Profile{Title: "My VPN", Filename: "vpn.yaml", UpdateInterval: 6, ProxiesInterval: 1800},
 		},
 	}
 

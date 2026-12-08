@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/postlog/subgen/internal/entity"
 )
 
@@ -20,13 +22,14 @@ type fleetFlight struct {
 
 // Service fetches every node's inbounds and assembles the fleet.
 type Service struct {
-	client      panelService
-	nodes       nodesRepo
-	conns       connsRepo
-	mu          sync.RWMutex
-	observation *observation
-	inFlight    *fleetFlight
-	lastClientI time.Time
+	client       panelService
+	nodes        nodesRepo
+	conns        connsRepo
+	mu           sync.RWMutex
+	observation  *observation
+	inFlight     *fleetFlight
+	lastClientI  time.Time
+	legacyFlight singleflight.Group
 
 	usage map[string]usageCounters
 }

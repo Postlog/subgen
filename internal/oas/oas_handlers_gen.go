@@ -2719,6 +2719,278 @@ func (s *Server) handleSubRequest(args [2]string, argsEscaped bool, w http.Respo
 	}
 }
 
+// handleSubGroupProxiesRequest handles subGroupProxies operation.
+//
+// Fetch a proxy-group's inbound proxies (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies/groups/{name}
+func (s *Server) handleSubGroupProxiesRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SubGroupProxiesOperation,
+			ID:   "subGroupProxies",
+		}
+	)
+	params, err := decodeSubGroupProxiesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response SubGroupProxiesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SubGroupProxiesOperation,
+			OperationSummary: "Fetch a proxy-group's inbound proxies (mihomo proxy-provider YAML)",
+			OperationID:      "subGroupProxies",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "path",
+				}: params.Kind,
+				{
+					Name: "token",
+					In:   "path",
+				}: params.Token,
+				{
+					Name: "name",
+					In:   "path",
+				}: params.Name,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = SubGroupProxiesParams
+			Response = SubGroupProxiesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSubGroupProxiesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SubGroupProxies(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SubGroupProxies(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSubGroupProxiesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSubInboundProxiesRequest handles subInboundProxies operation.
+//
+// Fetch a single rule-referenced inbound proxy (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies/inbounds/{id}
+func (s *Server) handleSubInboundProxiesRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SubInboundProxiesOperation,
+			ID:   "subInboundProxies",
+		}
+	)
+	params, err := decodeSubInboundProxiesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response SubInboundProxiesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SubInboundProxiesOperation,
+			OperationSummary: "Fetch a single rule-referenced inbound proxy (mihomo proxy-provider YAML)",
+			OperationID:      "subInboundProxies",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "path",
+				}: params.Kind,
+				{
+					Name: "token",
+					In:   "path",
+				}: params.Token,
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = SubInboundProxiesParams
+			Response = SubInboundProxiesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSubInboundProxiesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SubInboundProxies(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SubInboundProxies(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSubInboundProxiesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSubProxiesRequest handles subProxies operation.
+//
+// Fetch all subscriber proxies (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies
+func (s *Server) handleSubProxiesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SubProxiesOperation,
+			ID:   "subProxies",
+		}
+	)
+	params, err := decodeSubProxiesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response SubProxiesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SubProxiesOperation,
+			OperationSummary: "Fetch all subscriber proxies (mihomo proxy-provider YAML)",
+			OperationID:      "subProxies",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "path",
+				}: params.Kind,
+				{
+					Name: "token",
+					In:   "path",
+				}: params.Token,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = SubProxiesParams
+			Response = SubProxiesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSubProxiesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SubProxies(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SubProxies(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSubProxiesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleSubRulesRequest handles subRules operation.
 //
 // Fetch an authored rule-provider's list (classical text).

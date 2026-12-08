@@ -49,7 +49,7 @@ const app = createApp({
       scopeReady: false,
       configRevision: null,
       assignedInboundIds: [],
-      cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
+      cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1, proxiesInterval: 3600 },
 
       // Config scope: which config the editor is bound to. 'base' = the shared base
       // config; 'user' = a per-user custom config (userId/name set). customs lists the
@@ -128,6 +128,17 @@ const app = createApp({
       const dangling = (pref) => pref.startsWith("group:") && !uids.has(+pref.slice(6));
       if (this.cfg.rules.some((r) => dangling(r.pref)) || this.cfg.groups.some((g) => g.members.some((m) => dangling(m.pref))))
         w.push("There is a reference to a removed group.");
+      for (const g of this.cfg.groups) {
+        if (g.type !== "fallback" && g.type !== "select") continue;
+        let sawInbound = false;
+        for (const m of g.members) {
+          if (m.pref.startsWith("inbound:")) sawInbound = true;
+          else if (sawInbound) {
+            w.push(`Group "${g.name || "(unnamed)"}": in ${g.type} groups, Mihomo lists groups and built-in actions before inbounds.`);
+            break;
+          }
+        }
+      }
       return w;
     },
   },
@@ -369,6 +380,7 @@ const app = createApp({
       this.cfg.profileTitle = c.profileTitle || "";
       this.cfg.filename = c.filename || "";
       this.cfg.profileUpdateInterval = c.profileUpdateInterval ?? 1;
+      this.cfg.proxiesInterval = c.proxiesInterval || 3600;
     },
     // loadChildren maps a logical rule's API sub-rules (children) into the editor model,
     // recursively. A RULE-SET sub-rule's providerIdx is resolved to the provider's stable
@@ -572,6 +584,7 @@ const app = createApp({
         profileTitle: this.cfg.profileTitle || "",
         filename: this.cfg.filename || "",
         profileUpdateInterval: Number(this.cfg.profileUpdateInterval) || 0,
+        proxiesInterval: Number(this.cfg.proxiesInterval) || 0,
       };
       if (this.cfgScope.kind === "user") payload.userId = this.cfgScope.userId;
       const scope = this.draftScope;

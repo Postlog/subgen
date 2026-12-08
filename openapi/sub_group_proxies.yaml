@@ -1,0 +1,42 @@
+# GET /sub/{kind}/{token}/proxies/groups/{name} — the inbound proxies belonging to a
+# specific proxy-group in exact operator order, served as a mihomo proxy-provider YAML
+# document (`proxies: [...]`). Public (the HMAC token is the credential).
+get:
+  operationId: subGroupProxies
+  summary: Fetch a proxy-group's inbound proxies (mihomo proxy-provider YAML)
+  parameters:
+    - name: kind
+      in: path
+      required: true
+      description: Engine/config kind (e.g. mihomo).
+      schema:
+        type: string
+    - name: token
+      in: path
+      required: true
+      description: HMAC subscription token.
+      schema:
+        type: string
+    - name: name
+      in: path
+      required: true
+      description: Proxy-group name in the subscriber's config.
+      schema:
+        type: string
+  responses:
+    '200':
+      description: the proxy-provider YAML document
+      headers:
+        X-Content-Type-Options:
+          schema:
+            type: string
+      content:
+        text/yaml:
+          schema:
+            type: string
+    '404':
+      description: unknown token, kind or group name
+      content:
+        text/plain:
+          schema:
+            type: string

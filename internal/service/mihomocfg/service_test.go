@@ -52,7 +52,7 @@ func TestService_Validate(t *testing.T) {
 
 		issues, err := New(nil, routing, nil).Validate(t.Context(), mihomo.ConfigDraft{
 			BaseYAML: "mixed-port: 7890\n",
-			Profile:  mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24},
+			Profile:  mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 		})
 		require.NoError(t, err)
 		assert.Empty(t, issues)
@@ -71,7 +71,7 @@ func TestService_Validate(t *testing.T) {
 			Providers: []mihomo.RuleProvider{
 				{Name: "p1", Behavior: "domain", Format: "text", URL: "file:///etc/passwd", Interval: 3600},
 			},
-			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24},
+			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 		})
 		require.NoError(t, err)
 		assert.Len(t, issues, 2)
@@ -94,7 +94,7 @@ func TestService_Save_And_Patch(t *testing.T) {
 		})
 
 		res, err := New(configs, routing, nil).Save(t.Context(), nil, utils.Ptr(int64(2)), mihomo.ConfigDraft{
-			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24},
+			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 		})
 		assert.ErrorIs(t, err, entity.ErrRevisionMismatch)
 		assert.Equal(t, int64(5), res.CurrentRevision)
@@ -111,7 +111,7 @@ func TestService_Save_And_Patch(t *testing.T) {
 			m.EXPECT().EditorProfile(gomock.Any(), (*int64)(nil)).Return(
 				mihomo.SubscriptionProfile{
 					BaseYAML: "mixed-port: 7890\n",
-					Profile:  mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24},
+					Profile:  mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 				},
 				entity.ConfigVersion{ID: 1, Revision: 3},
 				nil,
@@ -146,7 +146,7 @@ func TestService_Get(t *testing.T) {
 			m.EXPECT().EditorProfile(gomock.Any(), utils.Ptr(uid)).Return(
 				mihomo.SubscriptionProfile{
 					BaseYAML: "mixed-port: 7890\n",
-					Profile:  mihomo.Profile{Title: "custom", Filename: "custom.yaml", UpdateInterval: 12},
+					Profile:  mihomo.Profile{Title: "custom", Filename: "custom.yaml", UpdateInterval: 12, ProxiesInterval: 1800},
 				},
 				entity.ConfigVersion{ID: 9, Revision: 2},
 				nil,

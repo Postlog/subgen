@@ -6,7 +6,7 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-08 — Allow non-last MATCH rules and skip UDP guards on PASS-capable groups
+## 2026-12-08 — Allow non-last MATCH rules and skip UDP guards on PASS-capable groups (#166)
 
 Allow top-level `MATCH` rules at any position (so operators can place an upper `MATCH` toggle targeting a `select` group with `PASS` before regular routing rules and a trailing catch-all `MATCH`, while keeping a non-blocking Admin UI warning when a non-last `MATCH` cannot reach `PASS` or the last rule is not `MATCH`). Remove the hard `ErrUDPGuardPass` save rejection and instead skip generated `UDP,REJECT` guards solely for rules whose target group directly or transitively contains `PASS`, keeping UDP leak protection active on all other rules including the final `MATCH`.
 

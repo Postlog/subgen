@@ -27,6 +27,11 @@ func (p *Prepared) hashSections(sec subscriberSections, title, filename string, 
 	w.writeStrings(sec.rules)
 	w.writeSubRules(sec.subRules)
 
+	if len(sec.proxies) > 0 {
+		w.writeByte('P')
+		w.writeMapSlice(sec.proxies)
+	}
+
 	if len(sec.authoredProviders) > 0 {
 		w.writeByte('A')
 		w.writeMap(sec.authoredProviders)

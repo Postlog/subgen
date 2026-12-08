@@ -355,7 +355,7 @@
             <label class="form-check"><input type="checkbox" class="form-check-input" v-model="cfg.blockUnsupportedUDP"><span>Generate rules to block UDP on unsupported outbounds</span></label>
             <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'rules-udp-help' }">
               <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'rules-udp-help')" aria-label="About generated UDP rules" aria-describedby="rules-udp-help">?</button>
-              <span class="udesc-pop" role="tooltip" id="rules-udp-help"><strong>Generated UDP rules</strong>Adds fallback rules to the subscription. If the selected outbound cannot carry UDP, the next rule rejects the packet before it can take another route. DIRECT always supports UDP. Rules targeting a group that contains PASS (directly or via nested groups) skip this guard so PASS can fall through for UDP too — udp:false outbounds inside such a group will fall through to later rules.</span>
+              <span class="udesc-pop" role="tooltip" id="rules-udp-help"><strong>Generated UDP rules</strong>Adds fallback rules to the subscription. If the selected outbound cannot carry UDP, the next rule rejects the packet before it can take another route. DIRECT always supports UDP. Rules targeting a group that contains PASS skip the adjacent guard so PASS can fall through for UDP too; aliased non-PASS group options inside a PASS-capable select group are automatically guarded via Mihomo <code>rematch</code> sub-rules (Mihomo &gt;= 1.19.28) so <code>udp: false</code> outbounds behind them still reject UDP.</span>
             </span>
           </div>
           <div v-if="cfgWarnings.rules.length" class="cfg-warn">

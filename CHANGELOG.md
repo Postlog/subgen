@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Guard aliased non-PASS group options inside PASS-capable select groups via Mihomo rematch (#167)
+
+When `blockUnsupportedUDP` is enabled, render each aliased non-`PASS` group member inside a `PASS`-capable `select` group as a top-level Mihomo `type: rematch` proxy (Mihomo `>= 1.19.28`) targeting a deduplicated `udp-guard-rematch-N` sub-rule (`MATCH,<targetGroup>`, `NETWORK,UDP,REJECT`) instead of a hidden selector. This preserves `PASS` fallthrough on the parent rule for both TCP and UDP while still rejecting unsupported UDP when a `udp: false` outbound is selected inside the aliased group (eliminating UDP leaks to later rules or `DIRECT` on upper `MATCH` or service-toggle rules). Include generated `proxies:` entries in `DeliveryDigest` hashing while keeping `proxies:` omitted for configs without guarded `PASS` groups.
+
 ## 2026-12-08 — Allow non-last MATCH rules and skip UDP guards on PASS-capable groups (#166)
 
 Allow top-level `MATCH` rules at any position (so operators can place an upper `MATCH` toggle targeting a `select` group with `PASS` before regular routing rules and a trailing catch-all `MATCH`, while keeping a non-blocking Admin UI warning when a non-last `MATCH` cannot reach `PASS` or the last rule is not `MATCH`). Remove the hard `ErrUDPGuardPass` save rejection and instead skip generated `UDP,REJECT` guards solely for rules whose target group directly or transitively contains `PASS`, keeping UDP leak protection active on all other rules including the final `MATCH`.

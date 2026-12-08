@@ -1,6 +1,7 @@
 // Package render turns a subscriber + operator config into a mihomo YAML config:
 // the operator's editable "base" YAML (dns, sniffer, knobs…) with the generated
-// sections (proxy-providers, proxy-groups, rules, rule-providers, sub-rules) injected.
+// sections (optional rematch proxies, proxy-providers, proxy-groups, rules,
+// rule-providers, sub-rules) injected.
 package render
 
 import (
@@ -78,6 +79,7 @@ type Prepared struct {
 
 // subscriberSections holds the per-subscriber generated sections of a mihomo document.
 type subscriberSections struct {
+	proxies           []map[string]any
 	proxyProviders    map[string]any
 	groups            []map[string]any
 	rules             []string
@@ -229,10 +231,12 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 	maps.Copy(takenProviderKeys, p.takenProviderKeys)
 
 	wrappers := newInboundWrapperPool(o, takenGroups, takenProviderKeys)
+	rematchGuards := newRematchGuardPool()
 
-	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys, wrappers)
+	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys, wrappers, p.passGroups, rematchGuards)
 	rules, subRules := buildRules(p.rules, res, o, wrappers, p.passGroups)
 
+	maps.Copy(subRules, rematchGuards.subRules)
 	maps.Copy(proxyProviders, wrappers.providers)
 
 	groups = append(groups, wrappers.groups...)
@@ -247,6 +251,7 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 	}
 
 	return subscriberSections{
+		proxies:           rematchGuards.proxies,
 		proxyProviders:    proxyProviders,
 		groups:            groups,
 		rules:             rules,
@@ -256,8 +261,12 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 }
 
 func (p *Prepared) assembleDoc(sec subscriberSections) map[string]any {
-	doc := make(map[string]any, len(p.base)+5)
+	doc := make(map[string]any, len(p.base)+6)
 	maps.Copy(doc, p.base)
+
+	if len(sec.proxies) > 0 {
+		doc["proxies"] = sec.proxies
+	}
 
 	if len(sec.proxyProviders) > 0 {
 		doc["proxy-providers"] = sec.proxyProviders

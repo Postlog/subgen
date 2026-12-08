@@ -576,8 +576,26 @@
           <div v-for="(inb,i) in nodeForm.inbounds" :key="inb.key" class="inbound-editor">
             <div class="inbound-basics">
               <label class="field">Inbound name<input class="form-control" v-model="inb.name" placeholder="smart"></label>
-              <label class="field">Port<input class="form-control" type="number" v-model="inb.port" placeholder="443"></label>
-              <label class="field">Public port<input class="form-control" type="number" v-model="inb.publicPort" placeholder="same" title="Optional client-facing port when 3x-ui listens behind an L4 proxy"></label>
+              <div class="field">
+                <span class="field-head">
+                  <label :for="'inb-port-' + inb.key">Port on panel</label>
+                  <span class="option-help" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-port-help-' + inb.key }">
+                    <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'inbound-port-help-' + inb.key)" aria-label="About Port on panel" :aria-describedby="'inbound-port-help-' + inb.key">?</button>
+                    <span class="udesc-pop" role="tooltip" :id="'inbound-port-help-' + inb.key"><strong>Port on panel</strong>The port this inbound listens on in 3x-ui (or the Hysteria2 daemon). Used to match the VLESS inbound on the panel for client provisioning and settings import.</span>
+                  </span>
+                </span>
+                <input :id="'inb-port-' + inb.key" class="form-control" type="number" v-model="inb.port" placeholder="443">
+              </div>
+              <div class="field">
+                <span class="field-head">
+                  <label :for="'inb-public-port-' + inb.key">Public port</label>
+                  <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'inbound-public-port-help-' + inb.key }">
+                    <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'inbound-public-port-help-' + inb.key)" aria-label="About Public port" :aria-describedby="'inbound-public-port-help-' + inb.key">?</button>
+                    <span class="udesc-pop" role="tooltip" :id="'inbound-public-port-help-' + inb.key"><strong>Public port</strong>Optional port clients connect to in rendered subscriptions. Leave empty to use Port on panel. Useful when an L4 proxy (for example, Caddy L4 on 443) forwards traffic to a different port on 3x-ui.</span>
+                  </span>
+                </span>
+                <input :id="'inb-public-port-' + inb.key" class="form-control" type="number" v-model="inb.publicPort" placeholder="same">
+              </div>
               <label class="field">Protocol<select class="form-select" v-model="inb.kind">
                 <option value="vless">VLESS</option>
                 <option value="hysteria2">Hysteria2</option>

@@ -55,7 +55,9 @@ client treats as `DIRECT`.
 
 Rendering SHALL keep the operator's base YAML preamble and append the generated `proxy-providers`,
 `proxy-groups`, `rules`, `rule-providers`, and `sub-rules` sections without emitting an inline
-`proxies:` array.
+`proxies:` array for subscriber nodes (emitting top-level `proxies:` only when `blockUnsupportedUDP`
+synthesizes `type: rematch` UDP-guard proxies for aliased non-`PASS` group members inside
+`PASS`-capable `select` groups).
 
 #### Scenario: Base preserved, generated appended
 
@@ -64,17 +66,17 @@ Rendering SHALL keep the operator's base YAML preamble and append the generated 
 
 ### Requirement: Generated UDP rejection rules
 
-Each proxy SHALL include an explicit UDP flag. A config MAY request generated rejection rules for UDP skipped by group and inbound targets, omitting the generated rejection rule on targets that directly or transitively contain `PASS` so a selected `PASS` continues to subsequent rules for both TCP and UDP (including upper `MATCH` toggle rules). Rules SHALL retain order, per-subscriber filtering and no-resolve semantics.
+Each proxy SHALL include an explicit UDP flag. A config MAY request generated rejection rules for UDP skipped by group and inbound targets, omitting the adjacent rejection rule on targets that directly or transitively contain `PASS` so a selected `PASS` continues to subsequent rules for both TCP and UDP (including upper `MATCH` toggle rules), while wrapping aliased non-`PASS` group members inside `PASS`-capable `select` groups as Mihomo `type: rematch` proxies (Mihomo `>= 1.19.28`) backed by deduplicated `udp-guard-rematch-N` sub-rules (`MATCH,<target>`, `NETWORK,UDP,REJECT`) so unsupported UDP behind those options is still rejected without leaking to later rules. Rules SHALL retain order, per-subscriber filtering and no-resolve semantics.
 
 #### Scenario: Generated UDP rejection rules
 
 - **WHEN** a selector chooses a TCP-only VLESS proxy
 - **THEN** matching UDP is rejected before the next operator rule. Choosing DIRECT or Hysteria2 permits UDP.
 
-#### Scenario: Skip generated UDP guard on PASS-capable group
+#### Scenario: PASS-capable select group guards aliased non-PASS group options via rematch
 
-- **WHEN** `blockUnsupportedUDP` is enabled and a top-level rule (including a non-last `MATCH` toggle) targets a group that directly or transitively contains `PASS`
-- **THEN** rendering omits the adjacent UDP `REJECT` guard (and any `udp-guard-*` sub-rule) for that rule so a selected `PASS` continues to subsequent rules for both TCP and UDP, while keeping UDP rejection guards on all non-`PASS` rules.
+- **WHEN** `blockUnsupportedUDP` is enabled and a top-level rule (including a non-last `MATCH` toggle) targets a `select` group that directly or transitively contains `PASS`
+- **THEN** rendering omits the adjacent UDP `REJECT` guard on that rule so a selected `PASS` continues to subsequent rules for both TCP and UDP, emits each aliased non-`PASS` `PolicyGroup` member of any `PASS`-capable `select` group as a top-level `type: rematch` proxy pointing to a deduplicated `udp-guard-rematch-N` sub-rule (`MATCH,<targetGroup>`, `NETWORK,UDP,REJECT`) instead of a hidden selector, preserves `default-selected`, and keeps normal UDP rejection guards on all non-`PASS` rules.
 
 ### Requirement: Render options on nested matchers
 

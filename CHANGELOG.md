@@ -10,7 +10,19 @@ the service is not released, deploy is continuous.
 
 Add an optional `public_port` (`PublicPort`) override on `node_inbounds` (exposed across Admin API, UI with `Port on panel` / `Public port` help hints, and MCP `subgen_list_nodes` / `subgen_get_node` / `subgen_save_node`) so inbounds sitting behind an L4 SNI proxy (e.g. Caddy L4 on `443/TCP` forwarding to 3x-ui on `24446/TCP`) keep matching 3x-ui by `inbound_port` while rendering `public_port` in Mihomo subscriptions.
 
-## 2026-12-08 — Deliver subscriber proxies via live proxy-providers
+## 2026-12-08 — Harden input validation across Mihomo config, nodes, and admin UI
+
+Enforce positive refresh intervals on rule-providers and proxy-group health checks, validate health-check URLs and non-negative tolerances, reject control characters and syntax-breaking values on routing rules (including typed checks for CIDR/IPv6/port/network/ASN/DSCP/regex matchers), group member aliases, and profile titles, forbid reserved Mihomo policy names on proxy-groups and inbounds (plus group vs. unaliased inbound collisions), unify strict draft validation through `mihomo.ValidateDraft`, and add matching inline validation in the admin SPA (config warnings, rule-provider modal, user modal, and node modal).
+
+## 2026-12-08 — Add MCP render tools for live proxy-providers and authored rule-providers (#158)
+
+Add `subgen_render_user_proxy_provider` (`scope`: `all`, `group`, `inbound`) and `subgen_render_user_rule_provider` read-only MCP tools to inspect rendered live proxy-provider YAML and authored classical rule-provider text without recording client fetches.
+
+## 2026-12-08 — Allow clicking to pin help and admin-note popovers (#157)
+
+Allow clicking any help `?` icon or user admin-note icon in the admin UI (on desktop as well as touch) to pin its popover open so text can be selected and copied. Clicking outside the popover, pressing Escape, or clicking the icon again unpins it back to show-on-hover behavior.
+
+## 2026-12-08 — Deliver subscriber proxies via live proxy-providers (#156)
 
 Deliver Mihomo subscriber nodes through server-filtered per-group and per-inbound HTTP `proxy-providers` (`/sub/{kind}/{token}/proxies*`) with configurable refresh interval, health-check propagation, hidden wrapper groups for direct inbound rules, and `direct` cache-eviction fallback on revocation. [OpenSpec change](openspec/changes/archive/2026-12-07-live-proxy-providers/).
 

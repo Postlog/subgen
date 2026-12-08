@@ -521,6 +521,7 @@
           <p v-if="!editProv.matchers.length" class="picker-empty px-0">No rules yet — add one or paste lines in bulk.</p>
         </section>
       </div>
+      <div v-if="provForm.err" class="cfg-warn mt-3 mb-0">⚠ {{ provForm.err }}</div>
       <template #footer><button class="btn btn-primary" @click="closeProvider()">Done</button></template>
     </modal>
 
@@ -529,7 +530,10 @@
       <div class="user-editor">
         <section class="user-details">
           <h3>User details</h3>
-          <label v-if="!uForm.id" class="field">Username<input class="form-control" v-model="uForm.name" maxlength="32" @keyup.enter="submitUser()"></label>
+          <label v-if="!uForm.id" class="field">Username <span class="field-aside">a-z, 0-9, _ or - (1–32)</span>
+            <input class="form-control" :class="{'is-invalid': !!uForm.nameErr}" :aria-invalid="!!uForm.nameErr" v-model="uForm.name" maxlength="32" @input="uForm.nameErr=''" @keyup.enter="submitUser()">
+          </label>
+          <div v-if="!uForm.id && uForm.nameErr" class="cfg-warn mt-2 mb-0">⚠ {{ uForm.nameErr }}</div>
           <label class="field">Admin note <span class="field-aside">Optional</span>
             <textarea class="form-control" v-model="uForm.description" maxlength="500" rows="4" placeholder="Visible only to admins"></textarea>
           </label>
@@ -773,6 +777,7 @@
         </section>
       </div>
 
+      <div v-if="nodeForm.err" class="cfg-warn mt-3 mb-0">⚠ {{ nodeForm.err }}</div>
       <template #footer>
         <button class="btn btn-outline-secondary" @click="nodeForm.open=false">Cancel</button>
         <button class="btn btn-primary" :disabled="busy" @click="saveNode()">

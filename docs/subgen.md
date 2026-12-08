@@ -287,11 +287,11 @@ new `subId` → a new link.
 ## Built-in MCP server & OAuth 2.1
 
 When `SUBGEN_MCP_ENABLED=true`, subgen exposes a stateless **Streamable HTTP** MCP server
-at `/mcp` with **33 typed `subgen_*` tools** covering service status, nodes/inbounds (including
+at `/mcp` with **35 typed `subgen_*` tools** covering service status, nodes/inbounds (including
 3x-ui live probing and VLESS import), users/provisioning, subscription history/freshness
-(delivered-digest status) and device names, non-recording YAML + authored rule-provider
-rendering, fleet snapshots, Mihomo config editing/validation (external and authored classical
-rule-providers), and rule-mirror operations.
+(delivered-digest status) and device names, non-recording subscription YAML, live proxy-provider,
+and authored rule-provider rendering, fleet snapshots, Mihomo config editing/validation (external
+and authored classical rule-providers), and rule-mirror operations.
 
 ### Security & scopes
 

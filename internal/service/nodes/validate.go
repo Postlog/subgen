@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/mihomo"
 )
 
 // validateNode checks a node and its inbounds, normalising the base path (mutates n) and
@@ -16,6 +17,7 @@ import (
 // and UDP Hysteria2 both on 443). Node and inbound names allow spaces and country flags so
 // migrated proxy labels can be edited.
 func validateNode(n *entity.Node) error {
+	n.Name = strings.TrimSpace(n.Name)
 	if !isRegistryName(n.Name) {
 		return entity.ErrValidationNodeName
 	}
@@ -46,9 +48,12 @@ func validateNode(n *entity.Node) error {
 
 	seenName := map[string]bool{}
 
-	for _, in := range n.Inbounds {
+	for i := range n.Inbounds {
+		n.Inbounds[i].Name = strings.TrimSpace(n.Inbounds[i].Name)
+		in := n.Inbounds[i]
+
 		switch {
-		case !isRegistryName(in.Name):
+		case !isRegistryName(in.Name) || mihomo.IsReservedPolicyName(in.Name):
 			return entity.ErrValidationInboundName
 		case in.Port < 1 || in.Port > 65535:
 			return entity.ErrValidationInboundPort

@@ -145,6 +145,24 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	s.Contains(rendered.YAML, "/proxies")
 	s.NotContains(rendered.YAML, "hy2-user-test-pass")
 
+	// subgen_render_user_proxy_provider renders the live proxy-provider YAML (including hy2 password) without recording a fetch.
+	proxyProvRes := s.callTool("subgen_render_user_proxy_provider", map[string]any{
+		"user_id": userID,
+		"scope":   "all",
+	})
+	s.Require().False(proxyProvRes.IsError, "render proxy provider failed: %+v", proxyProvRes.Content)
+
+	var proxyProvOut struct {
+		Scope string `json:"scope"`
+		URL   string `json:"url"`
+		YAML  string `json:"yaml"`
+	}
+
+	s.Require().NoError(json.Unmarshal([]byte(proxyProvRes.Content[0].(*mcp.TextContent).Text), &proxyProvOut))
+	s.Equal("all", proxyProvOut.Scope)
+	s.Contains(proxyProvOut.URL, "/proxies")
+	s.Contains(proxyProvOut.YAML, "hy2-user-test-pass")
+
 	clientsRes := s.callTool("subgen_list_user_subscription_clients", map[string]any{"user_id": userID})
 	s.Require().False(clientsRes.IsError)
 

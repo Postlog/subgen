@@ -45,7 +45,7 @@ When MCP is enabled, `subgen` SHALL serve RFC 9728 Protected Resource Metadata, 
 
 ### Requirement: Typed MCP tools and server-secret protection
 
-The MCP server SHALL expose 33 typed `subgen_*`-prefixed tools covering status, nodes, users, subscriptions (including delivered-digest freshness and authored classical rule-providers), Mihomo configs, and rule-provider mirrors without exposing a raw HTTP proxy tool. Server credentials (`SUBGEN_SECRET`, `SUBGEN_ADMIN_PASSWORD`, `SUBGEN_MCP_*`, and 3x-ui `nodes.token`) MUST never be returned by any MCP tool or forwarded to a modified panel URL.
+The MCP server SHALL expose 35 typed `subgen_*`-prefixed tools covering status, nodes, users, subscriptions (including delivered-digest freshness, non-recording main YAML, live proxy-provider, and authored classical rule-provider rendering), Mihomo configs, and rule-provider mirrors without exposing a raw HTTP proxy tool. Server credentials (`SUBGEN_SECRET`, `SUBGEN_ADMIN_PASSWORD`, `SUBGEN_MCP_*`, and 3x-ui `nodes.token`) MUST never be returned by any MCP tool or forwarded to a modified panel URL.
 
 #### Scenario: Node token cannot be exfiltrated via URL change
 

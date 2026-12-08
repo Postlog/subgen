@@ -3,7 +3,6 @@ package routing
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/postlog/subgen/internal/mihomo"
 )
@@ -58,16 +57,6 @@ func (r *Repository) ValidateInboundAliases(ctx context.Context, draft mihomo.Co
 		effective[id] = name
 	}
 
-	reserved := map[string]error{
-		"GLOBAL":     mihomo.ErrAliasReserved,
-		"COMPATIBLE": mihomo.ErrAliasReserved,
-		"PASS-RULE":  mihomo.ErrAliasReserved,
-		strings.ToUpper(mihomo.EmptyProviderProxyName): mihomo.ErrAliasReserved,
-	}
-	for _, kind := range mihomo.BuiltinPolicyKinds() {
-		reserved[strings.ToUpper(string(kind))] = mihomo.ErrAliasReserved
-	}
-
 	groupNames := make(map[string]bool, len(draft.Groups))
 	for _, g := range draft.Groups {
 		groupNames[g.Name] = true
@@ -90,32 +79,26 @@ func (r *Repository) ValidateInboundAliases(ctx context.Context, draft mihomo.Co
 			return mihomo.AliasConflict{Name: alias, Err: mihomo.ErrAliasGroupConflict}
 		}
 
-		if conflict := reserved[strings.ToUpper(alias)]; conflict != nil {
-			return mihomo.AliasConflict{Name: alias, Err: conflict}
+		if mihomo.IsReservedPolicyName(alias) {
+			return mihomo.AliasConflict{Name: alias, Err: mihomo.ErrAliasReserved}
 		}
 	}
 
-	// Check effective proxy names for duplicates across all inbounds.
+	// Check effective proxy names for duplicates across all inbounds and conflicts with groups.
 	seenEffective := make(map[string]bool, len(effective))
 	for _, name := range effective {
 		if seenEffective[name] {
 			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasProxyConflict}
 		}
 
+		if groupNames[name] {
+			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasGroupConflict}
+		}
+
 		seenEffective[name] = true
 	}
 
 	// Check group member aliases against reserved names, groups, duplicates, and effective proxies.
-	reservedMemberUpper := map[string]bool{
-		"GLOBAL":     true,
-		"COMPATIBLE": true,
-		"PASS-RULE":  true,
-		strings.ToUpper(mihomo.EmptyProviderProxyName): true,
-	}
-	for _, kind := range mihomo.BuiltinPolicyKinds() {
-		reservedMemberUpper[strings.ToUpper(string(kind))] = true
-	}
-
 	usedMember := make(map[string]bool, len(draft.Groups)+len(seenEffective))
 	for _, g := range draft.Groups {
 		usedMember[g.Name] = true
@@ -131,7 +114,7 @@ func (r *Repository) ValidateInboundAliases(ctx context.Context, draft mihomo.Co
 				continue
 			}
 
-			if reservedMemberUpper[strings.ToUpper(m.Alias)] || usedMember[m.Alias] {
+			if mihomo.IsReservedPolicyName(m.Alias) || usedMember[m.Alias] {
 				return mihomo.AliasConflict{Name: m.Alias, Err: mihomo.ErrMemberAliasConflict}
 			}
 

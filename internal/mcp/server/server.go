@@ -34,7 +34,7 @@ Key conventions and workflows:
 - Index references: group_idx and provider_idx are 0-based indices into the groups and providers arrays. Recompute them if you insert, delete, or reorder groups or providers.
 - Nodes and inbounds: kind="vless" inbounds are managed on 3x-ui panels; kind="hysteria2" inbounds are stored in subgen only and never provisioned on 3x-ui. Changing panel_base_url or panel_base_path on an existing node requires passing a new token.
 - Fleet overview: prefer subgen_get_fleet_snapshot for a single-call view of nodes, users, and cached live observations; use subgen_get_users_live(refresh=true) only when fresh 3x-ui counters are required (5s server-side cooldown).
-- Safe reads: subgen_render_user_subscription previews YAML without recording a client fetch; subgen_list_users omits subscription links unless include_links=true.`
+- Safe reads: subgen_render_user_subscription, subgen_render_user_proxy_provider, and subgen_render_user_rule_provider preview subscription YAML and live provider payloads without recording a client fetch; subgen_list_users omits subscription links unless include_links=true.`
 
 // NewServer builds the core MCP server instance to which tool packages register handlers.
 func NewServer(version string) *mcp.Server {

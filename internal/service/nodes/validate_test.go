@@ -204,6 +204,27 @@ func TestValidateNode(t *testing.T) {
 			},
 			err: entity.ErrValidationHysteria2SNI,
 		},
+		{
+			name: "error.node_name_whitespace_only",
+			mutate: func(n *entity.Node) {
+				n.Name = "   "
+			},
+			err: entity.ErrValidationNodeName,
+		},
+		{
+			name: "error.inbound_name_whitespace_only",
+			mutate: func(n *entity.Node) {
+				n.Inbounds[0].Name = "   "
+			},
+			err: entity.ErrValidationInboundName,
+		},
+		{
+			name: "error.inbound_name_reserved_mihomo",
+			mutate: func(n *entity.Node) {
+				n.Inbounds[0].Name = "DIRECT"
+			},
+			err: entity.ErrValidationInboundName,
+		},
 	}
 
 	t.Parallel()

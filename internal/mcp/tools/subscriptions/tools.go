@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -158,7 +160,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "subgen_render_user_subscription",
-			Description: "Render a user's full Mihomo YAML subscription config and profile metadata without recording a client fetch.",
+			Description: "Render a user's main Mihomo YAML subscription config and profile metadata without recording a client fetch. Use subgen_render_user_proxy_provider and subgen_render_user_rule_provider to inspect individual live provider payloads referenced by this YAML.",
 			InputSchema: mcpserver.InputSchemaFor[RenderSubscriptionInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Render user subscription YAML",
@@ -170,6 +172,45 @@ func (t *Tools) Register(s *mcp.Server) {
 		},
 		entity.MCPScopeRead,
 		t.RenderUserSubscription,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "subgen_render_user_proxy_provider",
+			Description: "Render a live Mihomo proxy-provider YAML payload (proxies: [...]) for a user without recording a client fetch. Supports scope=all (/proxies), scope=group (/proxies/groups/{name}), and scope=inbound (/proxies/inbounds/{id}).",
+			InputSchema: mcpserver.InputSchemaFor[RenderProxyProviderInput](
+				kindEnum,
+				mcpserver.SetEnum([]string{"scope"}, proxyProviderScopeAll, proxyProviderScopeGroup, proxyProviderScopeInbound),
+			),
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Render user proxy-provider YAML",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeRead,
+		t.RenderUserProxyProvider,
+	)
+
+	mcpserver.AddScopedTool(
+		s,
+		&mcp.Tool{
+			Name:        "subgen_render_user_rule_provider",
+			Description: "Render a live authored classical rule-provider text payload (/rules/{name}) from a user's effective config without querying panels or recording a client fetch.",
+			InputSchema: mcpserver.InputSchemaFor[RenderRuleProviderInput](kindEnum),
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Render user authored rule-provider",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
+			},
+		},
+		entity.MCPScopeRead,
+		t.RenderUserRuleProvider,
 	)
 
 	mcpserver.AddScopedTool(
@@ -465,32 +506,45 @@ type RenderSubscriptionOutput struct {
 	AuthoredRuleProviders map[string]string `json:"authored_rule_providers,omitempty"`
 }
 
+func (t *Tools) resolveUser(ctx context.Context, userID *int64, userName *string) (*entity.User, error) {
+	hasID := userID != nil && *userID > 0
+	hasName := userName != nil && strings.TrimSpace(*userName) != ""
+
+	if hasID == hasName {
+		return nil, mcpserver.ValidationError("specify exactly one of user_id or user_name", nil)
+	}
+
+	var (
+		u   *entity.User
+		err error
+	)
+
+	if hasID {
+		u, err = t.users.Get(ctx, *userID)
+	} else {
+		u, err = t.users.GetByName(ctx, strings.ToLower(strings.TrimSpace(*userName)))
+	}
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrUserNotFound) {
+			return nil, mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs and names")
+		}
+
+		return nil, fmt.Errorf("users.Get: %w", err)
+	}
+
+	return u, nil
+}
+
 func (t *Tools) RenderUserSubscription(ctx context.Context, _ *mcp.CallToolRequest, in RenderSubscriptionInput) (*mcp.CallToolResult, RenderSubscriptionOutput, error) {
 	kind, err := resolveKind(in.Kind)
 	if err != nil {
 		return nil, RenderSubscriptionOutput{}, err
 	}
 
-	hasID := in.UserID != nil && *in.UserID > 0
-	hasName := in.UserName != nil && strings.TrimSpace(*in.UserName) != ""
-
-	if hasID == hasName {
-		return nil, RenderSubscriptionOutput{}, mcpserver.ValidationError("specify exactly one of user_id or user_name", nil)
-	}
-
-	var u *entity.User
-	if hasID {
-		u, err = t.users.Get(ctx, *in.UserID)
-	} else {
-		u, err = t.users.GetByName(ctx, strings.ToLower(strings.TrimSpace(*in.UserName)))
-	}
-
+	u, err := t.resolveUser(ctx, in.UserID, in.UserName)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrUserNotFound) {
-			return nil, RenderSubscriptionOutput{}, mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs and names")
-		}
-
-		return nil, RenderSubscriptionOutput{}, fmt.Errorf("users.Get: %w", err)
+		return nil, RenderSubscriptionOutput{}, err
 	}
 
 	sub, hasUsage, err := t.fleet.Subscriber(ctx, *u)
@@ -560,6 +614,214 @@ func formatUserinfo(up, down, total, expiryMs int64) string {
 	}
 
 	return s
+}
+
+// ---- render_user_proxy_provider ---------------------------------------------
+
+const (
+	proxyProviderScopeAll     = "all"
+	proxyProviderScopeGroup   = "group"
+	proxyProviderScopeInbound = "inbound"
+)
+
+type RenderProxyProviderInput struct {
+	UserID    *int64  `json:"user_id,omitempty" jsonschema:"Numeric user ID from subgen_list_users. Specify exactly one of user_id or user_name."`
+	UserName  *string `json:"user_name,omitempty" jsonschema:"Exact user name (case-insensitive). Specify exactly one of user_id or user_name."`
+	Kind      string  `json:"kind,omitempty" jsonschema:"Subscription format kind: mihomo (default)."`
+	Scope     string  `json:"scope,omitempty" jsonschema:"Proxy-provider target scope: all (default, /proxies), group (/proxies/groups/{group_name}), or inbound (/proxies/inbounds/{inbound_id})."`
+	GroupName string  `json:"group_name,omitempty" jsonschema:"Proxy-group name in the user's effective config (required when scope=group)."`
+	InboundID *int64  `json:"inbound_id,omitempty" jsonschema:"Registered inbound ID referenced directly by a routing rule (required when scope=inbound)."`
+}
+
+type RenderProxyProviderOutput struct {
+	UserID    int64  `json:"user_id"`
+	UserName  string `json:"user_name"`
+	Kind      string `json:"kind"`
+	Scope     string `json:"scope"`
+	GroupName string `json:"group_name,omitempty"`
+	InboundID *int64 `json:"inbound_id,omitempty"`
+	URL       string `json:"url"`
+	YAML      string `json:"yaml"`
+}
+
+func (t *Tools) RenderUserProxyProvider(ctx context.Context, _ *mcp.CallToolRequest, in RenderProxyProviderInput) (*mcp.CallToolResult, RenderProxyProviderOutput, error) {
+	kind, err := resolveKind(in.Kind)
+	if err != nil {
+		return nil, RenderProxyProviderOutput{}, err
+	}
+
+	scope := strings.TrimSpace(in.Scope)
+	if scope == "" {
+		scope = proxyProviderScopeAll
+	}
+
+	switch scope {
+	case proxyProviderScopeAll, proxyProviderScopeGroup, proxyProviderScopeInbound:
+	default:
+		return nil, RenderProxyProviderOutput{}, mcpserver.ValidationError("scope must be one of: all, group, inbound", nil)
+	}
+
+	u, err := t.resolveUser(ctx, in.UserID, in.UserName)
+	if err != nil {
+		return nil, RenderProxyProviderOutput{}, err
+	}
+
+	base := strings.TrimRight(t.publicBase, "/")
+	subTok := url.PathEscape(token.Make(t.secret, u.SubID))
+
+	out := RenderProxyProviderOutput{
+		UserID:   u.ID,
+		UserName: u.Name,
+		Kind:     string(kind),
+		Scope:    scope,
+	}
+
+	switch scope {
+	case proxyProviderScopeAll:
+		aliases, err := t.routing.EffectiveInboundAliases(ctx, u.ID)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("routing.EffectiveInboundAliases: %w", err)
+		}
+
+		sub, _, err := t.fleet.Subscriber(ctx, *u)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("fleet.Subscriber: %w", err)
+		}
+
+		body, err := render.RenderAllProxies(sub, aliases)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("render.RenderAllProxies: %w", err)
+		}
+
+		out.URL = base + "/sub/" + string(kind) + "/" + subTok + "/proxies"
+		out.YAML = string(body)
+
+	case proxyProviderScopeGroup:
+		groupName := strings.TrimSpace(in.GroupName)
+		if groupName == "" {
+			return nil, RenderProxyProviderOutput{}, mcpserver.ValidationError("group_name is required when scope=group", nil)
+		}
+
+		group, aliases, found, err := t.routing.GroupForProxies(ctx, u.ID, groupName)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("routing.GroupForProxies: %w", err)
+		}
+
+		if !found {
+			return nil, RenderProxyProviderOutput{}, mcpserver.NotFoundError("proxy-group not found in user's effective config; call subgen_get_mihomo_config to inspect group names")
+		}
+
+		sub, _, err := t.fleet.Subscriber(ctx, *u)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("fleet.Subscriber: %w", err)
+		}
+
+		body, hasProvider, err := render.RenderGroupProxies(sub, group, aliases)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("render.RenderGroupProxies: %w", err)
+		}
+
+		if !hasProvider {
+			return nil, RenderProxyProviderOutput{}, mcpserver.NotFoundError("proxy-group has no inbound members; no live proxy-provider is generated for this group")
+		}
+
+		out.GroupName = groupName
+		out.URL = base + "/sub/" + string(kind) + "/" + subTok + "/proxies/groups/" + url.PathEscape(groupName)
+		out.YAML = string(body)
+
+	case proxyProviderScopeInbound:
+		if in.InboundID == nil || *in.InboundID <= 0 {
+			return nil, RenderProxyProviderOutput{}, mcpserver.ValidationError("inbound_id is required when scope=inbound", nil)
+		}
+
+		inboundID := *in.InboundID
+
+		alias, found, err := t.routing.InboundProxyAlias(ctx, u.ID, inboundID)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("routing.InboundProxyAlias: %w", err)
+		}
+
+		if !found {
+			return nil, RenderProxyProviderOutput{}, mcpserver.NotFoundError("inbound is not directly referenced by a routing rule in user's effective config; call subgen_get_mihomo_config to inspect rules")
+		}
+
+		sub, _, err := t.fleet.Subscriber(ctx, *u)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("fleet.Subscriber: %w", err)
+		}
+
+		var aliases map[int64]string
+		if alias != "" {
+			aliases = map[int64]string{inboundID: alias}
+		}
+
+		body, err := render.RenderInboundProxy(sub, inboundID, aliases)
+		if err != nil {
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("render.RenderInboundProxy: %w", err)
+		}
+
+		out.InboundID = utils.Ptr(inboundID)
+		out.URL = base + "/sub/" + string(kind) + "/" + subTok + "/proxies/inbounds/" + strconv.FormatInt(inboundID, 10)
+		out.YAML = string(body)
+	}
+
+	return nil, out, nil
+}
+
+// ---- render_user_rule_provider ----------------------------------------------
+
+type RenderRuleProviderInput struct {
+	UserID   *int64  `json:"user_id,omitempty" jsonschema:"Numeric user ID from subgen_list_users. Specify exactly one of user_id or user_name."`
+	UserName *string `json:"user_name,omitempty" jsonschema:"Exact user name (case-insensitive). Specify exactly one of user_id or user_name."`
+	Name     string  `json:"name" jsonschema:"Name of the authored rule-provider in the user's effective Mihomo config (external providers are not served here)."`
+	Kind     string  `json:"kind,omitempty" jsonschema:"Subscription format kind: mihomo (default)."`
+}
+
+type RenderRuleProviderOutput struct {
+	UserID   int64  `json:"user_id"`
+	UserName string `json:"user_name"`
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	Content  string `json:"content"`
+}
+
+func (t *Tools) RenderUserRuleProvider(ctx context.Context, _ *mcp.CallToolRequest, in RenderRuleProviderInput) (*mcp.CallToolResult, RenderRuleProviderOutput, error) {
+	kind, err := resolveKind(in.Kind)
+	if err != nil {
+		return nil, RenderRuleProviderOutput{}, err
+	}
+
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return nil, RenderRuleProviderOutput{}, mcpserver.ValidationError("name is required", nil)
+	}
+
+	u, err := t.resolveUser(ctx, in.UserID, in.UserName)
+	if err != nil {
+		return nil, RenderRuleProviderOutput{}, err
+	}
+
+	matchers, found, err := t.routing.AuthoredRuleProviderMatchers(ctx, u.ID, name)
+	if err != nil {
+		return nil, RenderRuleProviderOutput{}, fmt.Errorf("routing.AuthoredRuleProviderMatchers: %w", err)
+	}
+
+	if !found {
+		return nil, RenderRuleProviderOutput{}, mcpserver.NotFoundError("authored rule-provider not found in user's effective config; call subgen_get_mihomo_config to inspect authored providers")
+	}
+
+	base := strings.TrimRight(t.publicBase, "/")
+	subTok := url.PathEscape(token.Make(t.secret, u.SubID))
+
+	return nil, RenderRuleProviderOutput{
+		UserID:   u.ID,
+		UserName: u.Name,
+		Kind:     string(kind),
+		Name:     name,
+		URL:      base + "/sub/" + string(kind) + "/" + subTok + "/rules/" + url.PathEscape(name),
+		Content:  string(render.RenderAuthoredProvider(matchers)),
+	}, nil
 }
 
 // ---- get_fleet_snapshot -----------------------------------------------------

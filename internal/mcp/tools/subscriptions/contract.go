@@ -33,4 +33,8 @@ type fleetService interface {
 
 type routingRepo interface {
 	SubscriptionProfile(ctx context.Context, userID int64) (mihomo.SubscriptionProfile, entity.ConfigVersion, error)
+	AuthoredRuleProviderMatchers(ctx context.Context, userID int64, name string) ([]mihomo.RoutingRule, bool, error)
+	EffectiveInboundAliases(ctx context.Context, userID int64) (map[int64]string, error)
+	GroupForProxies(ctx context.Context, userID int64, groupName string) (mihomo.ProxyGroup, map[int64]string, bool, error)
+	InboundProxyAlias(ctx context.Context, userID, inboundID int64) (string, bool, error)
 }

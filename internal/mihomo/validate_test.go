@@ -324,6 +324,54 @@ func TestValidateProxyGroups(t *testing.T) {
 			groups: []GroupDraft{{Name: "g", Type: GroupSelect, Interval: utils.Ptr(300), Members: []RefDraft{{Kind: PolicyDirect}}}},
 			err:    ErrGroupFieldNotAllowed,
 		},
+		{
+			name:   "success.global_group_allowed",
+			groups: []GroupDraft{{Name: "GLOBAL", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}}},
+		},
+		{
+			name:   "error.name_reserved_builtin",
+			groups: []GroupDraft{{Name: "DIRECT", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupNameInvalid,
+		},
+		{
+			name:   "error.health_check_url_invalid",
+			groups: []GroupDraft{{Name: "fast", Type: GroupURLTest, URL: "ftp://bad", Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupURLInvalid,
+		},
+		{
+			name:   "error.health_check_interval_zero",
+			groups: []GroupDraft{{Name: "fast", Type: GroupURLTest, Interval: utils.Ptr(0), Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupIntervalInvalid,
+		},
+		{
+			name:   "error.tolerance_negative",
+			groups: []GroupDraft{{Name: "fast", Type: GroupURLTest, Tolerance: utils.Ptr(-1), Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupToleranceInvalid,
+		},
+		{
+			name: "success.health_check_valid",
+			groups: []GroupDraft{{
+				Name: "fast", Type: GroupURLTest, URL: "https://cp.cloudflare.com/generate_204",
+				Interval: utils.Ptr(300), Tolerance: utils.Ptr(0),
+				Members: []RefDraft{{Kind: PolicyDirect}},
+			}},
+		},
+		{
+			name: "error.member_alias_comma",
+			groups: []GroupDraft{{
+				Name: "g", Type: GroupSelect,
+				Members: []RefDraft{{Kind: PolicyDirect, Alias: "a,b"}},
+			}},
+			err: ErrMemberAliasInvalid,
+		},
+		{
+			name: "error.member_alias_newline",
+			groups: []GroupDraft{{
+				Name: "g", Type: GroupSelect,
+				Members: []RefDraft{{Kind: PolicyDirect, Alias: "a\nb"}},
+			}},
+			err: ErrMemberAliasInvalid,
+		},
 	}
 
 	t.Parallel()
@@ -344,32 +392,47 @@ func TestValidateRuleProviders(t *testing.T) {
 	}{
 		{
 			name:  "success.valid",
-			provs: []RuleProvider{{Name: "geosite", Behavior: "domain", Format: "mrs", URL: "https://x/geosite.mrs"}},
+			provs: []RuleProvider{{Name: "geosite", Behavior: "domain", Format: "mrs", URL: "https://x/geosite.mrs", Interval: 3600}},
 		},
 		{
 			name:  "error.empty_name",
-			provs: []RuleProvider{{Behavior: "domain", Format: "mrs", URL: "https://x"}},
+			provs: []RuleProvider{{Behavior: "domain", Format: "mrs", URL: "https://x", Interval: 3600}},
 			err:   ErrProviderNameEmpty,
 		},
 		{
 			name:  "error.bad_behavior",
-			provs: []RuleProvider{{Name: "p", Behavior: "nope", Format: "mrs", URL: "https://x"}},
+			provs: []RuleProvider{{Name: "p", Behavior: "nope", Format: "mrs", URL: "https://x", Interval: 3600}},
 			err:   ErrProviderBadBehavior,
 		},
 		{
 			name:  "error.bad_format",
-			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "nope", URL: "https://x"}},
+			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "nope", URL: "https://x", Interval: 3600}},
 			err:   ErrProviderBadFormat,
 		},
 		{
 			name:  "error.empty_url",
-			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "mrs"}},
+			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "mrs", Interval: 3600}},
 			err:   ErrProviderURLEmpty,
+		},
+		{
+			name:  "error.interval_zero",
+			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "mrs", URL: "https://x", Interval: 0}},
+			err:   ErrProviderIntervalInvalid,
+		},
+		{
+			name:  "error.interval_negative",
+			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "mrs", URL: "https://x", Interval: -10}},
+			err:   ErrProviderIntervalInvalid,
+		},
+		{
+			name:  "error.mirror_interval_negative",
+			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "mrs", URL: "https://x", Interval: 3600, Mirror: true, MirrorInterval: -1}},
+			err:   ErrProviderMirrorIntervalInvalid,
 		},
 		{
 			name: "success.authored",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored, Behavior: "classical", Format: "text",
+				Name: "own", Source: RuleProviderAuthored, Behavior: "classical", Format: "text", Interval: 3600,
 				Matchers: []RoutingRule{
 					{Type: RuleDomainKeyword, Value: utils.Ptr("ads")},
 					{Type: RuleIPCIDR, Value: utils.Ptr("10.0.0.0/8"), NoResolve: utils.Ptr(true)},
@@ -383,20 +446,20 @@ func TestValidateRuleProviders(t *testing.T) {
 		{
 			name: "error.authored_url_set",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored, URL: "https://x",
+				Name: "own", Source: RuleProviderAuthored, URL: "https://x", Interval: 3600,
 				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}},
 			}},
 			err: ErrProviderAuthoredURLSet,
 		},
 		{
 			name:  "error.authored_no_matchers",
-			provs: []RuleProvider{{Name: "own", Source: RuleProviderAuthored}},
+			provs: []RuleProvider{{Name: "own", Source: RuleProviderAuthored, Interval: 3600}},
 			err:   ErrProviderAuthoredNeedsMatchers,
 		},
 		{
 			name: "error.authored_matcher_match",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored,
+				Name: "own", Source: RuleProviderAuthored, Interval: 3600,
 				Matchers: []RoutingRule{{Type: RuleMatch}},
 			}},
 			err: ErrProviderMatcherUnsupported,
@@ -404,7 +467,7 @@ func TestValidateRuleProviders(t *testing.T) {
 		{
 			name: "error.authored_matcher_ruleset",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored,
+				Name: "own", Source: RuleProviderAuthored, Interval: 3600,
 				Matchers: []RoutingRule{{Type: RuleRuleSet}},
 			}},
 			err: ErrProviderMatcherUnsupported,
@@ -412,7 +475,7 @@ func TestValidateRuleProviders(t *testing.T) {
 		{
 			name: "error.authored_matcher_target",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored,
+				Name: "own", Source: RuleProviderAuthored, Interval: 3600,
 				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com"), Target: &PolicyRef{Kind: PolicyDirect}}},
 			}},
 			err: ErrChildTarget,
@@ -420,7 +483,7 @@ func TestValidateRuleProviders(t *testing.T) {
 		{
 			name: "error.authored_no_resolve_unsupported",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored,
+				Name: "own", Source: RuleProviderAuthored, Interval: 3600,
 				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com"), NoResolve: utils.Ptr(true)}},
 			}},
 			err: ErrNoResolveUnsupported,
@@ -428,7 +491,7 @@ func TestValidateRuleProviders(t *testing.T) {
 		{
 			name: "success.authored_child_no_resolve",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored,
+				Name: "own", Source: RuleProviderAuthored, Interval: 3600,
 				Matchers: []RoutingRule{{Type: RuleNot, Children: []RoutingRule{
 					{Type: RuleIPCIDR, Value: utils.Ptr("10.0.0.0/8"), NoResolve: utils.Ptr(true)},
 				}}},
@@ -436,38 +499,38 @@ func TestValidateRuleProviders(t *testing.T) {
 		},
 		{
 			name:  "error.bad_source",
-			provs: []RuleProvider{{Name: "p", Source: "weird", Behavior: "domain", Format: "mrs", URL: "https://x"}},
+			provs: []RuleProvider{{Name: "p", Source: "weird", Behavior: "domain", Format: "mrs", URL: "https://x", Interval: 3600}},
 			err:   ErrProviderBadSource,
 		},
 		{
 			name:  "error.name_dot",
-			provs: []RuleProvider{{Name: ".", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			provs: []RuleProvider{{Name: ".", Source: RuleProviderAuthored, Interval: 3600, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
 			err:   ErrProviderNameInvalid,
 		},
 		{
 			name:  "error.name_dotdot",
-			provs: []RuleProvider{{Name: "..", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			provs: []RuleProvider{{Name: "..", Source: RuleProviderAuthored, Interval: 3600, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
 			err:   ErrProviderNameInvalid,
 		},
 		{
 			name:  "error.name_slash",
-			provs: []RuleProvider{{Name: "a/b", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			provs: []RuleProvider{{Name: "a/b", Source: RuleProviderAuthored, Interval: 3600, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
 			err:   ErrProviderNameInvalid,
 		},
 		{
 			name:  "error.name_comma",
-			provs: []RuleProvider{{Name: "a,b", Source: RuleProviderExternal, Behavior: "domain", Format: "mrs", URL: "https://x"}},
+			provs: []RuleProvider{{Name: "a,b", Source: RuleProviderExternal, Behavior: "domain", Format: "mrs", URL: "https://x", Interval: 3600}},
 			err:   ErrProviderNameInvalid,
 		},
 		{
 			name:  "error.name_newline",
-			provs: []RuleProvider{{Name: "a\nb", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			provs: []RuleProvider{{Name: "a\nb", Source: RuleProviderAuthored, Interval: 3600, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
 			err:   ErrProviderNameInvalid,
 		},
 		{
 			name: "error.authored_matcher_value_newline",
 			provs: []RuleProvider{{
-				Name: "own", Source: RuleProviderAuthored,
+				Name: "own", Source: RuleProviderAuthored, Interval: 3600,
 				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com\nDOMAIN,evil.com")}},
 			}},
 			err: ErrRuleValueInvalid,
@@ -498,6 +561,11 @@ func TestValidateProfile(t *testing.T) {
 			name:    "error.title_empty",
 			profile: Profile{Title: "", Filename: "freedom.yaml", UpdateInterval: 1, ProxiesInterval: 3600},
 			err:     ErrProfileTitleEmpty,
+		},
+		{
+			name:    "error.title_control_char",
+			profile: Profile{Title: "Free\ndom", Filename: "freedom.yaml", UpdateInterval: 1, ProxiesInterval: 3600},
+			err:     ErrProfileTitleInvalid,
 		},
 		{
 			name:    "error.filename_empty",
@@ -542,6 +610,51 @@ func TestValidateProfile(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			require.ErrorIs(t, ValidateProfile(tc.profile), tc.err)
+		})
+	}
+}
+
+func TestValidateRuleValue(t *testing.T) {
+	t.Parallel()
+
+	tt := []struct {
+		name string
+		typ  RuleType
+		val  string
+		err  error
+	}{
+		{name: "success.ip_cidr_v4", typ: RuleIPCIDR, val: "10.0.0.0/8"},
+		{name: "success.ip_cidr_v6", typ: RuleIPCIDR, val: "2001:db8::/32"},
+		{name: "error.ip_cidr_bad", typ: RuleIPCIDR, val: "not-a-cidr", err: ErrRuleValueInvalid},
+		{name: "success.ip_cidr6", typ: RuleIPCIDR6, val: "fe80::/10"},
+		{name: "error.ip_cidr6_given_v4", typ: RuleIPCIDR6, val: "10.0.0.0/8", err: ErrRuleValueInvalid},
+		{name: "success.port_single", typ: RuleDstPort, val: "443"},
+		{name: "success.port_range", typ: RuleDstPort, val: "8000-8080"},
+		{name: "success.port_slash_list", typ: RuleSrcPort, val: "80/443/8000-8080"},
+		{name: "error.port_zero", typ: RuleDstPort, val: "0", err: ErrRuleValueInvalid},
+		{name: "error.port_overflow", typ: RuleDstPort, val: "70000", err: ErrRuleValueInvalid},
+		{name: "error.port_reversed_range", typ: RuleDstPort, val: "8080-8000", err: ErrRuleValueInvalid},
+		{name: "error.port_comma", typ: RuleDstPort, val: "80,443", err: ErrRuleValueInvalid},
+		{name: "success.network_tcp", typ: RuleNetwork, val: "tcp"},
+		{name: "success.network_UDP", typ: RuleNetwork, val: "UDP"},
+		{name: "error.network_bad", typ: RuleNetwork, val: "icmp", err: ErrRuleValueInvalid},
+		{name: "success.asn", typ: RuleIPASN, val: "13335"},
+		{name: "error.asn_bad", typ: RuleIPASN, val: "AS13335", err: ErrRuleValueInvalid},
+		{name: "success.dscp_max", typ: RuleDSCP, val: "63"},
+		{name: "error.dscp_overflow", typ: RuleDSCP, val: "64", err: ErrRuleValueInvalid},
+		{name: "success.regex_with_quantifier_comma", typ: RuleDomainRegex, val: `^a{1,3}\.example\.com$`},
+		{name: "error.regex_unclosed", typ: RuleDomainRegex, val: `[unclosed`, err: ErrRuleValueInvalid},
+		{name: "error.domain_comma", typ: RuleDomainSuffix, val: "a.com,b.com", err: ErrRuleValueInvalid},
+		{name: "error.domain_newline", typ: RuleDomainSuffix, val: "a.com\nb.com", err: ErrRuleValueInvalid},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			target := RefDraft{Kind: PolicyDirect}
+			err := ValidateRoutingRules([]RuleDraft{{Type: tc.typ, Value: &tc.val, Target: &target}}, 0, 0)
+			require.ErrorIs(t, err, tc.err)
 		})
 	}
 }

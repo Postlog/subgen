@@ -383,7 +383,7 @@
           <div v-for="(p,i) in cfg.providers" :key="p._uid" class="prov-item">
             <input v-if="activeSections.has('providers')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('providers:'+p._uid)" @click="selectBlock('providers',p._uid,$event)" :aria-label="'Select provider '+(p.name || i+1)" title="Shift-click to select a range">
                 <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
-            <span class="prov-name">{{ p.name }}</span>
+            <span class="prov-name" :class="{'text-dim': !(p.name||'').trim()}">{{ (p.name||'').trim() || '(unnamed)' }}</span>
             <span v-if="p.source==='authored'" class="prov-meta" title="authored in subgen, served as classical text">own list · {{ (p.matchers||[]).length }} {{ (p.matchers||[]).length===1 ? 'rule' : 'rules' }}</span>
             <template v-else>
               <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
@@ -437,11 +437,12 @@
         <section class="provider-source">
           <h3>Rule source</h3>
           <div class="source-options mt-3">
-            <label class="field mt-0">Provider name<input class="form-control" v-model="editProv.name" placeholder="google-ai"></label>
+            <label class="field mt-0">Provider name<input class="form-control" :class="{'is-invalid': !!provForm.nameErr}" :aria-invalid="!!provForm.nameErr" v-model="editProv.name" @input="provForm.nameErr=''" placeholder="google-ai"></label>
             <label class="field mt-0">Source<select class="form-select" v-model="editProv.source">
               <option v-for="s in (schema?.ruleProvider?.sources||[])" :key="s" :value="s">{{ s === 'authored' ? 'Own rule list (authored)' : 'External URL' }}</option>
             </select></label>
           </div>
+          <div v-if="provForm.nameErr" class="cfg-warn mt-2 mb-0">⚠ {{ provForm.nameErr }}</div>
           <template v-if="editProv.source !== 'authored'">
             <label class="field">Source URL<input class="form-control" type="url" v-model="editProv.url" placeholder="https://example.com/rules.mrs"></label>
             <div class="source-options">
@@ -520,7 +521,7 @@
           <p v-if="!editProv.matchers.length" class="picker-empty px-0">No rules yet — add one or paste lines in bulk.</p>
         </section>
       </div>
-      <template #footer><button class="btn btn-primary" @click="provForm.open=false">Done</button></template>
+      <template #footer><button class="btn btn-primary" @click="closeProvider()">Done</button></template>
     </modal>
 
     <!-- ============ USER MODAL (create / edit) ============ -->

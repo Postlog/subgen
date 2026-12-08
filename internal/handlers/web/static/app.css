@@ -240,7 +240,7 @@ tr.acting{opacity:.5;}
 .prov-name{font-weight:600;color:#fff;}
 .prov-meta{font-family:var(--font-mono);font-size:.74rem;color:var(--bs-secondary-color);}
 .prov-flag{font-size:.74rem;color:#65a9f3;background:var(--accent-ghost);border:1px solid rgba(22,104,220,.4);border-radius:4px;padding:.16rem .46rem;white-space:nowrap;}
-.prov-item .prov-check{margin-left:auto;}
+.prov-item .prov-check,.prov-item :not(.prov-check)+.prov-edit{margin-left:auto;}
 
 /* duration field (number + unit), v-model = seconds */
 .dur-input{display:flex;gap:.35rem;flex:0 0 auto;}
@@ -596,7 +596,7 @@ code{overflow-wrap:anywhere;}
   /* rule-provider rows: name on its own line, buttons stretch & stay tappable */
   .prov-item{row-gap:.5rem;}
   .prov-name{flex:1 1 100%;}
-  .prov-item .prov-check{margin-left:0;}
+  .prov-item .prov-check,.prov-item :not(.prov-check)+.prov-edit{margin-left:0;}
   .prov-item .act{flex:1 1 auto;justify-content:center;}
   /* subscription-profile fields each take a full row */
   .card-body>.d-flex.flex-wrap.gap-3>label{flex:1 1 100%!important;max-width:none!important;}

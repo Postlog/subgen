@@ -1,5 +1,7 @@
 package mihomo
 
+import "strings"
+
 // PolicyKind is the kind of a routing target / proxy-group member: a built-in mihomo
 // policy, an inbound (by id), or another proxy-group (by id). Code branches on these
 // constants, never on a rendered name.
@@ -32,6 +34,34 @@ func (k PolicyKind) Valid() bool {
 // PASS) for the admin schema. inbound/group are dynamic (resolved per-subscriber).
 func BuiltinPolicyKinds() []PolicyKind {
 	return []PolicyKind{PolicyDirect, PolicyReject, PolicyRejectDrop, PolicyRejectNoDrop, PolicyPass}
+}
+
+// IsReservedPolicyName reports whether name collides (case-insensitively) with a built-in
+// Mihomo policy/group name or subgen's internal empty-provider sentinel. Used as the single
+// source of truth for inbound names, inbound aliases, and group member aliases.
+func IsReservedPolicyName(name string) bool {
+	if strings.EqualFold(name, "GLOBAL") {
+		return true
+	}
+
+	return IsReservedGroupName(name)
+}
+
+// IsReservedGroupName reports whether name is forbidden for an operator-defined proxy-group.
+// GLOBAL is deliberately allowed so operators may explicitly define or hide GLOBAL.
+func IsReservedGroupName(name string) bool {
+	switch strings.ToUpper(name) {
+	case "COMPATIBLE", "PASS-RULE", strings.ToUpper(EmptyProviderProxyName):
+		return true
+	}
+
+	for _, kind := range BuiltinPolicyKinds() {
+		if strings.EqualFold(name, string(kind)) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // PolicyCategory groups what a PolicyRef may point at, for the admin picker: the

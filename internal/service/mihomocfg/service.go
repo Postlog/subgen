@@ -195,7 +195,7 @@ func (s *Service) Validate(ctx context.Context, draft mihomo.ConfigDraft) ([]Val
 
 // Save validates and atomically replaces the base or a user's custom Mihomo config.
 func (s *Service) Save(ctx context.Context, userID *int64, expectedRevision *int64, draft mihomo.ConfigDraft) (SaveResult, error) {
-	if err := validateDraftStrict(draft); err != nil {
+	if err := mihomo.ValidateDraft(draft); err != nil {
 		return SaveResult{}, err
 	}
 
@@ -328,45 +328,6 @@ func (s *Service) DeleteCustom(ctx context.Context, userID int64) error {
 
 // ---- helpers ----------------------------------------------------------------
 
-func validateDraftStrict(draft mihomo.ConfigDraft) error {
-	if err := mihomo.ValidateBaseYAML(draft.BaseYAML); err != nil {
-		return err
-	}
-
-	if err := mihomo.ValidateProxyGroups(draft.Groups); err != nil {
-		return err
-	}
-
-	if err := mihomo.ValidateRoutingRules(draft.Rules, len(draft.Groups), len(draft.Providers)); err != nil {
-		return err
-	}
-
-	if err := mihomo.ValidateRuleProviders(draft.Providers); err != nil {
-		return err
-	}
-
-	if err := mihomo.ValidateUDPGuards(draft); err != nil {
-		return err
-	}
-
-	if err := mihomo.ValidateProfile(draft.Profile); err != nil {
-		return err
-	}
-
-	for id, name := range draft.InboundAliases {
-		if id <= 0 {
-			return mihomo.ErrInboundAliasRef
-		}
-
-		trimmed := strings.TrimSpace(name)
-		if trimmed == "" || strings.ContainsAny(trimmed, ",\r\n") {
-			return mihomo.ErrInboundAliasInvalid
-		}
-	}
-
-	return nil
-}
-
 func storedToDraft(stored mihomo.SubscriptionProfile) mihomo.ConfigDraft {
 	groupIdx := make(map[int64]int, len(stored.Groups))
 	for i, g := range stored.Groups {
@@ -483,6 +444,7 @@ func isDomainValidationErr(err error) bool {
 
 	return errors.Is(err, mihomo.ErrUDPGuardPass) ||
 		errors.Is(err, mihomo.ErrMemberAliasConflict) ||
+		errors.Is(err, mihomo.ErrMemberAliasInvalid) ||
 		errors.Is(err, mihomo.ErrInboundAliasInvalid) ||
 		errors.Is(err, mihomo.ErrInboundAliasRef) ||
 		errors.Is(err, mihomo.ErrAliasProxyConflict) ||
@@ -495,6 +457,9 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrGroupNoMembers) ||
 		errors.Is(err, mihomo.ErrGroupCycle) ||
 		errors.Is(err, mihomo.ErrGroupFieldNotAllowed) ||
+		errors.Is(err, mihomo.ErrGroupURLInvalid) ||
+		errors.Is(err, mihomo.ErrGroupIntervalInvalid) ||
+		errors.Is(err, mihomo.ErrGroupToleranceInvalid) ||
 		errors.Is(err, mihomo.ErrBadRef) ||
 		errors.Is(err, mihomo.ErrGroupRefRange) ||
 		errors.Is(err, mihomo.ErrUnknownRuleType) ||
@@ -518,6 +483,8 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrProviderBadFormat) ||
 		errors.Is(err, mihomo.ErrProviderURLEmpty) ||
 		errors.Is(err, mihomo.ErrProviderURLInvalid) ||
+		errors.Is(err, mihomo.ErrProviderIntervalInvalid) ||
+		errors.Is(err, mihomo.ErrProviderMirrorIntervalInvalid) ||
 		errors.Is(err, mihomo.ErrProviderAuthoredURLSet) ||
 		errors.Is(err, mihomo.ErrProviderAuthoredNeedsMatchers) ||
 		errors.Is(err, mihomo.ErrProviderMatcherUnsupported) ||
@@ -525,6 +492,7 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrBaseYAMLTooLarge) ||
 		errors.Is(err, mihomo.ErrGeneratedKeyPresent) ||
 		errors.Is(err, mihomo.ErrProfileTitleEmpty) ||
+		errors.Is(err, mihomo.ErrProfileTitleInvalid) ||
 		errors.Is(err, mihomo.ErrProfileFilenameEmpty) ||
 		errors.Is(err, mihomo.ErrProfileFilenameInvalid) ||
 		errors.Is(err, mihomo.ErrProfileUpdateIntervalInvalid) ||

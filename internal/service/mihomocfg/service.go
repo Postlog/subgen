@@ -494,6 +494,7 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrUnknownRuleType) ||
 		errors.Is(err, mihomo.ErrMatchNotLast) ||
 		errors.Is(err, mihomo.ErrRuleValueRequired) ||
+		errors.Is(err, mihomo.ErrRuleValueInvalid) ||
 		errors.Is(err, mihomo.ErrRulePayloadNotAllowed) ||
 		errors.Is(err, mihomo.ErrNoResolveUnsupported) ||
 		errors.Is(err, mihomo.ErrProviderRefRange) ||
@@ -505,10 +506,15 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrChildTarget) ||
 		errors.Is(err, mihomo.ErrRuleDepthExceeded) ||
 		errors.Is(err, mihomo.ErrProviderNameEmpty) ||
+		errors.Is(err, mihomo.ErrProviderNameInvalid) ||
+		errors.Is(err, mihomo.ErrProviderBadSource) ||
 		errors.Is(err, mihomo.ErrProviderBadBehavior) ||
 		errors.Is(err, mihomo.ErrProviderBadFormat) ||
 		errors.Is(err, mihomo.ErrProviderURLEmpty) ||
 		errors.Is(err, mihomo.ErrProviderURLInvalid) ||
+		errors.Is(err, mihomo.ErrProviderAuthoredURLSet) ||
+		errors.Is(err, mihomo.ErrProviderAuthoredNeedsMatchers) ||
+		errors.Is(err, mihomo.ErrProviderMatcherUnsupported) ||
 		errors.Is(err, mihomo.ErrBaseYAMLInvalid) ||
 		errors.Is(err, mihomo.ErrBaseYAMLTooLarge) ||
 		errors.Is(err, mihomo.ErrGeneratedKeyPresent) ||

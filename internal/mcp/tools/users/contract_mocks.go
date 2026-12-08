@@ -288,3 +288,42 @@ func (mr *MockfleetServiceMockRecorder) PanelFleet(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PanelFleet", reflect.TypeOf((*MockfleetService)(nil).PanelFleet), ctx)
 }
+
+// MocksubstatusService is a mock of substatusService interface.
+type MocksubstatusService struct {
+	ctrl     *gomock.Controller
+	recorder *MocksubstatusServiceMockRecorder
+	isgomock struct{}
+}
+
+// MocksubstatusServiceMockRecorder is the mock recorder for MocksubstatusService.
+type MocksubstatusServiceMockRecorder struct {
+	mock *MocksubstatusService
+}
+
+// NewMocksubstatusService creates a new mock instance.
+func NewMocksubstatusService(ctrl *gomock.Controller) *MocksubstatusService {
+	mock := &MocksubstatusService{ctrl: ctrl}
+	mock.recorder = &MocksubstatusServiceMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MocksubstatusService) EXPECT() *MocksubstatusServiceMockRecorder {
+	return m.recorder
+}
+
+// ClientCounts mocks base method.
+func (m *MocksubstatusService) ClientCounts(ctx context.Context, users []entity.User) (map[int64]entity.SubscriptionClientCounts, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClientCounts", ctx, users)
+	ret0, _ := ret[0].(map[int64]entity.SubscriptionClientCounts)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClientCounts indicates an expected call of ClientCounts.
+func (mr *MocksubstatusServiceMockRecorder) ClientCounts(ctx, users any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClientCounts", reflect.TypeOf((*MocksubstatusService)(nil).ClientCounts), ctx, users)
+}

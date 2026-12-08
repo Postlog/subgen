@@ -15,7 +15,9 @@ import (
 
 	"github.com/postlog/subgen/internal/entity"
 	mcpserver "github.com/postlog/subgen/internal/mcp/server"
+	"github.com/postlog/subgen/internal/mihomo"
 	"github.com/postlog/subgen/internal/mihomo/render"
+	"github.com/postlog/subgen/internal/token"
 	"github.com/postlog/subgen/internal/useragent"
 	"github.com/postlog/subgen/internal/utils"
 )
@@ -26,16 +28,20 @@ type Tools struct {
 	ops        usersUseCase
 	fleet      fleetService
 	routing    routingRepo
+	status     substatusService
+	secret     string
 	publicBase string
 }
 
 // New constructs the subscriptions MCP toolset.
-func New(users usersRepo, ops usersUseCase, fleet fleetService, routing routingRepo, publicBase string) *Tools {
+func New(users usersRepo, ops usersUseCase, fleet fleetService, routing routingRepo, status substatusService, secret, publicBase string) *Tools {
 	return &Tools{
 		users:      users,
 		ops:        ops,
 		fleet:      fleet,
 		routing:    routing,
+		status:     status,
+		secret:     secret,
 		publicBase: publicBase,
 	}
 }
@@ -47,13 +53,15 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "list_user_subscription_clients",
+			Name:        "subgen_list_user_subscription_clients",
 			Description: "List observed subscription fetch clients (devices/User-Agents) and revision sync status for a user.",
 			InputSchema: mcpserver.InputSchemaFor[ListSubscriptionClientsInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "List user subscription clients",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "List user subscription clients",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -63,7 +71,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "delete_user_subscription_client",
+			Name:        "subgen_delete_user_subscription_client",
 			Description: "Delete one observed subscription client record for a user.",
 			InputSchema: mcpserver.InputSchemaFor[DeleteSubscriptionClientInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
@@ -80,7 +88,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "clear_user_subscription_clients",
+			Name:        "subgen_clear_user_subscription_clients",
 			Description: "Clear all observed subscription client history for a user.",
 			InputSchema: mcpserver.InputSchemaFor[ClearSubscriptionClientsInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
@@ -97,15 +105,17 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "list_user_device_names",
+			Name:        "subgen_list_user_device_names",
 			Description: "List custom HWID-to-label device names for a user (paginated).",
 			InputSchema: mcpserver.InputSchemaFor[ListDeviceNamesInput](
 				mcpserver.SetMin([]string{"page"}, 1),
 			),
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "List user device names",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "List user device names",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -115,12 +125,13 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "save_user_device_name",
+			Name:        "subgen_save_user_device_name",
 			Description: "Save or update a human-readable device name for a user's observed HWID.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:          "Save user device name",
-				IdempotentHint: true,
-				OpenWorldHint:  utils.Ptr(false),
+				Title:           "Save user device name",
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeWrite,
@@ -130,7 +141,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "delete_user_device_name",
+			Name:        "subgen_delete_user_device_name",
 			Description: "Delete a custom device name mapping for a user's HWID.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete user device name",
@@ -146,13 +157,15 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "render_user_subscription",
+			Name:        "subgen_render_user_subscription",
 			Description: "Render a user's full Mihomo YAML subscription config and profile metadata without recording a client fetch.",
 			InputSchema: mcpserver.InputSchemaFor[RenderSubscriptionInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Render user subscription YAML",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "Render user subscription YAML",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -162,12 +175,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "get_fleet_snapshot",
-			Description: "Fetch a single-call overview of all fleet subscribers, unreachable nodes, traffic counters, and optionally resolved proxies. Prefer this over multiple list_users + get_users_live calls for a fleet-wide health check.",
+			Name:        "subgen_get_fleet_snapshot",
+			Description: "Fetch a single-call overview of all fleet subscribers, unreachable nodes, traffic counters, and optionally resolved proxies. Prefer this over multiple subgen_list_users + subgen_get_users_live calls for a fleet-wide health check.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Get fleet snapshot",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(true),
+				Title:           "Get fleet snapshot",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeRead,
@@ -191,20 +206,21 @@ func resolveKind(raw string) (entity.ConfigKind, error) {
 // ---- list_user_subscription_clients -----------------------------------------
 
 type ListSubscriptionClientsInput struct {
-	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
-	Kind   string `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
+	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from subgen_list_users."`
+	Kind   string `json:"kind,omitempty" jsonschema:"Subscription format kind: mihomo (default)."`
 }
 
 type SubscriptionClientOut struct {
-	UserAgent  string `json:"user_agent"`
-	Label      string `json:"label"`
-	Platform   string `json:"platform"`
-	HWID       string `json:"hwid"`
-	DeviceName string `json:"device_name,omitempty"`
-	Revision   int64  `json:"revision"`
-	Personal   bool   `json:"personal"`
-	Current    bool   `json:"current"`
-	FetchedAt  int64  `json:"fetched_at"`
+	UserAgent      string `json:"user_agent"`
+	Label          string `json:"label"`
+	Platform       string `json:"platform"`
+	HWID           string `json:"hwid"`
+	DeviceName     string `json:"device_name,omitempty"`
+	Revision       int64  `json:"revision"`
+	Personal       bool   `json:"personal"`
+	Current        bool   `json:"current"`
+	ContentChanged bool   `json:"content_changed,omitempty"`
+	FetchedAt      int64  `json:"fetched_at"`
 }
 
 type ListSubscriptionClientsOutput struct {
@@ -221,13 +237,13 @@ func (t *Tools) ListUserSubscriptionClients(ctx context.Context, _ *mcp.CallTool
 		return nil, ListSubscriptionClientsOutput{}, err
 	}
 
-	target, clients, err := t.users.SubscriptionClients(ctx, in.UserID)
+	target, clients, err := t.status.UserClients(ctx, in.UserID)
 	if err != nil {
 		if errors.Is(err, entity.ErrUserNotFound) || errors.Is(err, sql.ErrNoRows) {
-			return nil, ListSubscriptionClientsOutput{}, mcpserver.NotFoundError("user not found")
+			return nil, ListSubscriptionClientsOutput{}, mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs")
 		}
 
-		return nil, ListSubscriptionClientsOutput{}, fmt.Errorf("users.SubscriptionClients: %w", err)
+		return nil, ListSubscriptionClientsOutput{}, fmt.Errorf("substatus.UserClients: %w", err)
 	}
 
 	items := make([]SubscriptionClientOut, 0, len(clients))
@@ -237,15 +253,16 @@ func (t *Tools) ListUserSubscriptionClients(ctx context.Context, _ *mcp.CallTool
 		label, platform := useragent.Label(cleanUA)
 
 		items = append(items, SubscriptionClientOut{
-			UserAgent:  cleanUA,
-			Label:      label,
-			Platform:   platform,
-			HWID:       cleanHWID,
-			DeviceName: c.DeviceName,
-			Revision:   c.Version.Revision,
-			Personal:   c.Version.Personal,
-			Current:    c.Current,
-			FetchedAt:  c.FetchedAt,
+			UserAgent:      cleanUA,
+			Label:          label,
+			Platform:       platform,
+			HWID:           cleanHWID,
+			DeviceName:     c.DeviceName,
+			Revision:       c.Version.Revision,
+			Personal:       c.Version.Personal,
+			Current:        c.Current,
+			ContentChanged: c.ContentChanged,
+			FetchedAt:      c.FetchedAt,
 		})
 	}
 
@@ -261,10 +278,10 @@ func (t *Tools) ListUserSubscriptionClients(ctx context.Context, _ *mcp.CallTool
 // ---- delete_user_subscription_client ----------------------------------------
 
 type DeleteSubscriptionClientInput struct {
-	UserID    int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
-	UserAgent string `json:"user_agent" jsonschema:"Exact user_agent value from list_user_subscription_clients."`
-	HWID      string `json:"hwid" jsonschema:"Device hardware ID (X-HWID header value from list_user_subscription_clients; empty string if none)."`
-	Kind      string `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
+	UserID    int64  `json:"user_id" jsonschema:"Numeric user ID from subgen_list_users."`
+	UserAgent string `json:"user_agent" jsonschema:"Exact user_agent value from subgen_list_user_subscription_clients."`
+	HWID      string `json:"hwid" jsonschema:"Device hardware ID (X-HWID value from subgen_list_user_subscription_clients; empty string if none)."`
+	Kind      string `json:"kind,omitempty" jsonschema:"Subscription format kind: mihomo (default)."`
 }
 
 type DeleteSubscriptionClientOutput struct {
@@ -288,7 +305,7 @@ func (t *Tools) DeleteUserSubscriptionClient(ctx context.Context, _ *mcp.CallToo
 
 type ClearSubscriptionClientsInput struct {
 	UserID int64  `json:"user_id" jsonschema:"Numeric user ID whose observed client history should be cleared."`
-	Kind   string `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
+	Kind   string `json:"kind,omitempty" jsonschema:"Subscription format kind: mihomo (default)."`
 }
 
 type ClearSubscriptionClientsOutput struct {
@@ -312,8 +329,8 @@ func (t *Tools) ClearUserSubscriptionClients(ctx context.Context, _ *mcp.CallToo
 // ---- list_user_device_names -------------------------------------------------
 
 type ListDeviceNamesInput struct {
-	UserID int64 `json:"user_id" jsonschema:"Numeric user ID from list_users."`
-	Page   int   `json:"page,omitempty" jsonschema:"1-based page number (defaults to 1)."`
+	UserID int64 `json:"user_id" jsonschema:"Numeric user ID from subgen_list_users."`
+	Page   int   `json:"page,omitempty" jsonschema:"1-based page number (>= 1, defaults to 1)."`
 }
 
 type DeviceNameOut struct {
@@ -358,8 +375,8 @@ func (t *Tools) ListUserDeviceNames(ctx context.Context, _ *mcp.CallToolRequest,
 // ---- save_user_device_name --------------------------------------------------
 
 type SaveDeviceNameInput struct {
-	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
-	HWID   string `json:"hwid" jsonschema:"Observed device hardware ID (X-HWID from list_user_subscription_clients)."`
+	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from subgen_list_users."`
+	HWID   string `json:"hwid" jsonschema:"Observed device hardware ID (X-HWID from subgen_list_user_subscription_clients)."`
 	Name   string `json:"name" jsonschema:"Human-readable device label (e.g. Alice iPhone)."`
 }
 
@@ -377,7 +394,7 @@ func (t *Tools) SaveUserDeviceName(ctx context.Context, _ *mcp.CallToolRequest, 
 	if err := t.ops.SaveDeviceName(ctx, in.UserID, entity.DeviceName{HWID: hwid, Name: name}); err != nil {
 		switch {
 		case errors.Is(err, entity.ErrUserNotFound), errors.Is(err, sql.ErrNoRows):
-			return nil, SaveDeviceNameOutput{}, mcpserver.NotFoundError("user not found")
+			return nil, SaveDeviceNameOutput{}, mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs")
 		case errors.Is(err, entity.ErrInvalidDeviceName), errors.Is(err, entity.ErrDeviceNotObserved):
 			return nil, SaveDeviceNameOutput{}, mcpserver.ValidationError(err.Error(), nil)
 		default:
@@ -396,7 +413,7 @@ func (t *Tools) SaveUserDeviceName(ctx context.Context, _ *mcp.CallToolRequest, 
 // ---- delete_user_device_name ------------------------------------------------
 
 type DeleteDeviceNameInput struct {
-	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
+	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from subgen_list_users."`
 	HWID   string `json:"hwid" jsonschema:"Device hardware ID (X-HWID) whose custom label should be deleted."`
 }
 
@@ -426,25 +443,26 @@ func (t *Tools) DeleteUserDeviceName(ctx context.Context, _ *mcp.CallToolRequest
 // ---- render_user_subscription -----------------------------------------------
 
 type RenderSubscriptionInput struct {
-	UserID   *int64  `json:"user_id,omitempty" jsonschema:"Numeric user ID. Specify exactly one of user_id or user_name."`
+	UserID   *int64  `json:"user_id,omitempty" jsonschema:"Numeric user ID from subgen_list_users. Specify exactly one of user_id or user_name."`
 	UserName *string `json:"user_name,omitempty" jsonschema:"Exact user name (case-insensitive). Specify exactly one of user_id or user_name."`
-	Kind     string  `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
+	Kind     string  `json:"kind,omitempty" jsonschema:"Subscription format kind: mihomo (default)."`
 }
 
 type RenderSubscriptionOutput struct {
-	UserID               int64    `json:"user_id"`
-	UserName             string   `json:"user_name"`
-	Kind                 string   `json:"kind"`
-	ConfigID             int64    `json:"config_id"`
-	Revision             int64    `json:"revision"`
-	Personal             bool     `json:"personal"`
-	ProfileTitle         string   `json:"profile_title"`
-	Filename             string   `json:"filename"`
-	UpdateInterval       int      `json:"update_interval"`
-	SubscriptionUserinfo string   `json:"subscription_userinfo,omitempty"`
-	ProxiesCount         int      `json:"proxies_count"`
-	ProxyNames           []string `json:"proxy_names"`
-	YAML                 string   `json:"yaml"`
+	UserID                int64             `json:"user_id"`
+	UserName              string            `json:"user_name"`
+	Kind                  string            `json:"kind"`
+	ConfigID              int64             `json:"config_id"`
+	Revision              int64             `json:"revision"`
+	Personal              bool              `json:"personal"`
+	ProfileTitle          string            `json:"profile_title"`
+	Filename              string            `json:"filename"`
+	UpdateInterval        int               `json:"update_interval"`
+	SubscriptionUserinfo  string            `json:"subscription_userinfo,omitempty"`
+	ProxiesCount          int               `json:"proxies_count"`
+	ProxyNames            []string          `json:"proxy_names"`
+	YAML                  string            `json:"yaml"`
+	AuthoredRuleProviders map[string]string `json:"authored_rule_providers,omitempty"`
 }
 
 func (t *Tools) RenderUserSubscription(ctx context.Context, _ *mcp.CallToolRequest, in RenderSubscriptionInput) (*mcp.CallToolResult, RenderSubscriptionOutput, error) {
@@ -469,7 +487,7 @@ func (t *Tools) RenderUserSubscription(ctx context.Context, _ *mcp.CallToolReque
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrUserNotFound) {
-			return nil, RenderSubscriptionOutput{}, mcpserver.NotFoundError("user not found")
+			return nil, RenderSubscriptionOutput{}, mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs and names")
 		}
 
 		return nil, RenderSubscriptionOutput{}, fmt.Errorf("users.Get: %w", err)
@@ -497,9 +515,22 @@ func (t *Tools) RenderUserSubscription(ctx context.Context, _ *mcp.CallToolReque
 		HideGlobal:          profile.HideGlobal,
 		BlockUnsupportedUDP: profile.BlockUnsupportedUDP,
 		PublicBase:          t.publicBase,
+		Token:               token.Make(t.secret, u.SubID),
 	})
 	if err != nil {
 		return nil, RenderSubscriptionOutput{}, fmt.Errorf("render.Render: %w", err)
+	}
+
+	var authored map[string]string
+
+	for _, rp := range stored.Providers {
+		if rp.Source == mihomo.RuleProviderAuthored {
+			if authored == nil {
+				authored = make(map[string]string)
+			}
+
+			authored[rp.Name] = string(render.RenderAuthoredProvider(rp.Matchers))
+		}
 	}
 
 	proxyNames := make([]string, 0, len(sub.Proxies))
@@ -513,19 +544,20 @@ func (t *Tools) RenderUserSubscription(ctx context.Context, _ *mcp.CallToolReque
 	}
 
 	return nil, RenderSubscriptionOutput{
-		UserID:               u.ID,
-		UserName:             u.Name,
-		Kind:                 string(kind),
-		ConfigID:             version.ID,
-		Revision:             version.Revision,
-		Personal:             version.Personal,
-		ProfileTitle:         profile.TitleFor(u.Name),
-		Filename:             profile.FilenameFor(u.Name),
-		UpdateInterval:       profile.UpdateInterval,
-		SubscriptionUserinfo: userinfo,
-		ProxiesCount:         len(sub.Proxies),
-		ProxyNames:           proxyNames,
-		YAML:                 string(body),
+		UserID:                u.ID,
+		UserName:              u.Name,
+		Kind:                  string(kind),
+		ConfigID:              version.ID,
+		Revision:              version.Revision,
+		Personal:              version.Personal,
+		ProfileTitle:          profile.TitleFor(u.Name),
+		Filename:              profile.FilenameFor(u.Name),
+		UpdateInterval:        profile.UpdateInterval,
+		SubscriptionUserinfo:  userinfo,
+		ProxiesCount:          len(sub.Proxies),
+		ProxyNames:            proxyNames,
+		YAML:                  string(body),
+		AuthoredRuleProviders: authored,
 	}, nil
 }
 

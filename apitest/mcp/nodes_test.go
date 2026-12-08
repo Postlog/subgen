@@ -27,12 +27,12 @@ func (s *MCPSuite) TestNodes_ScopeEnforcement_And_BasicErrors() {
 	st, pair := s.exchangeCode(client.ClientID, redirectURI, code, v)
 	s.Require().Equal(http.StatusOK, st)
 
-	// list_nodes succeeds with mcp:read.
-	listRes := s.callTool(pair.AccessToken, "list_nodes", nil)
+	// subgen_list_nodes succeeds with mcp:read.
+	listRes := s.callTool(pair.AccessToken, "subgen_list_nodes", nil)
 	s.False(listRes.IsError)
 
-	// save_node requires mcp:admin -> structured forbidden ToolError.
-	saveRes := s.callTool(pair.AccessToken, "save_node", map[string]any{
+	// subgen_save_node requires mcp:admin -> structured forbidden ToolError.
+	saveRes := s.callTool(pair.AccessToken, "subgen_save_node", map[string]any{
 		"name":            "X",
 		"vpn_host":        "1.2.3.4",
 		"panel_base_url":  "https://1.2.3.4:2053",
@@ -48,8 +48,8 @@ func (s *MCPSuite) TestNodes_ScopeEnforcement_And_BasicErrors() {
 	s.Require().NoError(json.Unmarshal([]byte(saveRes.Content[0].(*mcp.TextContent).Text), &te))
 	s.Equal("forbidden", te.Code)
 
-	// get_node on missing ID returns not_found.
-	missRes := s.callTool(testStaticMCPToken, "get_node", map[string]any{"id": 999999})
+	// subgen_get_node on missing ID returns not_found.
+	missRes := s.callTool(testStaticMCPToken, "subgen_get_node", map[string]any{"id": 999999})
 	s.Require().True(missRes.IsError)
 	s.Require().NoError(json.Unmarshal([]byte(missRes.Content[0].(*mcp.TextContent).Text), &te))
 	s.Equal("not_found", te.Code)
@@ -122,8 +122,8 @@ func (s *MCPPanelSuite) callTool(name string, args map[string]any) *mcp.CallTool
 }
 
 func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
-	// 1. Create node with a VLESS (manual) + Hysteria2 inbound via save_node.
-	saveRes := s.callTool("save_node", map[string]any{
+	// 1. Create node with a VLESS (manual) + Hysteria2 inbound via subgen_save_node.
+	saveRes := s.callTool("subgen_save_node", map[string]any{
 		"name":            "MCP-N1",
 		"vpn_host":        "127.0.0.1",
 		"panel_base_url":  s.p1URL,
@@ -157,7 +157,7 @@ func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
 			},
 		},
 	})
-	s.Require().False(saveRes.IsError, "save_node failed: %+v", saveRes.Content)
+	s.Require().False(saveRes.IsError, "subgen_save_node failed: %+v", saveRes.Content)
 
 	rawSave := saveRes.Content[0].(*mcp.TextContent).Text
 	// 3x-ui token must NEVER appear in MCP output.
@@ -184,7 +184,7 @@ func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
 	nodeID := saved.Node.ID
 
 	s.T().Cleanup(func() {
-		_ = s.callTool("delete_node", map[string]any{"id": nodeID})
+		_ = s.callTool("subgen_delete_node", map[string]any{"id": nodeID})
 	})
 
 	// 2. Admin GET /admin/api/nodes also returns Hysteria2 password & obfsPassword openly, never 3x-ui token.
@@ -195,8 +195,8 @@ func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
 	s.Contains(string(nodesResp.Body), "hy2-visible-obfs")
 	s.NotContains(string(nodesResp.Body), s.p1Tok)
 
-	// 3. probe_node reaches the real 3x-ui panel and reports compatibility.
-	probeRes := s.callTool("probe_node", map[string]any{"id": nodeID})
+	// 3. subgen_probe_node reaches the real 3x-ui panel and reports compatibility.
+	probeRes := s.callTool("subgen_probe_node", map[string]any{"id": nodeID})
 	s.Require().False(probeRes.IsError)
 
 	var probe struct {
@@ -211,7 +211,7 @@ func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
 	s.NotEmpty(probe.PanelVersion)
 
 	// 4. C-1 negative test: attempting to redirect the stored 3x-ui token to an attacker URL
-	// via import_node_vless or save_node with empty token must fail AND send 0 requests to attacker.
+	// via subgen_import_node_vless or subgen_save_node with empty token must fail AND send 0 requests to attacker.
 	var attackerHits atomic.Int32
 
 	attacker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -220,7 +220,7 @@ func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
 	}))
 	defer attacker.Close()
 
-	impRes := s.callTool("import_node_vless", map[string]any{
+	impRes := s.callTool("subgen_import_node_vless", map[string]any{
 		"node_id":         nodeID,
 		"panel_base_url":  attacker.URL,
 		"panel_base_path": "/",
@@ -229,7 +229,7 @@ func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
 	s.Require().True(impRes.IsError)
 	s.Equal(int32(0), attackerHits.Load(), "stored 3x-ui token must never be sent to an attacker URL")
 
-	updRes := s.callTool("save_node", map[string]any{
+	updRes := s.callTool("subgen_save_node", map[string]any{
 		"id":              nodeID,
 		"name":            "MCP-N1",
 		"vpn_host":        "127.0.0.1",
@@ -240,9 +240,9 @@ func (s *MCPPanelSuite) TestNodesLifecycle_Hy2Visible_And_C1TokenSafety() {
 		},
 	})
 	s.Require().True(updRes.IsError)
-	s.Equal(int32(0), attackerHits.Load(), "save_node must not redirect stored token on URL change")
+	s.Equal(int32(0), attackerHits.Load(), "subgen_save_node must not redirect stored token on URL change")
 
-	// 5. delete_node removes the node cleanly.
-	delRes := s.callTool("delete_node", map[string]any{"id": nodeID})
+	// 5. subgen_delete_node removes the node cleanly.
+	delRes := s.callTool("subgen_delete_node", map[string]any{"id": nodeID})
 	s.Require().False(delRes.IsError)
 }

@@ -287,10 +287,11 @@ new `subId` → a new link.
 ## Built-in MCP server & OAuth 2.1
 
 When `SUBGEN_MCP_ENABLED=true`, subgen exposes a stateless **Streamable HTTP** MCP server
-at `/mcp` with **33 typed tools** covering service status, nodes/inbounds (including
-3x-ui live probing and VLESS import), users/provisioning, subscription history/devices,
-subscription rendering, fleet snapshots, Mihomo config editing/validation, and rule-mirror
-operations.
+at `/mcp` with **33 typed `subgen_*` tools** covering service status, nodes/inbounds (including
+3x-ui live probing and VLESS import), users/provisioning, subscription history/freshness
+(delivered-digest status) and device names, non-recording YAML + authored rule-provider
+rendering, fleet snapshots, Mihomo config editing/validation (external and authored classical
+rule-providers), and rule-mirror operations.
 
 ### Security & scopes
 
@@ -344,14 +345,12 @@ trusted CA certificate (e.g. a reverse proxy forwarding `https://sub.example.com
   {
     "mcpServers": {
       "subgen": {
-        "serverUrl": "https://sub.example.com/mcp",
-        "headers": {
-          "Authorization": "Bearer YOUR_SUBGEN_MCP_TOKEN"
-        }
+        "url": "https://sub.example.com/mcp"
       }
     }
   }
   ```
+  (Omit `headers` to authenticate via OAuth 2.1 DCR, or add `"headers": {"Authorization": "Bearer YOUR_SUBGEN_MCP_TOKEN"}` for static Bearer auth.)
   Omit `headers` to authenticate interactively via OAuth 2.1 discovery + DCR + PKCE.
 - **Gemini Web Connector:** add a custom MCP connector with URL
   `https://sub.example.com/mcp`. Gemini discovers RFC 9728 / RFC 8414 endpoints and

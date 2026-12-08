@@ -32,12 +32,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "list_mirrored_providers",
+			Name:        "subgen_list_mirrored_providers",
 			Description: "List configured mirrored rule-providers with their public mirror URLs and on-disk cache freshness state.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "List mirrored rule providers",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "List mirrored rule providers",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -47,15 +49,17 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "check_rule_provider",
+			Name:        "subgen_check_rule_provider",
 			Description: "Probe an upstream rule-provider URL for reachability and format validity (mrs, yaml, text) without persisting anything. Non-public/private IPs are blocked.",
 			InputSchema: mcpserver.InputSchemaFor[CheckProviderInput](
 				mcpserver.SetEnum([]string{"format"}, mihomo.RuleProviderFormats()...),
 			),
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Check rule provider URL",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(true),
+				Title:           "Check rule provider URL",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeWrite,
@@ -65,12 +69,13 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "refresh_rule_mirrors",
+			Name:        "subgen_refresh_rule_mirrors",
 			Description: "Trigger a mirror refresh pass over due (or forced) rule-providers, optionally filtered by config_id and/or provider_name.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:          "Refresh rule mirrors",
-				IdempotentHint: true,
-				OpenWorldHint:  utils.Ptr(true),
+				Title:           "Refresh rule mirrors",
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeWrite,
@@ -81,7 +86,7 @@ func (t *Tools) Register(s *mcp.Server) {
 // ---- list_mirrored_providers ------------------------------------------------
 
 type ListMirrorsInput struct {
-	ConfigID *int64 `json:"config_id,omitempty" jsonschema:"Optional Mihomo config_id filter (from get_mihomo_config or list_mihomo_custom_configs); omit to list all configs."`
+	ConfigID *int64 `json:"config_id,omitempty" jsonschema:"Optional Mihomo config_id filter (from subgen_get_mihomo_config or subgen_list_mihomo_custom_configs); omit to list all configs."`
 }
 
 type MirroredProviderOut struct {
@@ -151,7 +156,7 @@ func (t *Tools) ListMirroredProviders(ctx context.Context, _ *mcp.CallToolReques
 
 type CheckProviderInput struct {
 	URL    string `json:"url" jsonschema:"Public HTTP(S) upstream URL of the rule-provider to probe (private/loopback IPs are blocked)."`
-	Format string `json:"format" jsonschema:"Expected Mihomo rule-provider format (yaml, text, or mrs)."`
+	Format string `json:"format" jsonschema:"Expected Mihomo rule-provider format: mrs, yaml, or text."`
 }
 
 type CheckProviderOutput struct {

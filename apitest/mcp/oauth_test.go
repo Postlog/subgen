@@ -252,7 +252,7 @@ func (s *MCPSuite) TestDiscovery_And_HTTPGuards() {
 }
 
 func (s *MCPSuite) TestStaticBearer_GetStatus() {
-	res := s.callTool(testStaticMCPToken, "get_status", nil)
+	res := s.callTool(testStaticMCPToken, "subgen_get_status", nil)
 
 	out := decodeToolResult[struct {
 		Status         string   `json:"status"`
@@ -264,14 +264,14 @@ func (s *MCPSuite) TestStaticBearer_GetStatus() {
 	s.Equal("ok", out.Status)
 	s.Equal(s.server.BaseURL(), out.PublicBase)
 	s.Contains(out.SupportedKinds, "mihomo")
-	s.Equal("0021-mcp-oauth.sql", out.LastMigration)
+	s.Equal("0023-mcp-oauth.sql", out.LastMigration)
 }
 
 func (s *MCPSuite) TestOAuthFlow_Rotation_ReuseDetection_CodeReplay_And_AdminRevoke() {
 	redirectURI := "http://127.0.0.1:41999/callback"
 	client := s.registerClient("Claude Code E2E", redirectURI, "none")
 
-	// Flow 1: full DCR -> authorize -> exchange -> get_status -> refresh -> reuse detection.
+	// Flow 1: full DCR -> authorize -> exchange -> subgen_get_status -> refresh -> reuse detection.
 	v1, c1 := pkce("flow1")
 	code1 := s.authorizeAndGetCode(client.ClientID, redirectURI, c1, "mcp:read", "st-1")
 	st, pair1 := s.exchangeCode(client.ClientID, redirectURI, code1, v1)
@@ -279,8 +279,8 @@ func (s *MCPSuite) TestOAuthFlow_Rotation_ReuseDetection_CodeReplay_And_AdminRev
 	s.Require().NotEmpty(pair1.AccessToken)
 	s.Require().NotEmpty(pair1.RefreshToken)
 
-	// Access token calls get_status successfully.
-	res := s.callTool(pair1.AccessToken, "get_status", nil)
+	// Access token calls subgen_get_status successfully.
+	res := s.callTool(pair1.AccessToken, "subgen_get_status", nil)
 	s.False(res.IsError)
 
 	// Rotate refresh token.

@@ -38,12 +38,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "get_status",
+			Name:        "subgen_get_status",
 			Description: "Return subgen health status, configuration metadata, entity counts, revisions, and latest migration.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Get service status",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "Get service status",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,

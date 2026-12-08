@@ -33,6 +33,7 @@ func TestTools_GetSchema(t *testing.T) {
 	_, out, err := New(nil).GetMihomoSchema(t.Context(), nil, GetSchemaInput{})
 	require.NoError(t, err)
 	assert.NotEmpty(t, out.Actions)
+	assert.Equal(t, []string{"authored", "external"}, out.RuleProvider.Sources)
 	assert.NotEmpty(t, out.ProxyGroup.Types)
 	assert.NotEmpty(t, out.Rules.Types)
 	assert.Contains(t, out.GeneratedKeys, "proxies")
@@ -140,5 +141,45 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 		_, dOut, err := tools.DeleteMihomoCustomConfig(t.Context(), nil, DeleteCustomInput{UserID: 7})
 		require.NoError(t, err)
 		assert.True(t, dOut.Deleted)
+	})
+
+	t.Run("authored_rule_provider_roundtrip", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		svc := buildServiceMock(ctrl, func(m *MockmihomoConfigService) {
+			m.EXPECT().Save(gomock.Any(), (*int64)(nil), (*int64)(nil), gomock.Any()).
+				DoAndReturn(func(_ any, _ *int64, _ *int64, d mihomo.ConfigDraft) (mihomocfg.SaveResult, error) {
+					require.Len(t, d.Providers, 1)
+					assert.Equal(t, mihomo.RuleProviderAuthored, d.Providers[0].Source)
+					assert.Equal(t, "classical", d.Providers[0].Behavior)
+					assert.Equal(t, "text", d.Providers[0].Format)
+					assert.False(t, d.Providers[0].Mirror)
+					require.Len(t, d.Providers[0].Matchers, 1)
+					assert.Equal(t, mihomo.RuleDomainSuffix, d.Providers[0].Matchers[0].Type)
+					require.NotNil(t, d.Providers[0].Matchers[0].Value)
+					assert.Equal(t, "example.org", *d.Providers[0].Matchers[0].Value)
+
+					return mihomocfg.SaveResult{Scope: "base", ConfigID: 1, Revision: 2, Changed: true}, nil
+				})
+		})
+
+		_, out, err := New(svc).SaveMihomoConfig(t.Context(), nil, SaveConfigInput{
+			Providers: []ProviderDTO{
+				{
+					Name:     "local-direct",
+					Source:   "authored",
+					Interval: 3600,
+					Matchers: []map[string]any{
+						{"type": "DOMAIN-SUFFIX", "value": "example.org"},
+					},
+				},
+			},
+			ProfileTitle:          "subgen",
+			Filename:              "subgen.yaml",
+			ProfileUpdateInterval: 24,
+		})
+		require.NoError(t, err)
+		assert.True(t, out.Saved)
 	})
 }

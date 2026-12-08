@@ -310,8 +310,8 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		mcpSrv := mcpserver.NewServer("1.0.0")
 		mcpsystem.New(statusStore, cfg.PublicBase, cfg.TLSEnabled(), supportedKinds).Register(mcpSrv)
 		mcpnodes.New(nodesRepo, nodesSvc, panels).Register(mcpSrv)
-		mcpusers.New(usersRepo, userOps, subLinksSvc, fleetSvc).Register(mcpSrv)
-		mcpsubs.New(usersRepo, userOps, fleetSvc, routingRepo, cfg.PublicBase).Register(mcpSrv)
+		mcpusers.New(usersRepo, userOps, subLinksSvc, fleetSvc, subStatusSvc).Register(mcpSrv)
+		mcpsubs.New(usersRepo, userOps, fleetSvc, routingRepo, subStatusSvc, cfg.Secret, cfg.PublicBase).Register(mcpSrv)
 		mcpmihomo.New(mihomoSvc).Register(mcpSrv)
 		mcpmirrors.New(mirror, checker, cfg.PublicBase).Register(mcpSrv)
 

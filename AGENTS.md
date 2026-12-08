@@ -240,6 +240,52 @@ these formulations take priority. Any new code follows them; if you touch old co
   mutations (`user_*`/`node_*`/`config_save`) accept JSON and respond with `2xx {message}` /
   `4xx {errMessage}` (the frontend reads by status + field).
 
+### MCP server — API parity and contract rules
+
+The built-in Streamable HTTP MCP server (`internal/mcp/`, mounted at `/mcp` when
+`SUBGEN_MCP_ENABLED=true`) is a **first-class operator interface** alongside `/admin/api/*`,
+not a sidecar that may drift behind the HTTP API.
+
+- **Maintain API-to-MCP parity in the same PR.** Whenever a change adds, modifies, or removes
+  operator-facing functionality in the HTTP Admin API, `openapi/`, `internal/entity`,
+  `internal/mihomo` (catalogs, validation, rendering), or the service/usecase layer, **evaluate
+  and update MCP in the same PR**:
+  - New or changed fields, filters, validation sentinels, or schema catalog entries (for example,
+    new inbound options, authored rule-providers, or subscription freshness fields like
+    `content_changed`) MUST be reflected in the corresponding `internal/mcp/tools/<area>/` DTOs,
+    `subgen_get_mihomo_schema`, error classifiers (`internal/service/mihomocfg`, `mapNodeError`,
+    `mapUserError`), unit tests, and `apitest/mcp/`.
+  - New operator actions or resources MUST either extend an existing `subgen_*` tool or add a
+    new typed, scoped tool, with matching updates to `serverInstructions`
+    (`internal/mcp/server/server.go`), `openspec/specs/mcp/spec.md`, and `docs/subgen.md`.
+  - **Explicit exclusions (do NOT mirror in MCP):** browser-only UI/session mechanics (HTML
+    shells, login cookies, SPA routing, CSS) and server-side secrets (such as 3x-ui API Bearer
+    tokens, which stay strictly write-only across Admin API, UI, and MCP). Client-facing values
+    rendered into subscriber YAML (e.g., Hysteria2 passwords) are not server secrets and stay
+    consistently visible across all surfaces.
+- **Thin adapters over shared services.** MCP tools obey the same top-down layer rule as HTTP
+  handlers (`internal/mcp/tools/* → service/usecase → repository/clients`). Never duplicate
+  validation, provisioning, freshness calculation, or rendering logic inside MCP tool packages —
+  extract or reuse shared services (`service/nodes`, `service/mihomocfg`, `service/substatus`,
+  `usecase/users`, `service/fleet`, `service/ruleset`).
+- **Naming, scopes, and LLM-first schemas:**
+  - Every tool name MUST be `snake_case` with the `subgen_` prefix (prevents collisions with
+    `3x-ui` MCP servers running in the same client environment). Raw HTTP escape hatches
+    (`call_endpoint`, `get_openapi_spec`, etc.) are forbidden.
+  - Register every tool via `mcpserver.AddScopedTool` with an explicit minimum scope
+    (`mcp:read`, `mcp:write`, or `mcp:admin`), complete `mcp.ToolAnnotations` (`Title`,
+    `ReadOnlyHint`, explicit `DestructiveHint` — remember MCP treats omitted `destructiveHint`
+    as `true` — `IdempotentHint`, `OpenWorldHint`), and `mcpserver.InputSchemaFor[In](...)`
+    (strips `"null"` from required arrays and wires `enum` directly from domain catalogs in
+    `internal/mihomo` / `internal/entity`).
+  - **Duplicate allowed values, bounds, defaults, and full-array replacement warnings in
+    `jsonschema:"..."` field descriptions.** Some MCP clients strip JSON Schema `enum` and
+    `minimum`/`maximum` keywords when translating schemas for LLMs; the parameter `description`
+    is the only contract text guaranteed to reach the model.
+  - Return structured `mcpserver.ToolError` codes with actionable recovery hints (e.g., which
+    discovery tool to call on `not_found`, or `current_revision` on `revision_mismatch`); never
+    leak raw DB/driver errors or stack traces.
+
 ### Composition and layers
 
 - **No `App` oracle.** Dependency composition and router assembly — in `cmd/service`.
@@ -266,6 +312,9 @@ internal/clients/<dep>/        — clients to external network dependencies (xui
 internal/repository/<entity>/  — repositories, split by entity (users, nodes, …)
 internal/service/<area>/       — the service layer (business logic)
 internal/handlers/<do_some>/handler.go — HTTP handlers (one package per action)
+internal/mcp/server/           — MCP Streamable HTTP server, scope guard, schema helper, audit log
+internal/mcp/oauthhttp/        — built-in OAuth 2.1 AS endpoints (/.well-known/*, /oauth/*)
+internal/mcp/tools/<area>/     — typed subgen_* MCP tool packages (thin adapters over services)
 internal/entity/               — shared domain kernel types (layer in/out), without I/O
 internal/mihomo/               — the mihomo-config subdomain (schema + decode/validate), without I/O and net/http
 internal/mihomo/render/        — generating mihomo YAML from the schema + subscriber

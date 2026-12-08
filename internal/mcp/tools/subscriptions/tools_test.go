@@ -50,6 +50,15 @@ func buildRoutingMock(ctrl *gomock.Controller, setup func(m *MockroutingRepo)) *
 	return m
 }
 
+func buildSubstatusMock(ctrl *gomock.Controller, setup func(m *MocksubstatusService)) *MocksubstatusService {
+	m := NewMocksubstatusService(ctrl)
+	if setup != nil {
+		setup(m)
+	}
+
+	return m
+}
+
 func TestTools_SubscriptionClients_And_Devices(t *testing.T) {
 	t.Parallel()
 
@@ -57,30 +66,33 @@ func TestTools_SubscriptionClients_And_Devices(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
-		repo := buildUsersRepoMock(ctrl, func(m *MockusersRepo) {
-			m.EXPECT().SubscriptionClients(gomock.Any(), int64(1)).Return(
+		status := buildSubstatusMock(ctrl, func(m *MocksubstatusService) {
+			m.EXPECT().UserClients(gomock.Any(), int64(1)).Return(
 				entity.ConfigVersion{ID: 1, Revision: 5, Personal: false},
 				[]entity.SubscriptionClient{
 					{
-						UserAgent:  "ClashMi/1.0.15 platform/ios\r\n\x00",
-						HWID:       "dev-1\x00",
-						DeviceName: "iPhone",
-						Version:    entity.ConfigVersion{ID: 1, Revision: 5},
-						Current:    true,
-						FetchedAt:  1_700_000_000,
+						UserAgent:      "ClashMi/1.0.15 platform/ios\r\n\x00",
+						HWID:           "dev-1\x00",
+						DeviceName:     "iPhone",
+						Version:        entity.ConfigVersion{ID: 1, Revision: 5},
+						Current:        false,
+						ContentChanged: true,
+						FetchedAt:      1_700_000_000,
 					},
 				},
 				nil,
 			)
 		})
 
-		_, out, err := New(repo, nil, nil, nil, "https://sub.example").ListUserSubscriptionClients(t.Context(), nil, ListSubscriptionClientsInput{UserID: 1})
+		_, out, err := New(nil, nil, nil, nil, status, "secret", "https://sub.example").ListUserSubscriptionClients(t.Context(), nil, ListSubscriptionClientsInput{UserID: 1})
 		require.NoError(t, err)
 		require.Len(t, out.Clients, 1)
 		assert.Equal(t, "ClashMi/1.0.15 platform/ios", out.Clients[0].UserAgent)
 		assert.Equal(t, "Clash Mi 1.0.15", out.Clients[0].Label)
 		assert.Equal(t, "iOS", out.Clients[0].Platform)
 		assert.Equal(t, "dev-1", out.Clients[0].HWID)
+		assert.False(t, out.Clients[0].Current)
+		assert.True(t, out.Clients[0].ContentChanged)
 	})
 
 	t.Run("save_device_name_validation_error", func(t *testing.T) {
@@ -91,7 +103,7 @@ func TestTools_SubscriptionClients_And_Devices(t *testing.T) {
 			m.EXPECT().SaveDeviceName(gomock.Any(), int64(1), entity.DeviceName{HWID: "h1", Name: "Mac"}).Return(entity.ErrDeviceNotObserved)
 		})
 
-		_, _, err := New(nil, ops, nil, nil, "").SaveUserDeviceName(t.Context(), nil, SaveDeviceNameInput{UserID: 1, HWID: "h1", Name: "Mac"})
+		_, _, err := New(nil, ops, nil, nil, nil, "", "").SaveUserDeviceName(t.Context(), nil, SaveDeviceNameInput{UserID: 1, HWID: "h1", Name: "Mac"})
 
 		var te *mcpserver.ToolError
 		require.ErrorAs(t, err, &te)
@@ -109,7 +121,7 @@ func TestTools_SubscriptionClients_And_Devices(t *testing.T) {
 			m.EXPECT().DeleteDeviceName(gomock.Any(), int64(1), "H").Return(nil)
 		})
 
-		tools := New(repo, nil, nil, nil, "")
+		tools := New(repo, nil, nil, nil, nil, "", "")
 
 		_, dOut, err := tools.DeleteUserSubscriptionClient(t.Context(), nil, DeleteSubscriptionClientInput{UserID: 1, UserAgent: "UA", HWID: "H"})
 		require.NoError(t, err)
@@ -164,18 +176,34 @@ func TestTools_RenderUserSubscription(t *testing.T) {
 		m.EXPECT().SubscriptionProfile(gomock.Any(), int64(1)).Return(
 			mihomo.SubscriptionProfile{
 				Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24},
+				Providers: []mihomo.RuleProvider{
+					{
+						ID:       7,
+						Name:     "custom-direct",
+						Source:   mihomo.RuleProviderAuthored,
+						Behavior: "classical",
+						Format:   "text",
+						Interval: 3600,
+						Matchers: []mihomo.RoutingRule{
+							{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("example.org")},
+						},
+					},
+				},
 			},
 			entity.ConfigVersion{ID: 1, Revision: 3, Personal: false},
 			nil,
 		)
 	})
 
-	_, out, err := New(repo, nil, fl, routing, "https://sub.example").RenderUserSubscription(t.Context(), nil, RenderSubscriptionInput{UserID: utils.Ptr(int64(1))})
+	_, out, err := New(repo, nil, fl, routing, nil, "test-secret", "https://sub.example").RenderUserSubscription(t.Context(), nil, RenderSubscriptionInput{UserID: utils.Ptr(int64(1))})
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), out.Revision)
 	assert.Equal(t, 1, out.ProxiesCount)
 	assert.Equal(t, []string{"ru-vless"}, out.ProxyNames)
 	assert.Contains(t, out.YAML, uid.String())
+	assert.Contains(t, out.YAML, "/sub/mihomo/")
+	assert.Contains(t, out.YAML, "/rules/custom-direct")
+	assert.Contains(t, out.AuthoredRuleProviders["custom-direct"], "DOMAIN-SUFFIX,example.org")
 	assert.Contains(t, out.SubscriptionUserinfo, "download=20")
 }
 
@@ -206,7 +234,7 @@ func TestTools_GetFleetSnapshot(t *testing.T) {
 		m.EXPECT().List(gomock.Any()).Return([]entity.User{{ID: 7, Name: "alice", SubID: "sub-alice"}}, nil)
 	})
 
-	_, out, err := New(repo, nil, fl, nil, "").GetFleetSnapshot(t.Context(), nil, GetFleetSnapshotInput{})
+	_, out, err := New(repo, nil, fl, nil, nil, "", "").GetFleetSnapshot(t.Context(), nil, GetFleetSnapshotInput{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"RU2"}, out.UnreachableNodes)
 	require.Len(t, out.Subscribers, 1)

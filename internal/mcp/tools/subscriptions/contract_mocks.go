@@ -145,20 +145,44 @@ func (mr *MockusersRepoMockRecorder) ListDeviceNames(ctx, userID, page any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeviceNames", reflect.TypeOf((*MockusersRepo)(nil).ListDeviceNames), ctx, userID, page)
 }
 
-// SubscriptionClients mocks base method.
-func (m *MockusersRepo) SubscriptionClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error) {
+// MocksubstatusService is a mock of substatusService interface.
+type MocksubstatusService struct {
+	ctrl     *gomock.Controller
+	recorder *MocksubstatusServiceMockRecorder
+	isgomock struct{}
+}
+
+// MocksubstatusServiceMockRecorder is the mock recorder for MocksubstatusService.
+type MocksubstatusServiceMockRecorder struct {
+	mock *MocksubstatusService
+}
+
+// NewMocksubstatusService creates a new mock instance.
+func NewMocksubstatusService(ctrl *gomock.Controller) *MocksubstatusService {
+	mock := &MocksubstatusService{ctrl: ctrl}
+	mock.recorder = &MocksubstatusServiceMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MocksubstatusService) EXPECT() *MocksubstatusServiceMockRecorder {
+	return m.recorder
+}
+
+// UserClients mocks base method.
+func (m *MocksubstatusService) UserClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SubscriptionClients", ctx, userID)
+	ret := m.ctrl.Call(m, "UserClients", ctx, userID)
 	ret0, _ := ret[0].(entity.ConfigVersion)
 	ret1, _ := ret[1].([]entity.SubscriptionClient)
 	ret2, _ := ret[2].(error)
 	return ret0, ret1, ret2
 }
 
-// SubscriptionClients indicates an expected call of SubscriptionClients.
-func (mr *MockusersRepoMockRecorder) SubscriptionClients(ctx, userID any) *gomock.Call {
+// UserClients indicates an expected call of UserClients.
+func (mr *MocksubstatusServiceMockRecorder) UserClients(ctx, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubscriptionClients", reflect.TypeOf((*MockusersRepo)(nil).SubscriptionClients), ctx, userID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserClients", reflect.TypeOf((*MocksubstatusService)(nil).UserClients), ctx, userID)
 }
 
 // MockusersUseCase is a mock of usersUseCase interface.

@@ -30,3 +30,7 @@ type fleetService interface {
 	PanelFleet(ctx context.Context) (*entity.Fleet, error)
 	InvalidateObservationsThrottled() bool
 }
+
+type substatusService interface {
+	ClientCounts(ctx context.Context, users []entity.User) (map[int64]entity.SubscriptionClientCounts, error)
+}

@@ -13,12 +13,12 @@ import (
 )
 
 func (s *MCPSuite) TestUsersAndSubs_BasicAndScopes() {
-	// Empty list_users succeeds.
-	listRes := s.callTool(testStaticMCPToken, "list_users", nil)
+	// Empty subgen_list_users succeeds.
+	listRes := s.callTool(testStaticMCPToken, "subgen_list_users", nil)
 	s.Require().False(listRes.IsError)
 
-	// Empty get_fleet_snapshot succeeds with 0 nodes.
-	fleetRes := s.callTool(testStaticMCPToken, "get_fleet_snapshot", nil)
+	// Empty subgen_get_fleet_snapshot succeeds with 0 nodes.
+	fleetRes := s.callTool(testStaticMCPToken, "subgen_get_fleet_snapshot", nil)
 	s.Require().False(fleetRes.IsError)
 
 	// Read-only OAuth token is forbidden from mcp:write user mutation.
@@ -30,7 +30,7 @@ func (s *MCPSuite) TestUsersAndSubs_BasicAndScopes() {
 	st, pair := s.exchangeCode(client.ClientID, redirectURI, code, v)
 	s.Require().Equal(http.StatusOK, st)
 
-	createRes := s.callTool(pair.AccessToken, "create_user", map[string]any{
+	createRes := s.callTool(pair.AccessToken, "subgen_create_user", map[string]any{
 		"name":        "bob",
 		"inbound_ids": []int64{1},
 	})
@@ -46,7 +46,7 @@ func (s *MCPSuite) TestUsersAndSubs_BasicAndScopes() {
 
 func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	// Create a node with a Hysteria2 + VLESS inbound on panel1.
-	saveRes := s.callTool("save_node", map[string]any{
+	saveRes := s.callTool("subgen_save_node", map[string]any{
 		"name":            "MCP-U1",
 		"vpn_host":        "127.0.0.1",
 		"panel_base_url":  s.p1URL,
@@ -69,7 +69,7 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 			},
 		},
 	})
-	s.Require().False(saveRes.IsError, "save_node failed: %+v", saveRes.Content)
+	s.Require().False(saveRes.IsError, "subgen_save_node failed: %+v", saveRes.Content)
 
 	var savedNode struct {
 		Node struct {
@@ -95,12 +95,12 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	s.Require().Greater(hy2ID, int64(0))
 
 	// Create user on the Hysteria2 inbound (fast & deterministic, plus tests full sub pipeline).
-	createRes := s.callTool("create_user", map[string]any{
+	createRes := s.callTool("subgen_create_user", map[string]any{
 		"name":        "mcpuser1",
 		"inbound_ids": []int64{hy2ID},
 		"description": "initial note",
 	})
-	s.Require().False(createRes.IsError, "create_user failed: %+v", createRes.Content)
+	s.Require().False(createRes.IsError, "subgen_create_user failed: %+v", createRes.Content)
 
 	var created struct {
 		User struct {
@@ -119,19 +119,19 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	s.Require().NotEmpty(created.User.Links)
 
 	s.T().Cleanup(func() {
-		_ = s.callTool("delete_user", map[string]any{"id": userID})
-		_ = s.callTool("delete_node", map[string]any{"id": nodeID})
+		_ = s.callTool("subgen_delete_user", map[string]any{"id": userID})
+		_ = s.callTool("subgen_delete_node", map[string]any{"id": nodeID})
 	})
 
-	// Patch description only via edit_user.
-	editRes := s.callTool("edit_user", map[string]any{
+	// Patch description only via subgen_edit_user.
+	editRes := s.callTool("subgen_edit_user", map[string]any{
 		"id":          userID,
 		"description": "updated note",
 	})
-	s.Require().False(editRes.IsError, "edit_user failed: %+v", editRes.Content)
+	s.Require().False(editRes.IsError, "subgen_edit_user failed: %+v", editRes.Content)
 
-	// render_user_subscription returns full YAML including hy2 password and does NOT record a fetch.
-	renderRes := s.callTool("render_user_subscription", map[string]any{"user_id": userID})
+	// subgen_render_user_subscription returns full YAML including hy2 password and does NOT record a fetch.
+	renderRes := s.callTool("subgen_render_user_subscription", map[string]any{"user_id": userID})
 	s.Require().False(renderRes.IsError, "render failed: %+v", renderRes.Content)
 
 	var rendered struct {
@@ -143,7 +143,7 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	s.Equal(1, rendered.ProxiesCount)
 	s.Contains(rendered.YAML, "hy2-user-test-pass")
 
-	clientsRes := s.callTool("list_user_subscription_clients", map[string]any{"user_id": userID})
+	clientsRes := s.callTool("subgen_list_user_subscription_clients", map[string]any{"user_id": userID})
 	s.Require().False(clientsRes.IsError)
 
 	var clientsOut struct {
@@ -154,7 +154,7 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	}
 
 	s.Require().NoError(json.Unmarshal([]byte(clientsRes.Content[0].(*mcp.TextContent).Text), &clientsOut))
-	s.Empty(clientsOut.Clients, "render_user_subscription must not record a fetch")
+	s.Empty(clientsOut.Clients, "subgen_render_user_subscription must not record a fetch")
 
 	// Trigger a real /sub fetch with a long User-Agent & HWID and verify sanitization + device naming.
 	var subURL string
@@ -178,7 +178,7 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	_ = subResp.Body.Close()
 	s.Require().Equal(http.StatusOK, subResp.StatusCode)
 
-	clientsRes2 := s.callTool("list_user_subscription_clients", map[string]any{"user_id": userID})
+	clientsRes2 := s.callTool("subgen_list_user_subscription_clients", map[string]any{"user_id": userID})
 	s.Require().False(clientsRes2.IsError)
 	s.Require().NoError(json.Unmarshal([]byte(clientsRes2.Content[0].(*mcp.TextContent).Text), &clientsOut))
 	s.Require().Len(clientsOut.Clients, 1)
@@ -186,23 +186,23 @@ func (s *MCPPanelSuite) TestUsersAndSubscriptionsLifecycle() {
 	s.Equal("hwid-test-123", clientsOut.Clients[0].HWID)
 
 	// Device name save -> list -> delete, then clear subscription clients.
-	saveDev := s.callTool("save_user_device_name", map[string]any{"user_id": userID, "hwid": "hwid-test-123", "name": "My Phone"})
+	saveDev := s.callTool("subgen_save_user_device_name", map[string]any{"user_id": userID, "hwid": "hwid-test-123", "name": "My Phone"})
 	s.Require().False(saveDev.IsError)
 
-	listDev := s.callTool("list_user_device_names", map[string]any{"user_id": userID})
+	listDev := s.callTool("subgen_list_user_device_names", map[string]any{"user_id": userID})
 	s.Require().False(listDev.IsError)
 	s.Contains(listDev.Content[0].(*mcp.TextContent).Text, "My Phone")
 
-	delDev := s.callTool("delete_user_device_name", map[string]any{"user_id": userID, "hwid": "hwid-test-123"})
+	delDev := s.callTool("subgen_delete_user_device_name", map[string]any{"user_id": userID, "hwid": "hwid-test-123"})
 	s.Require().False(delDev.IsError)
 
-	clrRes := s.callTool("clear_user_subscription_clients", map[string]any{"user_id": userID})
+	clrRes := s.callTool("subgen_clear_user_subscription_clients", map[string]any{"user_id": userID})
 	s.Require().False(clrRes.IsError)
 
 	// Live stats + fleet snapshot.
-	liveRes := s.callTool("get_users_live", map[string]any{"user_ids": []int64{userID}, "refresh": true})
+	liveRes := s.callTool("subgen_get_users_live", map[string]any{"user_ids": []int64{userID}, "refresh": true})
 	s.Require().False(liveRes.IsError)
 
-	fleetRes := s.callTool("get_fleet_snapshot", map[string]any{"include_proxies": true})
+	fleetRes := s.callTool("subgen_get_fleet_snapshot", map[string]any{"include_proxies": true})
 	s.Require().False(fleetRes.IsError)
 }

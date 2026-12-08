@@ -23,15 +23,16 @@ const (
 
 // Tools groups all user directory and provisioning MCP handlers.
 type Tools struct {
-	users usersRepo
-	ops   usersUseCase
-	links subLinksService
-	fleet fleetService
+	users  usersRepo
+	ops    usersUseCase
+	links  subLinksService
+	fleet  fleetService
+	status substatusService
 }
 
 // New constructs the users MCP toolset.
-func New(users usersRepo, ops usersUseCase, links subLinksService, fleet fleetService) *Tools {
-	return &Tools{users: users, ops: ops, links: links, fleet: fleet}
+func New(users usersRepo, ops usersUseCase, links subLinksService, fleet fleetService, status substatusService) *Tools {
+	return &Tools{users: users, ops: ops, links: links, fleet: fleet, status: status}
 }
 
 // Register adds all 7 user tools to the MCP server.
@@ -39,16 +40,18 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "list_users",
+			Name:        "subgen_list_users",
 			Description: "List users with optional substring name query, inbound_ids filter, pagination, and optional subscription links (include_links defaults to false).",
 			InputSchema: mcpserver.InputSchemaFor[ListUsersInput](
 				mcpserver.SetMin([]string{"page"}, 1),
 				mcpserver.SetIntBounds([]string{"per_page"}, 1, maxPerPage),
 			),
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "List users",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "List users",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -58,12 +61,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "get_user",
+			Name:        "subgen_get_user",
 			Description: "Get one user by id or exact name, including sub_id, connections, custom config status, and subscription links.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Get user",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "Get user",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -73,12 +78,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "get_users_live",
+			Name:        "subgen_get_users_live",
 			Description: "Return live 3x-ui traffic counters and missing-client health observations for users.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Get users live stats",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(true),
+				Title:           "Get users live stats",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeRead,
@@ -88,11 +95,12 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "create_user",
+			Name:        "subgen_create_user",
 			Description: "Create a new subscriber and assign inbounds (VLESS inbounds are provisioned on their 3x-ui panels; Hysteria2 inbounds are stored in subgen only).",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Create user",
-				OpenWorldHint: utils.Ptr(true),
+				Title:           "Create user",
+				DestructiveHint: utils.Ptr(false),
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeWrite,
@@ -102,11 +110,13 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "edit_user",
+			Name:        "subgen_edit_user",
 			Description: "Patch a user's assigned inbound_ids and/or description and reconcile 3x-ui panels. Omitted fields are preserved; empty description clears it.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Edit user",
-				OpenWorldHint: utils.Ptr(true),
+				Title:           "Edit user",
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeWrite,
@@ -116,7 +126,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "delete_user",
+			Name:        "subgen_delete_user",
 			Description: "Delete a user from subgen and best-effort remove their client from every 3x-ui panel.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete user",
@@ -132,7 +142,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "recreate_user",
+			Name:        "subgen_recreate_user",
 			Description: "Force re-bind a user's 3x-ui panel clients across all assigned panels to fix drift.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Recreate user panel bindings",
@@ -230,6 +240,14 @@ func (t *Tools) ListUsers(ctx context.Context, _ *mcp.CallToolRequest, in ListUs
 		return nil, ListUsersOutput{}, fmt.Errorf("users.ListPage: %w", err)
 	}
 
+	var counts map[int64]entity.SubscriptionClientCounts
+	if len(page.Users) > 0 {
+		counts, err = t.status.ClientCounts(ctx, page.Users)
+		if err != nil {
+			return nil, ListUsersOutput{}, fmt.Errorf("substatus.ClientCounts: %w", err)
+		}
+	}
+
 	var linksByUser map[int64][]entity.SubLink
 	if in.IncludeLinks && len(page.Users) > 0 {
 		linksByUser, err = t.links.Links(ctx, page.Users)
@@ -253,9 +271,11 @@ func (t *Tools) ListUsers(ctx context.Context, _ *mcp.CallToolRequest, in ListUs
 			})
 		}
 
+		c := counts[u.ID]
+
 		subSummary := UserSubscriptionSummary{
-			CurrentClients:  u.CurrentClients,
-			ObservedClients: u.ObservedClients,
+			CurrentClients:  c.Current,
+			ObservedClients: c.Observed,
 		}
 		if in.IncludeLinks {
 			subSummary.Links = toSubLinks(linksByUser[u.ID])
@@ -284,7 +304,7 @@ func (t *Tools) ListUsers(ctx context.Context, _ *mcp.CallToolRequest, in ListUs
 // ---- get_user ---------------------------------------------------------------
 
 type GetUserInput struct {
-	ID   *int64  `json:"id,omitempty" jsonschema:"Numeric user ID from list_users. Specify exactly one of id or name."`
+	ID   *int64  `json:"id,omitempty" jsonschema:"Numeric user ID from subgen_list_users. Specify exactly one of id or name."`
 	Name *string `json:"name,omitempty" jsonschema:"Exact user name (case-insensitive). Specify exactly one of id or name."`
 }
 
@@ -336,10 +356,15 @@ func (t *Tools) GetUser(ctx context.Context, _ *mcp.CallToolRequest, in GetUserI
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrUserNotFound) {
-			return nil, GetUserOutput{}, mcpserver.NotFoundError("user not found")
+			return nil, GetUserOutput{}, mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs and names")
 		}
 
 		return nil, GetUserOutput{}, fmt.Errorf("users.Get: %w", err)
+	}
+
+	counts, err := t.status.ClientCounts(ctx, []entity.User{*u})
+	if err != nil {
+		return nil, GetUserOutput{}, fmt.Errorf("substatus.ClientCounts: %w", err)
 	}
 
 	linksMap, err := t.links.Links(ctx, []entity.User{*u})
@@ -362,6 +387,8 @@ func (t *Tools) GetUser(ctx context.Context, _ *mcp.CallToolRequest, in GetUserI
 		})
 	}
 
+	c := counts[u.ID]
+
 	return nil, GetUserOutput{
 		User: UserDetailOut{
 			ID:              u.ID,
@@ -372,8 +399,8 @@ func (t *Tools) GetUser(ctx context.Context, _ *mcp.CallToolRequest, in GetUserI
 			HasCustomConfig: u.HasCustomConfig,
 			Connections:     conns,
 			Subscription: UserSubscriptionSummary{
-				CurrentClients:  u.CurrentClients,
-				ObservedClients: u.ObservedClients,
+				CurrentClients:  c.Current,
+				ObservedClients: c.Observed,
 				Links:           toSubLinks(linksMap[u.ID]),
 			},
 		},
@@ -499,7 +526,7 @@ func (t *Tools) GetUsersLive(ctx context.Context, _ *mcp.CallToolRequest, in Get
 
 type CreateUserInput struct {
 	Name        string  `json:"name" jsonschema:"Unique subscriber nickname (lowercase letters, digits, hyphens, underscores)."`
-	InboundIDs  []int64 `json:"inbound_ids" jsonschema:"Non-empty list of registered inbound IDs from list_nodes to assign to this user."`
+	InboundIDs  []int64 `json:"inbound_ids" jsonschema:"Non-empty list of registered inbound IDs from subgen_list_nodes to assign to this user."`
 	Description *string `json:"description,omitempty" jsonschema:"Optional operator note describing this user."`
 }
 
@@ -583,7 +610,7 @@ func (t *Tools) EditUser(ctx context.Context, _ *mcp.CallToolRequest, in EditUse
 	existing, err := t.users.Get(ctx, in.ID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrUserNotFound) {
-			return nil, EditUserOutput{}, mcpserver.NotFoundError("user not found")
+			return nil, EditUserOutput{}, mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs")
 		}
 
 		return nil, EditUserOutput{}, fmt.Errorf("users.Get: %w", err)
@@ -678,13 +705,13 @@ func mapUserError(err error) error {
 	case errors.As(err, &existsErr):
 		return mcpserver.ConflictError(existsErr.Error())
 	case errors.Is(err, entity.ErrNameTaken):
-		return mcpserver.ConflictError("a user with this name already exists")
+		return mcpserver.ConflictError("a user with this name already exists; call subgen_list_users to inspect existing users")
 	case errors.Is(err, entity.ErrUserNotFound), errors.Is(err, sql.ErrNoRows):
-		return mcpserver.NotFoundError("user not found")
+		return mcpserver.NotFoundError("user not found; call subgen_list_users to discover valid user IDs and names")
 	case errors.Is(err, entity.ErrInboundNotFound):
-		return mcpserver.NotFoundError("one or more inbound_ids do not exist")
+		return mcpserver.NotFoundError("one or more inbound_ids do not exist; call subgen_list_nodes to inspect valid inbound IDs")
 	case errors.Is(err, entity.ErrNodeNotFound):
-		return mcpserver.NotFoundError("target node not found")
+		return mcpserver.NotFoundError("target node not found; call subgen_list_nodes to discover valid nodes")
 	case errors.Is(err, entity.ErrInvalidUserName),
 		errors.Is(err, entity.ErrNoConnectionSelected),
 		errors.Is(err, entity.ErrDescriptionTooLong),

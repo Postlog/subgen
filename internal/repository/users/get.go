@@ -23,10 +23,6 @@ func (r *Repository) Get(ctx context.Context, id int64) (*entity.User, error) {
 	}
 
 	slice := []entity.User{u}
-	if err := r.loadClientCounts(ctx, slice); err != nil {
-		return nil, err
-	}
-
 	if err := r.loadCustomFlags(ctx, slice); err != nil {
 		return nil, err
 	}

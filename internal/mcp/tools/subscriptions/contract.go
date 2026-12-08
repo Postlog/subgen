@@ -12,11 +12,14 @@ type usersRepo interface {
 	List(ctx context.Context) ([]entity.User, error)
 	Get(ctx context.Context, id int64) (*entity.User, error)
 	GetByName(ctx context.Context, name string) (*entity.User, error)
-	SubscriptionClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error)
 	DeleteSubscriptionClient(ctx context.Context, userID int64, kind entity.ConfigKind, userAgent, hwid string) error
 	ClearSubscriptionClients(ctx context.Context, userID int64, kind entity.ConfigKind) error
 	ListDeviceNames(ctx context.Context, userID int64, page int32) ([]entity.DeviceName, bool, error)
 	DeleteDeviceName(ctx context.Context, userID int64, hwid string) error
+}
+
+type substatusService interface {
+	UserClients(ctx context.Context, userID int64) (entity.ConfigVersion, []entity.SubscriptionClient, error)
 }
 
 type usersUseCase interface {

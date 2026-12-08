@@ -35,12 +35,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "list_nodes",
+			Name:        "subgen_list_nodes",
 			Description: "List all registered VPN nodes and their inbounds (3x-ui Bearer tokens are never returned).",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "List nodes",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "List nodes",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -50,12 +52,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "get_node",
+			Name:        "subgen_get_node",
 			Description: "Get one node by id or exact name, including per-inbound assigned user counts (never returns 3x-ui token).",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Get node",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(false),
+				Title:           "Get node",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(false),
 			},
 		},
 		entity.MCPScopeRead,
@@ -65,7 +69,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "save_node",
+			Name:        "subgen_save_node",
 			Description: "Create (id omitted or 0) or update a VPN node and its inbounds. Replaces the node's inbound list with the provided inbounds array. Changing panel_base_url or panel_base_path on an existing node requires supplying a new token.",
 			InputSchema: mcpserver.InputSchemaFor[SaveNodeInput](
 				mcpserver.SetEnum([]string{"inbounds", "kind"}, entity.InboundKindVLESS, entity.InboundKindHysteria2),
@@ -90,7 +94,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "delete_node",
+			Name:        "subgen_delete_node",
 			Description: "Delete a node by id. Fails with referenced if any inbound is still assigned to users or referenced by mihomo configs.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete node",
@@ -106,7 +110,7 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "import_node_vless",
+			Name:        "subgen_import_node_vless",
 			Description: "Live-read VLESS transport/security settings and panel-mapped options from a 3x-ui panel for a given port without saving.",
 			InputSchema: mcpserver.InputSchemaFor[ImportNodeVLESSInput](
 				mcpserver.SetIntBounds([]string{"port"}, 1, 65535),
@@ -114,9 +118,11 @@ func (t *Tools) Register(s *mcp.Server) {
 					string(entity.ProxyOptionString), string(entity.ProxyOptionInt), string(entity.ProxyOptionBool)),
 			),
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Import VLESS settings from panel",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(true),
+				Title:           "Import VLESS settings from panel",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeAdmin,
@@ -126,12 +132,14 @@ func (t *Tools) Register(s *mcp.Server) {
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
-			Name:        "probe_node",
+			Name:        "subgen_probe_node",
 			Description: "Probe a registered node's 3x-ui panel for reachability, version compatibility, live panel inbounds, and drift against registered inbounds.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Probe node panel",
-				ReadOnlyHint:  true,
-				OpenWorldHint: utils.Ptr(true),
+				Title:           "Probe node panel",
+				ReadOnlyHint:    true,
+				DestructiveHint: utils.Ptr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeRead,
@@ -164,7 +172,7 @@ func (t *Tools) ListNodes(ctx context.Context, _ *mcp.CallToolRequest, _ ListNod
 // ---- get_node ---------------------------------------------------------------
 
 type GetNodeInput struct {
-	ID   *int64  `json:"id,omitempty" jsonschema:"Numeric node ID from list_nodes. Specify exactly one of id or name."`
+	ID   *int64  `json:"id,omitempty" jsonschema:"Numeric node ID from subgen_list_nodes. Specify exactly one of id or name."`
 	Name *string `json:"name,omitempty" jsonschema:"Exact node name. Specify exactly one of id or name."`
 }
 
@@ -193,7 +201,7 @@ func (t *Tools) GetNode(ctx context.Context, _ *mcp.CallToolRequest, in GetNodeI
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrNodeNotFound) {
-			return nil, GetNodeOutput{}, mcpserver.NotFoundError("node not found")
+			return nil, GetNodeOutput{}, mcpserver.NotFoundError("node not found; call subgen_list_nodes to discover valid node IDs and names")
 		}
 
 		return nil, GetNodeOutput{}, fmt.Errorf("nodes.Get: %w", err)
@@ -357,7 +365,7 @@ func (t *Tools) ImportNodeVLESS(ctx context.Context, _ *mcp.CallToolRequest, in 
 // ---- probe_node -------------------------------------------------------------
 
 type ProbeNodeInput struct {
-	ID int64 `json:"id" jsonschema:"Numeric ID of a registered node from list_nodes."`
+	ID int64 `json:"id" jsonschema:"Numeric ID of a registered node from subgen_list_nodes."`
 }
 
 type RegisteredInboundRef struct {
@@ -399,7 +407,7 @@ func (t *Tools) ProbeNode(ctx context.Context, _ *mcp.CallToolRequest, in ProbeN
 	node, err := t.repo.Get(ctx, in.ID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrNodeNotFound) {
-			return nil, ProbeNodeOutput{}, mcpserver.NotFoundError("node not found")
+			return nil, ProbeNodeOutput{}, mcpserver.NotFoundError("node not found; call subgen_list_nodes to discover valid node IDs")
 		}
 
 		return nil, ProbeNodeOutput{}, fmt.Errorf("nodes.Get: %w", err)

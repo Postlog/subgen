@@ -245,13 +245,13 @@ func mapNodeError(err error) error {
 	case errors.Is(err, entity.ErrPanelVersionCheck), errors.Is(err, entity.ErrVLESSImport):
 		return mcpserver.PanelUnreachableError("could not reach 3x-ui panel or read VLESS settings; verify panel URL, base path, and API token")
 	case errors.Is(err, entity.ErrNodeNotFound), errors.Is(err, sql.ErrNoRows):
-		return mcpserver.NotFoundError("node not found")
+		return mcpserver.NotFoundError("node not found; call subgen_list_nodes to discover valid node IDs and names")
 	case errors.Is(err, entity.ErrNodeNameTaken):
-		return mcpserver.ConflictError("a node with this name already exists")
+		return mcpserver.ConflictError("a node with this name already exists; call subgen_list_nodes to inspect existing nodes")
 	case errors.Is(err, entity.ErrInboundDuplicate):
-		return mcpserver.ConflictError("inbound name is already used in the fleet")
+		return mcpserver.ConflictError("inbound name is already used in the fleet; choose a unique name")
 	case errors.Is(err, entity.ErrInboundReferenced):
-		return mcpserver.ReferencedError("inbound is still referenced by users or mihomo rules; detach them first")
+		return mcpserver.ReferencedError("inbound is still referenced by users or mihomo rules; detach them first via subgen_edit_user / subgen_patch_mihomo_config")
 	case errors.Is(err, entity.ErrValidationNodeName),
 		errors.Is(err, entity.ErrValidationHost),
 		errors.Is(err, entity.ErrValidationPanelURL),

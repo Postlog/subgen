@@ -85,7 +85,7 @@ func TestHandler_ProviderCheck(t *testing.T) {
 				tc.buildCheckerMock(checker)
 			}
 
-			res, err := New(checker).ProviderCheck(context.Background(), tc.req)
+			res, err := New(checker, nil).ProviderCheck(context.Background(), tc.req)
 
 			require.NoError(t, err)
 			assert.Equal(t, tc.result, res)

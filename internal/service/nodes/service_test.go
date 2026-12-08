@@ -203,7 +203,7 @@ func TestService_Save(t *testing.T) {
 				fleet.EXPECT().InvalidateObservations()
 			}
 
-			id, err := New(m, client, fleet).Save(ctx, tc.node)
+			id, err := New(m, client, fleet, nil).Save(ctx, tc.node)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.wantID, id)
@@ -265,7 +265,7 @@ func TestService_Delete(t *testing.T) {
 				fleet.EXPECT().InvalidateObservations()
 			}
 
-			err := New(m, nil, fleet).Delete(ctx, 7)
+			err := New(m, nil, fleet, nil).Delete(ctx, 7)
 
 			require.ErrorIs(t, err, tc.err)
 		})
@@ -367,7 +367,7 @@ func TestService_ImportVLESS(t *testing.T) {
 				tc.buildPanelServiceMock(panelMock)
 			}
 
-			vless, _, err := New(nodesMock, panelMock, nil).ImportVLESS(t.Context(), tc.req)
+			vless, _, err := New(nodesMock, panelMock, nil, nil).ImportVLESS(t.Context(), tc.req)
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				return

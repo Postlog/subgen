@@ -81,6 +81,26 @@ type ProviderCheckRes interface {
 	providerCheckRes()
 }
 
+type ProxiesGetRes interface {
+	proxiesGetRes()
+}
+
+type ProxyDeleteRes interface {
+	proxyDeleteRes()
+}
+
+type ProxyPasswordRes interface {
+	proxyPasswordRes()
+}
+
+type ProxySaveRes interface {
+	proxySaveRes()
+}
+
+type ProxyTestRes interface {
+	proxyTestRes()
+}
+
 type RulesRes interface {
 	rulesRes()
 }

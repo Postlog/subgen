@@ -6,8 +6,10 @@ package provider_check
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/netproxy"
 	"github.com/postlog/subgen/internal/oas"
 )
 
@@ -24,16 +26,31 @@ const (
 // Handler probes a rule-provider URL via the checker service.
 type Handler struct {
 	checker rulesetChecker
+	proxies proxiesService
 }
 
 // New builds the handler.
-func New(checker rulesetChecker) *Handler { return &Handler{checker: checker} }
+func New(checker rulesetChecker, proxies proxiesService) *Handler {
+	return &Handler{checker: checker, proxies: proxies}
+}
 
 // ProviderCheck implements oas.Handler: a reachable, right-format file is a 200 with a
 // message; any other outcome is a 400. The handler does not validate the URL — a blank or
 // malformed one is just an un-probeable URL the checker reports as unreachable.
 func (h *Handler) ProviderCheck(ctx context.Context, req *oas.ProviderCheckReq) (oas.ProviderCheckRes, error) {
-	res := h.checker.Check(ctx, req.URL, req.Format)
+	checkCtx := ctx
+
+	if h.proxies != nil {
+		proxyURL, err := h.proxies.ResolveRuleProviderProxyURL(ctx, req.ProxyIds, req.ConfigId.Or(0), req.Name.Or(""))
+		if err != nil {
+			slog.Error("handler provider_check: resolve proxies failed", "err", err)
+			return nil, err
+		}
+
+		checkCtx = netproxy.WithProxyURL(ctx, proxyURL)
+	}
+
+	res := h.checker.Check(checkCtx, req.URL, req.Format)
 
 	ok, msg := describe(res, req.Format)
 	if !ok {

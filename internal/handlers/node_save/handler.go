@@ -61,6 +61,7 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 		PanelBaseURL:  strings.TrimSpace(req.PanelBaseURL),
 		PanelBasePath: strings.TrimSpace(req.PanelBasePath),
 		Token:         strings.TrimSpace(req.Token.Or("")),
+		ProxyIDs:      req.ProxyIds,
 	}
 
 	for _, in := range req.Inbounds {
@@ -177,6 +178,8 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 	case errors.Is(err, entity.ErrInboundReferenced):
 		slog.Warn("handler node_save: inbound still referenced", "name", name)
 		return &oas.NodeSaveBadRequest{ErrMessage: MsgInboundReferenced}, nil
+	case errors.Is(err, entity.ErrProxyNotFound):
+		return bad("One or more selected outbound proxies no longer exist.")
 	case errors.Is(err, entity.ErrValidationNodeName):
 		return bad(MsgNodeName)
 	case errors.Is(err, entity.ErrValidationHost):

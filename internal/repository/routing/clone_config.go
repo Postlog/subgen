@@ -51,6 +51,11 @@ func (r *Repository) CloneConfig(ctx context.Context, tx *sql.Tx, srcConfigID, d
 		return fmt.Errorf("tx.ExecContext: %w", err)
 	}
 
+	if _, err := tx.ExecContext(ctx, `INSERT INTO outbound_proxy_rule_providers(proxy_id,config_id,provider_name)
+ SELECT proxy_id,?,provider_name FROM outbound_proxy_rule_providers WHERE config_id=?`, dstConfigID, srcConfigID); err != nil {
+		return fmt.Errorf("clone outbound_proxy_rule_providers: %w", err)
+	}
+
 	return cloneProfile(ctx, tx, srcConfigID, dstConfigID)
 }
 

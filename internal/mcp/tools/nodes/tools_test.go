@@ -49,6 +49,7 @@ func sampleNode() entity.Node {
 		PanelBaseURL:  "https://ru1.example:2053",
 		PanelBasePath: "/secret/",
 		Token:         "super-secret-3xui-token",
+		ProxyIDs:      []int64{3, 7},
 		Inbounds: []entity.Inbound{
 			{
 				ID:         10,
@@ -93,6 +94,7 @@ func TestTools_ListNodes(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, out.Nodes, 1)
 	assert.Equal(t, "/secret/", out.Nodes[0].PanelBasePath)
+	assert.Equal(t, []int64{3, 7}, out.Nodes[0].ProxyIDs)
 	require.Len(t, out.Nodes[0].Inbounds, 2)
 	assert.Equal(t, "hy2-main", out.Nodes[0].Inbounds[0].Name)
 	assert.Equal(t, 0, out.Nodes[0].Inbounds[0].PublicPort)
@@ -261,14 +263,16 @@ func TestTools_ProbeNode(t *testing.T) {
 
 		ctrl := gomock.NewController(t)
 		n := sampleNode()
+		n.ProxyURLs = []string{"socks5://172.18.0.1:10898"}
 		n.Inbounds = append(n.Inbounds, entity.Inbound{ID: 12, Name: "vless-missing", Port: 8443, Kind: entity.InboundKindVLESS})
 
+		wantTarget := n.PanelTarget()
 		repo := buildNodesRepoMock(ctrl, func(m *MocknodesRepo) {
 			m.EXPECT().Get(gomock.Any(), int64(1)).Return(&n, nil)
 		})
 		panel := buildPanelServiceMock(ctrl, func(m *MockpanelService) {
-			m.EXPECT().CheckVersion(gomock.Any(), gomock.Any()).Return("3.2.4", true, nil)
-			m.EXPECT().ListInbounds(gomock.Any(), gomock.Any()).Return([]entity.PanelInbound{
+			m.EXPECT().CheckVersion(gomock.Any(), wantTarget).Return("3.2.4", true, nil)
+			m.EXPECT().ListInbounds(gomock.Any(), wantTarget).Return([]entity.PanelInbound{
 				{
 					ID:       101,
 					Port:     443,

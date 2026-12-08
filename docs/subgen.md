@@ -287,8 +287,9 @@ new `subId` → a new link.
 ## Built-in MCP server & OAuth 2.1
 
 When `SUBGEN_MCP_ENABLED=true`, subgen exposes a stateless **Streamable HTTP** MCP server
-at `/mcp` with **35 typed `subgen_*` tools** covering service status, nodes/inbounds (including
-3x-ui live probing and VLESS import), users/provisioning, subscription history/freshness
+at `/mcp` with **39 typed `subgen_*` tools** covering service status, nodes/inbounds (including
+3x-ui live probing and VLESS import), outbound proxies (list/save/delete/test and node/provider
+bindings), users/provisioning, subscription history/freshness
 (delivered-digest status) and device names, non-recording subscription YAML, live proxy-provider,
 and authored rule-provider rendering, fleet snapshots, Mihomo config editing/validation (external
 and authored classical rule-providers), and rule-mirror operations.
@@ -298,8 +299,11 @@ and authored classical rule-providers), and rule-mirror operations.
 - **Server secrets never leave the server:** `SUBGEN_SECRET`, `SUBGEN_ADMIN_PASSWORD`,
   `SUBGEN_MCP_TOKEN`, `SUBGEN_MCP_OAUTH_SECRET`, `SUBGEN_MCP_OAUTH_CLIENT_SECRET`, and
   3x-ui panel API tokens (`nodes.token`) are write-only and never returned by any REST,
-  UI, or MCP endpoint. Client-facing YAML parameters (such as Hysteria2 passwords) are
-  treated as regular editable parameters.
+  UI, or MCP endpoint. Outbound proxy passwords are omitted from `GET /admin/api/proxies`
+  and default `subgen_list_proxies` responses — they are revealed only on explicit admin
+  action (`POST /admin/api/proxies/password` via the UI eye toggle, or
+  `subgen_list_proxies(show_password=true)` under `mcp:admin`). Client-facing YAML
+  parameters (such as Hysteria2 passwords) are treated as regular editable parameters.
 - **Hierarchical scopes:** `mcp:read` < `mcp:write` < `mcp:admin`, capped globally by
   `SUBGEN_MCP_MAX_SCOPE`. The `/oauth/authorize` consent screen pre-checks only `mcp:read`
   by default.

@@ -159,6 +159,7 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 					assert.Equal(t, "classical", d.Providers[0].Behavior)
 					assert.Equal(t, "text", d.Providers[0].Format)
 					assert.False(t, d.Providers[0].Mirror)
+					assert.Nil(t, d.Providers[0].ProxyIDs)
 					require.Len(t, d.Providers[0].Matchers, 1)
 					assert.Equal(t, mihomo.RuleDomainSuffix, d.Providers[0].Matchers[0].Type)
 					require.NotNil(t, d.Providers[0].Matchers[0].Value)
@@ -174,9 +175,56 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 					Name:     "local-direct",
 					Source:   "authored",
 					Interval: 3600,
+					ProxyIDs: []int64{9}, // ignored for authored providers
 					Matchers: []map[string]any{
 						{"type": "DOMAIN-SUFFIX", "value": "example.org"},
 					},
+				},
+			},
+			ProfileTitle:          "subgen",
+			Filename:              "subgen.yaml",
+			ProfileUpdateInterval: 24,
+		})
+		require.NoError(t, err)
+		assert.True(t, out.Saved)
+	})
+
+	t.Run("save_mirrored_external_provider_proxy_ids", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		svc := buildServiceMock(ctrl, func(m *MockmihomoConfigService) {
+			m.EXPECT().Save(gomock.Any(), (*int64)(nil), (*int64)(nil), gomock.Any()).
+				DoAndReturn(func(_ any, _ *int64, _ *int64, d mihomo.ConfigDraft) (mihomocfg.SaveResult, error) {
+					require.Len(t, d.Providers, 2)
+					assert.Equal(t, []int64{4, 5}, d.Providers[0].ProxyIDs)
+					assert.Nil(t, d.Providers[1].ProxyIDs) // non-mirrored clears proxy_ids
+
+					return mihomocfg.SaveResult{Scope: "base", ConfigID: 1, Revision: 3, Changed: true}, nil
+				})
+		})
+
+		_, out, err := New(svc).SaveMihomoConfig(t.Context(), nil, SaveConfigInput{
+			Providers: []ProviderDTO{
+				{
+					Name:     "mirrored",
+					Source:   "external",
+					Behavior: "domain",
+					Format:   "mrs",
+					URL:      "https://example.com/a.mrs",
+					Interval: 3600,
+					Mirror:   true,
+					ProxyIDs: []int64{4, 5},
+				},
+				{
+					Name:     "direct-fetch",
+					Source:   "external",
+					Behavior: "domain",
+					Format:   "mrs",
+					URL:      "https://example.com/b.mrs",
+					Interval: 3600,
+					Mirror:   false,
+					ProxyIDs: []int64{4},
 				},
 			},
 			ProfileTitle:          "subgen",

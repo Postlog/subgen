@@ -264,7 +264,7 @@ func (s *MCPSuite) TestStaticBearer_GetStatus() {
 	s.Equal("ok", out.Status)
 	s.Equal(s.server.BaseURL(), out.PublicBase)
 	s.Contains(out.SupportedKinds, "mihomo")
-	s.Equal("0026-group-member-default.sql", out.LastMigration)
+	s.Equal("0027-outbound-proxies.sql", out.LastMigration)
 }
 
 func (s *MCPSuite) TestOAuthFlow_Rotation_ReuseDetection_CodeReplay_And_AdminRevoke() {

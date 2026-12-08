@@ -34,7 +34,8 @@ Key conventions and workflows:
 - Index references: group_idx and provider_idx are 0-based indices into the groups and providers arrays. Recompute them if you insert, delete, or reorder groups or providers.
 - Nodes and inbounds: kind="vless" inbounds are managed on 3x-ui panels; kind="hysteria2" inbounds are stored in subgen only and never provisioned on 3x-ui. Changing panel_base_url or panel_base_path on an existing node requires passing a new token.
 - Fleet overview: prefer subgen_get_fleet_snapshot for a single-call view of nodes, users, and cached live observations; use subgen_get_users_live(refresh=true) only when fresh 3x-ui counters are required (5s server-side cooldown).
-- Safe reads: subgen_render_user_subscription, subgen_render_user_proxy_provider, and subgen_render_user_rule_provider preview subscription YAML and live provider payloads without recording a client fetch; subgen_list_users omits subscription links unless include_links=true.`
+- Safe reads: subgen_render_user_subscription, subgen_render_user_proxy_provider, and subgen_render_user_rule_provider preview subscription YAML and live provider payloads without recording a client fetch; subgen_list_users omits subscription links unless include_links=true.
+- Outbound proxies: use subgen_list_proxies / subgen_save_proxy / subgen_delete_proxy / subgen_test_proxy to manage HTTP/HTTPS/SOCKS5 proxies for 3x-ui panels and mirrored external rule-providers. Credentials are split into username (returned as-is) and password (hidden by default; pass show_password=true with mcp:admin scope to reveal; omit url/username/password on update to preserve stored values). You can also bind proxy_ids directly via subgen_save_node and subgen_patch_mihomo_config.`
 
 // NewServer builds the core MCP server instance to which tool packages register handlers.
 func NewServer(version string) *mcp.Server {
@@ -123,6 +124,27 @@ func AddScopedTool[In, Out any](
 
 		return res, out, nil
 	})
+}
+
+type grantedScopesCtxKey struct{}
+
+// HasScope reports whether the MCP request context satisfies required scope.
+func HasScope(ctx context.Context, required entity.MCPScope) bool {
+	if scopes, ok := ctx.Value(grantedScopesCtxKey{}).([]string); ok {
+		return hasRequiredScope(&auth.TokenInfo{Scopes: scopes}, required)
+	}
+
+	return hasRequiredScope(auth.TokenInfoFromContext(ctx), required)
+}
+
+// WithScopes attaches granted MCP scopes to ctx (for unit tests invoking tool handlers directly).
+func WithScopes(ctx context.Context, scopes ...entity.MCPScope) context.Context {
+	raw := make([]string, len(scopes))
+	for i, s := range scopes {
+		raw[i] = s.String()
+	}
+
+	return context.WithValue(ctx, grantedScopesCtxKey{}, raw)
 }
 
 func hasRequiredScope(ti *auth.TokenInfo, required entity.MCPScope) bool {

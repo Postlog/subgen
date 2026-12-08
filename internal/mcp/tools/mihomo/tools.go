@@ -327,6 +327,7 @@ type ProviderDTO struct {
 	Interval       int              `json:"interval" jsonschema:"Client-side Mihomo update interval in seconds (>= 1)."`
 	Mirror         bool             `json:"mirror,omitempty" jsonschema:"When true on source=external, subgen mirrors this provider locally and rewrites the subscription URL to subgen's mirror endpoint."`
 	MirrorInterval int              `json:"mirror_interval,omitempty" jsonschema:"Server-side mirror refresh interval in seconds (>= 0; 0 uses default 24h TTL) when mirror=true on source=external."`
+	ProxyIDs       []int64          `json:"proxy_ids,omitempty" jsonschema:"Optional outbound proxy IDs from subgen_list_proxies used to fetch this provider when source=external and mirror=true. Omit to preserve existing bindings; pass [] to clear bindings and fetch directly."`
 	Matchers       []map[string]any `json:"matchers,omitempty" jsonschema:"Ordered list of target-less matchers for source=authored (required and non-empty when source=authored; MATCH and RULE-SET are forbidden)."`
 }
 
@@ -1042,6 +1043,7 @@ func providersFromDTO(in []ProviderDTO) ([]mihomo.RuleProvider, error) {
 			Interval:       p.Interval,
 			Mirror:         p.Mirror,
 			MirrorInterval: p.MirrorInterval,
+			ProxyIDs:       p.ProxyIDs,
 		}
 
 		if src == mihomo.RuleProviderAuthored {
@@ -1049,6 +1051,7 @@ func providersFromDTO(in []ProviderDTO) ([]mihomo.RuleProvider, error) {
 			rp.Format = "text"
 			rp.Mirror = false
 			rp.MirrorInterval = 0
+			rp.ProxyIDs = nil
 
 			matchers, err := matchersFromRaw(p.Matchers, 0)
 			if err != nil {
@@ -1056,6 +1059,8 @@ func providersFromDTO(in []ProviderDTO) ([]mihomo.RuleProvider, error) {
 			}
 
 			rp.Matchers = matchers
+		} else if !rp.Mirror {
+			rp.ProxyIDs = nil
 		}
 
 		out = append(out, rp)
@@ -1138,6 +1143,12 @@ func providersToDTO(in []mihomo.RuleProvider) []ProviderDTO {
 			}
 		}
 
+		var proxyIDs []int64
+		if len(p.ProxyIDs) > 0 {
+			proxyIDs = make([]int64, len(p.ProxyIDs))
+			copy(proxyIDs, p.ProxyIDs)
+		}
+
 		out = append(out, ProviderDTO{
 			Name:           p.Name,
 			Source:         src,
@@ -1147,6 +1158,7 @@ func providersToDTO(in []mihomo.RuleProvider) []ProviderDTO {
 			Interval:       p.Interval,
 			Mirror:         p.Mirror,
 			MirrorInterval: p.MirrorInterval,
+			ProxyIDs:       proxyIDs,
 			Matchers:       matchers,
 		})
 	}
@@ -1193,6 +1205,8 @@ func mapMihomoError(err error, currentRev int64) error {
 		return mcpserver.ConflictError("user already has a custom mihomo config; call subgen_get_mihomo_config with user_id to inspect it")
 	case errors.Is(err, entity.ErrRuleProviderNameTaken):
 		return mcpserver.ConflictError("rule-provider name already exists in this config")
+	case errors.Is(err, entity.ErrProxyNotFound):
+		return mcpserver.NotFoundError("one or more proxy_ids do not exist; call subgen_list_proxies to discover valid proxy IDs")
 	default:
 		if iss, ok := mihomocfg.ClassifyValidationErr(err); ok {
 			var details map[string]any

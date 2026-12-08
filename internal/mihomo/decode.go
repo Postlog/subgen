@@ -49,6 +49,7 @@ type providerDTO struct {
 	Interval       int       `json:"interval"`
 	Mirror         bool      `json:"mirror"`
 	MirrorInterval int       `json:"mirrorInterval"`
+	ProxyIDs       []int64   `json:"proxyIds"`
 	Matchers       []ruleDTO `json:"matchers"`
 }
 
@@ -127,6 +128,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 			Interval:       p.Interval,
 			Mirror:         p.Mirror,
 			MirrorInterval: p.MirrorInterval,
+			ProxyIDs:       p.ProxyIDs,
 		}
 
 		if src == RuleProviderAuthored {
@@ -134,6 +136,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 			rp.Format = "text"
 			rp.Mirror = false
 			rp.MirrorInterval = 0
+			rp.ProxyIDs = nil
 			rp.Matchers = matchersFromDTO(p.Matchers)
 		}
 

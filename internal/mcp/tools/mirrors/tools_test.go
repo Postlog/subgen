@@ -1,6 +1,7 @@
 package mirrors
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/postlog/subgen/internal/entity"
 	mcpserver "github.com/postlog/subgen/internal/mcp/server"
+	"github.com/postlog/subgen/internal/netproxy"
 )
 
 func buildMirrorServiceMock(ctrl *gomock.Controller, setup func(m *MockmirrorService)) *MockmirrorService {
@@ -53,7 +55,7 @@ func TestTools_Mirrors(t *testing.T) {
 			)
 		})
 
-		_, out, err := New(mirror, nil, "https://sub.example").ListMirroredProviders(t.Context(), nil, ListMirrorsInput{})
+		_, out, err := New(mirror, nil, nil, "https://sub.example").ListMirroredProviders(t.Context(), nil, ListMirrorsInput{})
 		require.NoError(t, err)
 		assert.Equal(t, int64(7), out.CatalogRevision)
 		require.Len(t, out.Providers, 1)
@@ -64,7 +66,7 @@ func TestTools_Mirrors(t *testing.T) {
 		t.Parallel()
 
 		ctrl := gomock.NewController(t)
-		_, _, err := New(nil, buildCheckerMock(ctrl, nil), "").CheckRuleProvider(t.Context(), nil, CheckProviderInput{
+		_, _, err := New(nil, buildCheckerMock(ctrl, nil), nil, "").CheckRuleProvider(t.Context(), nil, CheckProviderInput{
 			URL:    "https://example.com/a.bin",
 			Format: "json",
 		})
@@ -86,7 +88,7 @@ func TestTools_Mirrors(t *testing.T) {
 			})
 		})
 
-		_, out, err := New(nil, chk, "").CheckRuleProvider(t.Context(), nil, CheckProviderInput{
+		_, out, err := New(nil, chk, nil, "").CheckRuleProvider(t.Context(), nil, CheckProviderInput{
 			URL:    "https://example.com/a.txt",
 			Format: "text",
 		})
@@ -94,6 +96,31 @@ func TestTools_Mirrors(t *testing.T) {
 		assert.True(t, out.OK)
 		assert.Equal(t, "ok", out.Outcome)
 		assert.Equal(t, 42, out.SizeBytes)
+	})
+
+	t.Run("check_rule_provider_with_proxy_ids", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		px := NewMockproxiesService(ctrl)
+		px.EXPECT().ResolveRuleProviderProxyURL(gomock.Any(), []int64{4}, int64(0), "").Return("socks5://127.0.0.1:1080", nil)
+
+		chk := buildCheckerMock(ctrl, func(m *MockproviderChecker) {
+			m.EXPECT().Check(gomock.Any(), "https://example.com/a.txt", "text").DoAndReturn(
+				func(ctx context.Context, _, _ string) entity.RulesetCheckResult {
+					assert.Equal(t, "socks5://127.0.0.1:1080", netproxy.ProxyURLFromContext(ctx))
+					return entity.RulesetCheckResult{Outcome: entity.RulesetCheckOK, Status: 200, Size: 10}
+				},
+			)
+		})
+
+		_, out, err := New(nil, chk, px, "").CheckRuleProvider(t.Context(), nil, CheckProviderInput{
+			URL:      "https://example.com/a.txt",
+			Format:   "text",
+			ProxyIDs: []int64{4},
+		})
+		require.NoError(t, err)
+		assert.True(t, out.OK)
 	})
 
 	t.Run("refresh_rule_mirrors", func(t *testing.T) {
@@ -108,7 +135,7 @@ func TestTools_Mirrors(t *testing.T) {
 			}, nil)
 		})
 
-		_, out, err := New(mirror, nil, "").RefreshRuleMirrors(t.Context(), nil, RefreshMirrorsInput{Force: true})
+		_, out, err := New(mirror, nil, nil, "").RefreshRuleMirrors(t.Context(), nil, RefreshMirrorsInput{Force: true})
 		require.NoError(t, err)
 		assert.Equal(t, 3, out.Total)
 		assert.Equal(t, 1, out.Refreshed)

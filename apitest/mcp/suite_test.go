@@ -24,9 +24,10 @@ const testStaticMCPToken = "apitest-static-mcp-bearer-token-0123456789abcdef"
 type MCPSuite struct {
 	suite.Suite
 
-	server *api.Server
-	admin  *api.Client
-	http   *http.Client
+	server  *api.Server
+	admin   *api.Client
+	http    *http.Client
+	roToken string
 }
 
 func TestMCPSuite(t *testing.T) {
@@ -65,6 +66,26 @@ func (b bearerRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	r2.Header.Set("Authorization", "Bearer "+b.token)
 
 	return b.base.RoundTrip(r2)
+}
+
+func (s *MCPSuite) readOnlyToken() string {
+	s.T().Helper()
+
+	if s.roToken != "" {
+		return s.roToken
+	}
+
+	redirectURI := "http://127.0.0.1:41996/cb"
+	client := s.registerClient("ReadOnly Shared Client", redirectURI, "none")
+
+	v, c := pkce("ro-shared")
+	code := s.authorizeAndGetCode(client.ClientID, redirectURI, c, "mcp:read", "st-ro-shared")
+	st, pair := s.exchangeCode(client.ClientID, redirectURI, code, v)
+	s.Require().Equal(http.StatusOK, st)
+
+	s.roToken = pair.AccessToken
+
+	return s.roToken
 }
 
 func (s *MCPSuite) callTool(token, name string, args map[string]any) *mcp.CallToolResult {

@@ -187,3 +187,42 @@ func (mr *MockfleetServiceMockRecorder) InvalidateObservations() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InvalidateObservations", reflect.TypeOf((*MockfleetService)(nil).InvalidateObservations))
 }
+
+// MockproxiesRepo is a mock of proxiesRepo interface.
+type MockproxiesRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockproxiesRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockproxiesRepoMockRecorder is the mock recorder for MockproxiesRepo.
+type MockproxiesRepoMockRecorder struct {
+	mock *MockproxiesRepo
+}
+
+// NewMockproxiesRepo creates a new mock instance.
+func NewMockproxiesRepo(ctrl *gomock.Controller) *MockproxiesRepo {
+	mock := &MockproxiesRepo{ctrl: ctrl}
+	mock.recorder = &MockproxiesRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockproxiesRepo) EXPECT() *MockproxiesRepoMockRecorder {
+	return m.recorder
+}
+
+// EnabledURLsByIDs mocks base method.
+func (m *MockproxiesRepo) EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnabledURLsByIDs", ctx, ids)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EnabledURLsByIDs indicates an expected call of EnabledURLsByIDs.
+func (mr *MockproxiesRepoMockRecorder) EnabledURLsByIDs(ctx, ids any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByIDs", reflect.TypeOf((*MockproxiesRepo)(nil).EnabledURLsByIDs), ctx, ids)
+}

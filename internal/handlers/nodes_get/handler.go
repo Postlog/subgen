@@ -81,9 +81,15 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 		// Deterministic order by name.
 		sort.Slice(inbounds, func(i, j int) bool { return inbounds[i].Name < inbounds[j].Name })
 
+		var proxyIDs []int64
+		if len(n.ProxyIDs) > 0 {
+			proxyIDs = make([]int64, len(n.ProxyIDs))
+			copy(proxyIDs, n.ProxyIDs)
+		}
+
 		items = append(items, oas.NodesGetOKNodesItem{
 			ID: n.ID, Name: n.Name, VpnHost: n.VPNHost,
-			PanelBaseURL: n.PanelBaseURL, PanelBasePath: n.PanelBasePath, Inbounds: inbounds,
+			PanelBaseURL: n.PanelBaseURL, PanelBasePath: n.PanelBasePath, ProxyIds: proxyIDs, Inbounds: inbounds,
 		})
 	}
 

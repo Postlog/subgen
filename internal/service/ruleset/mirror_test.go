@@ -22,7 +22,7 @@ import (
 )
 
 func newTestMirror(repo routingRepo, dir string) *Mirror {
-	return NewWithClient(repo, dir, NewUnsafeHTTPClient(downloadTimeout))
+	return NewWithClient(repo, nil, dir, NewUnsafeHTTPClient(downloadTimeout))
 }
 
 func TestMirror_Get(t *testing.T) {

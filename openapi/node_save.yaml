@@ -27,6 +27,12 @@ post:
             token:
               type: string
               description: API token; empty on update keeps the stored one.
+            proxyIds:
+              type: array
+              description: Optional outbound proxy IDs assigned to this node's panel calls; omitted preserves existing bindings.
+              items:
+                type: integer
+                format: int64
             inbounds:
               type: array
               items:

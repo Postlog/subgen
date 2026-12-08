@@ -68,6 +68,7 @@ type NodeOut struct {
 	VPNHost       string       `json:"vpn_host"`
 	PanelBaseURL  string       `json:"panel_base_url"`
 	PanelBasePath string       `json:"panel_base_path"`
+	ProxyIDs      []int64      `json:"proxy_ids,omitempty"`
 	Inbounds      []InboundOut `json:"inbounds"`
 }
 
@@ -96,12 +97,19 @@ func nodeToOut(n entity.Node, userCounts map[int64]int) NodeOut {
 
 	sort.Slice(inbounds, func(i, j int) bool { return inbounds[i].Name < inbounds[j].Name })
 
+	var proxyIDs []int64
+	if len(n.ProxyIDs) > 0 {
+		proxyIDs = make([]int64, len(n.ProxyIDs))
+		copy(proxyIDs, n.ProxyIDs)
+	}
+
 	return NodeOut{
 		ID:            n.ID,
 		Name:          n.Name,
 		VPNHost:       n.VPNHost,
 		PanelBaseURL:  n.PanelBaseURL,
 		PanelBasePath: n.PanelBasePath,
+		ProxyIDs:      proxyIDs,
 		Inbounds:      inbounds,
 	}
 }
@@ -248,6 +256,8 @@ func mapNodeError(err error) error {
 		return mcpserver.PanelUnreachableError("could not reach 3x-ui panel or read VLESS settings; verify panel URL, base path, and API token")
 	case errors.Is(err, entity.ErrNodeNotFound), errors.Is(err, sql.ErrNoRows):
 		return mcpserver.NotFoundError("node not found; call subgen_list_nodes to discover valid node IDs and names")
+	case errors.Is(err, entity.ErrProxyNotFound):
+		return mcpserver.NotFoundError("one or more proxy_ids do not exist; call subgen_list_proxies to discover valid proxy IDs")
 	case errors.Is(err, entity.ErrNodeNameTaken):
 		return mcpserver.ConflictError("a node with this name already exists; call subgen_list_nodes to inspect existing nodes")
 	case errors.Is(err, entity.ErrInboundDuplicate):

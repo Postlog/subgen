@@ -12,8 +12,21 @@ type Node struct {
 	// Format is validated at the handler boundary (web.ValidateNode).
 	PanelBaseURL  string
 	PanelBasePath string
-	Token         string // 3x-ui API Bearer token (write-only in the UI)
+	Token         string   // 3x-ui API Bearer token (write-only in the UI)
+	ProxyIDs      []int64  // assigned outbound proxy IDs (nil on save = preserve existing bindings)
+	ProxyURLs     []string // resolved enabled outbound proxy URLs for panel calls
 	Inbounds      []Inbound
+}
+
+// PanelTarget builds the 3x-ui panel connection target for this node, including any
+// resolved outbound proxy URLs.
+func (n Node) PanelTarget() PanelTarget {
+	return PanelTarget{
+		BaseURL:   n.PanelBaseURL,
+		BasePath:  n.PanelBasePath,
+		Token:     n.Token,
+		ProxyURLs: n.ProxyURLs,
+	}
 }
 
 // Inbound kinds. Both are full inbounds — access is granted the same way (user_connections,
@@ -79,6 +92,7 @@ type VLESSImportRequest struct {
 	PanelBaseURL  string
 	PanelBasePath string
 	Token         string
+	ProxyIDs      []int64 // nil = fall back to existing node bindings when NodeID > 0
 	Port          int
 	Options       []ProxyOption
 }

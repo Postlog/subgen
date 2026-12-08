@@ -134,6 +134,11 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 			URL: rp.URL, Interval: rp.Interval, Mirror: rp.Mirror, MirrorInterval: rp.MirrorInterval,
 		}
 
+		if len(rp.ProxyIDs) > 0 {
+			mp.ProxyIds = make([]int64, len(rp.ProxyIDs))
+			copy(mp.ProxyIds, rp.ProxyIDs)
+		}
+
 		for _, m := range rp.Matchers {
 			mp.Matchers = append(mp.Matchers, ruleToView(m, idx, provIdx))
 		}

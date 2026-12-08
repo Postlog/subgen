@@ -24,16 +24,26 @@ type entry struct {
 	err     error
 }
 
+type cacheKey struct {
+	baseURL  string
+	basePath string
+	token    string
+}
+
+func targetKey(t entity.PanelTarget) cacheKey {
+	return cacheKey{baseURL: t.BaseURL, basePath: t.BasePath, token: t.Token}
+}
+
 // Service shares discovery across callers to the same target, including concurrent batches.
 type Service struct {
 	client panelClient
 	mu     sync.Mutex
-	cache  map[entity.PanelTarget]*entry
+	cache  map[cacheKey]*entry
 	now    func() time.Time
 }
 
 func New(client panelClient) *Service {
-	return &Service{client: client, cache: make(map[entity.PanelTarget]*entry), now: time.Now}
+	return &Service{client: client, cache: make(map[cacheKey]*entry), now: time.Now}
 }
 
 // CheckCompatibility refreshes the installed version before registering a panel.
@@ -59,10 +69,12 @@ func (s *Service) CheckVersion(ctx context.Context, t entity.PanelTarget) (versi
 }
 
 func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh bool) (operations, string, error) {
+	key := targetKey(t)
+
 	s.mu.Lock()
 	now := s.now()
 
-	e := s.cache[t]
+	e := s.cache[key]
 	if e != nil && (e.expires.IsZero() || (!refresh && now.Before(e.expires))) {
 		s.mu.Unlock()
 
@@ -82,7 +94,7 @@ func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh boo
 
 	if len(s.cache) >= maxCacheEntries {
 		var (
-			evictKey entity.PanelTarget
+			evictKey cacheKey
 			evictAt  time.Time
 			found    bool
 		)
@@ -101,7 +113,7 @@ func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh boo
 	}
 
 	e = &entry{ready: make(chan struct{})}
-	s.cache[t] = e
+	s.cache[key] = e
 	s.mu.Unlock()
 
 	version, err := s.client.PanelVersion(ctx, t)
@@ -116,7 +128,7 @@ func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh boo
 
 	e.err = err
 	if err != nil && !errors.Is(err, entity.ErrUnsupportedPanelVersion) {
-		delete(s.cache, t)
+		delete(s.cache, key)
 	} else {
 		e.expires = s.now().Add(versionTTL)
 	}

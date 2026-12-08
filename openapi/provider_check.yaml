@@ -17,6 +17,19 @@ post:
               type: string
             format:
               type: string
+            configId:
+              type: integer
+              format: int64
+              description: Optional owning config ID to route the probe through proxies assigned to this mirrored provider.
+            name:
+              type: string
+              description: Optional rule-provider name paired with configId for proxy resolution.
+            proxyIds:
+              type: array
+              description: Optional outbound proxy IDs selected in the rule-provider form; takes precedence over configId/name lookup.
+              items:
+                type: integer
+                format: int64
   responses:
     '200':
       description: probe outcome (reachable, right format)

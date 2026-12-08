@@ -37,7 +37,24 @@ func (r *Repository) SubscriptionInbounds(ctx context.Context, userID int64) ([]
 		out = append(out, row)
 	}
 
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if len(out) == 0 {
+		return out, nil
+	}
+
+	proxyByNode, err := r.loadEnabledProxyURLsByNode(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range out {
+		out[i].Target.ProxyURLs = proxyByNode[out[i].NodeID]
+	}
+
+	return out, nil
 }
 
 // scanSubscriptionInbound scans the shared subscriptionInboundSelect columns into row

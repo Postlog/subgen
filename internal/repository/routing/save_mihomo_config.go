@@ -158,6 +158,10 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 		return 0, false, err
 	}
 
+	if err := syncProviderProxies(ctx, tx, configID, draft.Providers); err != nil {
+		return 0, false, err
+	}
+
 	// Fingerprint only what affects the rendered /sub YAML (excluding live-delivered
 	// authored matchers, inbound aliases, and per-inbound group member details) so
 	// repeated saves and live-only edits keep the subscription revision unchanged.
@@ -263,6 +267,67 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 	}
 
 	return sha256.Sum256(encoded), nil
+}
+
+// syncProviderProxies updates outbound_proxy_rule_providers for mirrored external
+// providers whose ProxyIDs slice was explicitly sent (non-nil), drops bindings for
+// non-mirrored/authored providers, and prunes bindings for removed provider names.
+func syncProviderProxies(ctx context.Context, tx *sql.Tx, configID int64, providers []mihomo.RuleProvider) error {
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM outbound_proxy_rule_providers
+		 WHERE config_id = ?
+		   AND NOT EXISTS (
+		     SELECT 1 FROM mihomo_rule_providers p
+		     WHERE p.config_id = outbound_proxy_rule_providers.config_id
+		       AND p.name = outbound_proxy_rule_providers.provider_name
+		       AND p.source = 'external'
+		       AND p.mirror = 1
+		   )`,
+		configID,
+	); err != nil {
+		return fmt.Errorf("prune provider proxies: %w", err)
+	}
+
+	for _, p := range providers {
+		if p.Source != mihomo.RuleProviderExternal || !p.Mirror || p.ProxyIDs == nil {
+			continue
+		}
+
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM outbound_proxy_rule_providers WHERE config_id = ? AND provider_name = ?`,
+			configID, p.Name,
+		); err != nil {
+			return fmt.Errorf("clear provider proxies %s: %w", p.Name, err)
+		}
+
+		seen := make(map[int64]struct{}, len(p.ProxyIDs))
+		for _, proxyID := range p.ProxyIDs {
+			if proxyID <= 0 {
+				continue
+			}
+
+			if _, dup := seen[proxyID]; dup {
+				continue
+			}
+
+			seen[proxyID] = struct{}{}
+
+			res, err := tx.ExecContext(ctx,
+				`INSERT INTO outbound_proxy_rule_providers(proxy_id, config_id, provider_name)
+				 SELECT id, ?, ? FROM outbound_proxies WHERE id = ?`,
+				configID, p.Name, proxyID,
+			)
+			if err != nil {
+				return fmt.Errorf("bind proxy %d to provider %s: %w", proxyID, p.Name, err)
+			}
+
+			if rows, _ := res.RowsAffected(); rows == 0 {
+				return entity.ErrProxyNotFound
+			}
+		}
+	}
+
+	return nil
 }
 
 // insertRules inserts the whole rule tree (top-level rules + their logical sub-rules, all

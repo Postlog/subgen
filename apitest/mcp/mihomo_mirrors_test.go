@@ -18,7 +18,7 @@ import (
 	"github.com/postlog/subgen/apitest/api"
 )
 
-func (s *MCPSuite) TestToolCatalog_Exactly35TypedTools() {
+func (s *MCPSuite) TestToolCatalog_Exactly39TypedTools() {
 	client := mcp.NewClient(&mcp.Implementation{Name: "apitest-catalog", Version: "1.0.0"}, nil)
 	tr := &mcp.StreamableClientTransport{
 		Endpoint: s.server.BaseURL() + "/mcp",
@@ -42,7 +42,7 @@ func (s *MCPSuite) TestToolCatalog_Exactly35TypedTools() {
 
 	listed, err := sess.ListTools(context.Background(), nil)
 	s.Require().NoError(err)
-	s.Len(listed.Tools, 35)
+	s.Len(listed.Tools, 39)
 
 	byName := make(map[string]*mcp.Tool, len(listed.Tools))
 	for _, t := range listed.Tools {
@@ -61,6 +61,10 @@ func (s *MCPSuite) TestToolCatalog_Exactly35TypedTools() {
 	s.Contains(byName, "subgen_render_user_rule_provider")
 	s.Contains(byName, "subgen_patch_mihomo_config")
 	s.Contains(byName, "subgen_refresh_rule_mirrors")
+	s.Contains(byName, "subgen_list_proxies")
+	s.Contains(byName, "subgen_save_proxy")
+	s.Contains(byName, "subgen_delete_proxy")
+	s.Contains(byName, "subgen_test_proxy")
 
 	proxyProvRaw, err := json.Marshal(byName["subgen_render_user_proxy_provider"].InputSchema)
 	s.Require().NoError(err)

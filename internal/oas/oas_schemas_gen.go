@@ -788,6 +788,7 @@ func (*ErrorResponse) deviceNamesGetRes()               {}
 func (*ErrorResponse) loginRes()                        {}
 func (*ErrorResponse) mcpSessionsGetRes()               {}
 func (*ErrorResponse) nodesGetRes()                     {}
+func (*ErrorResponse) proxiesGetRes()                   {}
 func (*ErrorResponse) userSubscriptionClientDeleteRes() {}
 func (*ErrorResponse) userSubscriptionClientsClearRes() {}
 func (*ErrorResponse) usersGetRes()                     {}
@@ -1065,6 +1066,9 @@ func (*MessageResponse) mcpSessionRevokeRes()             {}
 func (*MessageResponse) nodeDeleteRes()                   {}
 func (*MessageResponse) nodeSaveRes()                     {}
 func (*MessageResponse) providerCheckRes()                {}
+func (*MessageResponse) proxyDeleteRes()                  {}
+func (*MessageResponse) proxySaveRes()                    {}
+func (*MessageResponse) proxyTestRes()                    {}
 func (*MessageResponse) userCreateRes()                   {}
 func (*MessageResponse) userDeleteRes()                   {}
 func (*MessageResponse) userEditRes()                     {}
@@ -1395,15 +1399,18 @@ func (s *MihomoGroupMember) SetDefault(val OptBool) {
 
 // Ref: #/components/schemas/MihomoProvider
 type MihomoProvider struct {
-	Name           string       `json:"name"`
-	Source         OptString    `json:"source"`
-	Behavior       string       `json:"behavior"`
-	Format         string       `json:"format"`
-	URL            string       `json:"url"`
-	Interval       int          `json:"interval"`
-	Mirror         bool         `json:"mirror"`
-	MirrorInterval int          `json:"mirrorInterval"`
-	Matchers       []MihomoRule `json:"matchers"`
+	Name           string    `json:"name"`
+	Source         OptString `json:"source"`
+	Behavior       string    `json:"behavior"`
+	Format         string    `json:"format"`
+	URL            string    `json:"url"`
+	Interval       int       `json:"interval"`
+	Mirror         bool      `json:"mirror"`
+	MirrorInterval int       `json:"mirrorInterval"`
+	// Optional outbound proxy IDs assigned to this mirrored external provider; omitted preserves
+	// existing bindings.
+	ProxyIds []int64      `json:"proxyIds"`
+	Matchers []MihomoRule `json:"matchers"`
 }
 
 // GetName returns the value of Name.
@@ -1444,6 +1451,11 @@ func (s *MihomoProvider) GetMirror() bool {
 // GetMirrorInterval returns the value of MirrorInterval.
 func (s *MihomoProvider) GetMirrorInterval() int {
 	return s.MirrorInterval
+}
+
+// GetProxyIds returns the value of ProxyIds.
+func (s *MihomoProvider) GetProxyIds() []int64 {
+	return s.ProxyIds
 }
 
 // GetMatchers returns the value of Matchers.
@@ -1489,6 +1501,11 @@ func (s *MihomoProvider) SetMirror(val bool) {
 // SetMirrorInterval sets the value of MirrorInterval.
 func (s *MihomoProvider) SetMirrorInterval(val int) {
 	s.MirrorInterval = val
+}
+
+// SetProxyIds sets the value of ProxyIds.
+func (s *MihomoProvider) SetProxyIds(val []int64) {
+	s.ProxyIds = val
 }
 
 // SetMatchers sets the value of Matchers.
@@ -1629,7 +1646,9 @@ type NodeImportVlessReq struct {
 	PanelBaseURL  string    `json:"panelBaseURL"`
 	PanelBasePath string    `json:"panelBasePath"`
 	Token         OptString `json:"token"`
-	Port          int       `json:"port"`
+	// Optional outbound proxy IDs selected in the node form; omitted uses existing node bindings.
+	ProxyIds []int64 `json:"proxyIds"`
+	Port     int     `json:"port"`
 	// Current custom options in the form; non-panel keys are preserved in the merged output.
 	Options []ProxyOption `json:"options"`
 }
@@ -1652,6 +1671,11 @@ func (s *NodeImportVlessReq) GetPanelBasePath() string {
 // GetToken returns the value of Token.
 func (s *NodeImportVlessReq) GetToken() OptString {
 	return s.Token
+}
+
+// GetProxyIds returns the value of ProxyIds.
+func (s *NodeImportVlessReq) GetProxyIds() []int64 {
+	return s.ProxyIds
 }
 
 // GetPort returns the value of Port.
@@ -1682,6 +1706,11 @@ func (s *NodeImportVlessReq) SetPanelBasePath(val string) {
 // SetToken sets the value of Token.
 func (s *NodeImportVlessReq) SetToken(val OptString) {
 	s.Token = val
+}
+
+// SetProxyIds sets the value of ProxyIds.
+func (s *NodeImportVlessReq) SetProxyIds(val []int64) {
+	s.ProxyIds = val
 }
 
 // SetPort sets the value of Port.
@@ -1718,7 +1747,10 @@ type NodeSaveReq struct {
 	PanelBaseURL  string   `json:"panelBaseURL"`
 	PanelBasePath string   `json:"panelBasePath"`
 	// API token; empty on update keeps the stored one.
-	Token    OptString                 `json:"token"`
+	Token OptString `json:"token"`
+	// Optional outbound proxy IDs assigned to this node's panel calls; omitted preserves existing
+	// bindings.
+	ProxyIds []int64                   `json:"proxyIds"`
 	Inbounds []NodeSaveReqInboundsItem `json:"inbounds"`
 }
 
@@ -1750,6 +1782,11 @@ func (s *NodeSaveReq) GetPanelBasePath() string {
 // GetToken returns the value of Token.
 func (s *NodeSaveReq) GetToken() OptString {
 	return s.Token
+}
+
+// GetProxyIds returns the value of ProxyIds.
+func (s *NodeSaveReq) GetProxyIds() []int64 {
+	return s.ProxyIds
 }
 
 // GetInbounds returns the value of Inbounds.
@@ -1785,6 +1822,11 @@ func (s *NodeSaveReq) SetPanelBasePath(val string) {
 // SetToken sets the value of Token.
 func (s *NodeSaveReq) SetToken(val OptString) {
 	s.Token = val
+}
+
+// SetProxyIds sets the value of ProxyIds.
+func (s *NodeSaveReq) SetProxyIds(val []int64) {
+	s.ProxyIds = val
 }
 
 // SetInbounds sets the value of Inbounds.
@@ -2061,6 +2103,7 @@ type NodesGetOKNodesItem struct {
 	VpnHost       string                            `json:"vpnHost"`
 	PanelBaseURL  string                            `json:"panelBaseURL"`
 	PanelBasePath string                            `json:"panelBasePath"`
+	ProxyIds      []int64                           `json:"proxyIds"`
 	Inbounds      []NodesGetOKNodesItemInboundsItem `json:"inbounds"`
 }
 
@@ -2087,6 +2130,11 @@ func (s *NodesGetOKNodesItem) GetPanelBaseURL() string {
 // GetPanelBasePath returns the value of PanelBasePath.
 func (s *NodesGetOKNodesItem) GetPanelBasePath() string {
 	return s.PanelBasePath
+}
+
+// GetProxyIds returns the value of ProxyIds.
+func (s *NodesGetOKNodesItem) GetProxyIds() []int64 {
+	return s.ProxyIds
 }
 
 // GetInbounds returns the value of Inbounds.
@@ -2117,6 +2165,11 @@ func (s *NodesGetOKNodesItem) SetPanelBaseURL(val string) {
 // SetPanelBasePath sets the value of PanelBasePath.
 func (s *NodesGetOKNodesItem) SetPanelBasePath(val string) {
 	s.PanelBasePath = val
+}
+
+// SetProxyIds sets the value of ProxyIds.
+func (s *NodesGetOKNodesItem) SetProxyIds(val []int64) {
+	s.ProxyIds = val
 }
 
 // SetInbounds sets the value of Inbounds.
@@ -2898,6 +2951,13 @@ func (*ProviderCheckBadRequest) providerCheckRes() {}
 type ProviderCheckReq struct {
 	URL    string `json:"url"`
 	Format string `json:"format"`
+	// Optional owning config ID to route the probe through proxies assigned to this mirrored provider.
+	ConfigId OptInt64 `json:"configId"`
+	// Optional rule-provider name paired with configId for proxy resolution.
+	Name OptString `json:"name"`
+	// Optional outbound proxy IDs selected in the rule-provider form; takes precedence over
+	// configId/name lookup.
+	ProxyIds []int64 `json:"proxyIds"`
 }
 
 // GetURL returns the value of URL.
@@ -2910,6 +2970,21 @@ func (s *ProviderCheckReq) GetFormat() string {
 	return s.Format
 }
 
+// GetConfigId returns the value of ConfigId.
+func (s *ProviderCheckReq) GetConfigId() OptInt64 {
+	return s.ConfigId
+}
+
+// GetName returns the value of Name.
+func (s *ProviderCheckReq) GetName() OptString {
+	return s.Name
+}
+
+// GetProxyIds returns the value of ProxyIds.
+func (s *ProviderCheckReq) GetProxyIds() []int64 {
+	return s.ProxyIds
+}
+
 // SetURL sets the value of URL.
 func (s *ProviderCheckReq) SetURL(val string) {
 	s.URL = val
@@ -2920,9 +2995,305 @@ func (s *ProviderCheckReq) SetFormat(val string) {
 	s.Format = val
 }
 
+// SetConfigId sets the value of ConfigId.
+func (s *ProviderCheckReq) SetConfigId(val OptInt64) {
+	s.ConfigId = val
+}
+
+// SetName sets the value of Name.
+func (s *ProviderCheckReq) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetProxyIds sets the value of ProxyIds.
+func (s *ProviderCheckReq) SetProxyIds(val []int64) {
+	s.ProxyIds = val
+}
+
 type ProviderCheckUnauthorized ErrorResponse
 
 func (*ProviderCheckUnauthorized) providerCheckRes() {}
+
+type ProxiesGetOK struct {
+	Proxies           []ProxiesGetOKProxiesItem           `json:"proxies"`
+	Nodes             []ProxiesGetOKNodesItem             `json:"nodes"`
+	MirroredProviders []ProxiesGetOKMirroredProvidersItem `json:"mirroredProviders"`
+}
+
+// GetProxies returns the value of Proxies.
+func (s *ProxiesGetOK) GetProxies() []ProxiesGetOKProxiesItem {
+	return s.Proxies
+}
+
+// GetNodes returns the value of Nodes.
+func (s *ProxiesGetOK) GetNodes() []ProxiesGetOKNodesItem {
+	return s.Nodes
+}
+
+// GetMirroredProviders returns the value of MirroredProviders.
+func (s *ProxiesGetOK) GetMirroredProviders() []ProxiesGetOKMirroredProvidersItem {
+	return s.MirroredProviders
+}
+
+// SetProxies sets the value of Proxies.
+func (s *ProxiesGetOK) SetProxies(val []ProxiesGetOKProxiesItem) {
+	s.Proxies = val
+}
+
+// SetNodes sets the value of Nodes.
+func (s *ProxiesGetOK) SetNodes(val []ProxiesGetOKNodesItem) {
+	s.Nodes = val
+}
+
+// SetMirroredProviders sets the value of MirroredProviders.
+func (s *ProxiesGetOK) SetMirroredProviders(val []ProxiesGetOKMirroredProvidersItem) {
+	s.MirroredProviders = val
+}
+
+func (*ProxiesGetOK) proxiesGetRes() {}
+
+type ProxiesGetOKMirroredProvidersItem struct {
+	ConfigId    int64    `json:"configId"`
+	UserId      OptInt64 `json:"userId"`
+	ConfigLabel string   `json:"configLabel"`
+	Name        string   `json:"name"`
+	URL         string   `json:"url"`
+}
+
+// GetConfigId returns the value of ConfigId.
+func (s *ProxiesGetOKMirroredProvidersItem) GetConfigId() int64 {
+	return s.ConfigId
+}
+
+// GetUserId returns the value of UserId.
+func (s *ProxiesGetOKMirroredProvidersItem) GetUserId() OptInt64 {
+	return s.UserId
+}
+
+// GetConfigLabel returns the value of ConfigLabel.
+func (s *ProxiesGetOKMirroredProvidersItem) GetConfigLabel() string {
+	return s.ConfigLabel
+}
+
+// GetName returns the value of Name.
+func (s *ProxiesGetOKMirroredProvidersItem) GetName() string {
+	return s.Name
+}
+
+// GetURL returns the value of URL.
+func (s *ProxiesGetOKMirroredProvidersItem) GetURL() string {
+	return s.URL
+}
+
+// SetConfigId sets the value of ConfigId.
+func (s *ProxiesGetOKMirroredProvidersItem) SetConfigId(val int64) {
+	s.ConfigId = val
+}
+
+// SetUserId sets the value of UserId.
+func (s *ProxiesGetOKMirroredProvidersItem) SetUserId(val OptInt64) {
+	s.UserId = val
+}
+
+// SetConfigLabel sets the value of ConfigLabel.
+func (s *ProxiesGetOKMirroredProvidersItem) SetConfigLabel(val string) {
+	s.ConfigLabel = val
+}
+
+// SetName sets the value of Name.
+func (s *ProxiesGetOKMirroredProvidersItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetURL sets the value of URL.
+func (s *ProxiesGetOKMirroredProvidersItem) SetURL(val string) {
+	s.URL = val
+}
+
+type ProxiesGetOKNodesItem struct {
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	PanelBaseURL string `json:"panelBaseURL"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxiesGetOKNodesItem) GetID() int64 {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ProxiesGetOKNodesItem) GetName() string {
+	return s.Name
+}
+
+// GetPanelBaseURL returns the value of PanelBaseURL.
+func (s *ProxiesGetOKNodesItem) GetPanelBaseURL() string {
+	return s.PanelBaseURL
+}
+
+// SetID sets the value of ID.
+func (s *ProxiesGetOKNodesItem) SetID(val int64) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ProxiesGetOKNodesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetPanelBaseURL sets the value of PanelBaseURL.
+func (s *ProxiesGetOKNodesItem) SetPanelBaseURL(val string) {
+	s.PanelBaseURL = val
+}
+
+type ProxiesGetOKProxiesItem struct {
+	ID            int64                                      `json:"id"`
+	Name          string                                     `json:"name"`
+	URL           string                                     `json:"url"`
+	Username      OptString                                  `json:"username"`
+	HasPassword   bool                                       `json:"hasPassword"`
+	RedactedUrl   string                                     `json:"redactedUrl"`
+	Enabled       bool                                       `json:"enabled"`
+	NodeIds       []int64                                    `json:"nodeIds"`
+	RuleProviders []ProxiesGetOKProxiesItemRuleProvidersItem `json:"ruleProviders"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxiesGetOKProxiesItem) GetID() int64 {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ProxiesGetOKProxiesItem) GetName() string {
+	return s.Name
+}
+
+// GetURL returns the value of URL.
+func (s *ProxiesGetOKProxiesItem) GetURL() string {
+	return s.URL
+}
+
+// GetUsername returns the value of Username.
+func (s *ProxiesGetOKProxiesItem) GetUsername() OptString {
+	return s.Username
+}
+
+// GetHasPassword returns the value of HasPassword.
+func (s *ProxiesGetOKProxiesItem) GetHasPassword() bool {
+	return s.HasPassword
+}
+
+// GetRedactedUrl returns the value of RedactedUrl.
+func (s *ProxiesGetOKProxiesItem) GetRedactedUrl() string {
+	return s.RedactedUrl
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *ProxiesGetOKProxiesItem) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetNodeIds returns the value of NodeIds.
+func (s *ProxiesGetOKProxiesItem) GetNodeIds() []int64 {
+	return s.NodeIds
+}
+
+// GetRuleProviders returns the value of RuleProviders.
+func (s *ProxiesGetOKProxiesItem) GetRuleProviders() []ProxiesGetOKProxiesItemRuleProvidersItem {
+	return s.RuleProviders
+}
+
+// SetID sets the value of ID.
+func (s *ProxiesGetOKProxiesItem) SetID(val int64) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ProxiesGetOKProxiesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetURL sets the value of URL.
+func (s *ProxiesGetOKProxiesItem) SetURL(val string) {
+	s.URL = val
+}
+
+// SetUsername sets the value of Username.
+func (s *ProxiesGetOKProxiesItem) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetHasPassword sets the value of HasPassword.
+func (s *ProxiesGetOKProxiesItem) SetHasPassword(val bool) {
+	s.HasPassword = val
+}
+
+// SetRedactedUrl sets the value of RedactedUrl.
+func (s *ProxiesGetOKProxiesItem) SetRedactedUrl(val string) {
+	s.RedactedUrl = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *ProxiesGetOKProxiesItem) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetNodeIds sets the value of NodeIds.
+func (s *ProxiesGetOKProxiesItem) SetNodeIds(val []int64) {
+	s.NodeIds = val
+}
+
+// SetRuleProviders sets the value of RuleProviders.
+func (s *ProxiesGetOKProxiesItem) SetRuleProviders(val []ProxiesGetOKProxiesItemRuleProvidersItem) {
+	s.RuleProviders = val
+}
+
+type ProxiesGetOKProxiesItemRuleProvidersItem struct {
+	ConfigId int64  `json:"configId"`
+	Name     string `json:"name"`
+}
+
+// GetConfigId returns the value of ConfigId.
+func (s *ProxiesGetOKProxiesItemRuleProvidersItem) GetConfigId() int64 {
+	return s.ConfigId
+}
+
+// GetName returns the value of Name.
+func (s *ProxiesGetOKProxiesItemRuleProvidersItem) GetName() string {
+	return s.Name
+}
+
+// SetConfigId sets the value of ConfigId.
+func (s *ProxiesGetOKProxiesItemRuleProvidersItem) SetConfigId(val int64) {
+	s.ConfigId = val
+}
+
+// SetName sets the value of Name.
+func (s *ProxiesGetOKProxiesItemRuleProvidersItem) SetName(val string) {
+	s.Name = val
+}
+
+type ProxyDeleteNotFound ErrorResponse
+
+func (*ProxyDeleteNotFound) proxyDeleteRes() {}
+
+type ProxyDeleteReq struct {
+	ID int64 `json:"id"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxyDeleteReq) GetID() int64 {
+	return s.ID
+}
+
+// SetID sets the value of ID.
+func (s *ProxyDeleteReq) SetID(val int64) {
+	s.ID = val
+}
+
+type ProxyDeleteUnauthorized ErrorResponse
+
+func (*ProxyDeleteUnauthorized) proxyDeleteRes() {}
 
 // Ref: #/components/schemas/ProxyOption
 type ProxyOption struct {
@@ -3009,6 +3380,247 @@ func (s *ProxyOptionType) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type ProxyPasswordNotFound ErrorResponse
+
+func (*ProxyPasswordNotFound) proxyPasswordRes() {}
+
+type ProxyPasswordOK struct {
+	Password string `json:"password"`
+}
+
+// GetPassword returns the value of Password.
+func (s *ProxyPasswordOK) GetPassword() string {
+	return s.Password
+}
+
+// SetPassword sets the value of Password.
+func (s *ProxyPasswordOK) SetPassword(val string) {
+	s.Password = val
+}
+
+func (*ProxyPasswordOK) proxyPasswordRes() {}
+
+type ProxyPasswordReq struct {
+	ID int64 `json:"id"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxyPasswordReq) GetID() int64 {
+	return s.ID
+}
+
+// SetID sets the value of ID.
+func (s *ProxyPasswordReq) SetID(val int64) {
+	s.ID = val
+}
+
+type ProxyPasswordUnauthorized ErrorResponse
+
+func (*ProxyPasswordUnauthorized) proxyPasswordRes() {}
+
+type ProxySaveBadRequest ErrorResponse
+
+func (*ProxySaveBadRequest) proxySaveRes() {}
+
+type ProxySaveConflict ErrorResponse
+
+func (*ProxySaveConflict) proxySaveRes() {}
+
+type ProxySaveNotFound ErrorResponse
+
+func (*ProxySaveNotFound) proxySaveRes() {}
+
+type ProxySaveReq struct {
+	// 0/absent = create; >0 = update.
+	ID       OptInt64  `json:"id"`
+	Name     string    `json:"name"`
+	URL      string    `json:"url"`
+	Username OptString `json:"username"`
+	// Omit on update to preserve stored password (when endpoint is unchanged).
+	Password OptString `json:"password"`
+	// Set true on update to explicitly clear any stored password.
+	ClearPassword OptBool                         `json:"clearPassword"`
+	Enabled       bool                            `json:"enabled"`
+	NodeIds       []int64                         `json:"nodeIds"`
+	RuleProviders []ProxySaveReqRuleProvidersItem `json:"ruleProviders"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxySaveReq) GetID() OptInt64 {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ProxySaveReq) GetName() string {
+	return s.Name
+}
+
+// GetURL returns the value of URL.
+func (s *ProxySaveReq) GetURL() string {
+	return s.URL
+}
+
+// GetUsername returns the value of Username.
+func (s *ProxySaveReq) GetUsername() OptString {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *ProxySaveReq) GetPassword() OptString {
+	return s.Password
+}
+
+// GetClearPassword returns the value of ClearPassword.
+func (s *ProxySaveReq) GetClearPassword() OptBool {
+	return s.ClearPassword
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *ProxySaveReq) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetNodeIds returns the value of NodeIds.
+func (s *ProxySaveReq) GetNodeIds() []int64 {
+	return s.NodeIds
+}
+
+// GetRuleProviders returns the value of RuleProviders.
+func (s *ProxySaveReq) GetRuleProviders() []ProxySaveReqRuleProvidersItem {
+	return s.RuleProviders
+}
+
+// SetID sets the value of ID.
+func (s *ProxySaveReq) SetID(val OptInt64) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ProxySaveReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetURL sets the value of URL.
+func (s *ProxySaveReq) SetURL(val string) {
+	s.URL = val
+}
+
+// SetUsername sets the value of Username.
+func (s *ProxySaveReq) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *ProxySaveReq) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// SetClearPassword sets the value of ClearPassword.
+func (s *ProxySaveReq) SetClearPassword(val OptBool) {
+	s.ClearPassword = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *ProxySaveReq) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetNodeIds sets the value of NodeIds.
+func (s *ProxySaveReq) SetNodeIds(val []int64) {
+	s.NodeIds = val
+}
+
+// SetRuleProviders sets the value of RuleProviders.
+func (s *ProxySaveReq) SetRuleProviders(val []ProxySaveReqRuleProvidersItem) {
+	s.RuleProviders = val
+}
+
+type ProxySaveReqRuleProvidersItem struct {
+	ConfigId int64  `json:"configId"`
+	Name     string `json:"name"`
+}
+
+// GetConfigId returns the value of ConfigId.
+func (s *ProxySaveReqRuleProvidersItem) GetConfigId() int64 {
+	return s.ConfigId
+}
+
+// GetName returns the value of Name.
+func (s *ProxySaveReqRuleProvidersItem) GetName() string {
+	return s.Name
+}
+
+// SetConfigId sets the value of ConfigId.
+func (s *ProxySaveReqRuleProvidersItem) SetConfigId(val int64) {
+	s.ConfigId = val
+}
+
+// SetName sets the value of Name.
+func (s *ProxySaveReqRuleProvidersItem) SetName(val string) {
+	s.Name = val
+}
+
+type ProxySaveUnauthorized ErrorResponse
+
+func (*ProxySaveUnauthorized) proxySaveRes() {}
+
+type ProxyTestBadRequest ErrorResponse
+
+func (*ProxyTestBadRequest) proxyTestRes() {}
+
+type ProxyTestReq struct {
+	// Optional saved proxy ID; when set and password is omitted, tests with the stored password if
+	// endpoint matches.
+	ID       OptInt64  `json:"id"`
+	URL      string    `json:"url"`
+	Username OptString `json:"username"`
+	Password OptString `json:"password"`
+}
+
+// GetID returns the value of ID.
+func (s *ProxyTestReq) GetID() OptInt64 {
+	return s.ID
+}
+
+// GetURL returns the value of URL.
+func (s *ProxyTestReq) GetURL() string {
+	return s.URL
+}
+
+// GetUsername returns the value of Username.
+func (s *ProxyTestReq) GetUsername() OptString {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *ProxyTestReq) GetPassword() OptString {
+	return s.Password
+}
+
+// SetID sets the value of ID.
+func (s *ProxyTestReq) SetID(val OptInt64) {
+	s.ID = val
+}
+
+// SetURL sets the value of URL.
+func (s *ProxyTestReq) SetURL(val string) {
+	s.URL = val
+}
+
+// SetUsername sets the value of Username.
+func (s *ProxyTestReq) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *ProxyTestReq) SetPassword(val OptString) {
+	s.Password = val
+}
+
+type ProxyTestUnauthorized ErrorResponse
+
+func (*ProxyTestUnauthorized) proxyTestRes() {}
 
 type RulesNotFound struct {
 	Data io.Reader

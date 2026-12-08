@@ -12,6 +12,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 	mcpserver "github.com/postlog/subgen/internal/mcp/server"
 	"github.com/postlog/subgen/internal/mihomo"
+	"github.com/postlog/subgen/internal/netproxy"
 	"github.com/postlog/subgen/internal/utils"
 )
 
@@ -19,12 +20,13 @@ import (
 type Tools struct {
 	mirror     mirrorService
 	checker    providerChecker
+	proxies    proxiesService
 	publicBase string
 }
 
 // New constructs the mirrors MCP toolset.
-func New(mirror mirrorService, checker providerChecker, publicBase string) *Tools {
-	return &Tools{mirror: mirror, checker: checker, publicBase: publicBase}
+func New(mirror mirrorService, checker providerChecker, proxies proxiesService, publicBase string) *Tools {
+	return &Tools{mirror: mirror, checker: checker, proxies: proxies, publicBase: publicBase}
 }
 
 // Register adds all 3 rule-provider/mirror tools to the MCP server.
@@ -50,7 +52,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "subgen_check_rule_provider",
-			Description: "Probe an upstream rule-provider URL for reachability and format validity (mrs, yaml, text) without persisting anything. Non-public/private IPs are blocked.",
+			Description: "Probe an upstream rule-provider URL for reachability and format validity (mrs, yaml, text) without persisting anything. Non-public/private IPs and localhost are blocked (direct fetches also enforce connect-time DNS IP checks; remote proxy DNS follows the proxy's own egress policy).",
 			InputSchema: mcpserver.InputSchemaFor[CheckProviderInput](
 				mcpserver.SetEnum([]string{"format"}, mihomo.RuleProviderFormats()...),
 			),
@@ -155,8 +157,11 @@ func (t *Tools) ListMirroredProviders(ctx context.Context, _ *mcp.CallToolReques
 // ---- check_rule_provider ----------------------------------------------------
 
 type CheckProviderInput struct {
-	URL    string `json:"url" jsonschema:"Public HTTP(S) upstream URL of the rule-provider to probe (private/loopback IPs are blocked)."`
-	Format string `json:"format" jsonschema:"Expected Mihomo rule-provider format: mrs, yaml, or text."`
+	URL      string  `json:"url" jsonschema:"Public HTTP(S) upstream URL of the rule-provider to probe (private/loopback IPs are blocked on direct fetches)."`
+	Format   string  `json:"format" jsonschema:"Expected Mihomo rule-provider format: mrs, yaml, or text."`
+	ProxyIDs []int64 `json:"proxy_ids,omitempty" jsonschema:"Optional outbound proxy IDs from subgen_list_proxies to route this probe through (one enabled proxy is picked uniformly at random). Pass [] to force direct."`
+	ConfigID *int64  `json:"config_id,omitempty" jsonschema:"Optional Mihomo config_id paired with name to resolve saved outbound proxies for an existing mirrored provider when proxy_ids is omitted."`
+	Name     string  `json:"name,omitempty" jsonschema:"Optional rule-provider name paired with config_id to resolve saved outbound proxies when proxy_ids is omitted."`
 }
 
 type CheckProviderOutput struct {
@@ -175,7 +180,23 @@ func (t *Tools) CheckRuleProvider(ctx context.Context, _ *mcp.CallToolRequest, i
 		return nil, CheckProviderOutput{}, mcpserver.ValidationError("format must be one of: mrs, yaml, text", nil)
 	}
 
-	res := t.checker.Check(ctx, strings.TrimSpace(in.URL), format)
+	checkCtx := ctx
+
+	if t.proxies != nil {
+		var configID int64
+		if in.ConfigID != nil {
+			configID = *in.ConfigID
+		}
+
+		proxyURL, err := t.proxies.ResolveRuleProviderProxyURL(ctx, in.ProxyIDs, configID, in.Name)
+		if err != nil {
+			return nil, CheckProviderOutput{}, fmt.Errorf("proxies.ResolveRuleProviderProxyURL: %w", err)
+		}
+
+		checkCtx = netproxy.WithProxyURL(ctx, proxyURL)
+	}
+
+	res := t.checker.Check(checkCtx, strings.TrimSpace(in.URL), format)
 
 	return nil, CheckProviderOutput{
 		OK:        res.Outcome == entity.RulesetCheckOK,

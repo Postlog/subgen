@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Manage dynamic outbound proxies in admin UI and MCP (#155)
+
+Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`, with separate optional username/password fields, bullet-masked display URLs, and a lazy password reveal eye toggle via `POST /admin/api/proxies/password`) edited live from a new `Proxy` dialog in the admin header (with a `Test` reachability/handshake button, synchronized in both the node and rule-provider editors) and via scoped MCP tools (`subgen_list_proxies` with optional `mcp:admin` `show_password`, `subgen_save_proxy`, `subgen_delete_proxy`, `subgen_test_proxy`, plus `proxy_ids` on node, Mihomo config, and provider-check tools) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
+
 ## 2026-12-08 — Refactor AGENTS.md into a 3-tier progressive-disclosure structure
 
 Shrink root `AGENTS.md` from ~40 KB (571 lines) to under 10 KB so it stays well within agent rule size limits, resolve contradictions (`web.UserMessage`, English-only error messages), remove stale references, extract domain/procedural checklists into `.agents/skills/subgen-*` (with bidirectional symlinks to `.claude/skills/`), and move 3x-ui API quirks and operator runbook notes to `docs/xui-and-ops.md`.

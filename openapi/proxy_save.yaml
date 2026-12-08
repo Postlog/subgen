@@ -1,0 +1,80 @@
+# POST /admin/api/proxies/save — create (id absent/0) or update an outbound proxy and its
+# panel + mirrored rule-provider bindings.
+post:
+  operationId: proxySave
+  summary: Create or update an outbound proxy
+  security:
+    - adminSession: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [name, url, enabled, nodeIds, ruleProviders]
+          properties:
+            id:
+              type: integer
+              format: int64
+              description: 0/absent = create; >0 = update.
+            name:
+              type: string
+            url:
+              type: string
+            username:
+              type: string
+            password:
+              type: string
+              description: Omit on update to preserve stored password (when endpoint is unchanged).
+            clearPassword:
+              type: boolean
+              description: Set true on update to explicitly clear any stored password.
+            enabled:
+              type: boolean
+            nodeIds:
+              type: array
+              items:
+                type: integer
+                format: int64
+            ruleProviders:
+              type: array
+              items:
+                type: object
+                required: [configId, name]
+                properties:
+                  configId:
+                    type: integer
+                    format: int64
+                  name:
+                    type: string
+  responses:
+    '200':
+      description: saved
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/MessageResponse'
+    '400':
+      description: invalid input
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '404':
+      description: proxy not found
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '409':
+      description: proxy name already taken
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

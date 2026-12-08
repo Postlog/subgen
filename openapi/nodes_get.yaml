@@ -30,6 +30,11 @@ get:
                       type: string
                     panelBasePath:
                       type: string
+                    proxyIds:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
                     inbounds:
                       type: array
                       items:

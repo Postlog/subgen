@@ -1,0 +1,43 @@
+# POST /admin/api/proxies/test — probe an outbound proxy URL without saving.
+post:
+  operationId: proxyTest
+  summary: Test an outbound proxy URL
+  security:
+    - adminSession: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [url]
+          properties:
+            id:
+              type: integer
+              format: int64
+              description: Optional saved proxy ID; when set and password is omitted, tests with the stored password if endpoint matches.
+            url:
+              type: string
+            username:
+              type: string
+            password:
+              type: string
+  responses:
+    '200':
+      description: proxy reachable
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/MessageResponse'
+    '400':
+      description: invalid URL or proxy unreachable
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

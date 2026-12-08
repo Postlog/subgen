@@ -70,5 +70,13 @@ func (r *Repository) List(ctx context.Context) ([]entity.Node, error) {
 		}
 	}
 
-	return nodes, inb.Err()
+	if err := inb.Err(); err != nil {
+		return nil, err
+	}
+
+	if err := r.loadNodeProxies(ctx, byID); err != nil {
+		return nil, err
+	}
+
+	return nodes, nil
 }

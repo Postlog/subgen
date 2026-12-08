@@ -24,6 +24,7 @@ type mirrorKey struct {
 type Mirror struct {
 	hc         *http.Client
 	routing    routingRepo
+	proxies    proxiesRepo
 	dir        string
 	refreshSem chan struct{}
 
@@ -32,14 +33,15 @@ type Mirror struct {
 	catalog   map[mirrorKey]mihomo.RuleProvider
 }
 
-// New builds a Mirror using the SSRF-hardened production HTTP client (blocks non-public IPs).
-func New(routing routingRepo, dir string) *Mirror {
-	return NewWithClient(routing, dir, NewSafeHTTPClient(downloadTimeout))
+// New builds a Mirror using the SSRF-hardened production HTTP client (blocks non-public IPs
+// on direct fetches while honoring per-request operator proxies).
+func New(routing routingRepo, proxies proxiesRepo, dir string) *Mirror {
+	return NewWithClient(routing, proxies, dir, NewSafeHTTPClient(downloadTimeout))
 }
 
 // NewWithClient builds a Mirror with a caller-supplied HTTP client (for tests or
 // explicitly permitted private-network environments).
-func NewWithClient(routing routingRepo, dir string, hc *http.Client) *Mirror {
+func NewWithClient(routing routingRepo, proxies proxiesRepo, dir string, hc *http.Client) *Mirror {
 	if hc == nil {
 		hc = NewSafeHTTPClient(downloadTimeout)
 	}
@@ -47,6 +49,7 @@ func NewWithClient(routing routingRepo, dir string, hc *http.Client) *Mirror {
 	return &Mirror{
 		hc:         hc,
 		routing:    routing,
+		proxies:    proxies,
 		dir:        dir,
 		refreshSem: make(chan struct{}, 2),
 	}
@@ -76,7 +79,7 @@ func (m *Mirror) Get(ctx context.Context, file string, configID int64) (io.ReadC
 		return nil, err
 	}
 
-	if err := m.update(ctx, p, path, 0); err != nil {
+	if err := m.update(ctx, p, []mihomo.RuleProvider{p}, path, 0, nil); err != nil {
 		return nil, err
 	}
 

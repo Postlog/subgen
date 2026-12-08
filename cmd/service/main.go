@@ -46,6 +46,11 @@ import (
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
 	nodesGetHandler "github.com/postlog/subgen/internal/handlers/nodes_get"
 	providerCheckHandler "github.com/postlog/subgen/internal/handlers/provider_check"
+	proxiesGetHandler "github.com/postlog/subgen/internal/handlers/proxies_get"
+	proxyDeleteHandler "github.com/postlog/subgen/internal/handlers/proxy_delete"
+	proxyPasswordHandler "github.com/postlog/subgen/internal/handlers/proxy_password"
+	proxyProbeHandler "github.com/postlog/subgen/internal/handlers/proxy_probe"
+	proxySaveHandler "github.com/postlog/subgen/internal/handlers/proxy_save"
 	"github.com/postlog/subgen/internal/handlers/rules"
 	"github.com/postlog/subgen/internal/handlers/sub"
 	userCreateHandler "github.com/postlog/subgen/internal/handlers/user_create"
@@ -63,6 +68,7 @@ import (
 	mcpmihomo "github.com/postlog/subgen/internal/mcp/tools/mihomo"
 	mcpmirrors "github.com/postlog/subgen/internal/mcp/tools/mirrors"
 	mcpnodes "github.com/postlog/subgen/internal/mcp/tools/nodes"
+	mcpproxies "github.com/postlog/subgen/internal/mcp/tools/proxies"
 	mcpsubs "github.com/postlog/subgen/internal/mcp/tools/subscriptions"
 	mcpsystem "github.com/postlog/subgen/internal/mcp/tools/system"
 	mcpusers "github.com/postlog/subgen/internal/mcp/tools/users"
@@ -71,6 +77,7 @@ import (
 	"github.com/postlog/subgen/internal/repository/configs"
 	"github.com/postlog/subgen/internal/repository/nodes"
 	oauthRepo "github.com/postlog/subgen/internal/repository/oauth"
+	"github.com/postlog/subgen/internal/repository/proxies"
 	"github.com/postlog/subgen/internal/repository/routing"
 	statusRepo "github.com/postlog/subgen/internal/repository/status"
 	"github.com/postlog/subgen/internal/repository/users"
@@ -78,6 +85,7 @@ import (
 	"github.com/postlog/subgen/internal/service/mihomocfg"
 	nodesService "github.com/postlog/subgen/internal/service/nodes"
 	oauthService "github.com/postlog/subgen/internal/service/oauth"
+	proxiesService "github.com/postlog/subgen/internal/service/proxies"
 	"github.com/postlog/subgen/internal/service/ruleset"
 	"github.com/postlog/subgen/internal/service/sublinks"
 	"github.com/postlog/subgen/internal/service/substatus"
@@ -112,6 +120,7 @@ func run() error {
 
 	usersRepo := users.New(db, cfg.Secret)
 	nodesRepo := nodes.New(db)
+	proxiesRepo := proxies.New(db)
 	routingRepo := routing.New(db)
 	configsRepo := configs.New(db, routingRepo)
 	oauthStore := oauthRepo.New(db)
@@ -146,6 +155,7 @@ func run() error {
 	panels := xuipanel.New(xui.New())
 	fleetSvc := fleet.New(panels, nodesRepo, usersRepo)
 	userOps := userUseCase.New(usersRepo, nodesRepo, panels, fleetSvc)
+	proxiesSvc := proxiesService.New(proxiesRepo, fleetSvc)
 
 	var (
 		mirror  *ruleset.Mirror
@@ -153,16 +163,16 @@ func run() error {
 	)
 
 	if cfg.AllowPrivateRulesets {
-		mirror = ruleset.NewWithClient(routingRepo, cfg.MirrorDir(), ruleset.NewUnsafeHTTPClient(30*time.Second))
+		mirror = ruleset.NewWithClient(routingRepo, proxiesRepo, cfg.MirrorDir(), ruleset.NewUnsafeHTTPClient(30*time.Second))
 		checker = ruleset.NewCheckerWithClient(ruleset.NewUnsafeHTTPClient(15 * time.Second))
 	} else {
-		mirror = ruleset.New(routingRepo, cfg.MirrorDir())
+		mirror = ruleset.New(routingRepo, proxiesRepo, cfg.MirrorDir())
 		checker = ruleset.NewChecker()
 	}
 
 	mihomoSvc := mihomocfg.New(configsRepo, routingRepo, usersRepo)
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, statusStore, oauthSvc, panels, fleetSvc, userOps, mirror, checker, mihomoSvc, nodesService.New(nodesRepo, panels, fleetSvc))
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, statusStore, oauthSvc, panels, fleetSvc, userOps, mirror, checker, mihomoSvc, nodesService.New(nodesRepo, panels, fleetSvc, proxiesRepo), proxiesSvc)
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -233,7 +243,7 @@ func serve(cfg config.Config, srv *http.Server) error {
 // root handler. The only thing mounted alongside it is the static-asset tree
 // (/admin/static/*), a plain filesystem handler — not a typed API — as ogen's
 // static-router guidance recommends. No third-party mux.
-func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, statusStore *statusRepo.Repository, oauthSvc *oauthService.Service, panels *xuipanel.Service, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, checker *ruleset.Checker, mihomoSvc *mihomocfg.Service, nodesSvc *nodesService.Service) (http.Handler, error) {
+func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, statusStore *statusRepo.Repository, oauthSvc *oauthService.Service, panels *xuipanel.Service, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, checker *ruleset.Checker, mihomoSvc *mihomocfg.Service, nodesSvc *nodesService.Service, proxiesSvc *proxiesService.Service) (http.Handler, error) {
 	// Per-engine subscription renderers, keyed by config kind. Adding an engine = a
 	// new engineRenderer + one entry here; the route and handler don't change.
 	renderers := map[entity.ConfigKind]sub.EngineRenderer{
@@ -279,6 +289,11 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		NodeSave:                     nodeSaveHandler.New(nodesSvc),
 		NodeImportVless:              nodeImportVlessHandler.New(nodesSvc),
 		NodeDelete:                   nodeDeleteHandler.New(nodesSvc),
+		ProxiesGet:                   proxiesGetHandler.New(proxiesSvc, nodesRepo),
+		ProxySave:                    proxySaveHandler.New(proxiesSvc),
+		ProxyDelete:                  proxyDeleteHandler.New(proxiesSvc),
+		ProxyTest:                    proxyProbeHandler.New(proxiesSvc),
+		ProxyPassword:                proxyPasswordHandler.New(proxiesSvc),
 
 		ConfigGet:        configGetHandler.New(routingRepo, usersRepo),
 		ConfigSchema:     configSchemaHandler.New(),
@@ -286,7 +301,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		ConfigSave:       configSaveHandler.New(configsRepo, routingRepo),
 		CustomCreate:     customCreateHandler.New(configsRepo),
 		CustomDelete:     customDeleteHandler.New(configsRepo),
-		ProviderCheck:    providerCheckHandler.New(checker),
+		ProviderCheck:    providerCheckHandler.New(checker, proxiesSvc),
 		McpSessionsGet:   mcpSessionsGetHandler.New(oauthSvc),
 		McpSessionRevoke: mcpSessionRevokeHandler.New(oauthSvc),
 	})
@@ -313,7 +328,8 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		mcpusers.New(usersRepo, userOps, subLinksSvc, fleetSvc, subStatusSvc).Register(mcpSrv)
 		mcpsubs.New(usersRepo, userOps, fleetSvc, routingRepo, subStatusSvc, cfg.Secret, cfg.PublicBase).Register(mcpSrv)
 		mcpmihomo.New(mihomoSvc).Register(mcpSrv)
-		mcpmirrors.New(mirror, checker, cfg.PublicBase).Register(mcpSrv)
+		mcpmirrors.New(mirror, checker, proxiesSvc, cfg.PublicBase).Register(mcpSrv)
+		mcpproxies.New(proxiesSvc, nodesRepo).Register(mcpSrv)
 
 		oauthhttp.New(oauthSvc, cfg.TrustedProxies).RegisterRoutes(mux)
 		mux.Handle("/mcp", mcpserver.NewHTTPHandler(mcpSrv, mcpserver.HTTPParams{

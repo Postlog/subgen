@@ -25,3 +25,7 @@ type panelService interface {
 type fleetService interface {
 	InvalidateObservations()
 }
+
+type proxiesRepo interface {
+	EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error)
+}

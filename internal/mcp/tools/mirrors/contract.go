@@ -15,3 +15,7 @@ type mirrorService interface {
 type providerChecker interface {
 	Check(ctx context.Context, url, format string) entity.RulesetCheckResult
 }
+
+type proxiesService interface {
+	ResolveRuleProviderProxyURL(ctx context.Context, proxyIDs []int64, configID int64, providerName string) (string, error)
+}

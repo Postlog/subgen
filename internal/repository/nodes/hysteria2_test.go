@@ -98,7 +98,7 @@ func TestNodes_Hysteria2Inbound_RoundTrip(t *testing.T) {
 func TestNodes_EditHysteria2Passwords(t *testing.T) {
 	t.Parallel()
 	repo := nodes.New(dbtest.OpenDB(t))
-	svc := nodesService.New(repo, nil, fleet.New(nil, repo, nil))
+	svc := nodesService.New(repo, nil, fleet.New(nil, repo, nil), nil)
 	n := entity.Node{
 		Name: "test", VPNHost: "test.example", PanelBaseURL: "https://panel.example", PanelBasePath: "/", Token: "token",
 		Inbounds: []entity.Inbound{{Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,

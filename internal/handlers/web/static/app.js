@@ -39,7 +39,13 @@ const app = createApp({
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
       uForm: { open: false, id: 0, name: "", nameErr: "", description: "", inbounds: [] },
       subscription: { open: false, name: "", tab: "links", links: [] },
-      nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", err: "", inbounds: [] },
+      nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", err: "", proxyIds: [], inbounds: [] },
+      proxyModal: { open: false },
+      proxyTesting: false,
+      proxyShowPass: false,
+      proxyRevealing: false,
+      proxyCatalog: { proxies: [], nodes: [], mirroredProviders: [] },
+      proxyForm: { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", hasPassword: false, passwordLoaded: true, passwordTouched: false, enabled: true, nodeIds: [], ruleProviders: [] },
       provForm: { open: false, idx: -1, nameErr: "", err: "", bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
 
       // cfg: structured mihomo config. groups/rules carry a client-side _uid; a
@@ -112,6 +118,15 @@ const app = createApp({
     // The provider the edit modal edits (same object ref → edits
     // flow straight back into cfg.providers).
     editProv() { return this.cfg.providers[this.provForm.idx] || null; },
+    activeProxyCount() { return (this.proxyCatalog.proxies || []).filter((p) => p.enabled).length; },
+    nodeEnabledProxyCount() {
+      const selected = new Set(this.nodeForm.proxyIds || []);
+      return (this.proxyCatalog.proxies || []).filter((p) => p.enabled && selected.has(p.id)).length;
+    },
+    providerEnabledProxyCount() {
+      const selected = new Set(this.editProv?.proxyIds || []);
+      return (this.proxyCatalog.proxies || []).filter((p) => p.enabled && selected.has(p.id)).length;
+    },
     authoredRuleTypes() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch && !t.takesProvider); },
     authoredLeafRuleTypes() { return this.authoredRuleTypes.filter((t) => !t.isLogical); },
     // Inline validation hints grouped by config section.
@@ -433,6 +448,7 @@ const app = createApp({
         _uid: this.uid(), name: p.name || "", source: p.source || "external",
         behavior: p.behavior || "domain", format: p.format || "mrs", url: p.url || "",
         interval: p.interval || 0, mirror: !!p.mirror, mirrorInterval: p.mirrorInterval || 0,
+        proxyIds: [...(p.proxyIds || [])],
         matchers: this.loadMatchers(p.matchers),
       }));
       const pUid = this.cfg.providers.map((p) => p._uid); // providerIdx -> uid
@@ -513,8 +529,18 @@ const app = createApp({
     // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
     addChild(node) { node.children.unshift(newChild()); },
     addMatcher(p) { p.matchers.unshift({ _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", noResolve: false, children: [] }); },
-    addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", source: "external", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400, matchers: [] }); this.openProvider(0); },
-    openProvider(i) { this.provForm = { open: true, idx: i, nameErr: "", err: "", bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }; },
+    addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", source: "external", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400, proxyIds: [], matchers: [] }); this.openProvider(0); },
+    openProvider(i) {
+      this.loadProxies().catch(() => {});
+      this.provForm = { open: true, idx: i, nameErr: "", err: "", bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" };
+    },
+    toggleProviderProxy(proxyId) {
+      if (!this.editProv) return;
+      if (!Array.isArray(this.editProv.proxyIds)) this.editProv.proxyIds = [];
+      const ids = this.editProv.proxyIds;
+      const idx = ids.indexOf(proxyId);
+      if (idx >= 0) ids.splice(idx, 1); else ids.push(proxyId);
+    },
     isValidHTTPURL(raw) {
       if (!raw || /[\x00-\x1f\x7f]/.test(raw)) return false;
       try {
@@ -649,10 +675,14 @@ const app = createApp({
       if (!p.url) { this.toast(false, "Set the provider URL first"); return; }
       p._checking = true;
       try {
+        const payload = { url: p.url, format: p.format };
+        if (p.mirror) {
+          payload.proxyIds = Array.isArray(p.proxyIds) ? p.proxyIds : [];
+        }
         const r = await fetch("/admin/api/config/mihomo/provider/check", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ url: p.url, format: p.format }),
+          body: JSON.stringify(payload),
         });
         if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
         const d = await r.json().catch(() => ({}));
@@ -718,6 +748,7 @@ const app = createApp({
           name: p.name, source: "external", behavior: p.behavior || "", format: p.format || "",
           url: p.url || "", interval: p.interval || 0,
           mirror: !!p.mirror, mirrorInterval: p.mirror ? (p.mirrorInterval || 0) : 0,
+          proxyIds: p.mirror ? (p.proxyIds || []) : [],
         };
       });
 
@@ -739,6 +770,7 @@ const app = createApp({
       if (result.ok && this.scopeRequest === request && this.draftScope === scope) {
         this.draftBaseline = saved;
         this.drafts.delete(scope);
+        this.loadProxies().catch(() => {});
         try {
           const config = await this.getJSON("/admin/api/config/mihomo" + (scope ? "?user=" + scope : ""));
           if (request === this.scopeRequest) this.configRevision = config.revision;
@@ -901,11 +933,15 @@ const app = createApp({
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
     blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", publicPort: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
-    openCreateNode() { this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", err: "", inbounds: [this.blankInbound()] }; },
+    openCreateNode() {
+      this.loadProxies().catch(() => {});
+      this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", err: "", proxyIds: [], inbounds: [this.blankInbound()] };
+    },
     openNode(n) {
+      this.loadProxies().catch(() => {});
       this.nodeForm = {
         open: true, id: n.id, originalName: n.name, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
-        panelBasePath: n.panelBasePath, token: "", err: "",
+        panelBasePath: n.panelBasePath, token: "", err: "", proxyIds: [...(n.proxyIds || [])],
         inbounds: (n.inbounds || []).map((i) => ({
           key: this.uid(), id: i.id, name: i.name, port: i.port, publicPort: i.publicPort || "", kind: i.kind || "vless", udp: i.udp !== false,
           hasSavedVless: !!i.vless, vlessTouched: false, importing: false, showAllOptions: false,
@@ -956,6 +992,7 @@ const app = createApp({
             panelBaseURL: f.panelBaseURL,
             panelBasePath: f.panelBasePath,
             token: f.token,
+            proxyIds: f.proxyIds || [],
             port: Number(inb.port),
             options,
           }),
@@ -1038,14 +1075,261 @@ const app = createApp({
         });
       const d = await this.post("/admin/api/nodes/save", {
         id: f.id || 0, name: f.name, vpnHost: f.vpnHost, panelBaseURL: f.panelBaseURL,
-        panelBasePath: f.panelBasePath, token: f.token, inbounds,
+        panelBasePath: f.panelBasePath, token: f.token, proxyIds: f.proxyIds || [], inbounds,
       });
-      if (d.ok) { this.nodeForm.open = false; await this.reloadNodes(); }
+      if (d.ok) { this.nodeForm.open = false; await Promise.all([this.reloadNodes(), this.loadProxies().catch(() => {})]); }
     },
     async deleteNode(n) {
       if (!await this.confirmDelete("Delete node?", n.name, "This removes the node and its inbounds from the registry.")) return;
       const d = await this.post("/admin/api/nodes/delete", { id: n.id });
-      if (d.ok) await this.reloadNodes();
+      if (d.ok) await Promise.all([this.reloadNodes(), this.loadProxies().catch(() => {})]);
+    },
+
+    // ---- outbound proxies ------------------------------------------------------
+    async loadProxies() {
+      const data = await this.getJSON("/admin/api/proxies");
+      this.proxyCatalog = {
+        proxies: data.proxies || [],
+        nodes: data.nodes || [],
+        mirroredProviders: data.mirroredProviders || [],
+      };
+    },
+    async openProxyModal() {
+      this.navOpen = false;
+      try { await this.loadProxies(); } catch (e) { this.toast(false, "Loading proxies: " + e); return; }
+      const list = this.proxyCatalog.proxies;
+      const current = list.find((p) => p.id === this.proxyForm.id);
+      if (current) this.selectProxy(current);
+      else if (list.length) this.selectProxy(list[0]);
+      else this.startNewProxy();
+      this.proxyModal.open = true;
+    },
+    startNewProxy() {
+      this.proxyShowPass = false;
+      this.proxyRevealing = false;
+      this.proxyForm = { id: 0, originalName: "", name: "", protocol: "socks5", address: "", username: "", password: "", hasPassword: false, passwordLoaded: true, passwordTouched: false, enabled: true, nodeIds: [], ruleProviders: [] };
+      this.$nextTick(() => this.$refs.proxyNameInput?.focus());
+    },
+    splitProxyEndpoint(raw) {
+      const trimmed = (raw || "").trim();
+      const m = trimmed.match(/^(socks5h?|https?):\/\/(.*)$/i);
+      if (m) return { protocol: m[1].toLowerCase(), address: m[2] };
+      return { protocol: "socks5", address: trimmed };
+    },
+    composeProxyBaseUrl(f) {
+      const addr = (f.address || "").trim();
+      if (!addr) return "";
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(addr)) return addr;
+      return `${f.protocol || "socks5"}://${addr}`;
+    },
+    proxyAddressPlaceholder(proto) {
+      if (proto === "http") return "proxy.internal:3128";
+      if (proto === "https") return "proxy.example.com:8443";
+      return "172.18.0.1:10898";
+    },
+    onProxyAddressInput() {
+      const raw = (this.proxyForm.address || "").trim();
+      const m = raw.match(/^(socks5h?|https?):\/\/(.+)$/i);
+      if (!m) return;
+      this.proxyForm.protocol = m[1].toLowerCase();
+      let rest = m[2];
+      const slash = rest.indexOf("/");
+      const authority = slash >= 0 ? rest.slice(0, slash) : rest;
+      const at = authority.lastIndexOf("@");
+      if (at >= 0) {
+        const userinfo = authority.slice(0, at);
+        rest = rest.slice(at + 1);
+        const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+        const colon = userinfo.indexOf(":");
+        if (colon >= 0) {
+          this.proxyForm.username = safeDecode(userinfo.slice(0, colon));
+          this.proxyForm.password = safeDecode(userinfo.slice(colon + 1));
+        } else {
+          this.proxyForm.username = safeDecode(userinfo);
+          this.proxyForm.password = "";
+        }
+        this.proxyForm.passwordLoaded = true;
+        this.proxyForm.passwordTouched = true;
+      }
+      this.proxyForm.address = rest;
+    },
+    selectProxy(p) {
+      this.proxyShowPass = false;
+      this.proxyRevealing = false;
+      const ep = this.splitProxyEndpoint(p.url);
+      this.proxyForm = {
+        id: p.id, originalName: p.name, name: p.name, protocol: ep.protocol, address: ep.address,
+        username: p.username || "", password: "", hasPassword: !!p.hasPassword,
+        passwordLoaded: !p.hasPassword, passwordTouched: false, enabled: !!p.enabled,
+        nodeIds: [...(p.nodeIds || [])],
+        ruleProviders: (p.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
+      };
+    },
+    async toggleProxyPassword() {
+      if (this.proxyShowPass) { this.proxyShowPass = false; return; }
+      const f = this.proxyForm;
+      if (f.id > 0 && f.hasPassword && !f.passwordLoaded && !f.passwordTouched) {
+        const targetId = f.id;
+        this.proxyRevealing = true;
+        try {
+          const r = await fetch("/admin/api/proxies/password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ id: targetId }),
+          });
+          if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { this.toast(false, d.errMessage || "Could not reveal password"); return; }
+          if (this.proxyForm.id === targetId && !this.proxyForm.passwordTouched) {
+            this.proxyForm.password = d.password || "";
+            this.proxyForm.passwordLoaded = true;
+            this.proxyShowPass = true;
+          }
+        } catch (e) {
+          this.toast(false, "Network: " + e);
+        } finally {
+          this.proxyRevealing = false;
+        }
+        return;
+      }
+      this.proxyShowPass = true;
+    },
+    proxyDraftPreviewUrl(f) {
+      const raw = this.composeProxyBaseUrl(f);
+      if (!raw) return "Not saved yet";
+      const sep = raw.indexOf("://");
+      const hasPass = !!(f.password || (f.hasPassword && !f.passwordLoaded && !f.passwordTouched));
+      if (sep < 0 || (!f.username && !hasPass)) return raw;
+      const scheme = raw.slice(0, sep);
+      const rest = raw.slice(sep + 3).replace(/^[^@/]*@/, "");
+      const creds = hasPass ? `${f.username || ""}:•••••@` : `${f.username}@`;
+      return `${scheme}://${creds}${rest}`;
+    },
+    toggleNodeProxy(proxyId) {
+      const ids = this.nodeForm.proxyIds || [];
+      const idx = ids.indexOf(proxyId);
+      if (idx >= 0) ids.splice(idx, 1); else ids.push(proxyId);
+    },
+    toggleProxyNode(nodeId) {
+      const ids = this.proxyForm.nodeIds;
+      const idx = ids.indexOf(nodeId);
+      if (idx >= 0) ids.splice(idx, 1); else ids.push(nodeId);
+    },
+    hasProxyProvider(configId, name) {
+      return this.proxyForm.ruleProviders.some((rp) => rp.configId === configId && rp.name === name);
+    },
+    toggleProxyProvider(configId, name) {
+      const idx = this.proxyForm.ruleProviders.findIndex((rp) => rp.configId === configId && rp.name === name);
+      if (idx >= 0) this.proxyForm.ruleProviders.splice(idx, 1);
+      else this.proxyForm.ruleProviders.push({ configId, name });
+    },
+    nodeProxyCollisions(nodeId) {
+      return (this.proxyCatalog.proxies || [])
+        .filter((p) => p.enabled && p.id !== this.proxyForm.id && (p.nodeIds || []).includes(nodeId))
+        .map((p) => p.name);
+    },
+    providerProxyCollisions(configId, name) {
+      return (this.proxyCatalog.proxies || [])
+        .filter((p) => p.enabled && p.id !== this.proxyForm.id && (p.ruleProviders || []).some((rp) => rp.configId === configId && rp.name === name))
+        .map((p) => p.name);
+    },
+    proxyTargetSummary(p) {
+      const n = (p.nodeIds || []).length;
+      const m = (p.ruleProviders || []).length;
+      const parts = [];
+      if (n) parts.push(n === 1 ? "1 panel" : n + " panels");
+      if (m) parts.push(m === 1 ? "1 mirror" : m + " mirrors");
+      return parts.length ? parts.join(" · ") : "No targets";
+    },
+    async testProxy() {
+      const f = this.proxyForm;
+      const url = this.composeProxyBaseUrl(f);
+      if (!url) { this.toast(false, "Enter a proxy address first"); return; }
+      const body = { url, username: f.username || "" };
+      if (f.id > 0 && f.hasPassword && !f.passwordLoaded && !f.passwordTouched) {
+        body.id = f.id;
+      } else {
+        body.password = f.password || "";
+      }
+      this.proxyTesting = true;
+      try {
+        const r = await fetch("/admin/api/proxies/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
+        const d = await r.json().catch(() => ({}));
+        this.toast(r.ok, r.ok ? (d.message || "Proxy reachable") : (d.errMessage || "Test failed"));
+      } catch (e) {
+        this.toast(false, "Network: " + e);
+      } finally {
+        this.proxyTesting = false;
+      }
+    },
+    async saveProxy() {
+      const f = this.proxyForm;
+      const payload = {
+        id: f.id || 0,
+        name: f.name,
+        url: this.composeProxyBaseUrl(f),
+        username: f.username || "",
+        enabled: !!f.enabled,
+        nodeIds: f.nodeIds || [],
+        ruleProviders: (f.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
+      };
+      if (!(f.id > 0 && f.hasPassword && !f.passwordLoaded && !f.passwordTouched)) {
+        payload.password = f.password || "";
+        if (f.id > 0 && payload.password === "") payload.clearPassword = true;
+      }
+      const d = await this.post("/admin/api/proxies/save", payload);
+      if (!d.ok) return;
+      await this.loadProxies();
+      this.nodesFreshUntil = 0;
+      await this.loadNodes();
+      if (this.nodeForm.open && this.nodeForm.id) {
+        const updatedNode = this.nodes.find((n) => n.id === this.nodeForm.id);
+        if (updatedNode) this.nodeForm.proxyIds = [...(updatedNode.proxyIds || [])];
+      }
+      this.syncConfigProviderProxies();
+      const saved = this.proxyCatalog.proxies.find((p) => (f.id ? p.id === f.id : p.name === f.name.trim()));
+      if (saved) this.selectProxy(saved);
+    },
+    syncConfigProviderProxies() {
+      const targetUserId = this.cfgScope.kind === "user" ? this.cfgScope.userId : 0;
+      const configIds = new Set(
+        (this.proxyCatalog.mirroredProviders || [])
+          .filter((m) => (m.userId || 0) === targetUserId)
+          .map((m) => m.configId),
+      );
+      if (!configIds.size) return;
+      const wasClean = this.draftBaseline === JSON.stringify(this.cfg);
+      for (const prov of (this.cfg.providers || [])) {
+        if (prov.source === "authored" || !prov.mirror || !prov.name) continue;
+        prov.proxyIds = (this.proxyCatalog.proxies || [])
+          .filter((p) => (p.ruleProviders || []).some((rp) => configIds.has(rp.configId) && rp.name === prov.name))
+          .map((p) => p.id);
+      }
+      if (wasClean) this.draftBaseline = JSON.stringify(this.cfg);
+    },
+    async deleteProxy(p) {
+      if (!p.id) return;
+      if (!await this.confirmDelete("Delete proxy?", p.originalName || p.name, "Panels and mirrors using only this proxy will fall back to direct connections.")) return;
+      const d = await this.post("/admin/api/proxies/delete", { id: p.id });
+      if (!d.ok) return;
+      await this.loadProxies();
+      this.nodesFreshUntil = 0;
+      await this.loadNodes();
+      if (this.nodeForm.open) {
+        this.nodeForm.proxyIds = (this.nodeForm.proxyIds || []).filter((id) => id !== p.id);
+      }
+      const wasClean = this.draftBaseline === JSON.stringify(this.cfg);
+      for (const prov of (this.cfg.providers || [])) {
+        if (Array.isArray(prov.proxyIds)) prov.proxyIds = prov.proxyIds.filter((id) => id !== p.id);
+      }
+      if (wasClean) this.draftBaseline = JSON.stringify(this.cfg);
+      if (this.proxyCatalog.proxies.length) this.selectProxy(this.proxyCatalog.proxies[0]);
+      else this.startNewProxy();
     },
 
     confirmDelete(title, name, effect, requireName = false) {
@@ -1090,11 +1374,13 @@ const app = createApp({
     closeModals() {
       if (this.deletePrompt) { this.answerDelete(false); return; }
       if (this.openTouchHelp) { this.openTouchHelp = null; return; }
+      if (this.proxyModal.open) { this.proxyModal.open = false; this.proxyShowPass = false; return; }
       this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
     },
   },
   mounted() {
     this.load(this.tab);
+    this.loadProxies().catch(() => {});
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     document.addEventListener("pointerdown", this.dismissTouchHelp, true);
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeModals(); });

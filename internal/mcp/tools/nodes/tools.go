@@ -238,6 +238,7 @@ type SaveNodeInput struct {
 	PanelBaseURL  string             `json:"panel_base_url" jsonschema:"3x-ui panel origin URL (e.g. https://panel.example.com:61001)."`
 	PanelBasePath string             `json:"panel_base_path" jsonschema:"3x-ui panel base path starting with / (e.g. / or /secretpath)."`
 	Token         string             `json:"token,omitempty" jsonschema:"3x-ui API Bearer token. Required on create and whenever panel_base_url or panel_base_path changes on update; omit on edit to keep existing token."`
+	ProxyIDs      []int64            `json:"proxy_ids,omitempty" jsonschema:"Optional outbound proxy IDs from subgen_list_proxies to route 3x-ui panel API requests through. Omit on update to preserve existing proxy bindings; pass [] to clear bindings and connect directly."`
 	Inbounds      []SaveInboundInput `json:"inbounds" jsonschema:"Complete list of inbounds exposed by this node (at least one required)."`
 }
 
@@ -256,6 +257,7 @@ func (t *Tools) SaveNode(ctx context.Context, _ *mcp.CallToolRequest, in SaveNod
 		PanelBaseURL:  strings.TrimSpace(in.PanelBaseURL),
 		PanelBasePath: strings.TrimSpace(in.PanelBasePath),
 		Token:         strings.TrimSpace(in.Token),
+		ProxyIDs:      in.ProxyIDs,
 		Inbounds:      make([]entity.Inbound, 0, len(in.Inbounds)),
 	}
 
@@ -333,6 +335,7 @@ type ImportNodeVLESSInput struct {
 	PanelBasePath string        `json:"panel_base_path,omitempty" jsonschema:"3x-ui panel base path starting with / (optional when node_id is set and path is unchanged)."`
 	Token         string        `json:"token,omitempty" jsonschema:"3x-ui API Bearer token (required when node_id is omitted or URL/base path changed)."`
 	Port          int           `json:"port" jsonschema:"Target VLESS inbound port on the 3x-ui panel (1-65535)."`
+	ProxyIDs      []int64       `json:"proxy_ids,omitempty" jsonschema:"Optional outbound proxy IDs from subgen_list_proxies to route this import request through. Omit with node_id to reuse the node's saved proxies; pass [] to connect directly."`
 	Options       []ProxyOption `json:"options,omitempty" jsonschema:"Existing custom proxy options to merge with panel-managed options."`
 }
 
@@ -348,6 +351,7 @@ func (t *Tools) ImportNodeVLESS(ctx context.Context, _ *mcp.CallToolRequest, in 
 		PanelBasePath: strings.TrimSpace(in.PanelBasePath),
 		Token:         strings.TrimSpace(in.Token),
 		Port:          in.Port,
+		ProxyIDs:      in.ProxyIDs,
 		Options:       optionsFromIn(in.Options),
 	})
 	if err != nil {
@@ -423,11 +427,7 @@ func (t *Tools) ProbeNode(ctx context.Context, _ *mcp.CallToolRequest, in ProbeN
 		UnmatchedRegisteredVLESSInbounds: []UnmatchedInboundRef{},
 	}
 
-	target := entity.PanelTarget{
-		BaseURL:  node.PanelBaseURL,
-		BasePath: node.PanelBasePath,
-		Token:    node.Token,
-	}
+	target := node.PanelTarget()
 
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

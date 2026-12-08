@@ -23,6 +23,12 @@ post:
               type: string
             token:
               type: string
+            proxyIds:
+              type: array
+              description: Optional outbound proxy IDs selected in the node form; omitted uses existing node bindings.
+              items:
+                type: integer
+                format: int64
             port:
               type: integer
             options:

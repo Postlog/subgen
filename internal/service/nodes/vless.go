@@ -18,14 +18,21 @@ func (s *Service) ImportVLESS(ctx context.Context, req entity.VLESSImportRequest
 		return nil, nil, entity.ErrValidationInboundPort
 	}
 
-	var target entity.PanelTarget
+	var (
+		target entity.PanelTarget
+		prev   *entity.Node
+	)
 
-	if req.Token == "" && req.NodeID > 0 {
-		prev, err := s.nodes.Get(ctx, req.NodeID)
+	if req.NodeID > 0 && (req.Token == "" || req.ProxyIDs == nil) {
+		var err error
+
+		prev, err = s.nodes.Get(ctx, req.NodeID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("nodes.Get: %w", err)
 		}
+	}
 
+	if req.Token == "" && prev != nil {
 		// When reusing a stored 3x-ui token, the endpoint must match the stored node
 		// (or be omitted to default to it); redirecting the stored token to a different
 		// URL or base path is refused.
@@ -73,6 +80,19 @@ func (s *Service) ImportVLESS(ctx context.Context, req entity.VLESSImportRequest
 		}
 
 		target = entity.PanelTarget{BaseURL: req.PanelBaseURL, BasePath: req.PanelBasePath, Token: req.Token}
+	}
+
+	if req.ProxyIDs == nil && prev != nil {
+		target.ProxyURLs = prev.ProxyURLs
+	}
+
+	if req.ProxyIDs != nil && s.proxies != nil {
+		urls, err := s.proxies.EnabledURLsByIDs(ctx, req.ProxyIDs)
+		if err != nil {
+			return nil, nil, fmt.Errorf("proxies.EnabledURLsByIDs: %w", err)
+		}
+
+		target.ProxyURLs = urls
 	}
 
 	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -159,9 +179,15 @@ func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node, previous *en
 		return nil
 	}
 
-	target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token}
-	if previous != nil && target.Token == "" {
-		target.Token = previous.Token
+	target := n.PanelTarget()
+	if previous != nil {
+		if target.Token == "" {
+			target.Token = previous.Token
+		}
+
+		if n.ProxyIDs == nil && len(target.ProxyURLs) == 0 {
+			target.ProxyURLs = previous.ProxyURLs
+		}
 	}
 
 	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)

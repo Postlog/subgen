@@ -13,3 +13,8 @@ type routingRepo interface {
 	MirroredProviders(ctx context.Context) ([]mihomo.RuleProvider, error)
 	MirroredProvidersDetailed(ctx context.Context, configID *int64) ([]entity.MirroredProviderInfo, error)
 }
+
+type proxiesRepo interface {
+	EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error)
+	EnabledURLsByRuleProviders(ctx context.Context) (map[entity.RuleProviderTarget][]string, error)
+}

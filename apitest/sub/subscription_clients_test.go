@@ -187,10 +187,31 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	fetch(ua, "abc")
 	checkCounts(alice, 1, 1)
 
-	// Changing a user's inbound set changes the rendered YAML without bumping vN, so
-	// previously fetched clients become outdated until they re-fetch.
-	beforeEdit := read(alice.ID)
+	// With live proxy-providers, adding a plain inbound assignment does not alter the
+	// rendered /sub YAML, so existing clients stay current (Mihomo pulls it live).
 	editRes, err := s.API().EditUser(alice.ID, []int64{s.InboundID("N1", "smart"), s.InboundID("N1", "force")})
+	s.Require().NoError(err)
+	s.Require().True(editRes.OK, editRes.Message())
+	checkCounts(alice, 1, 1)
+
+	// When a routing rule directly targets an inbound, revoking that inbound drops its
+	// wrapper group/provider from the rendered YAML without bumping vN, marking clients
+	// outdated (ContentChanged) until they re-fetch.
+	forceID := s.InboundID("N1", "force")
+	ruleRes, err := s.API().SaveConfig(api.Config{
+		ProfileTitle: "DirectRule",
+		Rules: []api.ConfigRule{
+			{Type: "DOMAIN", Value: "direct.example", Target: api.ConfigRef{Kind: "inbound", InboundID: &forceID}},
+			{Type: "MATCH", Target: api.ConfigRef{Kind: "direct"}},
+		},
+	})
+	s.Require().NoError(err)
+	s.Require().True(ruleRes.OK, ruleRes.Message())
+	fetch(ua, "abc")
+	checkCounts(alice, 1, 1)
+
+	beforeEdit := read(alice.ID)
+	editRes, err = s.API().EditUser(alice.ID, []int64{s.InboundID("N1", "smart")})
 	s.Require().NoError(err)
 	s.Require().True(editRes.OK, editRes.Message())
 
@@ -205,7 +226,7 @@ func (s *SubPanelSuite) TestSubscriptionClients() {
 	checkCounts(alice, 1, 1)
 
 	// Changing only the admin description does not alter the rendered subscription.
-	descRes, err := s.API().EditUserWith(alice.ID, []int64{s.InboundID("N1", "smart"), s.InboundID("N1", "force")}, "note")
+	descRes, err := s.API().EditUserWith(alice.ID, []int64{s.InboundID("N1", "smart")}, "note")
 	s.Require().NoError(err)
 	s.Require().True(descRes.OK, descRes.Message())
 	checkCounts(alice, 1, 1)

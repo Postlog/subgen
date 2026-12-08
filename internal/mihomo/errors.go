@@ -16,6 +16,7 @@ var (
 	ErrAliasReserved       = errors.New("reserved proxy name")
 	// Proxy-groups.
 	ErrGroupNameEmpty       = errors.New("proxy-group name is empty")
+	ErrGroupNameInvalid     = errors.New("proxy-group name contains forbidden characters")
 	ErrGroupNameTaken       = errors.New("proxy-group name is duplicated")
 	ErrGroupUnknownType     = errors.New("unknown proxy-group type")
 	ErrGroupNoMembers       = errors.New("proxy-group has no members")
@@ -60,10 +61,11 @@ var (
 	ErrGeneratedKeyPresent = errors.New("base YAML carries a generated section")
 
 	// Subscription profile.
-	ErrProfileTitleEmpty            = errors.New("profile title is empty")
-	ErrProfileFilenameEmpty         = errors.New("profile filename is empty")
-	ErrProfileFilenameInvalid       = errors.New("profile filename has path separators or control characters")
-	ErrProfileUpdateIntervalInvalid = errors.New("profile update interval must be a positive number of hours")
+	ErrProfileTitleEmpty             = errors.New("profile title is empty")
+	ErrProfileFilenameEmpty          = errors.New("profile filename is empty")
+	ErrProfileFilenameInvalid        = errors.New("profile filename has path separators or control characters")
+	ErrProfileUpdateIntervalInvalid  = errors.New("profile update interval must be a positive number of hours")
+	ErrProfileProxiesIntervalInvalid = errors.New("profile proxies interval must be a positive number of seconds")
 )
 
 // AliasConflict identifies the name the operator can change.

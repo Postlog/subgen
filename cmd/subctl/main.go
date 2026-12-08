@@ -170,19 +170,15 @@ func renderOptions(ctx context.Context, cfg config.Config, routingRepo *routing.
 		return render.Options{}, err
 	}
 
-	aliases, err := routingRepo.InboundAliases(ctx, configID)
-	if err != nil {
-		return render.Options{}, err
-	}
-
 	profile, err := routingRepo.Profile(ctx, configID)
 	if err != nil {
 		return render.Options{}, err
 	}
 
 	return render.Options{
+		HideGlobal:          profile.HideGlobal,
 		BlockUnsupportedUDP: profile.BlockUnsupportedUDP,
-		InboundAliases:      aliases,
+		ProxiesInterval:     profile.ProxiesInterval,
 		ConfigID:            configID,
 		BaseYAML:            base,
 		Rules:               rules,

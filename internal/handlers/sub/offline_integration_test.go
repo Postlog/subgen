@@ -121,13 +121,25 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				stored.Token = ""
 				_, err = svc.Save(ctx, *stored)
 				require.NoError(t, err)
+				tok := token.Make("test-secret", u.SubID)
 				h := sub.New(ur, fleetSvc, map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")})
-				res, err := h.Sub(ctx, oas.SubParams{Kind: "mihomo", Token: token.Make("test-secret", u.SubID)})
+				res, err := h.Sub(ctx, oas.SubParams{Kind: "mihomo", Token: tok})
 				require.NoError(t, err)
 				response := res.(*oas.SubOKHeaders)
 				require.False(t, response.SubscriptionUserinfo.Set)
-				var profile struct{ Proxies []map[string]any }
+				var profile struct {
+					ProxyProviders map[string]struct {
+						URL string `yaml:"url"`
+					} `yaml:"proxy-providers"`
+				}
 				require.NoError(t, yaml.NewDecoder(response.Response.Data).Decode(&profile))
+				require.Equal(t, "/sub/mihomo/"+tok+"/proxies", profile.ProxyProviders["proxies"].URL)
+
+				proxRes, err := h.SubProxies(ctx, oas.SubProxiesParams{Kind: "mihomo", Token: tok})
+				require.NoError(t, err)
+				proxResponse := proxRes.(*oas.SubProxiesOKHeaders)
+				var proxDoc struct{ Proxies []map[string]any }
+				require.NoError(t, yaml.NewDecoder(proxResponse.Response.Data).Decode(&proxDoc))
 				var wantUUID uuid.UUID
 				select {
 				case wantUUID = <-credential:
@@ -137,7 +149,7 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				require.NotEqual(t, uuid.Nil, wantUUID)
 				want := map[string]any{"name": "smart", "type": "vless", "server": "edge.test", "port": 443, "uuid": wantUUID.String(), "network": tc.network, "udp": true, "tls": true, "servername": "vpn.test"}
 				maps.Copy(want, tc.want)
-				require.Equal(t, []map[string]any{want}, profile.Proxies)
+				require.Equal(t, []map[string]any{want}, proxDoc.Proxies)
 			})
 		}
 	}

@@ -28,6 +28,7 @@ const (
 	MsgSaved               = "Config saved"
 
 	MsgGroupNameEmpty   = "Enter a proxy-group name"
+	MsgGroupNameInvalid = "The proxy-group name must not be . or .., reserved, or contain / \\ , or control characters"
 	MsgGroupNameTaken   = "A proxy-group with this name already exists"
 	MsgGroupUnknownType = "Unknown proxy-group type"
 	MsgGroupNoMembers   = "Empty proxy-group"
@@ -61,10 +62,11 @@ const (
 	MsgProviderMatcherUnsupported    = "MATCH and RULE-SET cannot be used in an authored rule-provider"
 	MsgRuleSetUnknownProv            = "RULE-SET references a non-existent rule-provider"
 
-	MsgProfileTitleEmpty      = "Enter the profile title prefix"
-	MsgProfileFilenameEmpty   = "Enter the filename prefix"
-	MsgProfileFilenameInvalid = "The filename prefix must not contain / \\ or control characters"
-	MsgProfileIntervalInvalid = "Update interval must be a positive number of hours"
+	MsgProfileTitleEmpty             = "Enter the profile title prefix"
+	MsgProfileFilenameEmpty          = "Enter the filename prefix"
+	MsgProfileFilenameInvalid        = "The filename prefix must not contain / \\ or control characters"
+	MsgProfileIntervalInvalid        = "Update interval must be a positive number of hours"
+	MsgProfileProxiesIntervalInvalid = "Nodes refresh interval must be a positive number of seconds"
 
 	MsgUserConfigMissing = "The user has no custom config"
 	MsgProviderNameTaken = "A rule-provider with this name already exists"
@@ -186,6 +188,8 @@ func validationMessage(err error) (string, bool) {
 		return MsgInvalidAlias, true
 	case errors.Is(err, mihomo.ErrGroupNameEmpty):
 		return MsgGroupNameEmpty, true
+	case errors.Is(err, mihomo.ErrGroupNameInvalid):
+		return MsgGroupNameInvalid, true
 	case errors.Is(err, mihomo.ErrGroupNameTaken):
 		return MsgGroupNameTaken, true
 	case errors.Is(err, mihomo.ErrGroupUnknownType):
@@ -258,6 +262,8 @@ func validationMessage(err error) (string, bool) {
 		return MsgProfileFilenameInvalid, true
 	case errors.Is(err, mihomo.ErrProfileUpdateIntervalInvalid):
 		return MsgProfileIntervalInvalid, true
+	case errors.Is(err, mihomo.ErrProfileProxiesIntervalInvalid):
+		return MsgProfileProxiesIntervalInvalid, true
 	default:
 		return "", false
 	}

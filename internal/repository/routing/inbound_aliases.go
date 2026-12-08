@@ -86,13 +86,19 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 	}
 	defer rows.Close()
 
-	reserved := map[string]error{"GLOBAL": mihomo.ErrAliasReserved, "COMPATIBLE": mihomo.ErrAliasReserved, "PASS-RULE": mihomo.ErrAliasReserved}
+	reserved := map[string]error{
+		"GLOBAL":     mihomo.ErrAliasReserved,
+		"COMPATIBLE": mihomo.ErrAliasReserved,
+		"PASS-RULE":  mihomo.ErrAliasReserved,
+		strings.ToUpper(mihomo.EmptyProviderProxyName): mihomo.ErrAliasReserved,
+	}
 	for _, kind := range mihomo.BuiltinPolicyKinds() {
 		reserved[strings.ToUpper(string(kind))] = mihomo.ErrAliasReserved
 	}
 
+	groupNames := make(map[string]bool, len(draft.Groups))
 	for _, g := range draft.Groups {
-		reserved[g.Name] = mihomo.ErrAliasGroupConflict
+		groupNames[g.Name] = true
 	}
 
 	for rows.Next() {
@@ -108,7 +114,11 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasProxyConflict}
 		}
 
-		if conflict := reserved[name]; conflict != nil {
+		if groupNames[name] {
+			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasGroupConflict}
+		}
+
+		if conflict := reserved[strings.ToUpper(name)]; conflict != nil {
 			return mihomo.AliasConflict{Name: name, Err: conflict}
 		}
 	}
@@ -117,11 +127,17 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 }
 
 func validateMemberAliasNames(ctx context.Context, tx *sql.Tx, configID int64, groups []mihomo.GroupDraft) error {
-	used := map[string]bool{"GLOBAL": true, "COMPATIBLE": true, "PASS-RULE": true}
+	reservedUpper := map[string]bool{
+		"GLOBAL":     true,
+		"COMPATIBLE": true,
+		"PASS-RULE":  true,
+		strings.ToUpper(mihomo.EmptyProviderProxyName): true,
+	}
 	for _, kind := range mihomo.BuiltinPolicyKinds() {
-		used[strings.ToUpper(string(kind))] = true
+		reservedUpper[strings.ToUpper(string(kind))] = true
 	}
 
+	used := make(map[string]bool, len(groups))
 	for _, g := range groups {
 		used[g.Name] = true
 	}
@@ -136,7 +152,7 @@ func validateMemberAliasNames(ctx context.Context, tx *sql.Tx, configID int64, g
 
 			hasAlias = true
 
-			if used[m.Alias] {
+			if reservedUpper[strings.ToUpper(m.Alias)] || used[m.Alias] {
 				return mihomo.AliasConflict{Name: m.Alias, Err: mihomo.ErrMemberAliasConflict}
 			}
 

@@ -300,6 +300,10 @@ func ValidateProfile(p Profile) error {
 		return ErrProfileUpdateIntervalInvalid
 	}
 
+	if p.ProxiesInterval < 1 {
+		return ErrProfileProxiesIntervalInvalid
+	}
+
 	return nil
 }
 

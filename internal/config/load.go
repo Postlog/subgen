@@ -3,6 +3,7 @@ package config
 import (
 	"bufio"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -66,6 +67,15 @@ func validate(c Config) error {
 
 	if c.AdminPassword == "" {
 		return fmt.Errorf("SUBGEN_ADMIN_PASSWORD is required (gates the admin API)")
+	}
+
+	if c.PublicBase == "" {
+		return fmt.Errorf("SUBGEN_PUBLIC_BASE is required (e.g. https://sub.example.com)")
+	}
+
+	parsedBase, err := url.Parse(c.PublicBase)
+	if err != nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" {
+		return fmt.Errorf("SUBGEN_PUBLIC_BASE must be an http:// or https:// URL with a host")
 	}
 
 	if (c.TLSCert == "") != (c.TLSKey == "") {

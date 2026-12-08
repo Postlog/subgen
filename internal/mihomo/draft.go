@@ -1,5 +1,7 @@
 package mihomo
 
+import "strings"
+
 // Save-input "draft" types — the shape DecodeConfig produces and the repository's
 // SaveMihomoConfig consumes, BEFORE persistence assigns ids. They are deliberately
 // distinct from the domain types (RoutingRule/ProxyGroup): a draft references entities
@@ -130,6 +132,11 @@ type GroupDraft struct {
 func (g GroupDraft) Valid() error {
 	if g.Name == "" {
 		return ErrGroupNameEmpty
+	}
+
+	if g.Name == "." || g.Name == ".." || strings.ContainsAny(g.Name, `/\,`) ||
+		strings.IndexFunc(g.Name, isControl) >= 0 || strings.EqualFold(g.Name, EmptyProviderProxyName) {
+		return ErrGroupNameInvalid
 	}
 
 	if !g.Type.Valid() {

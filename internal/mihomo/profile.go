@@ -4,15 +4,16 @@ import "strings"
 
 // Profile holds the subscription-profile knobs of one config — how the rendered
 // subscription is presented to the client: the profile title (Profile-Title header),
-// the download filename (Content-Disposition) and the client's auto-update interval in
-// hours (Profile-Update-Interval). The values are operator-set and validated on save;
-// there are no code defaults — an unconfigured config carries a zero Profile.
+// the download filename (Content-Disposition), the client app's auto-update interval in
+// hours (Profile-Update-Interval), and ProxiesInterval in seconds (core-level refresh
+// cadence for generated proxy-providers while the tunnel is up).
 type Profile struct {
 	HideGlobal          bool
 	BlockUnsupportedUDP bool
 	Title               string
 	Filename            string
-	UpdateInterval      int // hours
+	UpdateInterval      int // hours (app-level Profile-Update-Interval)
+	ProxiesInterval     int // seconds (core-level proxy-provider refresh interval)
 }
 
 // TitleFor is shared by the subscription header and the installation deeplink.

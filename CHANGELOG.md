@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-07 — Deliver subscriber proxies via live proxy-providers (#151)
+
+Deliver Mihomo subscriber nodes through server-filtered per-group and per-inbound HTTP `proxy-providers` (`/sub/{kind}/{token}/proxies*`) with configurable refresh interval, health-check propagation, hidden wrapper groups for direct inbound rules, and `direct` cache-eviction fallback on revocation. [OpenSpec change](openspec/changes/archive/2026-12-07-live-proxy-providers/).
+
 ## 2026-12-07 — Author and serve live classical rule-providers (#150)
 
 Allow operators to build and bulk-import classical rule-provider lists directly in Subgen and serve them live per subscription token at `/sub/{kind}/{token}/rules/{name}` without panel queries. [OpenSpec change](openspec/changes/archive/2026-12-07-authored-rule-providers/).

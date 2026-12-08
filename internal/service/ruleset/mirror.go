@@ -4,7 +4,6 @@ package ruleset
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -23,22 +22,33 @@ type mirrorKey struct {
 }
 
 type Mirror struct {
-	hc      *http.Client
-	routing routingRepo
-	dir     string
+	hc         *http.Client
+	routing    routingRepo
+	dir        string
+	refreshSem chan struct{}
 
 	catalogMu sync.Mutex
 	revision  int64
 	catalog   map[mirrorKey]mihomo.RuleProvider
 }
 
+// New builds a Mirror using the SSRF-hardened production HTTP client (blocks non-public IPs).
 func New(routing routingRepo, dir string) *Mirror {
+	return NewWithClient(routing, dir, NewSafeHTTPClient(downloadTimeout))
+}
+
+// NewWithClient builds a Mirror with a caller-supplied HTTP client (for tests or
+// explicitly permitted private-network environments).
+func NewWithClient(routing routingRepo, dir string, hc *http.Client) *Mirror {
+	if hc == nil {
+		hc = NewSafeHTTPClient(downloadTimeout)
+	}
+
 	return &Mirror{
-		hc: &http.Client{Timeout: downloadTimeout, Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
-		}},
-		routing: routing,
-		dir:     dir,
+		hc:         hc,
+		routing:    routing,
+		dir:        dir,
+		refreshSem: make(chan struct{}, 2),
 	}
 }
 

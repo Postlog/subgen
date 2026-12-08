@@ -26,6 +26,7 @@ services:
     env_file: .env
     environment:
       SUBGEN_DB_PATH: ${SUBGEN_DB_PATH:-db/subgen.db}
+      GOMEMLIMIT: 256MiB
     ports:
       - "2097:2097"
     volumes:

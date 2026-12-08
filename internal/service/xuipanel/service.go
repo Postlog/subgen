@@ -11,11 +11,15 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 )
 
-const versionTTL = 5 * time.Minute
+const (
+	versionTTL      = 5 * time.Minute
+	maxCacheEntries = 64
+)
 
 type entry struct {
 	ready   chan struct{}
 	expires time.Time
+	version string
 	ops     operations
 	err     error
 }
@@ -34,11 +38,27 @@ func New(client panelClient) *Service {
 
 // CheckCompatibility refreshes the installed version before registering a panel.
 func (s *Service) CheckCompatibility(ctx context.Context, t entity.PanelTarget) error {
-	_, err := s.resolve(ctx, t, true)
+	_, _, err := s.resolve(ctx, t, true)
 	return err
 }
 
-func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh bool) (operations, error) {
+// CheckVersion refreshes the target panel version and reports its version string and
+// whether it satisfies subgen's minimum compatibility contract. Network/auth failures
+// return a non-nil error; incompatible panels return (version, false, nil).
+func (s *Service) CheckVersion(ctx context.Context, t entity.PanelTarget) (version string, compatible bool, err error) {
+	_, ver, err := s.resolve(ctx, t, true)
+	if err != nil {
+		if errors.Is(err, entity.ErrUnsupportedPanelVersion) {
+			return ver, false, nil
+		}
+
+		return "", false, err
+	}
+
+	return ver, true, nil
+}
+
+func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh bool) (operations, string, error) {
 	s.mu.Lock()
 	now := s.now()
 
@@ -48,15 +68,35 @@ func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh boo
 
 		select {
 		case <-ctx.Done():
-			return operations{}, ctx.Err()
+			return operations{}, "", ctx.Err()
 		case <-e.ready:
-			return e.ops, e.err
+			return e.ops, e.version, e.err
 		}
 	}
 
 	for k, v := range s.cache {
 		if !v.expires.IsZero() && !now.Before(v.expires) {
 			delete(s.cache, k)
+		}
+	}
+
+	if len(s.cache) >= maxCacheEntries {
+		var (
+			evictKey entity.PanelTarget
+			evictAt  time.Time
+			found    bool
+		)
+
+		for k, v := range s.cache {
+			if !v.expires.IsZero() && (!found || v.expires.Before(evictAt)) {
+				evictKey = k
+				evictAt = v.expires
+				found = true
+			}
+		}
+
+		if found {
+			delete(s.cache, evictKey)
 		}
 	}
 
@@ -68,6 +108,7 @@ func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh boo
 	if err != nil {
 		err = fmt.Errorf("panel.PanelVersion: %w", err)
 	} else {
+		e.version = version
 		e.ops, err = s.operationsFor(version)
 	}
 
@@ -83,11 +124,11 @@ func (s *Service) resolve(ctx context.Context, t entity.PanelTarget, refresh boo
 	close(e.ready)
 	s.mu.Unlock()
 
-	return e.ops, err
+	return e.ops, e.version, err
 }
 
 func (s *Service) ListInbounds(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error) {
-	ops, err := s.resolve(ctx, t, false)
+	ops, _, err := s.resolve(ctx, t, false)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +137,7 @@ func (s *Service) ListInbounds(ctx context.Context, t entity.PanelTarget) ([]ent
 }
 
 func (s *Service) InboundOptions(ctx context.Context, t entity.PanelTarget) ([]entity.PanelInbound, error) {
-	ops, err := s.resolve(ctx, t, false)
+	ops, _, err := s.resolve(ctx, t, false)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +146,7 @@ func (s *Service) InboundOptions(ctx context.Context, t entity.PanelTarget) ([]e
 }
 
 func (s *Service) ClientBinding(ctx context.Context, t entity.PanelTarget, email string) (entity.PanelClient, []int, error) {
-	ops, err := s.resolve(ctx, t, false)
+	ops, _, err := s.resolve(ctx, t, false)
 	if err != nil {
 		return entity.PanelClient{}, nil, err
 	}
@@ -114,7 +155,7 @@ func (s *Service) ClientBinding(ctx context.Context, t entity.PanelTarget, email
 }
 
 func (s *Service) AddClient(ctx context.Context, t entity.PanelTarget, ids []int, cs entity.ClientSpec) error {
-	ops, err := s.resolve(ctx, t, false)
+	ops, _, err := s.resolve(ctx, t, false)
 	if err != nil {
 		return err
 	}
@@ -123,7 +164,7 @@ func (s *Service) AddClient(ctx context.Context, t entity.PanelTarget, ids []int
 }
 
 func (s *Service) DelClient(ctx context.Context, t entity.PanelTarget, email string) error {
-	ops, err := s.resolve(ctx, t, false)
+	ops, _, err := s.resolve(ctx, t, false)
 	if err != nil {
 		return err
 	}
@@ -132,7 +173,7 @@ func (s *Service) DelClient(ctx context.Context, t entity.PanelTarget, email str
 }
 
 func (s *Service) AttachClients(ctx context.Context, t entity.PanelTarget, emails []string, id int) ([]string, error) {
-	ops, err := s.resolve(ctx, t, false)
+	ops, _, err := s.resolve(ctx, t, false)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +182,7 @@ func (s *Service) AttachClients(ctx context.Context, t entity.PanelTarget, email
 }
 
 func (s *Service) CreateClients(ctx context.Context, t entity.PanelTarget, clients []entity.ClientSpec, id int) ([]string, error) {
-	ops, err := s.resolve(ctx, t, false)
+	ops, _, err := s.resolve(ctx, t, false)
 	if err != nil {
 		return nil, err
 	}

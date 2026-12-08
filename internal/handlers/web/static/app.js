@@ -743,10 +743,9 @@ const app = createApp({
           key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless", udp: i.udp !== false,
           hasSavedVless: !!i.vless, vlessTouched: false, importing: false, showAllOptions: false,
           vless: { network: "tcp", security: "none", flow: "", ...i.vless, xhttpMode: i.vless?.xhttpMode || "auto" }, alpn: (i.vless?.alpn || []).join(", "),
-          storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
           hy2: {
-            password: "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
-            obfsPassword: "", sni: (i.hysteria2 && i.hysteria2.sni) || "",
+            password: (i.hysteria2 && i.hysteria2.password) || "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
+            obfsPassword: (i.hysteria2 && i.hysteria2.obfsPassword) || "", sni: (i.hysteria2 && i.hysteria2.sni) || "",
             up: (i.hysteria2 && i.hysteria2.up) || "", down: (i.hysteria2 && i.hysteria2.down) || "",
           },
           options: (i.options || []).map((o) => ({ uid: this.uid(), key: o.key || "", type: o.type || "string", value: o.value || "" })),

@@ -60,7 +60,7 @@ func (r *Repository) ListPage(ctx context.Context, p entity.UserListParams) (ent
 		return page, err
 	}
 
-	return page, nil
+	return page, r.loadCustomFlags(ctx, page.Users)
 }
 
 // escapeLike escapes the LIKE wildcards (and the escape char) in the search value so a

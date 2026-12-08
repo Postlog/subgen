@@ -25,12 +25,29 @@ import (
 // real node_inbounds.id. Groups and providers are inserted first (one batched INSERT
 // each), then their ids are read back in order so the member/rule references resolve.
 func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft mihomo.ConfigDraft) error {
+	_, _, err := r.SaveMihomoConfigIfRevision(ctx, configID, nil, draft)
+	return err
+}
+
+// SaveMihomoConfigIfRevision atomically replaces one config's content when expectedRevision
+// is nil or matches the stored subscription_configs.revision. On a mismatch it rolls back
+// and returns (currentRevision, false, entity.ErrRevisionMismatch).
+func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID int64, expectedRevision *int64, draft mihomo.ConfigDraft) (int64, bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return 0, false, err
 	}
 
 	defer tx.Rollback()
+
+	var currentRev int64
+	if err := tx.QueryRowContext(ctx, `SELECT revision FROM subscription_configs WHERE id=?`, configID).Scan(&currentRev); err != nil {
+		return 0, false, err
+	}
+
+	if expectedRevision != nil && currentRev != *expectedRevision {
+		return currentRev, false, entity.ErrRevisionMismatch
+	}
 
 	// Drop this config's rows in FK order: rules reference groups/inbounds/providers,
 	// so go first; members have no config_id — scope them via their group.
@@ -41,7 +58,7 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 		`DELETE FROM mihomo_rule_providers WHERE config_id=?`,
 	} {
 		if _, err := tx.ExecContext(ctx, stmt, configID); err != nil {
-			return err
+			return 0, false, err
 		}
 	}
 
@@ -57,12 +74,12 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 
 	if err := batchInsert(ctx, tx, "mihomo_proxy_groups",
 		[]string{"config_id", "position", "name", "type", "url", "interval", "tolerance", "lazy"}, groupRows); err != nil {
-		return err
+		return 0, false, err
 	}
 
 	groupID, err := readIDs(ctx, tx, `SELECT id FROM mihomo_proxy_groups WHERE config_id=? ORDER BY position`, configID)
 	if err != nil {
-		return err
+		return 0, false, err
 	}
 
 	// Providers before rules; read ids back (id order = insert order = draft order) so a
@@ -82,19 +99,19 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 		// Groups are pre-validated in-memory, so a uniqueness violation here is the
 		// rule-provider UNIQUE(config_id,name). Translate from the constraint, no pre-check.
 		if dberr.IsUniqueViolation(err) {
-			return entity.ErrRuleProviderNameTaken
+			return 0, false, entity.ErrRuleProviderNameTaken
 		}
 
-		return err
+		return 0, false, err
 	}
 
 	providerID, err := readIDs(ctx, tx, `SELECT id FROM mihomo_rule_providers WHERE config_id=? ORDER BY id`, configID)
 	if err != nil {
-		return err
+		return 0, false, err
 	}
 
 	if err := insertAuthoredMatchers(ctx, tx, draft.Providers, providerID); err != nil {
-		return err
+		return 0, false, err
 	}
 
 	// Members (across all groups), refs resolved to columns.
@@ -104,7 +121,7 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 		for j, m := range g.Members {
 			inbound, group, err := refColumns(m, groupID)
 			if err != nil {
-				return err
+				return 0, false, err
 			}
 
 			memberRows = append(memberRows, []any{groupID[i], j, m.Kind, inbound, group, m.Alias})
@@ -113,20 +130,20 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 
 	if err := batchInsert(ctx, tx, "mihomo_proxy_group_members",
 		[]string{"group_id", "position", "kind", "inbound_id", "ref_group_id", "alias"}, memberRows); err != nil {
-		return err
+		return 0, false, err
 	}
 
 	// Rules are recursive (a logical rule's sub-rules in the same table via parent_id);
 	// insert the whole tree in one batch. The DELETE above removed the whole config's rules
 	// (top-level + sub-rules all carry config_id), so no separate cleanup is needed.
 	if err := insertRules(ctx, tx, configID, draft.Rules, groupID, providerID); err != nil {
-		return err
+		return 0, false, err
 	}
 
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO mihomo_settings(config_id,key,value) VALUES(?,'base_yaml',?)
 		 ON CONFLICT(config_id,key) DO UPDATE SET value=excluded.value`, configID, draft.BaseYAML); err != nil {
-		return err
+		return 0, false, err
 	}
 
 	if _, err := tx.ExecContext(ctx,
@@ -134,11 +151,11 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 		 ON CONFLICT(config_id) DO UPDATE SET
 		   title=excluded.title, filename=excluded.filename, hide_global=excluded.hide_global, block_unsupported_udp=excluded.block_unsupported_udp, update_interval=excluded.update_interval`,
 		configID, draft.Profile.Title, draft.Profile.Filename, draft.Profile.HideGlobal, draft.Profile.BlockUnsupportedUDP, draft.Profile.UpdateInterval); err != nil {
-		return err
+		return 0, false, err
 	}
 
 	if err := saveInboundAliases(ctx, tx, configID, draft); err != nil {
-		return err
+		return 0, false, err
 	}
 
 	// Fingerprint only what affects the rendered /sub YAML (excluding live-delivered
@@ -146,15 +163,32 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 	// live-only edits keep the subscription revision unchanged.
 	digest, err := subscriptionDraftDigest(draft)
 	if err != nil {
-		return fmt.Errorf("subscriptionDraftDigest: %w", err)
+		return 0, false, fmt.Errorf("subscriptionDraftDigest: %w", err)
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE subscription_configs
- SET revision=revision+1, draft_digest=? WHERE id=? AND draft_digest IS NOT ?`, digest[:], configID, digest[:]); err != nil {
-		return fmt.Errorf("tx.ExecContext: %w", err)
+	res, err := tx.ExecContext(ctx, `UPDATE subscription_configs
+ SET revision=revision+1, draft_digest=? WHERE id=? AND draft_digest IS NOT ?`, digest[:], configID, digest[:])
+	if err != nil {
+		return 0, false, fmt.Errorf("tx.ExecContext: %w", err)
 	}
 
-	return tx.Commit()
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return 0, false, fmt.Errorf("res.RowsAffected: %w", err)
+	}
+
+	newRev := currentRev
+
+	changed := affected > 0
+	if changed {
+		newRev = currentRev + 1
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, false, err
+	}
+
+	return newRev, changed, nil
 }
 
 // subscriptionDraftDigest fingerprints the portions of draft that change the main

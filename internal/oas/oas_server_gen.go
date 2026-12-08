@@ -98,6 +98,18 @@ type Handler interface {
 	//
 	// POST /admin/api/logout
 	Logout(ctx context.Context) (*LogoutNoContent, error)
+	// McpSessionRevoke implements mcpSessionRevoke operation.
+	//
+	// Revoke MCP OAuth session(s).
+	//
+	// POST /admin/api/mcp/sessions/revoke
+	McpSessionRevoke(ctx context.Context, req *McpSessionRevokeReq) (McpSessionRevokeRes, error)
+	// McpSessionsGet implements mcpSessionsGet operation.
+	//
+	// List active MCP OAuth sessions.
+	//
+	// GET /admin/api/mcp/sessions
+	McpSessionsGet(ctx context.Context) (McpSessionsGetRes, error)
 	// NodeDelete implements nodeDelete operation.
 	//
 	// Delete a node.

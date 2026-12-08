@@ -29,6 +29,7 @@ var (
 	ErrUserNotFound          = errors.New("user not found")
 	ErrUserConfigExists      = errors.New("user already has a custom config")
 	ErrUserConfigNotFound    = errors.New("user has no custom config")
+	ErrRevisionMismatch      = errors.New("config revision mismatch")
 )
 
 // PanelClientExistsError means a client with the user's nickname (email) already

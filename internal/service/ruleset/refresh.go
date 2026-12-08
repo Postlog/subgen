@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"time"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -13,12 +14,42 @@ import (
 
 const defaultTTL = 24 * time.Hour
 
-// RefreshDue runs one pass. Process one source at a time to bound memory while
-// validating large providers on small hosts. Independent failures are reported together.
+// RefreshDue runs one scheduled refresh pass over all mirrored providers whose TTL has
+// elapsed. Independent failures are joined.
 func (m *Mirror) RefreshDue(ctx context.Context) error {
+	results, err := m.Refresh(ctx, entity.MirrorRefreshOptions{})
+	if err != nil {
+		return err
+	}
+
+	var failures []error
+
+	for _, r := range results {
+		if r.Status == "failed" {
+			if r.Err != nil {
+				failures = append(failures, fmt.Errorf("refresh %s: %w", r.File, r.Err))
+			} else {
+				failures = append(failures, fmt.Errorf("refresh %s: %s", r.File, r.Error))
+			}
+		}
+	}
+
+	return errors.Join(failures...)
+}
+
+// Refresh updates mirrored providers matching opts sequentially (bounded memory on small
+// hosts) and returns a structured per-source report.
+func (m *Mirror) Refresh(ctx context.Context, opts entity.MirrorRefreshOptions) ([]entity.MirrorRefreshResult, error) {
+	select {
+	case m.refreshSem <- struct{}{}:
+		defer func() { <-m.refreshSem }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
 	providers, err := m.routing.MirroredProviders(ctx)
 	if err != nil {
-		return fmt.Errorf("list mirrored providers: %w", err)
+		return nil, fmt.Errorf("list mirrored providers: %w", err)
 	}
 
 	type source struct {
@@ -28,6 +59,14 @@ func (m *Mirror) RefreshDue(ctx context.Context) error {
 
 	sources := make(map[string]source, len(providers))
 	for _, p := range providers {
+		if opts.ConfigID != nil && *opts.ConfigID > 0 && p.ConfigID != *opts.ConfigID {
+			continue
+		}
+
+		if opts.ProviderName != "" && p.Name != opts.ProviderName {
+			continue
+		}
+
 		ttl := defaultTTL
 		if p.MirrorInterval > 0 {
 			ttl = time.Duration(p.MirrorInterval) * time.Second
@@ -39,25 +78,75 @@ func (m *Mirror) RefreshDue(ctx context.Context) error {
 		}
 	}
 
-	var failures []error
-
-	for path, s := range sources {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-
-		if err := m.update(ctx, s.provider, path, s.ttl); err != nil {
-			failures = append(failures, fmt.Errorf("refresh %s: %w", s.provider.File(), err))
-		}
+	paths := make([]string, 0, len(sources))
+	for path := range sources {
+		paths = append(paths, path)
 	}
 
-	return errors.Join(failures...)
+	sort.Strings(paths)
+
+	results := make([]entity.MirrorRefreshResult, 0, len(paths))
+
+	for _, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return results, err
+		}
+
+		s := sources[path]
+		start := time.Now()
+		res := entity.MirrorRefreshResult{
+			ConfigID: s.provider.ConfigID,
+			Name:     s.provider.Name,
+			File:     s.provider.File(),
+		}
+
+		if !opts.Force {
+			if ok, err := usable(path, s.ttl); err == nil && ok {
+				res.Status = "skipped_fresh"
+				if fi, statErr := os.Stat(path); statErr == nil {
+					res.SizeBytes = fi.Size()
+				}
+
+				res.DurationMS = time.Since(start).Milliseconds()
+				results = append(results, res)
+
+				continue
+			}
+		}
+
+		ttl := s.ttl
+		if opts.Force {
+			// Negative TTL forces an unconditional fetch regardless of file mtime.
+			ttl = -1
+		}
+
+		err := m.update(ctx, s.provider, path, ttl)
+		res.DurationMS = time.Since(start).Milliseconds()
+
+		if err != nil {
+			res.Status = "failed"
+			res.Error = err.Error()
+			res.Err = err
+		} else {
+			res.Status = "refreshed"
+			if fi, statErr := os.Stat(path); statErr == nil {
+				res.SizeBytes = fi.Size()
+			}
+		}
+
+		results = append(results, res)
+	}
+
+	return results, nil
 }
 
 // ttl == 0 is a cold API read: any existing copy satisfies it, even if stale.
+// ttl < 0 forces an unconditional refresh.
 func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, path string, ttl time.Duration) error {
-	if ok, err := usable(path, ttl); err != nil || ok {
-		return err
+	if ttl >= 0 {
+		if ok, err := usable(path, ttl); err != nil || ok {
+			return err
+		}
 	}
 
 	if err := os.MkdirAll(m.dir, 0o700); err != nil {
@@ -70,8 +159,10 @@ func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, path string,
 	}
 	defer lock.Close() // closing the descriptor releases the advisory lock
 
-	if ok, err := usable(path, ttl); err != nil || ok {
-		return err
+	if ttl >= 0 {
+		if ok, err := usable(path, ttl); err != nil || ok {
+			return err
+		}
 	}
 
 	// A byte in the lock file records the last origin failure. Both callers
@@ -81,12 +172,16 @@ func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, path string,
 		return err
 	}
 
-	if info.Size() > 0 && time.Since(info.ModTime()) < 5*time.Second {
+	if ttl >= 0 && info.Size() > 0 && time.Since(info.ModTime()) < 5*time.Second {
 		return entity.ErrMirrorUnavailable
 	}
 
 	err = m.publish(ctx, p.URL, p.Format, path)
 	if err == nil {
+		if info.Size() > 0 {
+			_ = lock.Truncate(0)
+		}
+
 		return nil
 	}
 
@@ -104,6 +199,10 @@ func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, path string,
 }
 
 func usable(path string, ttl time.Duration) (bool, error) {
+	if ttl < 0 {
+		return false, nil
+	}
+
 	info, err := os.Stat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil

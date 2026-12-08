@@ -685,7 +685,7 @@
             <div v-if="inb.kind==='hysteria2'" class="inbound-connection-fields">
               <div>
                 <label class="form-label" :for="'hy2-password-' + i">Password</label>
-                <input :id="'hy2-password-' + i" class="form-control" type="password" autocomplete="new-password" v-model="inb.hy2.password" :placeholder="inb.storedHy2 ? '••••••' : ''">
+                <input :id="'hy2-password-' + i" class="form-control" type="text" v-model="inb.hy2.password" placeholder="Hysteria2 client password">
               </div>
               <div>
                 <label class="form-label" :for="'hy2-sni-' + i">SNI</label>
@@ -700,7 +700,7 @@
               </div>
               <div>
                 <label class="form-label" :for="'hy2-obfsPassword-' + i">Obfuscation password</label>
-                <input :id="'hy2-obfsPassword-' + i" class="form-control" type="password" autocomplete="new-password" v-model="inb.hy2.obfsPassword" :disabled="!inb.hy2.obfs" :placeholder="inb.hy2.obfs && inb.storedObfs ? '••••••' : ''">
+                <input :id="'hy2-obfsPassword-' + i" class="form-control" type="text" v-model="inb.hy2.obfsPassword" :disabled="!inb.hy2.obfs" placeholder="Salamander password">
               </div>
               <div>
                 <label class="form-label" :for="'hy2-up-' + i">Upload bandwidth</label>

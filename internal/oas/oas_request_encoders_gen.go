@@ -94,6 +94,20 @@ func encodeLoginRequest(
 	return nil
 }
 
+func encodeMcpSessionRevokeRequest(
+	req *McpSessionRevokeReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeNodeDeleteRequest(
 	req *NodeDeleteReq,
 	r *http.Request,

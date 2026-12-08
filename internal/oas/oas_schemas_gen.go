@@ -775,6 +775,7 @@ func (*ErrorResponse) configSchemaRes()                 {}
 func (*ErrorResponse) deviceNameDeleteRes()             {}
 func (*ErrorResponse) deviceNamesGetRes()               {}
 func (*ErrorResponse) loginRes()                        {}
+func (*ErrorResponse) mcpSessionsGetRes()               {}
 func (*ErrorResponse) nodesGetRes()                     {}
 func (*ErrorResponse) userSubscriptionClientDeleteRes() {}
 func (*ErrorResponse) userSubscriptionClientsClearRes() {}
@@ -894,6 +895,141 @@ func (s *LogoutNoContent) SetSetCookie(val OptString) {
 	s.SetCookie = val
 }
 
+type McpSessionRevokeBadRequest ErrorResponse
+
+func (*McpSessionRevokeBadRequest) mcpSessionRevokeRes() {}
+
+type McpSessionRevokeNotFound ErrorResponse
+
+func (*McpSessionRevokeNotFound) mcpSessionRevokeRes() {}
+
+type McpSessionRevokeReq struct {
+	// Specific session family ID to revoke.
+	FamilyId OptString `json:"familyId"`
+	// When true, revoke every active MCP OAuth session.
+	All OptBool `json:"all"`
+}
+
+// GetFamilyId returns the value of FamilyId.
+func (s *McpSessionRevokeReq) GetFamilyId() OptString {
+	return s.FamilyId
+}
+
+// GetAll returns the value of All.
+func (s *McpSessionRevokeReq) GetAll() OptBool {
+	return s.All
+}
+
+// SetFamilyId sets the value of FamilyId.
+func (s *McpSessionRevokeReq) SetFamilyId(val OptString) {
+	s.FamilyId = val
+}
+
+// SetAll sets the value of All.
+func (s *McpSessionRevokeReq) SetAll(val OptBool) {
+	s.All = val
+}
+
+type McpSessionRevokeUnauthorized ErrorResponse
+
+func (*McpSessionRevokeUnauthorized) mcpSessionRevokeRes() {}
+
+type McpSessionsGetOK struct {
+	Sessions []McpSessionsGetOKSessionsItem `json:"sessions"`
+}
+
+// GetSessions returns the value of Sessions.
+func (s *McpSessionsGetOK) GetSessions() []McpSessionsGetOKSessionsItem {
+	return s.Sessions
+}
+
+// SetSessions sets the value of Sessions.
+func (s *McpSessionsGetOK) SetSessions(val []McpSessionsGetOKSessionsItem) {
+	s.Sessions = val
+}
+
+func (*McpSessionsGetOK) mcpSessionsGetRes() {}
+
+type McpSessionsGetOKSessionsItem struct {
+	FamilyId        string `json:"familyId"`
+	ClientId        string `json:"clientId"`
+	ClientName      string `json:"clientName"`
+	Scope           string `json:"scope"`
+	CreatedAt       int64  `json:"createdAt"`
+	ExpiresAt       int64  `json:"expiresAt"`
+	FamilyExpiresAt int64  `json:"familyExpiresAt"`
+}
+
+// GetFamilyId returns the value of FamilyId.
+func (s *McpSessionsGetOKSessionsItem) GetFamilyId() string {
+	return s.FamilyId
+}
+
+// GetClientId returns the value of ClientId.
+func (s *McpSessionsGetOKSessionsItem) GetClientId() string {
+	return s.ClientId
+}
+
+// GetClientName returns the value of ClientName.
+func (s *McpSessionsGetOKSessionsItem) GetClientName() string {
+	return s.ClientName
+}
+
+// GetScope returns the value of Scope.
+func (s *McpSessionsGetOKSessionsItem) GetScope() string {
+	return s.Scope
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *McpSessionsGetOKSessionsItem) GetCreatedAt() int64 {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) GetExpiresAt() int64 {
+	return s.ExpiresAt
+}
+
+// GetFamilyExpiresAt returns the value of FamilyExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) GetFamilyExpiresAt() int64 {
+	return s.FamilyExpiresAt
+}
+
+// SetFamilyId sets the value of FamilyId.
+func (s *McpSessionsGetOKSessionsItem) SetFamilyId(val string) {
+	s.FamilyId = val
+}
+
+// SetClientId sets the value of ClientId.
+func (s *McpSessionsGetOKSessionsItem) SetClientId(val string) {
+	s.ClientId = val
+}
+
+// SetClientName sets the value of ClientName.
+func (s *McpSessionsGetOKSessionsItem) SetClientName(val string) {
+	s.ClientName = val
+}
+
+// SetScope sets the value of Scope.
+func (s *McpSessionsGetOKSessionsItem) SetScope(val string) {
+	s.Scope = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *McpSessionsGetOKSessionsItem) SetCreatedAt(val int64) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) SetExpiresAt(val int64) {
+	s.ExpiresAt = val
+}
+
+// SetFamilyExpiresAt sets the value of FamilyExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) SetFamilyExpiresAt(val int64) {
+	s.FamilyExpiresAt = val
+}
+
 // Ref: #/components/schemas/MessageResponse
 type MessageResponse struct {
 	Message string `json:"message"`
@@ -914,6 +1050,7 @@ func (*MessageResponse) customCreateRes()                 {}
 func (*MessageResponse) customDeleteRes()                 {}
 func (*MessageResponse) deviceNameDeleteRes()             {}
 func (*MessageResponse) deviceNameSaveRes()               {}
+func (*MessageResponse) mcpSessionRevokeRes()             {}
 func (*MessageResponse) nodeDeleteRes()                   {}
 func (*MessageResponse) nodeSaveRes()                     {}
 func (*MessageResponse) providerCheckRes()                {}
@@ -1948,8 +2085,8 @@ type NodesGetOKNodesItemInboundsItem struct {
 	// "vless" (panel-managed) or "hysteria2".
 	Kind  OptString        `json:"kind"`
 	Vless OptVlessSettings `json:"vless"`
-	// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
-	// never returned.
+	// Hysteria2 client parameters (present only for kind=hysteria2). These values are rendered into
+	// client YAML subscriptions.
 	Hysteria2 OptNodesGetOKNodesItemInboundsItemHysteria2 `json:"hysteria2"`
 	// Extra Mihomo proxy options (dot-path key/value pairs) merged on top of protocol core fields.
 	Options []ProxyOption `json:"options"`
@@ -2035,18 +2172,30 @@ func (s *NodesGetOKNodesItemInboundsItem) SetOptions(val []ProxyOption) {
 	s.Options = val
 }
 
-// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
-// never returned.
+// Hysteria2 client parameters (present only for kind=hysteria2). These values are rendered into
+// client YAML subscriptions.
 type NodesGetOKNodesItemInboundsItemHysteria2 struct {
-	Obfs OptString `json:"obfs"`
-	Sni  OptString `json:"sni"`
-	Up   OptString `json:"up"`
-	Down OptString `json:"down"`
+	Password     OptString `json:"password"`
+	Obfs         OptString `json:"obfs"`
+	ObfsPassword OptString `json:"obfsPassword"`
+	Sni          OptString `json:"sni"`
+	Up           OptString `json:"up"`
+	Down         OptString `json:"down"`
+}
+
+// GetPassword returns the value of Password.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetPassword() OptString {
+	return s.Password
 }
 
 // GetObfs returns the value of Obfs.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetObfs() OptString {
 	return s.Obfs
+}
+
+// GetObfsPassword returns the value of ObfsPassword.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetObfsPassword() OptString {
+	return s.ObfsPassword
 }
 
 // GetSni returns the value of Sni.
@@ -2064,9 +2213,19 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetDown() OptString {
 	return s.Down
 }
 
+// SetPassword sets the value of Password.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetPassword(val OptString) {
+	s.Password = val
+}
+
 // SetObfs sets the value of Obfs.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetObfs(val OptString) {
 	s.Obfs = val
+}
+
+// SetObfsPassword sets the value of ObfsPassword.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetObfsPassword(val OptString) {
+	s.ObfsPassword = val
 }
 
 // SetSni sets the value of Sni.

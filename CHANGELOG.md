@@ -6,7 +6,11 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-08 — Support explicit `default-selected` member on select proxy-groups
+## 2026-12-08 — Refactor AGENTS.md into a 3-tier progressive-disclosure structure
+
+Shrink root `AGENTS.md` from ~40 KB (571 lines) to under 10 KB so it stays well within agent rule size limits, resolve contradictions (`web.UserMessage`, English-only error messages), remove stale references, extract domain/procedural checklists into `.agents/skills/subgen-*` (with bidirectional symlinks to `.claude/skills/`), and move 3x-ui API quirks and operator runbook notes to `docs/xui-and-ops.md`.
+
+## 2026-12-08 — Support explicit `default-selected` member on select proxy-groups (#161)
 
 Persist an optional `is_default` flag on `select` proxy-group members (`migrations/0026-group-member-default.sql`, OpenAPI, MCP, and config editor) so operators can choose any member as Mihomo's `default-selected` independently of display order, while keeping automatic `default-selected` fallback for mixed `select` groups where an inbound precedes static entries. Highlight the active default row in the admin UI with an interactive `default` hint badge and hover `set default` toggle on other members.
 

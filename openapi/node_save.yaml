@@ -41,6 +41,10 @@ post:
                     type: string
                   port:
                     type: integer
+                    description: 3x-ui panel inbound port (used to match the VLESS inbound on the panel).
+                  publicPort:
+                    type: integer
+                    description: Optional client-facing port override rendered in subscriptions (e.g. 443 behind an L4 SNI proxy). 0/absent uses port.
                   udp:
                     type: boolean
                   kind:

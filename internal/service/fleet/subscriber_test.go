@@ -72,3 +72,41 @@ func TestService_Subscriber(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildLocalSubscriber_PublicPortOverride(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.MustParse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+	rows := []entity.SubscriptionInbound{
+		{
+			NodeID: 1, Host: "nl1.example", UUID: id,
+			Inbound: entity.Inbound{
+				ID: 11, Name: "nl1-xhttp", Port: 24446, PublicPort: 443, Kind: entity.InboundKindVLESS,
+				VLESS: &entity.VLESSSettings{StreamInfo: entity.StreamInfo{Network: "xhttp", Security: "reality"}},
+			},
+		},
+		{
+			NodeID: 1, Host: "nl1.example",
+			Inbound: entity.Inbound{
+				ID: 12, Name: "nl1-hy2", Port: 8443, PublicPort: 443, Kind: entity.InboundKindHysteria2,
+				Hysteria2: &entity.Hysteria2Settings{Password: "pw"},
+			},
+		},
+		{
+			NodeID: 2, Host: "kz1.example", UUID: id,
+			Inbound: entity.Inbound{
+				ID: 13, Name: "kz1-xhttp", Port: 443, Kind: entity.InboundKindVLESS,
+				VLESS: &entity.VLESSSettings{StreamInfo: entity.StreamInfo{Network: "xhttp", Security: "reality"}},
+			},
+		},
+	}
+
+	sub, complete, err := BuildLocalSubscriber("sub", rows)
+	require.NoError(t, err)
+	require.True(t, complete)
+	require.Len(t, sub.Proxies, 3)
+
+	assert.Equal(t, 443, sub.Proxies[0].VLESS.Port)
+	assert.Equal(t, 443, sub.Proxies[1].Hysteria2.Port)
+	assert.Equal(t, 443, sub.Proxies[2].VLESS.Port)
+}

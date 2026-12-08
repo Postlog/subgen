@@ -11,7 +11,7 @@ import (
 // subscriptionInboundSelect lists the shared node, inbound, and user-binding columns
 // needed to build a local subscriber proxy (without panel credentials).
 const subscriptionInboundSelect = `n.id,n.name,n.vpn_host,
-	i.id,i.name,i.inbound_port,i.kind,i.udp,i.settings,
+	i.id,i.name,i.inbound_port,i.public_port,i.kind,i.udp,i.settings,
 	c.vless_uuid,COALESCE(c.vless_flow,''),COALESCE(c.vless_uuid='',0)`
 
 // SubscriptionInbounds reads a subscriber's assignments, credentials, and panel targets
@@ -48,20 +48,27 @@ func scanSubscriptionInbound(rows *sql.Rows, row *entity.SubscriptionInbound, tr
 }
 
 func scanSubscriptionInboundWithPrefix(rows *sql.Rows, prefix []any, row *entity.SubscriptionInbound, trailing ...any) error {
-	var settings sql.NullString
+	var (
+		publicPort sql.NullInt64
+		settings   sql.NullString
+	)
 
 	in := &row.Inbound
-	dest := make([]any, 0, len(prefix)+12+len(trailing))
+	dest := make([]any, 0, len(prefix)+13+len(trailing))
 	dest = append(dest, prefix...)
 	dest = append(dest,
 		&row.NodeID, &row.NodeName, &row.Host,
-		&in.ID, &in.Name, &in.Port, &in.Kind, &in.UDP, &settings,
+		&in.ID, &in.Name, &in.Port, &publicPort, &in.Kind, &in.UDP, &settings,
 		&row.UUID, &row.Flow, &row.Pending,
 	)
 	dest = append(dest, trailing...)
 
 	if err := rows.Scan(dest...); err != nil {
 		return fmt.Errorf("rows.Scan: %w", err)
+	}
+
+	if publicPort.Valid {
+		in.PublicPort = int(publicPort.Int64)
 	}
 
 	return applyKindSettings(in, in.Kind, settings)

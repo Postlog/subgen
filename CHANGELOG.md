@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Honor proxy env vars in 3x-ui client and support inbound public port override
+
+Allow `clients/xui` to honor standard `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` environment variables (including `socks5://` / `socks5h://`) so individual panels can be reached through a local tunnel without extra sidecars. Add an optional `public_port` (`PublicPort`) override on `node_inbounds` so inbounds sitting behind an L4 SNI proxy (e.g. Caddy L4 on `443/TCP` forwarding to 3x-ui on `24446/TCP`) keep matching 3x-ui by `inbound_port` while rendering `public_port` in Mihomo subscriptions.
+
 ## 2026-12-07 — Track rendered delivery digests for subscription client freshness (#152)
 
 Store a canonical SHA-256 digest of each delivered Mihomo subscription (rendered YAML sections plus profile headers) on `subscription_clients` and compare against the user's current locally rendered subscription when computing outdated client counts and Info status. Inbound, node host, user connection, credential, `PUBLIC_BASE_URL`, and renderer changes now surface as outdated even when the editor revision `vN` stays unchanged, while non-YAML edits (panel tokens, admin descriptions) leave clients current. [OpenSpec change](openspec/changes/archive/2026-12-07-delivered-subscription-digest/).

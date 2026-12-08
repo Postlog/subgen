@@ -78,8 +78,9 @@ per-client configs are **not committed**. Bootstrap secrets — in `.env` (gitig
   go via the 3x-ui HTTP API.
 - **The operator's Mac has an HTTP(S) proxy** (`HTTPS_PROXY`) that kills non-standard ports (e.g.
   61001). For curl/go against the panels, prefix with
-  `env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy`. (subgen on the node is not affected —
-  its HTTP transport does not set a proxy.)
+  `env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy`. Note that `clients/xui`
+  honors `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` (`http.ProxyFromEnvironment`) so production
+  deployments can route selected panels through a local SOCKS5/HTTP tunnel.
 - The prod node is live and shared with real users: **read-only recon first**, and
   **confirm externally-visible/irreversible actions** (deploy, Xray restart, client edits).
 

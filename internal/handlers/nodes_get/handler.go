@@ -36,6 +36,9 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 				UDP:  oas.NewOptBool(in.UDP == nil || *in.UDP),
 				Kind: oas.NewOptString(in.Kind), // always explicit
 			}
+			if in.PublicPort > 0 {
+				item.PublicPort = oas.NewOptInt(in.PublicPort)
+			}
 			// Return the non-secret hysteria2 params so the edit form prefills them; the
 			// password is write-only and deliberately never sent back.
 			if v := in.VLESS; v != nil {

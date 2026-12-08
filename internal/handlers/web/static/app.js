@@ -647,14 +647,14 @@ const app = createApp({
     // ---- nodes --------------------------------------------------------------
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
-    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
+    blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", publicPort: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
     openCreateNode() { this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [this.blankInbound()] }; },
     openNode(n) {
       this.nodeForm = {
         open: true, id: n.id, originalName: n.name, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
         panelBasePath: n.panelBasePath, token: "",
         inbounds: (n.inbounds || []).map((i) => ({
-          key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless", udp: i.udp !== false,
+          key: this.uid(), id: i.id, name: i.name, port: i.port, publicPort: i.publicPort || "", kind: i.kind || "vless", udp: i.udp !== false,
           hasSavedVless: !!i.vless, vlessTouched: false, importing: false, showAllOptions: false,
           vless: { network: "tcp", security: "none", flow: "", ...i.vless, xhttpMode: i.vless?.xhttpMode || "auto" }, alpn: (i.vless?.alpn || []).join(", "),
           storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
@@ -755,6 +755,9 @@ const app = createApp({
             .map((opt) => ({ key: (opt.key || "").trim(), type: opt.type || "string", value: (opt.value || "").trim() }))
             .filter((opt) => opt.key !== "" || opt.value !== "");
           const o = { id: inb.id || 0, name: inb.name, port: Number(inb.port), kind: inb.kind || "vless", udp: inb.kind === "hysteria2" || inb.udp, options };
+          if (inb.publicPort !== "" && inb.publicPort != null) {
+            o.publicPort = Number(inb.publicPort);
+          }
           if (o.kind === "vless" && (inb.hasSavedVless || inb.vlessTouched)) {
             o.vless = this.manualVless(inb);
           }

@@ -161,7 +161,7 @@
               <td data-label="Panel"><a class="panel-link" :href="n.panelBaseURL + n.panelBasePath" target="_blank" rel="noopener" :title="n.panelBaseURL + n.panelBasePath">Panel ↗</a></td>
               <td data-label="Inbounds">
                 <div class="chips">
-                  <span v-for="i in n.inbounds" :key="i.id" class="badge tag inb">{{ i.name }}<span class="port">:{{ i.port }}</span></span>
+                  <span v-for="i in n.inbounds" :key="i.id" class="badge tag inb">{{ i.name }}<span class="port">:{{ i.publicPort ? (i.port + '→' + i.publicPort) : i.port }}</span></span>
                   <span v-if="!n.inbounds.length" class="text-dim small">—</span>
                 </div>
               </td>
@@ -577,6 +577,7 @@
             <div class="inbound-basics">
               <label class="field">Inbound name<input class="form-control" v-model="inb.name" placeholder="smart"></label>
               <label class="field">Port<input class="form-control" type="number" v-model="inb.port" placeholder="443"></label>
+              <label class="field">Public port<input class="form-control" type="number" v-model="inb.publicPort" placeholder="same" title="Optional client-facing port when 3x-ui listens behind an L4 proxy"></label>
               <label class="field">Protocol<select class="form-select" v-model="inb.kind">
                 <option value="vless">VLESS</option>
                 <option value="hysteria2">Hysteria2</option>

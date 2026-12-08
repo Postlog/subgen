@@ -29,6 +29,7 @@ const (
 	MsgNoInbounds        = "Add at least one inbound"
 	MsgInboundName       = "Inbound name: allowed characters are a-z, 0-9, -, space and country flags"
 	MsgInboundPort       = "Inbound port must be a number between 1 and 65535"
+	MsgPublicPort        = "Public port must be a number between 1 and 65535"
 	MsgInboundNameUq     = "Duplicate inbound name"
 	MsgInboundReferenced = "Inbound is in use — first detach users and rules from it"
 
@@ -67,7 +68,7 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 		}
 
 		// Kind is always explicit: default to vless, override with the request's kind.
-		ib := entity.Inbound{ID: in.ID.Or(0), Name: strings.TrimSpace(in.Name), Port: in.Port, Kind: entity.InboundKindVLESS}
+		ib := entity.Inbound{ID: in.ID.Or(0), Name: strings.TrimSpace(in.Name), Port: in.Port, PublicPort: in.PublicPort.Or(0), Kind: entity.InboundKindVLESS}
 
 		if k, ok := in.Kind.Get(); ok && string(k) != "" {
 			ib.Kind = string(k)
@@ -189,6 +190,8 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 		return bad(MsgInboundName)
 	case errors.Is(err, entity.ErrValidationInboundPort):
 		return bad(MsgInboundPort)
+	case errors.Is(err, entity.ErrValidationPublicPort):
+		return bad(MsgPublicPort)
 	case errors.Is(err, entity.ErrValidationInboundNameUq):
 		return bad(MsgInboundNameUq)
 	case errors.Is(err, entity.ErrValidationHysteria2UDP):

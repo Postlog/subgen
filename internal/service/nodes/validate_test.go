@@ -93,6 +93,19 @@ func TestValidateNode(t *testing.T) {
 		{name: "error.empty_inbound_name", mutate: func(n *entity.Node) { n.Inbounds = []entity.Inbound{{Name: "", Port: 1}} }, err: entity.ErrValidationInboundName},
 		{name: "error.bad_inbound_name", mutate: func(n *entity.Node) { n.Inbounds = []entity.Inbound{{Name: "no/pe", Port: 1}} }, err: entity.ErrValidationInboundName},
 		{name: "error.port_out_of_range", mutate: func(n *entity.Node) { n.Inbounds = []entity.Inbound{{Name: "force", Port: 70000}} }, err: entity.ErrValidationInboundPort},
+		{name: "error.public_port_negative", mutate: func(n *entity.Node) {
+			n.Inbounds = []entity.Inbound{{Name: "force", Port: 24446, PublicPort: -1, Kind: entity.InboundKindVLESS}}
+		}, err: entity.ErrValidationPublicPort},
+		{name: "error.public_port_out_of_range", mutate: func(n *entity.Node) {
+			n.Inbounds = []entity.Inbound{{Name: "force", Port: 24446, PublicPort: 70000, Kind: entity.InboundKindVLESS}}
+		}, err: entity.ErrValidationPublicPort},
+		{
+			name: "success.public_port_override",
+			mutate: func(n *entity.Node) {
+				n.Inbounds = []entity.Inbound{{Name: "xhttp-reality", Port: 24446, PublicPort: 443, Kind: entity.InboundKindVLESS}}
+			},
+			wantBasePat: "/p/",
+		},
 		{
 			name: "error.duplicate_name",
 			mutate: func(n *entity.Node) {

@@ -27,12 +27,15 @@ type Client struct {
 }
 
 // New builds a client. TLS verification is skipped because panels commonly serve
-// their own cert and subgen talks to them over loopback/LAN.
+// their own cert and subgen talks to them over loopback/LAN. Standard proxy
+// environment variables (HTTP_PROXY, HTTPS_PROXY, NO_PROXY, including socks5://)
+// are honored so individual remote panels can be reached through a local tunnel.
 func New() *Client {
 	return &Client{
 		hc: &http.Client{
 			Timeout: 15 * time.Second,
 			Transport: &http.Transport{
+				Proxy:           http.ProxyFromEnvironment,
 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // panels serve their own cert over loopback/LAN
 				DialContext:     (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
 			},

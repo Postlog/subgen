@@ -48,6 +48,8 @@ func validateNode(n *entity.Node) error {
 			return entity.ErrValidationInboundName
 		case in.Port < 1 || in.Port > 65535:
 			return entity.ErrValidationInboundPort
+		case in.PublicPort < 0 || in.PublicPort > 65535:
+			return entity.ErrValidationPublicPort
 		case seenName[in.Name]:
 			return entity.ErrValidationInboundNameUq
 		}

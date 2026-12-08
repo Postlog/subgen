@@ -143,7 +143,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 		aliases = make(map[int64]string, len(dto.InboundAliases))
 		for _, a := range dto.InboundAliases {
 			name := strings.TrimSpace(a.Name)
-			if name == "" || strings.ContainsAny(name, ",\r\n") {
+			if name == "" || strings.ContainsAny(name, ",") || strings.IndexFunc(name, isControl) >= 0 {
 				return ConfigDraft{}, ErrInboundAliasInvalid
 			}
 

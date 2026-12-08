@@ -6,15 +6,19 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Harden input validation across Mihomo config, nodes, and admin UI
+
+Enforce positive refresh intervals on rule-providers and proxy-group health checks, validate health-check URLs and non-negative tolerances, reject control characters and syntax-breaking values on routing rules (including typed checks for CIDR/IPv6/port/network/ASN/DSCP/regex matchers), group member aliases, and profile titles, forbid reserved Mihomo policy names on proxy-groups and inbounds (plus group vs. unaliased inbound collisions), unify strict draft validation through `mihomo.ValidateDraft`, and add matching inline validation in the admin SPA (config warnings, rule-provider modal, user modal, and node modal).
+
 ## 2026-12-08 — Add MCP render tools for live proxy-providers and authored rule-providers (#158)
 
 Add `subgen_render_user_proxy_provider` (`scope`: `all`, `group`, `inbound`) and `subgen_render_user_rule_provider` read-only MCP tools to inspect rendered live proxy-provider YAML and authored classical rule-provider text without recording client fetches.
 
-## 2026-12-08 — Allow clicking to pin help and admin-note popovers
+## 2026-12-08 — Allow clicking to pin help and admin-note popovers (#157)
 
 Allow clicking any help `?` icon or user admin-note icon in the admin UI (on desktop as well as touch) to pin its popover open so text can be selected and copied. Clicking outside the popover, pressing Escape, or clicking the icon again unpins it back to show-on-hover behavior.
 
-## 2026-12-08 — Deliver subscriber proxies via live proxy-providers
+## 2026-12-08 — Deliver subscriber proxies via live proxy-providers (#156)
 
 Deliver Mihomo subscriber nodes through server-filtered per-group and per-inbound HTTP `proxy-providers` (`/sub/{kind}/{token}/proxies*`) with configurable refresh interval, health-check propagation, hidden wrapper groups for direct inbound rules, and `direct` cache-eviction fallback on revocation. [OpenSpec change](openspec/changes/archive/2026-12-07-live-proxy-providers/).
 

@@ -77,8 +77,8 @@ func (s *ConfigSuite) TestSaveLogicalRoundTrip() {
 	want := api.Config{
 		BaseYAML: "mode: rule\n",
 		Providers: []api.ConfigProvider{
-			{Name: "domain", Behavior: "domain", Format: "mrs", URL: "https://example.com/domain.mrs"},
-			{Name: "ip", Behavior: "ipcidr", Format: "mrs", URL: "https://example.com/ip.mrs"},
+			{Name: "domain", Behavior: "domain", Format: "mrs", URL: "https://example.com/domain.mrs", Interval: 3600},
+			{Name: "ip", Behavior: "ipcidr", Format: "mrs", URL: "https://example.com/ip.mrs", Interval: 3600},
 		},
 		Rules: []api.ConfigRule{
 			{Type: "OR", Target: api.ConfigRef{Kind: "direct"}, Children: []api.ConfigChild{
@@ -152,9 +152,27 @@ func (s *ConfigSuite) TestSaveValidation() {
 	s.Run("provider_dup_name", func() {
 		// Both fully valid → pass mihomo validation; the DB UNIQUE rejects the duplicate.
 		s.saveRejected(api.Config{Providers: []api.ConfigProvider{
-			{Name: "same", Behavior: "domain", Format: "yaml", URL: "https://example.com/a.yaml"},
-			{Name: "same", Behavior: "domain", Format: "yaml", URL: "https://example.com/b.yaml"},
+			{Name: "same", Behavior: "domain", Format: "yaml", URL: "https://example.com/a.yaml", Interval: 3600},
+			{Name: "same", Behavior: "domain", Format: "yaml", URL: "https://example.com/b.yaml", Interval: 3600},
 		}}, configSaveHandler.MsgProviderNameTaken)
+	})
+
+	s.Run("provider_interval_invalid", func() {
+		s.saveRejected(api.Config{Providers: []api.ConfigProvider{
+			{Name: "badttl", Behavior: "domain", Format: "yaml", URL: "https://example.com/a.yaml", Interval: 0},
+		}}, configSaveHandler.MsgProviderIntervalInvalid)
+	})
+
+	s.Run("group_url_invalid", func() {
+		s.saveRejected(api.Config{Groups: []api.ConfigGroup{
+			{Name: "FAST", Type: "url-test", URL: "not-a-url", Members: []api.ConfigRef{{Kind: "direct"}}},
+		}}, configSaveHandler.MsgGroupURLInvalid)
+	})
+
+	s.Run("rule_value_bad_cidr", func() {
+		s.saveRejected(api.Config{Rules: []api.ConfigRule{
+			{Type: "IP-CIDR", Value: "not-a-cidr", Target: api.ConfigRef{Kind: "direct"}},
+		}}, configSaveHandler.MsgRuleValueInvalid)
 	})
 
 	s.Run("ruleset_unknown_provider", func() {

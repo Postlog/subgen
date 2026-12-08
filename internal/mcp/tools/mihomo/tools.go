@@ -210,6 +210,7 @@ func mihomoConfigSchemaOpts() []mcpserver.SchemaOption {
 		mcpserver.SetEnum([]string{"groups", "type"}, groupTypes...),
 		mcpserver.SetEnum([]string{"groups", "members", "kind"}, policyKinds...),
 		mcpserver.SetMin([]string{"groups", "interval"}, 1),
+		mcpserver.SetMin([]string{"groups", "tolerance"}, 0),
 		mcpserver.SetEnum([]string{"rules", "type"}, ruleTypes...),
 		mcpserver.SetEnum([]string{"rules", "target", "kind"}, policyKinds...),
 		func(root *jsonschema.Schema) {
@@ -276,6 +277,7 @@ func mihomoConfigSchemaOpts() []mcpserver.SchemaOption {
 		mcpserver.SetEnum([]string{"providers", "behavior"}, mihomo.RuleProviderBehaviors()...),
 		mcpserver.SetEnum([]string{"providers", "format"}, mihomo.RuleProviderFormats()...),
 		mcpserver.SetMin([]string{"providers", "interval"}, 1),
+		mcpserver.SetMin([]string{"providers", "mirror_interval"}, 0),
 		mcpserver.SetMin([]string{"profile_update_interval"}, 1),
 		mcpserver.SetMin([]string{"proxies_interval"}, 1),
 	}
@@ -301,7 +303,7 @@ type GroupDTO struct {
 	Type      string           `json:"type" jsonschema:"Proxy-group strategy: select, url-test, fallback, load-balance, or relay."`
 	URL       string           `json:"url,omitempty" jsonschema:"Health-check probe URL for url-test, fallback, and load-balance groups."`
 	Interval  *int             `json:"interval,omitempty" jsonschema:"Health-check interval in seconds (>= 1, for health-checked groups)."`
-	Tolerance *int             `json:"tolerance,omitempty" jsonschema:"Latency switching tolerance in milliseconds for url-test groups."`
+	Tolerance *int             `json:"tolerance,omitempty" jsonschema:"Latency switching tolerance in milliseconds (>= 0, for url-test groups)."`
 	Lazy      *bool            `json:"lazy,omitempty" jsonschema:"Defer health checks until the group is actively used."`
 	Members   []GroupMemberDTO `json:"members" jsonschema:"Ordered list of group members (proxies, nested groups, or built-in actions)."`
 }
@@ -323,7 +325,7 @@ type ProviderDTO struct {
 	URL            string           `json:"url,omitempty" jsonschema:"Upstream HTTP(S) URL of the rule-provider list (required when source=external; must be empty when source=authored)."`
 	Interval       int              `json:"interval" jsonschema:"Client-side Mihomo update interval in seconds (>= 1)."`
 	Mirror         bool             `json:"mirror,omitempty" jsonschema:"When true on source=external, subgen mirrors this provider locally and rewrites the subscription URL to subgen's mirror endpoint."`
-	MirrorInterval int              `json:"mirror_interval,omitempty" jsonschema:"Server-side mirror refresh interval in seconds when mirror=true on source=external."`
+	MirrorInterval int              `json:"mirror_interval,omitempty" jsonschema:"Server-side mirror refresh interval in seconds (>= 0; 0 uses default 24h TTL) when mirror=true on source=external."`
 	Matchers       []map[string]any `json:"matchers,omitempty" jsonschema:"Ordered list of target-less matchers for source=authored (required and non-empty when source=authored; MATCH and RULE-SET are forbidden)."`
 }
 

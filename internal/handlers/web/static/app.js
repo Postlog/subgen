@@ -925,6 +925,7 @@ const app = createApp({
     },
     startNewProxy() {
       this.proxyForm = { id: 0, originalName: "", name: "", url: "", enabled: true, nodeIds: [], ruleProviders: [] };
+      this.$nextTick(() => this.$refs.proxyNameInput?.focus());
     },
     selectProxy(p) {
       this.proxyForm = {

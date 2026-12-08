@@ -800,9 +800,17 @@
         <aside class="proxy-sidebar" aria-label="Configured proxies">
           <div class="proxy-sidebar-head">
             <h3>Proxies</h3>
-            <button type="button" class="btn btn-sm btn-outline-secondary" @click="startNewProxy()">+ Add</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="proxyForm.id === 0" @click="startNewProxy()">+ Add</button>
           </div>
-          <div v-if="proxyCatalog.proxies.length" class="proxy-list">
+          <div class="proxy-list">
+            <button v-if="proxyForm.id === 0" type="button" class="proxy-item active draft" @click="$refs.proxyNameInput?.focus()">
+              <div class="proxy-item-top">
+                <span class="proxy-item-name">{{ proxyForm.name || 'New proxy' }}</span>
+                <span class="proxy-pill draft">New</span>
+              </div>
+              <span class="proxy-item-url">{{ proxyForm.url || 'Not saved yet' }}</span>
+              <span class="proxy-item-meta">{{ proxyTargetSummary(proxyForm) }}</span>
+            </button>
             <button v-for="p in proxyCatalog.proxies" :key="p.id" type="button"
                     class="proxy-item" :class="{ active: proxyForm.id === p.id, off: !p.enabled }"
                     @click="selectProxy(p)">
@@ -814,7 +822,7 @@
               <span class="proxy-item-meta">{{ proxyTargetSummary(p) }}</span>
             </button>
           </div>
-          <p v-else class="proxy-empty">No outbound proxies yet. Fill out the form to add one.</p>
+          <p v-if="!proxyCatalog.proxies.length && proxyForm.id !== 0" class="proxy-empty">No outbound proxies yet. Click + Add to create one.</p>
         </aside>
 
         <section class="proxy-form-pane" aria-labelledby="proxy-form-heading">
@@ -828,7 +836,7 @@
 
           <div class="proxy-basics">
             <label class="field">Name
-              <input class="form-control" v-model.trim="proxyForm.name" placeholder="RU1 local SOCKS5">
+              <input ref="proxyNameInput" class="form-control" v-model.trim="proxyForm.name" placeholder="RU1 local SOCKS5">
             </label>
             <div class="field">
               <span class="field-head">

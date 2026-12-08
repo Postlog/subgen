@@ -15,6 +15,7 @@ var (
 	ErrValidationNoInbounds         = errors.New("no inbounds")
 	ErrValidationInboundName        = errors.New("invalid inbound name")
 	ErrValidationInboundPort        = errors.New("invalid inbound port")
+	ErrValidationPublicPort         = errors.New("invalid public port")
 	ErrValidationInboundNameUq      = errors.New("duplicate inbound name")
 
 	// Inbound kind + hysteria2 creds + custom options.

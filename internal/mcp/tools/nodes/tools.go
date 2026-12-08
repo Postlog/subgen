@@ -74,6 +74,7 @@ func (t *Tools) Register(s *mcp.Server) {
 			InputSchema: mcpserver.InputSchemaFor[SaveNodeInput](
 				mcpserver.SetEnum([]string{"inbounds", "kind"}, entity.InboundKindVLESS, entity.InboundKindHysteria2),
 				mcpserver.SetIntBounds([]string{"inbounds", "port"}, 1, 65535),
+				mcpserver.SetIntBounds([]string{"inbounds", "public_port"}, 0, 65535),
 				mcpserver.SetEnum([]string{"inbounds", "vless", "network"}, "tcp", "ws", "grpc", entity.NetworkXHTTP),
 				mcpserver.SetEnum([]string{"inbounds", "vless", "security"}, "none", "tls", "reality"),
 				mcpserver.SetEnum([]string{"inbounds", "hysteria2", "obfs"}, "salamander"),
@@ -220,7 +221,8 @@ func (t *Tools) GetNode(ctx context.Context, _ *mcp.CallToolRequest, in GetNodeI
 type SaveInboundInput struct {
 	ID          int64              `json:"id,omitempty" jsonschema:"Existing inbound ID when updating a node; omit or pass 0 for a new inbound."`
 	Name        string             `json:"name" jsonschema:"Fleet-wide unique proxy label (ASCII letters, digits, hyphens, spaces, or country flag emojis)."`
-	Port        int                `json:"port" jsonschema:"Listening port (1-65535). For kind=vless this must match the 3x-ui inbound port."`
+	Port        int                `json:"port" jsonschema:"Listening port on 3x-ui panel or Hysteria2 daemon (1-65535). For kind=vless this must match the 3x-ui inbound port."`
+	PublicPort  int                `json:"public_port,omitempty" jsonschema:"Optional client-facing port override rendered in subscriptions (0 or omitted uses port; 1-65535 overrides it, e.g. 443 behind an L4 SNI proxy)."`
 	Kind        string             `json:"kind,omitempty" jsonschema:"Inbound protocol kind: vless (default, panel-managed on 3x-ui) or hysteria2 (stored in subgen only)."`
 	UDP         *bool              `json:"udp,omitempty" jsonschema:"Enable UDP relay in rendered Mihomo proxy (defaults to true on create; hysteria2 requires true)."`
 	VLESS       *VlessSettings     `json:"vless,omitempty" jsonschema:"Explicit VLESS transport/security settings (ignored when import_vless=true)."`
@@ -267,6 +269,7 @@ func (t *Tools) SaveNode(ctx context.Context, _ *mcp.CallToolRequest, in SaveNod
 			ID:          ibIn.ID,
 			Name:        strings.TrimSpace(ibIn.Name),
 			Port:        ibIn.Port,
+			PublicPort:  ibIn.PublicPort,
 			Kind:        kind,
 			UDP:         ibIn.UDP,
 			VLESS:       vlessFromIn(ibIn.VLESS),

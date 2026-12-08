@@ -36,6 +36,10 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 				UDP:  oas.NewOptBool(in.UDP == nil || *in.UDP),
 				Kind: oas.NewOptString(in.Kind), // always explicit
 			}
+			if in.PublicPort > 0 {
+				item.PublicPort = oas.NewOptInt(in.PublicPort)
+			}
+
 			if v := in.VLESS; v != nil {
 				item.Vless = oas.NewOptVlessSettings(oas.VlessSettings{
 					Network: v.Network, Security: v.Security, Flow: oas.NewOptString(v.Flow),

@@ -51,11 +51,12 @@ func sampleNode() entity.Node {
 		Token:         "super-secret-3xui-token",
 		Inbounds: []entity.Inbound{
 			{
-				ID:   10,
-				Name: "vless-main",
-				Port: 443,
-				Kind: entity.InboundKindVLESS,
-				UDP:  utils.Ptr(true),
+				ID:         10,
+				Name:       "vless-main",
+				Port:       443,
+				PublicPort: 8443,
+				Kind:       entity.InboundKindVLESS,
+				UDP:        utils.Ptr(true),
 				VLESS: &entity.VLESSSettings{
 					Flow:       "xtls-rprx-vision",
 					StreamInfo: entity.StreamInfo{Network: "tcp", Security: "reality", PublicKey: "pk", ServerName: "example.com"},
@@ -94,6 +95,9 @@ func TestTools_ListNodes(t *testing.T) {
 	assert.Equal(t, "/secret/", out.Nodes[0].PanelBasePath)
 	require.Len(t, out.Nodes[0].Inbounds, 2)
 	assert.Equal(t, "hy2-main", out.Nodes[0].Inbounds[0].Name)
+	assert.Equal(t, 0, out.Nodes[0].Inbounds[0].PublicPort)
+	assert.Equal(t, 443, out.Nodes[0].Inbounds[1].Port)
+	assert.Equal(t, 8443, out.Nodes[0].Inbounds[1].PublicPort)
 	require.NotNil(t, out.Nodes[0].Inbounds[0].Hysteria2)
 	assert.Equal(t, "hy2-client-pass", out.Nodes[0].Inbounds[0].Hysteria2.Password)
 	assert.Equal(t, "hy2-obfs-pass", out.Nodes[0].Inbounds[0].Hysteria2.ObfsPassword)
@@ -155,7 +159,13 @@ func TestTools_SaveNode_And_DeleteNode(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		n := sampleNode()
 		svc := buildNodesServiceMock(ctrl, func(m *MocknodesService) {
-			m.EXPECT().Save(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+			m.EXPECT().Save(gomock.Any(), gomock.Any()).DoAndReturn(func(_ any, got entity.Node) (int64, error) {
+				require.Len(t, got.Inbounds, 1)
+				assert.Equal(t, 24446, got.Inbounds[0].Port)
+				assert.Equal(t, 443, got.Inbounds[0].PublicPort)
+
+				return 1, nil
+			})
 		})
 		repo := buildNodesRepoMock(ctrl, func(m *MocknodesRepo) {
 			m.EXPECT().Get(gomock.Any(), int64(1)).Return(&n, nil)
@@ -167,11 +177,30 @@ func TestTools_SaveNode_And_DeleteNode(t *testing.T) {
 			PanelBaseURL:  "https://ru1.example:2053",
 			PanelBasePath: "/secret/",
 			Token:         "tok",
-			Inbounds:      []SaveInboundInput{{Name: "vless-main", Port: 443}},
+			Inbounds:      []SaveInboundInput{{Name: "vless-main", Port: 24446, PublicPort: 443}},
 		})
 		require.NoError(t, err)
 		assert.True(t, out.Created)
 		assert.Equal(t, int64(1), out.Node.ID)
+		assert.Equal(t, 8443, out.Node.Inbounds[1].PublicPort)
+	})
+
+	t.Run("save_node_public_port_invalid_maps_to_validation", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		svc := buildNodesServiceMock(ctrl, func(m *MocknodesService) {
+			m.EXPECT().Save(gomock.Any(), gomock.Any()).Return(int64(0), entity.ErrValidationPublicPort)
+		})
+
+		_, _, err := New(nil, svc, nil).SaveNode(t.Context(), nil, SaveNodeInput{
+			Name:     "RU1",
+			Inbounds: []SaveInboundInput{{Name: "vless-main", Port: 24446, PublicPort: 70000}},
+		})
+
+		var te *mcpserver.ToolError
+		require.ErrorAs(t, err, &te)
+		assert.Equal(t, mcpserver.ErrCodeValidation, te.Code)
 	})
 
 	t.Run("save_node_token_required_maps_to_validation", func(t *testing.T) {

@@ -36,7 +36,7 @@ func TestRepository_Summary(t *testing.T) {
 		assert.Equal(t, 0, got.MirroredProviders)
 		assert.Equal(t, int64(1), got.MirrorCatalogRevision)
 		assert.Equal(t, int64(0), got.BaseMihomoRevision)
-		assert.Equal(t, "0024-proxies-interval.sql", got.LastMigration)
+		assert.Equal(t, "0025-inbound-public-port.sql", got.LastMigration)
 	})
 
 	t.Run("populated_store", func(t *testing.T) {
@@ -93,6 +93,6 @@ func TestRepository_Summary(t *testing.T) {
 		assert.Equal(t, 2, got.MirroredProviders) // base + cloned custom
 		assert.Greater(t, got.MirrorCatalogRevision, int64(1))
 		assert.GreaterOrEqual(t, got.BaseMihomoRevision, int64(1))
-		assert.Equal(t, "0024-proxies-interval.sql", got.LastMigration)
+		assert.Equal(t, "0025-inbound-public-port.sql", got.LastMigration)
 	})
 }

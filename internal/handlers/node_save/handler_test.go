@@ -52,6 +52,7 @@ func TestHandler_NodeSave(t *testing.T) {
 		{name: "error.no_inbounds", saveErr: entity.ErrValidationNoInbounds, result: &oas.NodeSaveBadRequest{ErrMessage: MsgNoInbounds}},
 		{name: "error.bad_inbound_name", saveErr: entity.ErrValidationInboundName, result: &oas.NodeSaveBadRequest{ErrMessage: MsgInboundName}},
 		{name: "error.bad_inbound_port", saveErr: entity.ErrValidationInboundPort, result: &oas.NodeSaveBadRequest{ErrMessage: MsgInboundPort}},
+		{name: "error.bad_public_port", saveErr: entity.ErrValidationPublicPort, result: &oas.NodeSaveBadRequest{ErrMessage: MsgPublicPort}},
 		{name: "error.dup_inbound_name", saveErr: entity.ErrValidationInboundNameUq, result: &oas.NodeSaveBadRequest{ErrMessage: MsgInboundNameUq}},
 		{name: "error.invalid_inbound_options", saveErr: entity.ErrValidationInboundOptions, result: &oas.NodeSaveBadRequest{ErrMessage: MsgInboundOptions}},
 		{name: "error.internal", saveErr: internalErr, err: internalErr},

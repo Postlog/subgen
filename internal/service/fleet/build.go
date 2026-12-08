@@ -75,7 +75,7 @@ func buildFleet(snaps []panelSnapshot, view panelView) *entity.Fleet {
 			)
 
 			if view == subscriptionProxies {
-				base = streamToProxy(cfg.Name, s.node.VPNHost, pi.Port, pi.Stream)
+				base = streamToProxy(cfg.Name, s.node.VPNHost, cfg.ClientPort(), pi.Stream)
 
 				flowByEmail = make(map[string]string, len(pi.Clients))
 				for _, c := range pi.Clients {
@@ -163,7 +163,7 @@ func hysteria2Proxy(n entity.Node, in entity.Inbound) entity.Proxy {
 		InboundID: in.ID,
 		Options:   in.Options,
 		Hysteria2: &entity.Hysteria2Proxy{
-			Server: n.VPNHost, Port: in.Port,
+			Server: n.VPNHost, Port: in.ClientPort(),
 			Password: h.Password, Obfs: h.Obfs, ObfsPassword: h.ObfsPassword,
 			SNI: sni, Up: h.Up, Down: h.Down,
 		},

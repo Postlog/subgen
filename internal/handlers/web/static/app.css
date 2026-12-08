@@ -325,6 +325,8 @@ body:has(.modal-backdrop-custom){overflow:hidden;}
 .node-editor h3{margin:0;font-size:1.05rem;font-weight:600;letter-spacing:-.015em;}
 .node-access .field{margin-top:.8rem;}
 .field :is(input,select){margin-top:.4rem;}
+.field-head{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap;}
+.field-head label{margin:0;}
 .inbounds-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:1rem;}
 .config-option{position:relative;display:flex;align-items:baseline;gap:.45rem;margin-block:1rem;}
 .config-option .form-check{display:flex;align-items:flex-start;gap:8px;margin:0;padding:0;}
@@ -342,6 +344,7 @@ body:has(.modal-backdrop-custom){overflow:hidden;}
   overflow-wrap:anywhere;word-break:normal;
 }
 .option-help.help-left .udesc-pop{left:auto;right:calc(100% + var(--help-offset,5px));}
+.option-help.help-center .udesc-pop{top:calc(100% + 6px);left:50%;right:auto;transform:translateX(-50%);max-width:min(320px,calc(100vw - 24px));}
 @media (max-width:767.98px), (hover:none){
   .inbound-editor .option-help .udesc-pop{
     left:50%;width:clamp(230px,calc(100vw - 150px),300px);
@@ -356,7 +359,10 @@ body:has(.modal-backdrop-custom){overflow:hidden;}
 .inbound-editor{background:var(--elevated-bg);border:1px solid var(--divider);border-radius:10px;padding:1rem;}
 .inbound-editor+.inbound-editor{margin-top:1rem;}
 .inbound-basics,.inbound-connection-fields{display:grid;gap:.85rem 1rem;}
-.inbound-basics{grid-template-columns:minmax(0,1.45fr) minmax(5rem,.75fr) minmax(7rem,1fr);}
+.inbound-basics{grid-template-columns:minmax(0,1.25fr) minmax(7.4rem,.9fr) minmax(6.8rem,.85fr) minmax(6.8rem,.85fr);}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+input[type="number"]{-moz-appearance:textfield;appearance:textfield;}
 .inbound-connection-fields{grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--divider);margin-top:1rem;padding-top:1rem;}
 .inbound-vless-section{border-top:1px solid var(--divider);margin-top:1rem;padding-top:.85rem;}
 .inbound-vless-section .inbound-connection-fields{border-top:0;margin-top:.65rem;padding-top:0;}

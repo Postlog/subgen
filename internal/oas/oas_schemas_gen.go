@@ -1785,8 +1785,12 @@ type NodeSaveReqInboundsItem struct {
 	// 0 = new inbound; >0 = existing node_inbounds.id.
 	ID   OptInt64 `json:"id"`
 	Name string   `json:"name"`
-	Port int      `json:"port"`
-	UDP  OptBool  `json:"udp"`
+	// 3x-ui panel inbound port (used to match the VLESS inbound on the panel).
+	Port int `json:"port"`
+	// Optional client-facing port override rendered in subscriptions (e.g. 443 behind an L4 SNI proxy).
+	// 0/absent uses port.
+	PublicPort OptInt  `json:"publicPort"`
+	UDP        OptBool `json:"udp"`
 	// Inbound kind. "vless" (default) is panel-managed (a real 3x-ui inbound). "hysteria2" is rendered
 	// straight from the creds below — Xray has no hysteria2, so it has no 3x-ui inbound and is not
 	// provisioned on a panel.
@@ -1814,6 +1818,11 @@ func (s *NodeSaveReqInboundsItem) GetName() string {
 // GetPort returns the value of Port.
 func (s *NodeSaveReqInboundsItem) GetPort() int {
 	return s.Port
+}
+
+// GetPublicPort returns the value of PublicPort.
+func (s *NodeSaveReqInboundsItem) GetPublicPort() OptInt {
+	return s.PublicPort
 }
 
 // GetUDP returns the value of UDP.
@@ -1859,6 +1868,11 @@ func (s *NodeSaveReqInboundsItem) SetName(val string) {
 // SetPort sets the value of Port.
 func (s *NodeSaveReqInboundsItem) SetPort(val int) {
 	s.Port = val
+}
+
+// SetPublicPort sets the value of PublicPort.
+func (s *NodeSaveReqInboundsItem) SetPublicPort(val OptInt) {
+	s.PublicPort = val
 }
 
 // SetUDP sets the value of UDP.
@@ -2100,10 +2114,12 @@ func (s *NodesGetOKNodesItem) SetInbounds(val []NodesGetOKNodesItemInboundsItem)
 }
 
 type NodesGetOKNodesItemInboundsItem struct {
-	ID   int64   `json:"id"`
-	Name string  `json:"name"`
-	Port int     `json:"port"`
-	UDP  OptBool `json:"udp"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Port int    `json:"port"`
+	// Optional client-facing port override rendered in subscriptions (absent when same as port).
+	PublicPort OptInt  `json:"publicPort"`
+	UDP        OptBool `json:"udp"`
 	// "vless" (panel-managed) or "hysteria2".
 	Kind  OptString        `json:"kind"`
 	Vless OptVlessSettings `json:"vless"`
@@ -2127,6 +2143,11 @@ func (s *NodesGetOKNodesItemInboundsItem) GetName() string {
 // GetPort returns the value of Port.
 func (s *NodesGetOKNodesItemInboundsItem) GetPort() int {
 	return s.Port
+}
+
+// GetPublicPort returns the value of PublicPort.
+func (s *NodesGetOKNodesItemInboundsItem) GetPublicPort() OptInt {
+	return s.PublicPort
 }
 
 // GetUDP returns the value of UDP.
@@ -2167,6 +2188,11 @@ func (s *NodesGetOKNodesItemInboundsItem) SetName(val string) {
 // SetPort sets the value of Port.
 func (s *NodesGetOKNodesItemInboundsItem) SetPort(val int) {
 	s.Port = val
+}
+
+// SetPublicPort sets the value of PublicPort.
+func (s *NodesGetOKNodesItemInboundsItem) SetPublicPort(val OptInt) {
+	s.PublicPort = val
 }
 
 // SetUDP sets the value of UDP.

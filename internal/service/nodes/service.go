@@ -56,7 +56,25 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 		}
 	}
 
-	if err := s.resolveVLESS(ctx, &n); err != nil {
+	var previous *entity.Node
+
+	if n.ID > 0 && n.Token == "" {
+		prev, err := s.nodes.Get(ctx, n.ID)
+		if err != nil {
+			return 0, fmt.Errorf("nodes.Get: %w", err)
+		}
+
+		// Never reuse a stored 3x-ui Bearer token against a modified panel endpoint:
+		// changing panel URL or base path requires supplying a fresh token explicitly.
+		if canonicalPanelURL(n.PanelBaseURL) != canonicalPanelURL(prev.PanelBaseURL) ||
+			canonicalPanelPath(n.PanelBasePath) != canonicalPanelPath(prev.PanelBasePath) {
+			return 0, entity.ErrValidationPanelTokenRequired
+		}
+
+		previous = prev
+	}
+
+	if err := s.resolveVLESS(ctx, &n, previous); err != nil {
 		return 0, err
 	}
 

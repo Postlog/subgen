@@ -148,6 +148,24 @@ func (UnimplementedHandler) Logout(ctx context.Context) (r *LogoutNoContent, _ e
 	return r, ht.ErrNotImplemented
 }
 
+// McpSessionRevoke implements mcpSessionRevoke operation.
+//
+// Revoke MCP OAuth session(s).
+//
+// POST /admin/api/mcp/sessions/revoke
+func (UnimplementedHandler) McpSessionRevoke(ctx context.Context, req *McpSessionRevokeReq) (r McpSessionRevokeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// McpSessionsGet implements mcpSessionsGet operation.
+//
+// List active MCP OAuth sessions.
+//
+// GET /admin/api/mcp/sessions
+func (UnimplementedHandler) McpSessionsGet(ctx context.Context) (r McpSessionsGetRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // NodeDelete implements nodeDelete operation.
 //
 // Delete a node.
@@ -244,6 +262,33 @@ func (UnimplementedHandler) Rules(ctx context.Context, params RulesParams) (r Ru
 //
 // GET /sub/{kind}/{token}
 func (UnimplementedHandler) Sub(ctx context.Context, params SubParams) (r SubRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SubGroupProxies implements subGroupProxies operation.
+//
+// Fetch a proxy-group's inbound proxies (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies/groups/{name}
+func (UnimplementedHandler) SubGroupProxies(ctx context.Context, params SubGroupProxiesParams) (r SubGroupProxiesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SubInboundProxies implements subInboundProxies operation.
+//
+// Fetch a single rule-referenced inbound proxy (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies/inbounds/{id}
+func (UnimplementedHandler) SubInboundProxies(ctx context.Context, params SubInboundProxiesParams) (r SubInboundProxiesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SubProxies implements subProxies operation.
+//
+// Fetch all subscriber proxies (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies
+func (UnimplementedHandler) SubProxies(ctx context.Context, params SubProxiesParams) (r SubProxiesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

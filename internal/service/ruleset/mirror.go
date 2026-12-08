@@ -4,7 +4,6 @@ package ruleset
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +14,6 @@ import (
 	"sync"
 
 	"github.com/postlog/subgen/internal/mihomo"
-	"github.com/postlog/subgen/internal/netproxy"
 )
 
 type mirrorKey struct {
@@ -24,25 +22,36 @@ type mirrorKey struct {
 }
 
 type Mirror struct {
-	hc      *http.Client
-	routing routingRepo
-	proxies proxyResolver
-	dir     string
+	hc         *http.Client
+	routing    routingRepo
+	proxies    proxyResolver
+	dir        string
+	refreshSem chan struct{}
 
 	catalogMu sync.Mutex
 	revision  int64
 	catalog   map[mirrorKey]mihomo.RuleProvider
 }
 
+// New builds a Mirror using the SSRF-hardened production HTTP client (blocks non-public IPs
+// on direct fetches while honoring per-request operator proxies).
 func New(routing routingRepo, proxies proxyResolver, dir string) *Mirror {
+	return NewWithClient(routing, proxies, dir, NewSafeHTTPClient(downloadTimeout))
+}
+
+// NewWithClient builds a Mirror with a caller-supplied HTTP client (for tests or
+// explicitly permitted private-network environments).
+func NewWithClient(routing routingRepo, proxies proxyResolver, dir string, hc *http.Client) *Mirror {
+	if hc == nil {
+		hc = NewSafeHTTPClient(downloadTimeout)
+	}
+
 	return &Mirror{
-		hc: &http.Client{Timeout: downloadTimeout, Transport: &http.Transport{
-			Proxy:           netproxy.ProxyFunc,
-			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
-		}},
-		routing: routing,
-		proxies: proxies,
-		dir:     dir,
+		hc:         hc,
+		routing:    routing,
+		proxies:    proxies,
+		dir:        dir,
+		refreshSem: make(chan struct{}, 2),
 	}
 }
 

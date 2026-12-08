@@ -266,6 +266,17 @@
               <span class="profile-field-head"><input v-if="activeSections.has('profile')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('profile:profileUpdateInterval')" @click="selectBlock('profile','profileUpdateInterval',$event)" aria-label="Select Update interval, h" title="Shift-click to select a range"><label class="text-dim small" for="block-profileUpdateInterval">Update interval, h</label></span>
               <input id="block-profileUpdateInterval" class="form-control form-control-sm" type="number" min="1" v-model.number="cfg.profileUpdateInterval" placeholder="1">
             </div>
+            <div style="max-width:200px">
+              <span class="profile-field-head">
+                <input v-if="activeSections.has('profile')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('profile:proxiesInterval')" @click="selectBlock('profile','proxiesInterval',$event)" aria-label="Select Nodes refresh, s" title="Shift-click to select a range">
+                <label class="text-dim small" for="block-proxiesInterval">Nodes refresh, s</label>
+                <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'profile-proxies-interval-help' }">
+                  <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'profile-proxies-interval-help')" aria-label="About nodes refresh interval" aria-describedby="profile-proxies-interval-help">?</button>
+                  <span class="udesc-pop" role="tooltip" id="profile-proxies-interval-help"><strong>Live proxy-providers</strong>How often the Mihomo core refreshes node credentials in the background (seconds). Unlike the app-level profile update interval, this updates nodes while the tunnel stays connected.</span>
+                </span>
+              </span>
+              <input id="block-proxiesInterval" class="form-control form-control-sm" type="number" min="1" v-model.number="cfg.proxiesInterval" placeholder="3600">
+            </div>
           </div>
         </div>
       </div>
@@ -377,7 +388,7 @@
           <div v-for="(p,i) in cfg.providers" :key="p._uid" class="prov-item">
             <input v-if="activeSections.has('providers')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('providers:'+p._uid)" @click="selectBlock('providers',p._uid,$event)" :aria-label="'Select provider '+(p.name || i+1)" title="Shift-click to select a range">
                 <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
-            <span class="prov-name">{{ p.name }}</span>
+            <span class="prov-name" :class="{'text-dim': !(p.name||'').trim()}">{{ (p.name||'').trim() || '(unnamed)' }}</span>
             <span v-if="p.source==='authored'" class="prov-meta" title="authored in subgen, served as classical text">own list · {{ (p.matchers||[]).length }} {{ (p.matchers||[]).length===1 ? 'rule' : 'rules' }}</span>
             <template v-else>
               <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
@@ -431,11 +442,12 @@
         <section class="provider-source">
           <h3>Rule source</h3>
           <div class="source-options mt-3">
-            <label class="field mt-0">Provider name<input class="form-control" v-model="editProv.name" placeholder="google-ai"></label>
+            <label class="field mt-0">Provider name<input class="form-control" :class="{'is-invalid': !!provForm.nameErr}" :aria-invalid="!!provForm.nameErr" v-model="editProv.name" @input="provForm.nameErr=''" placeholder="google-ai"></label>
             <label class="field mt-0">Source<select class="form-select" v-model="editProv.source">
               <option v-for="s in (schema?.ruleProvider?.sources||[])" :key="s" :value="s">{{ s === 'authored' ? 'Own rule list (authored)' : 'External URL' }}</option>
             </select></label>
           </div>
+          <div v-if="provForm.nameErr" class="cfg-warn mt-2 mb-0">⚠ {{ provForm.nameErr }}</div>
           <template v-if="editProv.source !== 'authored'">
             <label class="field">Source URL<input class="form-control" type="url" v-model="editProv.url" placeholder="https://example.com/rules.mrs"></label>
             <div class="source-options">
@@ -534,7 +546,8 @@
           <p v-if="!editProv.matchers.length" class="picker-empty px-0">No rules yet — add one or paste lines in bulk.</p>
         </section>
       </div>
-      <template #footer><button class="btn btn-primary" @click="provForm.open=false">Done</button></template>
+      <div v-if="provForm.err" class="cfg-warn mt-3 mb-0">⚠ {{ provForm.err }}</div>
+      <template #footer><button class="btn btn-primary" @click="closeProvider()">Done</button></template>
     </modal>
 
     <!-- ============ USER MODAL (create / edit) ============ -->
@@ -542,7 +555,10 @@
       <div class="user-editor">
         <section class="user-details">
           <h3>User details</h3>
-          <label v-if="!uForm.id" class="field">Username<input class="form-control" v-model="uForm.name" maxlength="32" @keyup.enter="submitUser()"></label>
+          <label v-if="!uForm.id" class="field">Username <span class="field-aside">a-z, 0-9, _ or - (1–32)</span>
+            <input class="form-control" :class="{'is-invalid': !!uForm.nameErr}" :aria-invalid="!!uForm.nameErr" v-model="uForm.name" maxlength="32" @input="uForm.nameErr=''" @keyup.enter="submitUser()">
+          </label>
+          <div v-if="!uForm.id && uForm.nameErr" class="cfg-warn mt-2 mb-0">⚠ {{ uForm.nameErr }}</div>
           <label class="field">Admin note <span class="field-aside">Optional</span>
             <textarea class="form-control" v-model="uForm.description" maxlength="500" rows="4" placeholder="Visible only to admins"></textarea>
           </label>
@@ -729,7 +745,7 @@
             <div v-if="inb.kind==='hysteria2'" class="inbound-connection-fields">
               <div>
                 <label class="form-label" :for="'hy2-password-' + i">Password</label>
-                <input :id="'hy2-password-' + i" class="form-control" type="password" autocomplete="new-password" v-model="inb.hy2.password" :placeholder="inb.storedHy2 ? '••••••' : ''">
+                <input :id="'hy2-password-' + i" class="form-control" type="text" v-model="inb.hy2.password" placeholder="Hysteria2 client password">
               </div>
               <div>
                 <label class="form-label" :for="'hy2-sni-' + i">SNI</label>
@@ -744,7 +760,7 @@
               </div>
               <div>
                 <label class="form-label" :for="'hy2-obfsPassword-' + i">Obfuscation password</label>
-                <input :id="'hy2-obfsPassword-' + i" class="form-control" type="password" autocomplete="new-password" v-model="inb.hy2.obfsPassword" :disabled="!inb.hy2.obfs" :placeholder="inb.hy2.obfs && inb.storedObfs ? '••••••' : ''">
+                <input :id="'hy2-obfsPassword-' + i" class="form-control" type="text" v-model="inb.hy2.obfsPassword" :disabled="!inb.hy2.obfs" placeholder="Salamander password">
               </div>
               <div>
                 <label class="form-label" :for="'hy2-up-' + i">Upload bandwidth</label>
@@ -786,6 +802,7 @@
         </section>
       </div>
 
+      <div v-if="nodeForm.err" class="cfg-warn mt-3 mb-0">⚠ {{ nodeForm.err }}</div>
       <template #footer>
         <button class="btn btn-outline-secondary" @click="nodeForm.open=false">Cancel</button>
         <button class="btn btn-primary" :disabled="busy" @click="saveNode()">
@@ -808,7 +825,7 @@
                 <span class="proxy-item-name">{{ proxyForm.name || 'New proxy' }}</span>
                 <span class="proxy-pill draft">New</span>
               </div>
-              <span class="proxy-item-url">{{ proxyForm.url || 'Not saved yet' }}</span>
+              <span class="proxy-item-url">{{ proxyDraftPreviewUrl(proxyForm) }}</span>
               <span class="proxy-item-meta">{{ proxyTargetSummary(proxyForm) }}</span>
             </button>
             <button v-for="p in proxyCatalog.proxies" :key="p.id" type="button"
@@ -850,6 +867,22 @@
                 <input id="proxy-url-input" class="form-control" v-model.trim="proxyForm.url" placeholder="socks5://172.18.0.1:10898">
                 <button type="button" class="btn btn-outline-secondary proxy-test-btn" :disabled="proxyTesting || !proxyForm.url" @click="testProxy()">
                   <span v-if="proxyTesting" class="spin me-1"></span>{{ proxyTesting ? 'Testing…' : 'Test' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="proxy-auth">
+            <label class="field">Username <span class="text-dim fw-normal">(optional)</span>
+              <input class="form-control" autocomplete="off" v-model="proxyForm.username" placeholder="none">
+            </label>
+            <div class="field">
+              <label for="proxy-pass-input">Password <span class="text-dim fw-normal">(optional)</span></label>
+              <div class="proxy-pass-row">
+                <input id="proxy-pass-input" class="form-control" :type="proxyShowPass ? 'text' : 'password'" autocomplete="new-password" v-model="proxyForm.password" placeholder="none">
+                <button type="button" class="btn btn-outline-secondary proxy-eye-btn" @click="proxyShowPass = !proxyShowPass" :aria-label="proxyShowPass ? 'Hide password' : 'Show password'" :aria-pressed="proxyShowPass" :title="proxyShowPass ? 'Hide password' : 'Show password'">
+                  <svg v-if="proxyShowPass" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
               </div>
             </div>

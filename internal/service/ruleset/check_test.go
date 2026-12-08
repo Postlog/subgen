@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -54,7 +55,7 @@ func TestCheckker_Check(t *testing.T) {
 				url = srv.URL
 			}
 
-			res := NewChecker().Check(context.Background(), url, tc.format)
+			res := NewCheckerWithClient(NewUnsafeHTTPClient(15*time.Second)).Check(context.Background(), url, tc.format)
 			assert.Equal(t, tc.want, res.Outcome)
 		})
 	}

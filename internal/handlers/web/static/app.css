@@ -208,6 +208,7 @@ td.actions{width:1%;white-space:nowrap;}
   background:var(--elevated-bg);border:1px solid var(--divider);border-radius:8px;
   box-shadow:0 6px 18px rgba(0,0,0,.55);padding:.45rem .6rem;width:max-content;max-width:320px;
   white-space:normal;font-size:.78rem;line-height:1.4;color:var(--bs-body-color);font-weight:400;text-align:left;
+  user-select:text;cursor:text;
 }
 /* compact traffic: up/down on one line with arrows */
 .traffic{font-family:var(--font-mono);font-size:.74rem;white-space:nowrap;color:var(--bs-secondary-color);}
@@ -240,7 +241,7 @@ tr.acting{opacity:.5;}
 .prov-name{font-weight:600;color:#fff;}
 .prov-meta{font-family:var(--font-mono);font-size:.74rem;color:var(--bs-secondary-color);}
 .prov-flag{font-size:.74rem;color:#65a9f3;background:var(--accent-ghost);border:1px solid rgba(22,104,220,.4);border-radius:4px;padding:.16rem .46rem;white-space:nowrap;}
-.prov-item .prov-check{margin-left:auto;}
+.prov-item .prov-check,.prov-item :not(.prov-check)+.prov-edit{margin-left:auto;}
 
 /* duration field (number + unit), v-model = seconds */
 .dur-input{display:flex;gap:.35rem;flex:0 0 auto;}
@@ -329,8 +330,9 @@ body:has(.modal-backdrop-custom){overflow:hidden;}
 .config-option .form-check{display:flex;align-items:flex-start;gap:8px;margin:0;padding:0;}
 .config-option .form-check-input{float:none;flex:none;margin:.2em 0 0;}
 .option-help{position:relative;display:inline-flex;align-self:center;align-items:center;}
-.help-icon{display:grid;place-items:center;width:19.2px;height:19.2px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,currentColor 16%,transparent);color:var(--bs-secondary-color);font-size:.8rem;font-weight:600;line-height:1;cursor:help;}
-.help-icon:focus-visible,.help-icon:active{color:#65a9f3;}
+.help-icon{display:grid;place-items:center;width:19.2px;height:19.2px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,currentColor 16%,transparent);color:var(--bs-secondary-color);font-size:.8rem;font-weight:600;line-height:1;cursor:pointer;}
+.help-icon:focus-visible,.help-icon:active,.option-help.touch-open .help-icon{color:#65a9f3;}
+.option-help.touch-open .help-icon{box-shadow:0 0 0 1.5px rgba(101,169,243,.55);}
 .help-icon:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .card-body.groups-body,.card-body.rules-body{--config-option-gap:calc(.6rem + 5px);padding-top:var(--config-option-gap);}
 .groups-body>.config-option,.rules-body>.config-option{width:fit-content;max-width:100%;margin:0 0 calc(var(--config-option-gap) + 5px) auto;}
@@ -596,7 +598,7 @@ code{overflow-wrap:anywhere;}
   /* rule-provider rows: name on its own line, buttons stretch & stay tappable */
   .prov-item{row-gap:.5rem;}
   .prov-name{flex:1 1 100%;}
-  .prov-item .prov-check{margin-left:0;}
+  .prov-item .prov-check,.prov-item :not(.prov-check)+.prov-edit{margin-left:0;}
   .prov-item .act{flex:1 1 auto;justify-content:center;}
   /* subscription-profile fields each take a full row */
   .card-body>.d-flex.flex-wrap.gap-3>label{flex:1 1 100%!important;max-width:none!important;}
@@ -863,8 +865,12 @@ td.user-actions{text-align:right;}
 .proxy-enable-toggle{display:inline-flex;align-items:center;gap:.45rem;margin:0;cursor:pointer;font-size:.86rem;}
 .proxy-enable-toggle input{margin:0;}
 .proxy-basics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:.85rem 1rem;margin-top:1rem;}
+.proxy-auth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem 1rem;margin-top:.85rem;}
 .proxy-url-row{display:flex;align-items:stretch;gap:.5rem;margin-top:.4rem;}
 .proxy-url-row input{margin-top:0;flex:1;min-width:0;}
+.proxy-pass-row{display:flex;align-items:stretch;gap:.4rem;margin-top:.4rem;}
+.proxy-pass-row input{margin-top:0;flex:1;min-width:0;}
+.proxy-eye-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.55rem;min-height:2.55rem;padding:0;}
 .proxy-test-btn{flex:none;min-height:2.55rem;padding-inline:.85rem;white-space:nowrap;}
 .proxy-target-group{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--divider);}
 .proxy-target-list{display:flex;flex-direction:column;margin-top:.55rem;border:1px solid var(--divider);border-radius:8px;overflow:hidden;}
@@ -882,5 +888,5 @@ td.user-actions{text-align:right;}
 @media(max-width:800px){
   .proxy-editor{grid-template-columns:1fr;}
   .proxy-sidebar{border-right:0;border-bottom:1px solid var(--divider);}
-  .proxy-basics{grid-template-columns:1fr;}
+  .proxy-basics,.proxy-auth{grid-template-columns:1fr;}
 }

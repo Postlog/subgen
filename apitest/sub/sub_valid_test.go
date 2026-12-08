@@ -77,8 +77,16 @@ func (s *SubPanelSuite) TestSubValid() {
 	})
 
 	s.Run("body", func() {
-		px, perr := api.SubProxies(resp.Body)
+		providers, perr := api.SubProxyProviderURLs(resp.Body)
 		s.Require().NoError(perr, "subscription must be valid YAML")
+		s.Require().NotEmpty(providers["proxies"], "minimal subscription must advertise the proxies provider")
+
+		provResp, ferr := s.API().GetURL(providers["proxies"])
+		s.Require().NoError(ferr)
+		s.Require().Equal(http.StatusOK, provResp.Status, "GET %s", providers["proxies"])
+
+		px, perr := api.SubProxies(provResp.Body)
+		s.Require().NoError(perr, "proxy-provider must be valid YAML")
 		s.Contains(px, "smart", "the provisioned inbound must appear as a proxy")
 		s.Equal(s.ClientUUID(s.Pan1(), api.N1Smart, name), px["smart"], "proxy uuid must match the real client")
 	})

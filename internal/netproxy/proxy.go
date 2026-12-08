@@ -28,10 +28,19 @@ func WithProxyURL(ctx context.Context, rawURL string) context.Context {
 	return context.WithValue(ctx, ctxKey{}, rawURL)
 }
 
+// ProxyURLFromContext returns the per-request proxy URL attached via WithProxyURL, or "".
+func ProxyURLFromContext(ctx context.Context) string {
+	if raw, ok := ctx.Value(ctxKey{}).(string); ok {
+		return raw
+	}
+
+	return ""
+}
+
 // ProxyFunc is an http.Transport.Proxy callback that honors a per-request proxy URL
 // attached with WithProxyURL and otherwise delegates to http.ProxyFromEnvironment.
 func ProxyFunc(req *http.Request) (*url.URL, error) {
-	if raw, ok := req.Context().Value(ctxKey{}).(string); ok && raw != "" {
+	if raw := ProxyURLFromContext(req.Context()); raw != "" {
 		return url.Parse(raw)
 	}
 
@@ -81,12 +90,91 @@ func ValidateURL(raw string) error {
 	return nil
 }
 
-// RedactURL masks any password in raw using url.URL.Redacted for safe display and logs.
+// RedactURL masks any password in raw with bullet dots (user:•••••@host) for safe display
+// and logs.
 func RedactURL(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return raw
 	}
 
+	if u.User == nil {
+		return u.String()
+	}
+
+	user := u.User.Username()
+	if _, hasPass := u.User.Password(); !hasPass {
+		return u.String()
+	}
+
+	base := *u
+	base.User = nil
+	s := base.String()
+
+	if prefix, rest, ok := strings.Cut(s, "://"); ok {
+		return prefix + "://" + user + ":•••••@" + rest
+	}
+
 	return u.Redacted()
+}
+
+// SplitURL strips embedded userinfo from raw and returns the bare URL alongside the
+// decoded username and password.
+func SplitURL(raw string) (baseURL, username, password string) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", "", ""
+	}
+
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return trimmed, "", ""
+	}
+
+	if u.User != nil {
+		username = u.User.Username()
+		password, _ = u.User.Password()
+		u.User = nil
+	}
+
+	return u.String(), username, password
+}
+
+// ComposeURL combines rawURL with optional username/password credentials. When both
+// username and password are empty, rawURL is returned trimmed as-is (preserving any
+// credentials already embedded in rawURL). Otherwise, username/password set u.User.
+func ComposeURL(rawURL, username, password string) (string, error) {
+	trimmed := strings.TrimSpace(rawURL)
+	if trimmed == "" {
+		return "", nil
+	}
+
+	if username == "" && password == "" {
+		return trimmed, nil
+	}
+
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return "", err
+	}
+
+	if password != "" {
+		u.User = url.UserPassword(username, password)
+	} else {
+		u.User = url.User(username)
+	}
+
+	return u.String(), nil
+}
+
+// HasPassword reports whether raw embeds a non-empty password in its userinfo.
+func HasPassword(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.User == nil {
+		return false
+	}
+
+	pass, ok := u.User.Password()
+
+	return ok && pass != ""
 }

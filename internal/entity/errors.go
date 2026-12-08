@@ -31,6 +31,7 @@ var (
 	ErrUserConfigNotFound    = errors.New("user has no custom config")
 	ErrProxyNotFound         = errors.New("proxy not found")
 	ErrProxyNameTaken        = errors.New("proxy name already taken")
+	ErrRevisionMismatch      = errors.New("config revision mismatch")
 )
 
 // PanelClientExistsError means a client with the user's nickname (email) already

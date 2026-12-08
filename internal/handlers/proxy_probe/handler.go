@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/netproxy"
 	"github.com/postlog/subgen/internal/oas"
 )
 
@@ -28,7 +29,12 @@ func New(svc proxyTester) *Handler { return &Handler{svc: svc} }
 
 // ProxyTest implements oas.Handler.
 func (h *Handler) ProxyTest(ctx context.Context, req *oas.ProxyTestReq) (oas.ProxyTestRes, error) {
-	latency, err := h.svc.Test(ctx, req.URL)
+	rawURL, err := netproxy.ComposeURL(req.URL, req.Username.Or(""), req.Password.Or(""))
+	if err != nil {
+		return &oas.ProxyTestBadRequest{ErrMessage: MsgInvalidURL}, nil
+	}
+
+	latency, err := h.svc.Test(ctx, rawURL)
 	if err != nil {
 		if errors.Is(err, entity.ErrValidationProxyURL) {
 			return &oas.ProxyTestBadRequest{ErrMessage: MsgInvalidURL}, nil

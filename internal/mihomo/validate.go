@@ -2,14 +2,68 @@ package mihomo
 
 import (
 	"fmt"
+	"net/netip"
+	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
+const (
+	maxBaseYAMLBytes = 256 << 10 // 256 KiB
+	maxRuleDepth     = 8
+)
+
+// ValidateDraft runs all in-memory validators on a decoded ConfigDraft in canonical order.
+// Both HTTP config_save and service/mihomocfg call this single entry point (DRY).
+func ValidateDraft(d ConfigDraft) error {
+	if err := ValidateBaseYAML(d.BaseYAML); err != nil {
+		return err
+	}
+
+	if err := ValidateProxyGroups(d.Groups); err != nil {
+		return err
+	}
+
+	if err := ValidateRoutingRules(d.Rules, len(d.Groups), len(d.Providers)); err != nil {
+		return err
+	}
+
+	if err := ValidateRuleProviders(d.Providers); err != nil {
+		return err
+	}
+
+	if err := ValidateUDPGuards(d); err != nil {
+		return err
+	}
+
+	if err := ValidateProfile(d.Profile); err != nil {
+		return err
+	}
+
+	for id, name := range d.InboundAliases {
+		if id <= 0 {
+			return ErrInboundAliasRef
+		}
+
+		trimmed := strings.TrimSpace(name)
+		if trimmed == "" || strings.ContainsAny(trimmed, ",") || strings.IndexFunc(trimmed, isControl) >= 0 {
+			return ErrInboundAliasInvalid
+		}
+	}
+
+	return nil
+}
+
 // ValidateBaseYAML checks the operator's base YAML parses and carries no generated
 // section (subgen injects proxies/proxy-groups/rules/rule-providers itself).
 func ValidateBaseYAML(base string) error {
+	if len(base) > maxBaseYAMLBytes {
+		return ErrBaseYAMLTooLarge
+	}
+
 	var m map[string]any
 	if err := yaml.Unmarshal([]byte(base), &m); err != nil {
 		return fmt.Errorf("%w: %v", ErrBaseYAMLInvalid, err)
@@ -61,7 +115,7 @@ func ValidateProxyGroups(groups []GroupDraft) error {
 // sub-rules (Children) are validated recursively as sub-rules (no target, no MATCH).
 func ValidateRoutingRules(rules []RuleDraft, numGroups, numProviders int) error {
 	for i, rule := range rules {
-		if err := validateRule(rule, true, numGroups, numProviders); err != nil {
+		if err := validateRule(rule, true, 1, numGroups, numProviders); err != nil {
 			return err
 		}
 
@@ -75,11 +129,14 @@ func ValidateRoutingRules(rules []RuleDraft, numGroups, numProviders int) error 
 
 // validateRule validates one rule node and its subtree. top reports whether it is a
 // top-level rule (which must carry a target) vs a sub-rule (a Child of a logical rule,
-// which must not). It checks the per-type invariant (RuleDraft.Valid), the positional
-// rules (target presence/range and MATCH placement), the
-// RULE-SET provider index range, and — for a logical rule — the child arity and each
-// child recursively.
-func validateRule(r RuleDraft, top bool, numGroups, numProviders int) error {
+// which must not). It checks the per-type invariant (RuleDraft.Valid), nesting depth,
+// positional rules (target presence/range and MATCH placement), the RULE-SET provider
+// index range, and — for a logical rule — the child arity and each child recursively.
+func validateRule(r RuleDraft, top bool, depth, numGroups, numProviders int) error {
+	if depth > maxRuleDepth {
+		return ErrRuleDepthExceeded
+	}
+
 	if err := r.Valid(); err != nil {
 		return err
 	}
@@ -115,7 +172,7 @@ func validateRule(r RuleDraft, top bool, numGroups, numProviders int) error {
 		}
 
 		for _, c := range r.Children {
-			if err := validateRule(c, false, numGroups, numProviders); err != nil {
+			if err := validateRule(c, false, depth+1, numGroups, numProviders); err != nil {
 				return err
 			}
 		}
@@ -181,6 +238,14 @@ func ValidateRuleProviders(provs []RuleProvider) error {
 			return ErrProviderNameInvalid
 		}
 
+		if p.Interval < 1 {
+			return ErrProviderIntervalInvalid
+		}
+
+		if p.MirrorInterval < 0 {
+			return ErrProviderMirrorIntervalInvalid
+		}
+
 		src := p.Source
 		if src == "" {
 			src = RuleProviderExternal
@@ -209,6 +274,8 @@ func ValidateRuleProviders(provs []RuleProvider) error {
 				return ErrProviderBadFormat
 			case p.URL == "":
 				return ErrProviderURLEmpty
+			case !validHTTPURL(p.URL):
+				return ErrProviderURLInvalid
 			}
 		default:
 			return ErrProviderBadSource
@@ -271,11 +338,100 @@ func validateAuthoredMatcher(m RoutingRule) error {
 		return ErrRuleValueRequired
 	}
 
-	if strings.IndexFunc(*m.Value, isControl) >= 0 {
-		return ErrRuleValueInvalid
+	if err := validateRuleValue(m.Type, *m.Value); err != nil {
+		return err
 	}
 
 	return nil
+}
+
+// validateRuleValue checks a leaf rule or authored matcher's value: no control characters,
+// type-specific syntax for IP/port/network/numeric/regex matchers, and no bare commas on
+// non-regex matchers (commas split fields in Mihomo rule lines).
+func validateRuleValue(t RuleType, val string) error {
+	if strings.IndexFunc(val, isControl) >= 0 {
+		return ErrRuleValueInvalid
+	}
+
+	switch t {
+	case RuleIPCIDR, RuleSrcIPCIDR, RuleIPSuffix, RuleSrcIPSuffix:
+		if _, err := netip.ParsePrefix(val); err != nil {
+			return ErrRuleValueInvalid
+		}
+	case RuleIPCIDR6:
+		p, err := netip.ParsePrefix(val)
+		if err != nil || !p.Addr().Is6() {
+			return ErrRuleValueInvalid
+		}
+	case RuleDstPort, RuleSrcPort, RuleInPort:
+		if !validPortExpr(val) {
+			return ErrRuleValueInvalid
+		}
+	case RuleNetwork:
+		if !strings.EqualFold(val, "tcp") && !strings.EqualFold(val, "udp") {
+			return ErrRuleValueInvalid
+		}
+	case RuleIPASN, RuleSrcIPASN, RuleUID:
+		if _, err := strconv.ParseUint(val, 10, 32); err != nil {
+			return ErrRuleValueInvalid
+		}
+	case RuleDSCP:
+		v, err := strconv.ParseUint(val, 10, 8)
+		if err != nil || v > 63 {
+			return ErrRuleValueInvalid
+		}
+	case RuleDomainRegex, RuleProcessNameRegex, RuleProcessPathRegex:
+		if _, err := regexp.Compile(val); err != nil {
+			return ErrRuleValueInvalid
+		}
+	default:
+		if strings.ContainsRune(val, ',') {
+			return ErrRuleValueInvalid
+		}
+	}
+
+	return nil
+}
+
+// validPortExpr checks Mihomo port matcher syntax: a port (1..65535), range (lo-hi), or
+// slash-separated list of ports/ranges (e.g. "443", "8000-8080", "80/443/8000-8080").
+func validPortExpr(s string) bool {
+	for _, part := range strings.Split(s, "/") {
+		if part == "" {
+			return false
+		}
+
+		loStr, hiStr, isRange := strings.Cut(part, "-")
+
+		lo, err := strconv.Atoi(loStr)
+		if err != nil || lo < 1 || lo > 65535 {
+			return false
+		}
+
+		if isRange {
+			hi, err := strconv.Atoi(hiStr)
+			if err != nil || hi < lo || hi > 65535 {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+func validHTTPURL(raw string) bool {
+	if strings.IndexFunc(raw, isControl) >= 0 {
+		return false
+	}
+
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+
+	scheme := strings.ToLower(u.Scheme)
+
+	return scheme == "http" || scheme == "https"
 }
 
 // ValidateProfile checks the subscription-profile knobs: a non-empty title, a non-empty
@@ -288,6 +444,10 @@ func ValidateProfile(p Profile) error {
 		return ErrProfileTitleEmpty
 	}
 
+	if strings.IndexFunc(p.Title, isControl) >= 0 {
+		return ErrProfileTitleInvalid
+	}
+
 	if p.Filename == "" {
 		return ErrProfileFilenameEmpty
 	}
@@ -298,6 +458,10 @@ func ValidateProfile(p Profile) error {
 
 	if p.UpdateInterval < 1 {
 		return ErrProfileUpdateIntervalInvalid
+	}
+
+	if p.ProxiesInterval < 1 {
+		return ErrProfileProxiesIntervalInvalid
 	}
 
 	return nil

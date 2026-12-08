@@ -572,6 +572,10 @@ func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 		e.Int(s.ProfileUpdateInterval)
 	}
 	{
+		e.FieldStart("proxiesInterval")
+		e.Int(s.ProxiesInterval)
+	}
+	{
 		if s.UserId.Set {
 			e.FieldStart("userId")
 			s.UserId.Encode(e)
@@ -579,7 +583,7 @@ func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConfigSaveReq = [13]string{
+var jsonFieldsNameOfConfigSaveReq = [14]string{
 	0:  "revision",
 	1:  "hideGlobal",
 	2:  "blockUnsupportedUDP",
@@ -592,7 +596,8 @@ var jsonFieldsNameOfConfigSaveReq = [13]string{
 	9:  "profileTitle",
 	10: "filename",
 	11: "profileUpdateInterval",
-	12: "userId",
+	12: "proxiesInterval",
+	13: "userId",
 }
 
 // Decode decodes ConfigSaveReq from json.
@@ -772,6 +777,18 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"profileUpdateInterval\"")
 			}
+		case "proxiesInterval":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.ProxiesInterval = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxiesInterval\"")
+			}
 		case "userId":
 			if err := func() error {
 				s.UserId.Reset()
@@ -793,7 +810,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11100000,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -3125,6 +3142,504 @@ func (s *LoginReq) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes McpSessionRevokeBadRequest as json.
+func (s *McpSessionRevokeBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes McpSessionRevokeBadRequest from json.
+func (s *McpSessionRevokeBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode McpSessionRevokeBadRequest to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = McpSessionRevokeBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *McpSessionRevokeBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *McpSessionRevokeBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes McpSessionRevokeNotFound as json.
+func (s *McpSessionRevokeNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes McpSessionRevokeNotFound from json.
+func (s *McpSessionRevokeNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode McpSessionRevokeNotFound to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = McpSessionRevokeNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *McpSessionRevokeNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *McpSessionRevokeNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *McpSessionRevokeReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *McpSessionRevokeReq) encodeFields(e *jx.Encoder) {
+	{
+		if s.FamilyId.Set {
+			e.FieldStart("familyId")
+			s.FamilyId.Encode(e)
+		}
+	}
+	{
+		if s.All.Set {
+			e.FieldStart("all")
+			s.All.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfMcpSessionRevokeReq = [2]string{
+	0: "familyId",
+	1: "all",
+}
+
+// Decode decodes McpSessionRevokeReq from json.
+func (s *McpSessionRevokeReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode McpSessionRevokeReq to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "familyId":
+			if err := func() error {
+				s.FamilyId.Reset()
+				if err := s.FamilyId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"familyId\"")
+			}
+		case "all":
+			if err := func() error {
+				s.All.Reset()
+				if err := s.All.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"all\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode McpSessionRevokeReq")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *McpSessionRevokeReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *McpSessionRevokeReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes McpSessionRevokeUnauthorized as json.
+func (s *McpSessionRevokeUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes McpSessionRevokeUnauthorized from json.
+func (s *McpSessionRevokeUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode McpSessionRevokeUnauthorized to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = McpSessionRevokeUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *McpSessionRevokeUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *McpSessionRevokeUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *McpSessionsGetOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *McpSessionsGetOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("sessions")
+		e.ArrStart()
+		for _, elem := range s.Sessions {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfMcpSessionsGetOK = [1]string{
+	0: "sessions",
+}
+
+// Decode decodes McpSessionsGetOK from json.
+func (s *McpSessionsGetOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode McpSessionsGetOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "sessions":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Sessions = make([]McpSessionsGetOKSessionsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem McpSessionsGetOKSessionsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Sessions = append(s.Sessions, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sessions\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode McpSessionsGetOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfMcpSessionsGetOK) {
+					name = jsonFieldsNameOfMcpSessionsGetOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *McpSessionsGetOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *McpSessionsGetOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *McpSessionsGetOKSessionsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *McpSessionsGetOKSessionsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("familyId")
+		e.Str(s.FamilyId)
+	}
+	{
+		e.FieldStart("clientId")
+		e.Str(s.ClientId)
+	}
+	{
+		e.FieldStart("clientName")
+		e.Str(s.ClientName)
+	}
+	{
+		e.FieldStart("scope")
+		e.Str(s.Scope)
+	}
+	{
+		e.FieldStart("createdAt")
+		e.Int64(s.CreatedAt)
+	}
+	{
+		e.FieldStart("expiresAt")
+		e.Int64(s.ExpiresAt)
+	}
+	{
+		e.FieldStart("familyExpiresAt")
+		e.Int64(s.FamilyExpiresAt)
+	}
+}
+
+var jsonFieldsNameOfMcpSessionsGetOKSessionsItem = [7]string{
+	0: "familyId",
+	1: "clientId",
+	2: "clientName",
+	3: "scope",
+	4: "createdAt",
+	5: "expiresAt",
+	6: "familyExpiresAt",
+}
+
+// Decode decodes McpSessionsGetOKSessionsItem from json.
+func (s *McpSessionsGetOKSessionsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode McpSessionsGetOKSessionsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "familyId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.FamilyId = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"familyId\"")
+			}
+		case "clientId":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientId = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"clientId\"")
+			}
+		case "clientName":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"clientName\"")
+			}
+		case "scope":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Scope = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"scope\"")
+			}
+		case "createdAt":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int64()
+				s.CreatedAt = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"createdAt\"")
+			}
+		case "expiresAt":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int64()
+				s.ExpiresAt = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expiresAt\"")
+			}
+		case "familyExpiresAt":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int64()
+				s.FamilyExpiresAt = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"familyExpiresAt\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode McpSessionsGetOKSessionsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfMcpSessionsGetOKSessionsItem) {
+					name = jsonFieldsNameOfMcpSessionsGetOKSessionsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *McpSessionsGetOKSessionsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *McpSessionsGetOKSessionsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *MessageResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -3308,9 +3823,13 @@ func (s *MihomoConfig) encodeFields(e *jx.Encoder) {
 		e.FieldStart("profileUpdateInterval")
 		e.Int(s.ProfileUpdateInterval)
 	}
+	{
+		e.FieldStart("proxiesInterval")
+		e.Int(s.ProxiesInterval)
+	}
 }
 
-var jsonFieldsNameOfMihomoConfig = [12]string{
+var jsonFieldsNameOfMihomoConfig = [13]string{
 	0:  "revision",
 	1:  "hideGlobal",
 	2:  "blockUnsupportedUDP",
@@ -3323,6 +3842,7 @@ var jsonFieldsNameOfMihomoConfig = [12]string{
 	9:  "profileTitle",
 	10: "filename",
 	11: "profileUpdateInterval",
+	12: "proxiesInterval",
 }
 
 // Decode decodes MihomoConfig from json.
@@ -3502,6 +4022,18 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"profileUpdateInterval\"")
 			}
+		case "proxiesInterval":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.ProxiesInterval = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxiesInterval\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -3513,7 +4045,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11100000,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -6395,9 +6927,21 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) encodeFields(e *jx.Encoder) {
 	{
+		if s.Password.Set {
+			e.FieldStart("password")
+			s.Password.Encode(e)
+		}
+	}
+	{
 		if s.Obfs.Set {
 			e.FieldStart("obfs")
 			s.Obfs.Encode(e)
+		}
+	}
+	{
+		if s.ObfsPassword.Set {
+			e.FieldStart("obfsPassword")
+			s.ObfsPassword.Encode(e)
 		}
 	}
 	{
@@ -6420,11 +6964,13 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNodesGetOKNodesItemInboundsItemHysteria2 = [4]string{
-	0: "obfs",
-	1: "sni",
-	2: "up",
-	3: "down",
+var jsonFieldsNameOfNodesGetOKNodesItemInboundsItemHysteria2 = [6]string{
+	0: "password",
+	1: "obfs",
+	2: "obfsPassword",
+	3: "sni",
+	4: "up",
+	5: "down",
 }
 
 // Decode decodes NodesGetOKNodesItemInboundsItemHysteria2 from json.
@@ -6435,6 +6981,16 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "password":
+			if err := func() error {
+				s.Password.Reset()
+				if err := s.Password.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"password\"")
+			}
 		case "obfs":
 			if err := func() error {
 				s.Obfs.Reset()
@@ -6444,6 +7000,16 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"obfs\"")
+			}
+		case "obfsPassword":
+			if err := func() error {
+				s.ObfsPassword.Reset()
+				if err := s.ObfsPassword.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"obfsPassword\"")
 			}
 		case "sni":
 			if err := func() error {
@@ -7712,6 +8278,18 @@ func (s *ProxiesGetOKProxiesItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.URL)
 	}
 	{
+		if s.Username.Set {
+			e.FieldStart("username")
+			s.Username.Encode(e)
+		}
+	}
+	{
+		if s.Password.Set {
+			e.FieldStart("password")
+			s.Password.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("redactedUrl")
 		e.Str(s.RedactedUrl)
 	}
@@ -7737,14 +8315,16 @@ func (s *ProxiesGetOKProxiesItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProxiesGetOKProxiesItem = [7]string{
+var jsonFieldsNameOfProxiesGetOKProxiesItem = [9]string{
 	0: "id",
 	1: "name",
 	2: "url",
-	3: "redactedUrl",
-	4: "enabled",
-	5: "nodeIds",
-	6: "ruleProviders",
+	3: "username",
+	4: "password",
+	5: "redactedUrl",
+	6: "enabled",
+	7: "nodeIds",
+	8: "ruleProviders",
 }
 
 // Decode decodes ProxiesGetOKProxiesItem from json.
@@ -7752,7 +8332,7 @@ func (s *ProxiesGetOKProxiesItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ProxiesGetOKProxiesItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -7792,8 +8372,28 @@ func (s *ProxiesGetOKProxiesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"url\"")
 			}
+		case "username":
+			if err := func() error {
+				s.Username.Reset()
+				if err := s.Username.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"username\"")
+			}
+		case "password":
+			if err := func() error {
+				s.Password.Reset()
+				if err := s.Password.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"password\"")
+			}
 		case "redactedUrl":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.RedactedUrl = string(v)
@@ -7805,7 +8405,7 @@ func (s *ProxiesGetOKProxiesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"redactedUrl\"")
 			}
 		case "enabled":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.Enabled = bool(v)
@@ -7817,7 +8417,7 @@ func (s *ProxiesGetOKProxiesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"enabled\"")
 			}
 		case "nodeIds":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.NodeIds = make([]int64, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -7837,7 +8437,7 @@ func (s *ProxiesGetOKProxiesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"nodeIds\"")
 			}
 		case "ruleProviders":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.RuleProviders = make([]ProxiesGetOKProxiesItemRuleProvidersItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -7863,8 +8463,9 @@ func (s *ProxiesGetOKProxiesItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
+	for i, mask := range [2]uint8{
+		0b11100111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -8506,6 +9107,18 @@ func (s *ProxySaveReq) encodeFields(e *jx.Encoder) {
 		e.Str(s.URL)
 	}
 	{
+		if s.Username.Set {
+			e.FieldStart("username")
+			s.Username.Encode(e)
+		}
+	}
+	{
+		if s.Password.Set {
+			e.FieldStart("password")
+			s.Password.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("enabled")
 		e.Bool(s.Enabled)
 	}
@@ -8527,13 +9140,15 @@ func (s *ProxySaveReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProxySaveReq = [6]string{
+var jsonFieldsNameOfProxySaveReq = [8]string{
 	0: "id",
 	1: "name",
 	2: "url",
-	3: "enabled",
-	4: "nodeIds",
-	5: "ruleProviders",
+	3: "username",
+	4: "password",
+	5: "enabled",
+	6: "nodeIds",
+	7: "ruleProviders",
 }
 
 // Decode decodes ProxySaveReq from json.
@@ -8579,8 +9194,28 @@ func (s *ProxySaveReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"url\"")
 			}
+		case "username":
+			if err := func() error {
+				s.Username.Reset()
+				if err := s.Username.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"username\"")
+			}
+		case "password":
+			if err := func() error {
+				s.Password.Reset()
+				if err := s.Password.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"password\"")
+			}
 		case "enabled":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Bool()
 				s.Enabled = bool(v)
@@ -8592,7 +9227,7 @@ func (s *ProxySaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"enabled\"")
 			}
 		case "nodeIds":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.NodeIds = make([]int64, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -8612,7 +9247,7 @@ func (s *ProxySaveReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"nodeIds\"")
 			}
 		case "ruleProviders":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.RuleProviders = make([]ProxySaveReqRuleProvidersItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -8639,7 +9274,7 @@ func (s *ProxySaveReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111110,
+		0b11100110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -8887,10 +9522,24 @@ func (s *ProxyTestReq) encodeFields(e *jx.Encoder) {
 		e.FieldStart("url")
 		e.Str(s.URL)
 	}
+	{
+		if s.Username.Set {
+			e.FieldStart("username")
+			s.Username.Encode(e)
+		}
+	}
+	{
+		if s.Password.Set {
+			e.FieldStart("password")
+			s.Password.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProxyTestReq = [1]string{
+var jsonFieldsNameOfProxyTestReq = [3]string{
 	0: "url",
+	1: "username",
+	2: "password",
 }
 
 // Decode decodes ProxyTestReq from json.
@@ -8913,6 +9562,26 @@ func (s *ProxyTestReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"url\"")
+			}
+		case "username":
+			if err := func() error {
+				s.Username.Reset()
+				if err := s.Username.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"username\"")
+			}
+		case "password":
+			if err := func() error {
+				s.Password.Reset()
+				if err := s.Password.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"password\"")
 			}
 		default:
 			return d.Skip()

@@ -14,13 +14,14 @@ import (
 )
 
 const (
-	MsgPanelURL      = "3x-ui base URL is invalid — expected https://host:port (no path)"
-	MsgBasePath      = "Enter the panel base path (e.g. /secret/)"
-	MsgInboundPort   = "Inbound port must be a number between 1 and 65535"
-	MsgVLESSImport   = "Could not read VLESS settings from the panel. Check the URL and API token."
-	MsgVLESSInbound  = "No VLESS inbound on the panel matches the requested port."
-	MsgVLESSFlow     = "Panel clients use different flows. Choose a flow manually for new clients."
-	MsgVLESSSettings = "Invalid VLESS settings returned by the panel."
+	MsgPanelURL           = "3x-ui base URL is invalid — expected https://host:port (no path)"
+	MsgBasePath           = "Enter a valid panel base path (e.g. /secret/)"
+	MsgPanelTokenRequired = "Changing the 3x-ui panel URL or base path requires entering the API token again"
+	MsgInboundPort        = "Inbound port must be a number between 1 and 65535"
+	MsgVLESSImport        = "Could not read VLESS settings from the panel. Check the URL and API token."
+	MsgVLESSInbound       = "No VLESS inbound on the panel matches the requested port."
+	MsgVLESSFlow          = "Panel clients use different flows. Choose a flow manually for new clients."
+	MsgVLESSSettings      = "Invalid VLESS settings returned by the panel."
 )
 
 // Handler imports VLESS inbound parameters from a 3x-ui panel.
@@ -99,6 +100,8 @@ func (h *Handler) mapErr(port int, err error) (oas.NodeImportVlessRes, error) {
 		return bad(MsgPanelURL)
 	case errors.Is(err, entity.ErrValidationBasePath):
 		return bad(MsgBasePath)
+	case errors.Is(err, entity.ErrValidationPanelTokenRequired):
+		return bad(MsgPanelTokenRequired)
 	case errors.Is(err, entity.ErrValidationInboundPort):
 		return bad(MsgInboundPort)
 	case errors.Is(err, entity.ErrVLESSImport):

@@ -67,6 +67,7 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 		ProfileTitle:          profile.Title,
 		Filename:              profile.Filename,
 		ProfileUpdateInterval: profile.UpdateInterval,
+		ProxiesInterval:       profile.ProxiesInterval,
 	}
 
 	aliases := stored.InboundAliases

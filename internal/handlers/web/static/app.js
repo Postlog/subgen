@@ -37,14 +37,15 @@ const app = createApp({
       nodesRequest: null,
       nodesFreshUntil: 0,
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
-      uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
+      uForm: { open: false, id: 0, name: "", nameErr: "", description: "", inbounds: [] },
       subscription: { open: false, name: "", tab: "links", links: [] },
-      nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", proxyIds: [], inbounds: [] },
+      nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", err: "", proxyIds: [], inbounds: [] },
       proxyModal: { open: false },
       proxyTesting: false,
+      proxyShowPass: false,
       proxyCatalog: { proxies: [], nodes: [], mirroredProviders: [] },
-      proxyForm: { id: 0, originalName: "", name: "", url: "", enabled: true, nodeIds: [], ruleProviders: [] },
-      provForm: { open: false, idx: -1, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
+      proxyForm: { id: 0, originalName: "", name: "", url: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] },
+      provForm: { open: false, idx: -1, nameErr: "", err: "", bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
 
       // cfg: structured mihomo config. groups/rules carry a client-side _uid; a
       // policy ref is encoded as a string `pref` (direct|reject|…|smart|force:<id>|
@@ -53,7 +54,7 @@ const app = createApp({
       scopeReady: false,
       configRevision: null,
       assignedInboundIds: [],
-      cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1 },
+      cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1, proxiesInterval: 3600 },
 
       // Config scope: which config the editor is bound to. 'base' = the shared base
       // config; 'user' = a per-user custom config (userId/name set). customs lists the
@@ -130,17 +131,91 @@ const app = createApp({
     // Inline validation hints for the routing config.
     cfgWarnings() {
       const w = [];
+      if (!(this.cfg.profileTitle || "").trim()) w.push("Subscription profile title prefix is required.");
+      if (!(this.cfg.filename || "").trim()) w.push("Subscription filename prefix is required.");
+      if (!(Number(this.cfg.profileUpdateInterval) >= 1)) w.push("Profile update interval must be at least 1 hour.");
+      if (!(Number(this.cfg.proxiesInterval) >= 1)) w.push("Nodes refresh interval must be at least 1 second.");
+
+      const seenGroups = new Set();
+      const uids = new Set(this.cfg.groups.map((g) => g._uid));
+      for (let gi = 0; gi < this.cfg.groups.length; gi++) {
+        const g = this.cfg.groups[gi];
+        const gName = (g.name || "").trim();
+        const gLabel = gName ? `Group "${gName}"` : `Group #${gi + 1}`;
+        if (!gName) w.push(`${gLabel}: name is required.`);
+        else if (seenGroups.has(gName)) w.push(`Duplicate proxy-group name "${gName}".`);
+        else seenGroups.add(gName);
+        if (!g.members.length) w.push(`${gLabel}: add at least one member.`);
+        if (this.groupHealthCheck(g.type)) {
+          if ((g.url || "").trim() && !this.isValidHTTPURL(g.url.trim())) w.push(`${gLabel}: health-check URL must be http(s):// without credentials.`);
+          if (g.interval !== "" && g.interval != null && !(Number(g.interval) >= 1)) w.push(`${gLabel}: health-check interval must be >= 1 second.`);
+        }
+        if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < 0) {
+          w.push(`${gLabel}: tolerance cannot be negative.`);
+        }
+        if (g.type === "fallback" || g.type === "select") {
+          let sawInbound = false;
+          for (const m of g.members) {
+            if (m.pref.startsWith("inbound:")) sawInbound = true;
+            else if (sawInbound) {
+              w.push(`${gLabel}: in ${g.type} groups, Mihomo lists groups and built-in actions before inbounds.`);
+              break;
+            }
+          }
+        }
+      }
+
+      const seenProvs = new Set();
+      const pUids = new Set(this.cfg.providers.map((p) => p._uid));
+      for (let pi = 0; pi < this.cfg.providers.length; pi++) {
+        const p = this.cfg.providers[pi];
+        const pName = (p.name || "").trim();
+        const pLabel = pName ? `Rule-provider "${pName}"` : `Rule-provider #${pi + 1}`;
+        if (!pName) w.push(`${pLabel}: name is required.`);
+        else if (seenProvs.has(pName)) w.push(`Duplicate rule-provider name "${pName}".`);
+        else seenProvs.add(pName);
+        if (!(Number(p.interval) >= 1)) w.push(`${pLabel}: refresh interval must be >= 1 second.`);
+        if (p.source === "authored") {
+          if (!(p.matchers || []).length) w.push(`${pLabel}: add at least one rule.`);
+        } else if (!this.isValidHTTPURL((p.url || "").trim())) {
+          w.push(`${pLabel}: enter a valid http(s):// source URL.`);
+        }
+      }
+
       const matches = this.cfg.rules.filter((r) => r.type === "MATCH");
       if (!matches.length) w.push("No MATCH rule — add a catch-all at the end.");
       else if (this.cfg.rules[this.cfg.rules.length - 1].type !== "MATCH") w.push("The MATCH rule must be last.");
-      const pUids = new Set(this.cfg.providers.map((p) => p._uid));
-      for (const r of this.cfg.rules) {
-        if (r.type === "RULE-SET" && (r.providerUid == null || !pUids.has(r.providerUid))) w.push("RULE-SET: no provider selected or it was removed.");
-      }
-      const uids = new Set(this.cfg.groups.map((g) => g._uid));
+
+      const checkRuleNode = (node, label) => {
+        if (this.isLogical(node.type)) {
+          const n = (node.children || []).length;
+          if (node.type === "NOT" && n !== 1) w.push(`${label}: NOT must contain exactly 1 nested rule.`);
+          else if (node.type !== "NOT" && n < 2) w.push(`${label}: ${node.type} must contain at least 2 nested rules.`);
+          for (const c of (node.children || [])) checkRuleNode(c, label);
+        } else if (this.isRuleSet(node.type)) {
+          if (node.providerUid == null || !pUids.has(node.providerUid)) w.push(`${label}: RULE-SET has no provider selected.`);
+        } else if (!this.isMatch(node.type) && !(node.value || "").trim()) {
+          w.push(`${label} (${node.type}): value is required.`);
+        }
+      };
+      this.cfg.rules.forEach((r, ri) => checkRuleNode(r, `Rule #${ri + 1}`));
+
       const dangling = (pref) => pref.startsWith("group:") && !uids.has(+pref.slice(6));
       if (this.cfg.rules.some((r) => dangling(r.pref)) || this.cfg.groups.some((g) => g.members.some((m) => dangling(m.pref))))
         w.push("There is a reference to a removed group.");
+
+      const base = (this.cfg.baseYAML || "").trim();
+      if (base && window.jsyaml) {
+        try {
+          const parsed = window.jsyaml.load(base);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            const forbidden = (this.schema?.generatedKeys || []).filter((k) => Object.prototype.hasOwnProperty.call(parsed, k));
+            if (forbidden.length) w.push(`Base YAML must not define generated sections: ${forbidden.join(", ")}.`);
+          }
+        } catch {
+          // Syntax errors are already underlined by Monaco.
+        }
+      }
       return w;
     },
   },
@@ -358,7 +433,7 @@ const app = createApp({
       this.assignedInboundIds = c.assignedInboundIds || [];
       const groups = (c.groups || []).map((g) => ({
         _uid: this.uid(), name: g.name, type: g.type, url: g.url || "",
-        interval: g.interval || 0, tolerance: g.tolerance || 0, lazy: !!g.lazy, members: [],
+        interval: g.interval ?? "", tolerance: g.tolerance ?? "", lazy: !!g.lazy, members: [],
       }));
       const gUid = groups.map((g) => g._uid); // returned index -> uid
       (c.groups || []).forEach((g, gi) => {
@@ -383,6 +458,7 @@ const app = createApp({
       this.cfg.profileTitle = c.profileTitle || "";
       this.cfg.filename = c.filename || "";
       this.cfg.profileUpdateInterval = c.profileUpdateInterval ?? 1;
+      this.cfg.proxiesInterval = c.proxiesInterval || 3600;
     },
     // loadChildren maps a logical rule's API sub-rules (children) into the editor model,
     // recursively. A RULE-SET sub-rule's providerIdx is resolved to the provider's stable
@@ -435,7 +511,7 @@ const app = createApp({
     },
 
     // ---- config: editing -------------------------------------------------------
-    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: 0, tolerance: 0, lazy: false, members: [{ _uid: this.uid(), pref: "direct" }] }); },
+    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: "", tolerance: "", lazy: false, members: [{ _uid: this.uid(), pref: "direct" }] }); },
     addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct" }); },
     addRule() { this.cfg.rules.unshift({ _uid: this.uid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, pref: "direct", children: [] }); },
     // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
@@ -444,7 +520,7 @@ const app = createApp({
     addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", source: "external", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400, proxyIds: [], matchers: [] }); this.openProvider(0); },
     openProvider(i) {
       this.loadProxies().catch(() => {});
-      this.provForm = { open: true, idx: i, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" };
+      this.provForm = { open: true, idx: i, nameErr: "", err: "", bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" };
     },
     toggleProviderProxy(proxyId) {
       if (!this.editProv) return;
@@ -452,6 +528,73 @@ const app = createApp({
       const ids = this.editProv.proxyIds;
       const idx = ids.indexOf(proxyId);
       if (idx >= 0) ids.splice(idx, 1); else ids.push(proxyId);
+    },
+    isValidHTTPURL(raw) {
+      if (!raw || /[\x00-\x1f\x7f]/.test(raw)) return false;
+      try {
+        const u = new URL(raw);
+        return (u.protocol === "http:" || u.protocol === "https:") && !!u.hostname && !u.username && !u.password;
+      } catch {
+        return false;
+      }
+    },
+    validateProviderName(p, idx) {
+      const name = (p?.name || "").trim();
+      if (!name) return "Provider name is required.";
+      if (name === "." || name === ".." || /[/\\,\x00-\x1f\x7f]/.test(name)) {
+        return "Provider name cannot be '.' or '..' or contain '/', '\\', or ','.";
+      }
+      const dup = this.cfg.providers.some((other, i) => i !== idx && (other.name || "").trim() === name);
+      if (dup) return "Provider name is already used.";
+      return "";
+    },
+    validateAuthoredMatcherNode(node) {
+      if (this.isLogical(node.type)) {
+        const n = (node.children || []).length;
+        if (node.type === "NOT" && n !== 1) return "NOT must contain exactly 1 nested rule.";
+        if (node.type !== "NOT" && n < 2) return `${node.type} must contain at least 2 nested rules.`;
+        for (const c of (node.children || [])) {
+          const err = this.validateAuthoredMatcherNode(c);
+          if (err) return err;
+        }
+        return "";
+      }
+      if (!(node.value || "").trim()) return `Rule (${node.type}) value is required.`;
+      return "";
+    },
+    closeProvider() {
+      const p = this.editProv;
+      if (!p) { this.provForm.open = false; return; }
+      const nameErr = this.validateProviderName(p, this.provForm.idx);
+      this.provForm.nameErr = nameErr;
+      if (nameErr) { this.provForm.err = ""; return; }
+      if (!(Number(p.interval) >= 1)) {
+        this.provForm.err = "Client refresh interval must be at least 1 second.";
+        return;
+      }
+      if (p.source === "authored") {
+        if (!(p.matchers || []).length) {
+          this.provForm.err = "Add at least one rule to the authored rule-provider.";
+          return;
+        }
+        for (const m of p.matchers) {
+          const err = this.validateAuthoredMatcherNode(m);
+          if (err) { this.provForm.err = err; return; }
+        }
+      } else {
+        if (!this.isValidHTTPURL((p.url || "").trim())) {
+          this.provForm.err = "Source URL must be a valid http(s):// URL without credentials.";
+          return;
+        }
+        if (p.mirror && Number(p.mirrorInterval) < 0) {
+          this.provForm.err = "Mirror cache TTL cannot be negative.";
+          return;
+        }
+      }
+      p.name = p.name.trim();
+      this.provForm.nameErr = "";
+      this.provForm.err = "";
+      this.provForm.open = false;
     },
     applyAuthoredBulk() {
       if (!this.editProv) return;
@@ -566,13 +709,13 @@ const app = createApp({
           members: g.members.map((m) => ({ ...this.prefToRef(m.pref, uidToIdx), alias: m.alias?.trim() || undefined })),
         };
         // interval/lazy only for health-check types; tolerance only for url-test —
-        // omit otherwise so the backend stores NULL (not an inapplicable zero).
+        // omit when unset so the backend stores NULL (not an invalid zero).
         if (this.groupHealthCheck(g.type)) {
-          grp.interval = g.interval || 0;
+          if (g.interval !== "" && g.interval != null) grp.interval = Number(g.interval);
           grp.lazy = !!g.lazy;
         }
-        if (this.groupTolerance(g.type)) {
-          grp.tolerance = g.tolerance || 0;
+        if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null) {
+          grp.tolerance = Number(g.tolerance);
         }
         return grp;
       });
@@ -606,6 +749,7 @@ const app = createApp({
         profileTitle: this.cfg.profileTitle || "",
         filename: this.cfg.filename || "",
         profileUpdateInterval: Number(this.cfg.profileUpdateInterval) || 0,
+        proxiesInterval: Number(this.cfg.proxiesInterval) || 0,
       };
       if (this.cfgScope.kind === "user") payload.userId = this.cfgScope.userId;
       const scope = this.draftScope;
@@ -685,7 +829,7 @@ const app = createApp({
     },
 
     // ---- users --------------------------------------------------------------
-    openCreateUser() { this.uForm = { open: true, id: 0, name: "", description: "", inbounds: [] }; },
+    openCreateUser() { this.uForm = { open: true, id: 0, name: "", nameErr: "", description: "", inbounds: [] }; },
     openSubscription(u) {
       this.subscription = { open: true, id: u.id, name: u.name, tab: "links", links: u.sub.links, copied: null, rawUA: false, clientsState: "idle" };
     },
@@ -695,7 +839,7 @@ const app = createApp({
       if (tab === "info" && this.subscription.clientsState === "idle") this.loadSubscriptionClients();
     },
     openEdit(u) {
-      this.uForm = { open: true, id: u.id, name: u.name, description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
+      this.uForm = { open: true, id: u.id, name: u.name, nameErr: "", description: u.description || "", inbounds: (u.inbounds || []).map((i) => i.id) };
     },
     versionLabel(revision, personal) {
       return (personal ? "Custom v" : "All v") + revision;
@@ -747,6 +891,15 @@ const app = createApp({
     },
     async submitUser() {
       const f = this.uForm;
+      if (!f.id) {
+        const name = (f.name || "").trim().toLowerCase();
+        if (!/^[a-z0-9_-]{1,32}$/.test(name)) {
+          f.nameErr = "Use 1–32 lowercase letters, digits, '_' or '-'.";
+          return;
+        }
+        f.name = name;
+        f.nameErr = "";
+      }
       const url = f.id ? "/admin/api/users/edit" : "/admin/api/users/create";
       const params = { inboundIDs: f.inbounds, description: f.description };
       if (f.id) params.id = f.id; else params.name = f.name;
@@ -771,21 +924,20 @@ const app = createApp({
     blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
     openCreateNode() {
       this.loadProxies().catch(() => {});
-      this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", proxyIds: [], inbounds: [this.blankInbound()] };
+      this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", err: "", proxyIds: [], inbounds: [this.blankInbound()] };
     },
     openNode(n) {
       this.loadProxies().catch(() => {});
       this.nodeForm = {
         open: true, id: n.id, originalName: n.name, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
-        panelBasePath: n.panelBasePath, token: "", proxyIds: [...(n.proxyIds || [])],
+        panelBasePath: n.panelBasePath, token: "", err: "", proxyIds: [...(n.proxyIds || [])],
         inbounds: (n.inbounds || []).map((i) => ({
           key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless", udp: i.udp !== false,
           hasSavedVless: !!i.vless, vlessTouched: false, importing: false, showAllOptions: false,
           vless: { network: "tcp", security: "none", flow: "", ...i.vless, xhttpMode: i.vless?.xhttpMode || "auto" }, alpn: (i.vless?.alpn || []).join(", "),
-          storedHy2: !!i.hysteria2, storedObfs: !!i.hysteria2?.obfs,
           hy2: {
-            password: "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
-            obfsPassword: "", sni: (i.hysteria2 && i.hysteria2.sni) || "",
+            password: (i.hysteria2 && i.hysteria2.password) || "", obfs: i.hysteria2 ? (i.hysteria2.obfs || "") : "salamander",
+            obfsPassword: (i.hysteria2 && i.hysteria2.obfsPassword) || "", sni: (i.hysteria2 && i.hysteria2.sni) || "",
             up: (i.hysteria2 && i.hysteria2.up) || "", down: (i.hysteria2 && i.hysteria2.down) || "",
           },
           options: (i.options || []).map((o) => ({ uid: this.uid(), key: o.key || "", type: o.type || "string", value: o.value || "" })),
@@ -874,8 +1026,19 @@ const app = createApp({
     },
     async saveNode() {
       const f = this.nodeForm;
-      const inbounds = f.inbounds
-        .filter((inb) => inb.port)
+      f.err = "";
+      if (!(f.name || "").trim()) { f.err = "Node name is required."; return; }
+      if (!(f.vpnHost || "").trim()) { f.err = "Client domain is required."; return; }
+      if (!(f.panelBaseURL || "").trim()) { f.err = "3x-ui panel base URL is required."; return; }
+      if (!(f.panelBasePath || "").trim()) { f.err = "3x-ui panel base path is required."; return; }
+      const nonEmptyInbounds = f.inbounds.filter((inb) => (inb.name || "").trim() || inb.port);
+      if (!nonEmptyInbounds.length) { f.err = "Add at least one inbound."; return; }
+      for (const inb of nonEmptyInbounds) {
+        const port = Number(inb.port);
+        if (!(inb.name || "").trim()) { f.err = "Each inbound needs a name."; return; }
+        if (!Number.isInteger(port) || port < 1 || port > 65535) { f.err = `Inbound "${inb.name.trim()}": port must be 1–65535.`; return; }
+      }
+      const inbounds = nonEmptyInbounds
         .map((inb) => {
           const options = (inb.options || [])
             .map((opt) => ({ key: (opt.key || "").trim(), type: opt.type || "string", value: (opt.value || "").trim() }))
@@ -924,15 +1087,27 @@ const app = createApp({
       this.proxyModal.open = true;
     },
     startNewProxy() {
-      this.proxyForm = { id: 0, originalName: "", name: "", url: "", enabled: true, nodeIds: [], ruleProviders: [] };
+      this.proxyShowPass = false;
+      this.proxyForm = { id: 0, originalName: "", name: "", url: "", username: "", password: "", enabled: true, nodeIds: [], ruleProviders: [] };
       this.$nextTick(() => this.$refs.proxyNameInput?.focus());
     },
     selectProxy(p) {
+      this.proxyShowPass = false;
       this.proxyForm = {
-        id: p.id, originalName: p.name, name: p.name, url: p.url, enabled: !!p.enabled,
+        id: p.id, originalName: p.name, name: p.name, url: p.url, username: p.username || "", password: p.password || "", enabled: !!p.enabled,
         nodeIds: [...(p.nodeIds || [])],
         ruleProviders: (p.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
       };
+    },
+    proxyDraftPreviewUrl(f) {
+      const raw = (f.url || "").trim();
+      if (!raw) return "Not saved yet";
+      const sep = raw.indexOf("://");
+      if (sep < 0 || (!f.username && !f.password)) return raw;
+      const scheme = raw.slice(0, sep);
+      const rest = raw.slice(sep + 3).replace(/^[^@/]*@/, "");
+      const creds = f.password ? `${f.username || ""}:•••••@` : `${f.username}@`;
+      return `${scheme}://${creds}${rest}`;
     },
     toggleNodeProxy(proxyId) {
       const ids = this.nodeForm.proxyIds || [];
@@ -978,7 +1153,7 @@ const app = createApp({
         const r = await fetch("/admin/api/proxies/test", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ url }),
+          body: JSON.stringify({ url, username: this.proxyForm.username || "", password: this.proxyForm.password || "" }),
         });
         if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
         const d = await r.json().catch(() => ({}));
@@ -995,6 +1170,8 @@ const app = createApp({
         id: f.id || 0,
         name: f.name,
         url: f.url,
+        username: f.username || "",
+        password: f.password || "",
         enabled: !!f.enabled,
         nodeIds: f.nodeIds || [],
         ruleProviders: (f.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
@@ -1066,28 +1243,40 @@ const app = createApp({
       help.style.setProperty("--help-offset", (gap - Math.max(minimum - available, 0)) + "px");
     },
     toggleTouchHelp(event, id) {
-      if (event.pointerType === "touch" || (event.detail && window.matchMedia("(hover: none)").matches)) {
-        this.openTouchHelp = this.openTouchHelp === id ? null : id;
+      event.stopPropagation();
+      if (this.openTouchHelp === id) {
+        this.openTouchHelp = null;
+        event.currentTarget?.blur();
+        return;
       }
+      const host = event.currentTarget?.closest(".option-help");
+      if (host) this.positionHelp({ currentTarget: host });
+      this.openTouchHelp = id;
     },
     dismissTouchHelp(event) {
-      if (!event.target.closest(".option-help")) this.openTouchHelp = null;
+      if (!this.openTouchHelp) return;
+      const host = event.target.closest(".option-help");
+      if (host && host.classList.contains("touch-open")) return;
+      if (event.target.closest(".help-icon")) return;
+      this.openTouchHelp = null;
     },
     closeModals() {
       if (this.deletePrompt) { this.answerDelete(false); return; }
-      this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.proxyModal.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
+      if (this.openTouchHelp) { this.openTouchHelp = null; return; }
+      this.proxyShowPass = false;
+      this.uForm.open = false; this.nodeForm.open = false; this.proxyModal.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
     },
   },
   mounted() {
     this.load(this.tab);
     this.loadProxies().catch(() => {});
     document.addEventListener("visibilitychange", this.onVisibilityChange);
-    document.addEventListener("pointerdown", this.dismissTouchHelp);
+    document.addEventListener("pointerdown", this.dismissTouchHelp, true);
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeModals(); });
   },
   beforeUnmount() {
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    document.removeEventListener("pointerdown", this.dismissTouchHelp);
+    document.removeEventListener("pointerdown", this.dismissTouchHelp, true);
   },
 });
 

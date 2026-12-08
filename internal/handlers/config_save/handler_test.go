@@ -29,6 +29,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 			ProfileTitle:          "My VPN",
 			Filename:              "my.yaml",
 			ProfileUpdateInterval: 6,
+			ProxiesInterval:       3600,
 		}
 		if userID != 0 {
 			req.UserId = oas.NewOptInt64(userID)
@@ -43,7 +44,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 		Rules:     []mihomo.RuleDraft{{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyDirect}}},
 		Groups:    []mihomo.GroupDraft{},
 		Providers: []mihomo.RuleProvider{},
-		Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6},
+		Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6, ProxiesInterval: 3600},
 	}
 
 	tt := []struct {
@@ -86,6 +87,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 				ProfileTitle:          "My VPN",
 				Filename:              "my.yaml",
 				ProfileUpdateInterval: 6,
+				ProxiesInterval:       3600,
 			},
 			buildConfigsMock: func(m *MockconfigsRepo) {
 				m.EXPECT().EnsureBaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(3), nil)
@@ -101,7 +103,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 					},
 					Groups:    []mihomo.GroupDraft{},
 					Providers: []mihomo.RuleProvider{},
-					Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6},
+					Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6, ProxiesInterval: 3600},
 				}).Return(nil)
 			},
 			result: &oas.MessageResponse{Message: MsgSaved},
@@ -160,20 +162,64 @@ func TestHandler_ConfigSave(t *testing.T) {
 			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProfileIntervalInvalid},
 		},
 		{
+			name:   "error.profile_proxies_interval_invalid",
+			req:    func() *oas.ConfigSaveReq { r := validReq(0); r.ProxiesInterval = 0; return r }(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProfileProxiesIntervalInvalid},
+		},
+		{
 			name: "error.authored_provider_no_matchers",
 			req: func() *oas.ConfigSaveReq {
 				r := validReq(0)
-				r.Providers = []oas.MihomoProvider{{Name: "own", Source: oas.NewOptString("authored")}}
+				r.Providers = []oas.MihomoProvider{{Name: "own", Source: oas.NewOptString("authored"), Interval: 3600}}
 
 				return r
 			}(),
 			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProviderAuthoredNeedsMatchers},
 		},
 		{
+			name: "error.provider_interval_invalid",
+			req: func() *oas.ConfigSaveReq {
+				r := validReq(0)
+				r.Providers = []oas.MihomoProvider{{
+					Name: "own", Source: oas.NewOptString("authored"), Interval: 0,
+					Matchers: []oas.MihomoRule{{Type: "DOMAIN", Value: oas.NewOptString("a.com")}},
+				}}
+
+				return r
+			}(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProviderIntervalInvalid},
+		},
+		{
+			name: "error.group_url_invalid",
+			req: func() *oas.ConfigSaveReq {
+				r := validReq(0)
+				r.Groups = []oas.MihomoGroup{{
+					Name: "fast", Type: "url-test", URL: "not-a-url",
+					Members: []oas.MihomoGroupMember{{Kind: "direct"}},
+				}}
+
+				return r
+			}(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgGroupURLInvalid},
+		},
+		{
+			name: "error.rule_value_bad_cidr",
+			req: func() *oas.ConfigSaveReq {
+				r := validReq(0)
+				r.Rules = []oas.MihomoRule{{
+					Type: "IP-CIDR", Value: oas.NewOptString("bad-cidr"),
+					Target: oas.NewOptPolicyRef(oas.PolicyRef{Kind: "direct"}),
+				}}
+
+				return r
+			}(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgRuleValueInvalid},
+		},
+		{
 			name: "error.provider_name_invalid",
 			req: func() *oas.ConfigSaveReq {
 				r := validReq(0)
-				r.Providers = []oas.MihomoProvider{{Name: "..", Source: oas.NewOptString("authored")}}
+				r.Providers = []oas.MihomoProvider{{Name: "..", Source: oas.NewOptString("authored"), Interval: 3600}}
 
 				return r
 			}(),
@@ -184,7 +230,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 			req: func() *oas.ConfigSaveReq {
 				r := validReq(0)
 				r.Providers = []oas.MihomoProvider{{
-					Name: "own", Source: oas.NewOptString("authored"),
+					Name: "own", Source: oas.NewOptString("authored"), Interval: 3600,
 					Matchers: []oas.MihomoRule{{Type: "DOMAIN", Value: oas.NewOptString("a.com\nDOMAIN,b.com")}},
 				}}
 

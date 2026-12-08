@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/netproxy"
 	"github.com/postlog/subgen/internal/oas"
 )
 
@@ -39,10 +40,15 @@ func (h *Handler) ProxySave(ctx context.Context, req *oas.ProxySaveReq) (oas.Pro
 		})
 	}
 
+	rawURL, err := netproxy.ComposeURL(req.URL, req.Username.Or(""), req.Password.Or(""))
+	if err != nil {
+		return &oas.ProxySaveBadRequest{ErrMessage: MsgProxyURL}, nil
+	}
+
 	p := entity.OutboundProxy{
 		ID:            req.ID.Or(0),
 		Name:          strings.TrimSpace(req.Name),
-		URL:           strings.TrimSpace(req.URL),
+		URL:           rawURL,
 		Enabled:       req.Enabled,
 		NodeIDs:       req.NodeIds,
 		RuleProviders: rps,

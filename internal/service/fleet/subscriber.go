@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -119,8 +122,8 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 	s.mu.RUnlock()
 
 	if len(legacy) > 0 {
-		f := readPanels(ctx, s.client, legacy, subscriptionProxies)
-		if err := ctx.Err(); err != nil {
+		f, err := s.readLegacyPanels(ctx, legacy)
+		if err != nil {
 			return nil, false, err
 		}
 
@@ -160,4 +163,43 @@ func (s *Service) Subscriber(ctx context.Context, user entity.User) (*entity.Sub
 	sub.Up, sub.Down, sub.Total, sub.Expiry = usage.up, usage.down, usage.total, usage.expiry
 
 	return sub, hasUsage, nil
+}
+
+// readLegacyPanels deduplicates concurrent legacy panel reads targeting the same set of
+// nodes (e.g. a Mihomo client refreshing N proxy-providers simultaneously).
+func (s *Service) readLegacyPanels(ctx context.Context, legacy []entity.Node) (*entity.Fleet, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	ids := make([]int64, len(legacy))
+	for i, n := range legacy {
+		ids[i] = n.ID
+	}
+
+	slices.Sort(ids)
+
+	var b strings.Builder
+
+	for i, id := range ids {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+
+		b.WriteString(strconv.FormatInt(id, 10))
+	}
+
+	ch := s.legacyFlight.DoChan(b.String(), func() (any, error) {
+		// Detach caller cancellation so one dropped HTTP request does not abort sibling
+		// callers sharing the same in-flight panel read (readPanels enforces its own 3s
+		// per-node timeout).
+		return readPanels(context.WithoutCancel(ctx), s.client, legacy, subscriptionProxies), nil
+	})
+
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case res := <-ch:
+		return res.Val.(*entity.Fleet), res.Err
+	}
 }

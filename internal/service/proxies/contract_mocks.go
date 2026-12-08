@@ -70,6 +70,21 @@ func (mr *MockproxiesRepoMockRecorder) Delete(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockproxiesRepo)(nil).Delete), ctx, id)
 }
 
+// Get mocks base method.
+func (m *MockproxiesRepo) Get(ctx context.Context, id int64) (entity.OutboundProxy, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, id)
+	ret0, _ := ret[0].(entity.OutboundProxy)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockproxiesRepoMockRecorder) Get(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockproxiesRepo)(nil).Get), ctx, id)
+}
+
 // List mocks base method.
 func (m *MockproxiesRepo) List(ctx context.Context) ([]entity.OutboundProxy, error) {
 	m.ctrl.T.Helper()

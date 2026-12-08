@@ -21,6 +21,10 @@ import (
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
+func newTestMirror(repo routingRepo, dir string) *Mirror {
+	return NewWithClient(repo, nil, dir, NewUnsafeHTTPClient(downloadTimeout))
+}
+
 func TestMirror_Get(t *testing.T) {
 	t.Parallel()
 
@@ -104,7 +108,7 @@ func TestMirror_Get(t *testing.T) {
 			tc.buildRoutingMock(repo, upstream.URL)
 
 			dir := t.TempDir()
-			mirror := New(repo, nil, dir)
+			mirror := newTestMirror(repo, dir)
 
 			file := tc.file
 			if file == "" {
@@ -162,7 +166,7 @@ func TestMirror_GetScopedSources(t *testing.T) {
 		{ConfigID: 5, Name: "local", Format: "text", URL: upstream.URL + "/personal"},
 	}, nil)
 
-	mirror := New(repo, nil, t.TempDir())
+	mirror := newTestMirror(repo, t.TempDir())
 	for _, tc := range []struct {
 		configID int64
 		want     string
@@ -225,7 +229,7 @@ func TestMirror_ScheduledPublication(t *testing.T) {
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{p, duplicate}, nil).AnyTimes()
 
 	dir := t.TempDir()
-	api, cron := New(repo, nil, dir), New(repo, nil, dir)
+	api, cron := newTestMirror(repo, dir), newTestMirror(repo, dir)
 	require.NoError(t, cron.RefreshDue(t.Context()))
 	require.NoError(t, cron.RefreshDue(t.Context()))
 	assert.EqualValues(t, 1, hits.Load())
@@ -265,7 +269,7 @@ func TestMirror_ScheduledPublication(t *testing.T) {
 	assert.Equal(t, "old", string(oldBytes))
 	require.NoError(t, os.Chtimes(cron.path(p), expired, expired))
 	require.ErrorIs(t, cron.RefreshDue(t.Context()), entity.ErrMirrorUnavailable)
-	after, err := New(repo, nil, dir).Get(t.Context(), "one.txt", 1)
+	after, err := newTestMirror(repo, dir).Get(t.Context(), "one.txt", 1)
 	require.NoError(t, err)
 	assert.Equal(t, "new", readMirror(t, after))
 	assert.EqualValues(t, 3, hits.Load())
@@ -301,7 +305,7 @@ func TestMirror_ColdConcurrentFetch(t *testing.T) {
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{{ConfigID: 1, Name: "test", Format: "text", URL: upstream.URL}}, nil).AnyTimes()
 
 	dir := t.TempDir()
-	cron, api := New(repo, nil, dir), New(repo, nil, dir)
+	cron, api := newTestMirror(repo, dir), newTestMirror(repo, dir)
 
 	refreshed := make(chan error, 1)
 	go func() { refreshed <- cron.RefreshDue(t.Context()) }()
@@ -344,7 +348,7 @@ func TestMirror_RefreshContinuesAfterFailure(t *testing.T) {
 	good := mihomo.RuleProvider{Name: "valid", URL: upstream.URL, Format: "text"}
 	bad := mihomo.RuleProvider{Name: "broken", URL: upstream.URL + "/bad", Format: "text"}
 	repo.EXPECT().MirroredProviders(gomock.Any()).Return([]mihomo.RuleProvider{bad, good}, nil)
-	m := New(repo, nil, t.TempDir())
+	m := newTestMirror(repo, t.TempDir())
 	require.ErrorIs(t, m.RefreshDue(t.Context()), entity.ErrMirrorUnavailable)
 	b, err := os.ReadFile(m.path(good))
 	require.NoError(t, err)
@@ -370,7 +374,7 @@ func TestMirror_GetAfterCatalogChange(t *testing.T) {
 	moved := base
 	moved.URL = upstream.URL + "/second"
 
-	m := New(repo, nil, t.TempDir())
+	m := newTestMirror(repo, t.TempDir())
 	for i, step := range []struct {
 		providers            []mihomo.RuleProvider
 		base, custom, legacy string

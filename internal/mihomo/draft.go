@@ -1,5 +1,7 @@
 package mihomo
 
+import "strings"
+
 // Save-input "draft" types — the shape DecodeConfig produces and the repository's
 // SaveMihomoConfig consumes, BEFORE persistence assigns ids. They are deliberately
 // distinct from the domain types (RoutingRule/ProxyGroup): a draft references entities
@@ -98,6 +100,10 @@ func (r RuleDraft) Valid() error {
 		if r.Value == nil || *r.Value == "" {
 			return ErrRuleValueRequired
 		}
+
+		if err := validateRuleValue(r.Type, *r.Value); err != nil {
+			return err
+		}
 	}
 
 	if len(r.Children) != 0 && !r.Type.IsLogical() {
@@ -132,6 +138,11 @@ func (g GroupDraft) Valid() error {
 		return ErrGroupNameEmpty
 	}
 
+	if g.Name == "." || g.Name == ".." || strings.ContainsAny(g.Name, `/\,`) ||
+		strings.IndexFunc(g.Name, isControl) >= 0 || IsReservedGroupName(g.Name) {
+		return ErrGroupNameInvalid
+	}
+
 	if !g.Type.Valid() {
 		return ErrGroupUnknownType
 	}
@@ -146,6 +157,26 @@ func (g GroupDraft) Valid() error {
 
 	if !g.Type.UsesTolerance() && g.Tolerance != nil {
 		return ErrGroupFieldNotAllowed
+	}
+
+	if g.Type.UsesHealthCheck() {
+		if g.URL != "" && !validHTTPURL(g.URL) {
+			return ErrGroupURLInvalid
+		}
+
+		if g.Interval != nil && *g.Interval < 1 {
+			return ErrGroupIntervalInvalid
+		}
+	}
+
+	if g.Type.UsesTolerance() && g.Tolerance != nil && *g.Tolerance < 0 {
+		return ErrGroupToleranceInvalid
+	}
+
+	for _, m := range g.Members {
+		if m.Alias != "" && (strings.ContainsAny(m.Alias, ",") || strings.IndexFunc(m.Alias, isControl) >= 0) {
+			return ErrMemberAliasInvalid
+		}
 	}
 
 	return nil

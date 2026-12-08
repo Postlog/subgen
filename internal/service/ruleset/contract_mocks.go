@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	entity "github.com/postlog/subgen/internal/entity"
 	mihomo "github.com/postlog/subgen/internal/mihomo"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -69,6 +70,21 @@ func (m *MockroutingRepo) MirroredProviders(ctx context.Context) ([]mihomo.RuleP
 func (mr *MockroutingRepoMockRecorder) MirroredProviders(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MirroredProviders", reflect.TypeOf((*MockroutingRepo)(nil).MirroredProviders), ctx)
+}
+
+// MirroredProvidersDetailed mocks base method.
+func (m *MockroutingRepo) MirroredProvidersDetailed(ctx context.Context, configID *int64) ([]entity.MirroredProviderInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MirroredProvidersDetailed", ctx, configID)
+	ret0, _ := ret[0].([]entity.MirroredProviderInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MirroredProvidersDetailed indicates an expected call of MirroredProvidersDetailed.
+func (mr *MockroutingRepoMockRecorder) MirroredProvidersDetailed(ctx, configID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MirroredProvidersDetailed", reflect.TypeOf((*MockroutingRepo)(nil).MirroredProvidersDetailed), ctx, configID)
 }
 
 // MockproxyResolver is a mock of proxyResolver interface.

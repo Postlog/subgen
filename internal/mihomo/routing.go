@@ -2,6 +2,12 @@ package mihomo
 
 import "strings"
 
+// EmptyProviderProxyName is the sentinel proxy name emitted inside a live
+// proxy-provider YAML document when no subscriber nodes match that provider. Mixed
+// groups hide it via exclude-filter so built-in DIRECT stays selectable, while pure use:
+// groups fall back to its direct outbound and evict stale disk cache files.
+const EmptyProviderProxyName = "__subgen_empty__"
+
 // RuleProviderSource describes where a rule-provider's rules come from: an external
 // upstream URL (optionally mirrored by subgen) or an authored matcher list edited in
 // subgen and served live per subscription token as classical text.
@@ -53,11 +59,10 @@ func RuleProviderBehaviors() []string { return []string{"domain", "ipcidr", "cla
 func RuleProviderFormats() []string   { return []string{"mrs", "yaml", "text"} }
 
 // GeneratedKeys are the top-level mihomo YAML keys subgen owns; the operator's base YAML
-// must not set them (render strips them, save rejects them). sub-rules is reserved: subgen
-// does not generate named sub-rule groups, but it owns the key so an operator cannot smuggle
-// a sub-rules section into the base YAML and collide with generation.
+// must not set them (render strips them, save rejects them). proxy-providers carries the
+// live node providers; sub-rules is owned for generated UDP guard rules.
 func GeneratedKeys() []string {
-	return []string{"proxies", "proxy-groups", "rules", "rule-providers", "sub-rules"}
+	return []string{"proxies", "proxy-providers", "proxy-groups", "rules", "rule-providers", "sub-rules"}
 }
 
 // File is the public name of the mirrored ruleset.

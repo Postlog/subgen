@@ -36,8 +36,6 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 				UDP:  oas.NewOptBool(in.UDP == nil || *in.UDP),
 				Kind: oas.NewOptString(in.Kind), // always explicit
 			}
-			// Return the non-secret hysteria2 params so the edit form prefills them; the
-			// password is write-only and deliberately never sent back.
 			if v := in.VLESS; v != nil {
 				item.Vless = oas.NewOptVlessSettings(oas.VlessSettings{
 					Network: v.Network, Security: v.Security, Flow: oas.NewOptString(v.Flow),
@@ -51,10 +49,12 @@ func (h *Handler) NodesGet(ctx context.Context) (oas.NodesGetRes, error) {
 
 			if in.Hysteria2 != nil {
 				item.Hysteria2 = oas.NewOptNodesGetOKNodesItemInboundsItemHysteria2(oas.NodesGetOKNodesItemInboundsItemHysteria2{
-					Obfs: oas.NewOptString(in.Hysteria2.Obfs),
-					Sni:  oas.NewOptString(in.Hysteria2.SNI),
-					Up:   oas.NewOptString(in.Hysteria2.Up),
-					Down: oas.NewOptString(in.Hysteria2.Down),
+					Password:     oas.NewOptString(in.Hysteria2.Password),
+					Obfs:         oas.NewOptString(in.Hysteria2.Obfs),
+					ObfsPassword: oas.NewOptString(in.Hysteria2.ObfsPassword),
+					Sni:          oas.NewOptString(in.Hysteria2.SNI),
+					Up:           oas.NewOptString(in.Hysteria2.Up),
+					Down:         oas.NewOptString(in.Hysteria2.Down),
 				})
 			}
 

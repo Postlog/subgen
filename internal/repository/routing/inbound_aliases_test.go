@@ -38,11 +38,13 @@ func TestRepository_InboundAliases(t *testing.T) {
 		{"two aliases", custom, map[int64]string{n.Smart.ID: "home", n.Force.ID: "home"}, nil, mihomo.ErrAliasProxyConflict},
 		{"fleet name used by another inbound", custom, map[int64]string{n.Smart.ID: "force"}, nil, mihomo.ErrAliasProxyConflict},
 		{"group name", custom, map[int64]string{n.Smart.ID: "work"}, []mihomo.GroupDraft{dbtest.GroupWithInbound("work", n.Force.ID)}, mihomo.ErrAliasGroupConflict},
+		{"group collides with unaliased inbound", custom, map[int64]string{}, []mihomo.GroupDraft{dbtest.GroupWithInbound("smart", n.Force.ID)}, mihomo.ErrAliasGroupConflict},
 		{"built-in", custom, map[int64]string{n.Smart.ID: "DIRECT"}, nil, mihomo.ErrAliasReserved},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := r.SaveMihomoConfig(t.Context(), tc.config, mihomo.ConfigDraft{InboundAliases: tc.aliases, Groups: tc.groups})
-			require.ErrorIs(t, err, tc.want)
+			draft := mihomo.ConfigDraft{InboundAliases: tc.aliases, Groups: tc.groups}
+			require.ErrorIs(t, r.ValidateInboundAliases(t.Context(), draft), tc.want)
+			require.ErrorIs(t, r.SaveMihomoConfig(t.Context(), tc.config, draft), tc.want)
 		})
 	}
 }

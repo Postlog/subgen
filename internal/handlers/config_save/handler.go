@@ -20,6 +20,7 @@ import (
 // Exported so apitest can assert against them without duplicating the text.
 const (
 	MsgMemberAliasConflict = "%q is already used in this profile. Choose another group member alias."
+	MsgMemberAliasInvalid  = "Enter a group member alias without commas or control characters."
 	MsgInvalidAlias        = "Enter a subscription name without commas or line breaks."
 	MsgInvalidAliasRef     = "Each custom name must refer to a different existing inbound."
 	MsgAliasProxyConflict  = "Two inbounds use %q in this Mihomo config. Give them different names."
@@ -27,28 +28,34 @@ const (
 	MsgAliasReserved       = "%q is a built-in Mihomo name. Choose another inbound name."
 	MsgSaved               = "Config saved"
 
-	MsgGroupNameEmpty   = "Enter a proxy-group name"
-	MsgGroupNameTaken   = "A proxy-group with this name already exists"
-	MsgGroupUnknownType = "Unknown proxy-group type"
-	MsgGroupNoMembers   = "Empty proxy-group"
-	MsgGroupCycle       = "Proxy-groups form a cyclic reference"
-	MsgGroupFieldNA     = "This field does not apply to this proxy-group type"
-	MsgBadRef           = "Invalid rule/group-member target"
-	MsgGroupRefRange    = "Reference to a non-existent group"
-	MsgUnknownRuleType  = "Unknown rule type"
-	MsgMatchNotLast     = "The MATCH rule must be last"
-	MsgRuleValueReq     = "The rule has no value"
-	MsgRuleValueInvalid = "The rule value must not contain control characters"
-	MsgRulePayloadNA    = "This rule type does not accept a value"
-	MsgNoResolveNA      = "no-resolve does not apply to this rule type"
-	MsgChildrenNA       = "Nested rules are allowed only for logical rules (AND/OR/NOT)"
-	MsgNotArity         = "NOT must contain exactly one nested rule"
-	MsgLogicalArity     = "AND/OR must contain at least two nested rules"
-	MsgMatchChild       = "MATCH cannot be used as a nested rule"
-	MsgTargetRequired   = "The rule has no target"
-	MsgChildTarget      = "A nested rule must not have a target"
-	MsgBaseYAMLInvalid  = "Invalid YAML — check the syntax"
-	MsgGeneratedKey     = "Remove the generated sections from the YAML"
+	MsgGroupNameEmpty        = "Enter a proxy-group name"
+	MsgGroupNameInvalid      = "The proxy-group name must not be . or .., reserved, or contain / \\ , or control characters"
+	MsgGroupNameTaken        = "A proxy-group with this name already exists"
+	MsgGroupUnknownType      = "Unknown proxy-group type"
+	MsgGroupNoMembers        = "Empty proxy-group"
+	MsgGroupCycle            = "Proxy-groups form a cyclic reference"
+	MsgGroupFieldNA          = "This field does not apply to this proxy-group type"
+	MsgGroupURLInvalid       = "Proxy-group health-check URL must be a valid http(s) URL without credentials"
+	MsgGroupIntervalInvalid  = "Proxy-group health-check interval must be a positive number of seconds"
+	MsgGroupToleranceInvalid = "Proxy-group tolerance must be a non-negative number of milliseconds"
+	MsgBadRef                = "Invalid rule/group-member target"
+	MsgGroupRefRange         = "Reference to a non-existent group"
+	MsgUnknownRuleType       = "Unknown rule type"
+	MsgMatchNotLast          = "The MATCH rule must be last"
+	MsgRuleValueReq          = "The rule has no value"
+	MsgRuleValueInvalid      = "The rule value is invalid for this rule type"
+	MsgRulePayloadNA         = "This rule type does not accept a value"
+	MsgNoResolveNA           = "no-resolve does not apply to this rule type"
+	MsgChildrenNA            = "Nested rules are allowed only for logical rules (AND/OR/NOT)"
+	MsgNotArity              = "NOT must contain exactly one nested rule"
+	MsgLogicalArity          = "AND/OR must contain at least two nested rules"
+	MsgMatchChild            = "MATCH cannot be used as a nested rule"
+	MsgTargetRequired        = "The rule has no target"
+	MsgChildTarget           = "A nested rule must not have a target"
+	MsgBaseYAMLInvalid       = "Invalid YAML — check the syntax"
+	MsgBaseYAMLTooLarge      = "Base YAML exceeds the 256 KB size limit"
+	MsgRuleDepth             = "Logical rule nesting depth exceeds the limit (max 8)"
+	MsgGeneratedKey          = "Remove the generated sections from the YAML"
 
 	MsgProviderNameEmpty             = "Enter a rule-provider name"
 	MsgProviderNameInvalid           = "The rule-provider name must not be . or .. or contain / \\ , or control characters"
@@ -56,15 +63,20 @@ const (
 	MsgProviderBadBehavior           = "Unknown rule-provider behavior"
 	MsgProviderBadFormat             = "Unknown rule-provider format"
 	MsgProviderURLEmpty              = "Enter the rule-provider URL"
+	MsgProviderURLInvalid            = "Rule-provider URL must be a valid http(s) URL without credentials"
+	MsgProviderIntervalInvalid       = "Rule-provider refresh interval must be a positive number of seconds"
+	MsgProviderMirrorIntervalInvalid = "Rule-provider mirror TTL must be non-negative"
 	MsgProviderAuthoredURLSet        = "An authored rule-provider must not have a URL"
 	MsgProviderAuthoredNeedsMatchers = "Add at least one rule to the authored rule-provider"
 	MsgProviderMatcherUnsupported    = "MATCH and RULE-SET cannot be used in an authored rule-provider"
 	MsgRuleSetUnknownProv            = "RULE-SET references a non-existent rule-provider"
 
-	MsgProfileTitleEmpty      = "Enter the profile title prefix"
-	MsgProfileFilenameEmpty   = "Enter the filename prefix"
-	MsgProfileFilenameInvalid = "The filename prefix must not contain / \\ or control characters"
-	MsgProfileIntervalInvalid = "Update interval must be a positive number of hours"
+	MsgProfileTitleEmpty             = "Enter the profile title prefix"
+	MsgProfileTitleInvalid           = "The profile title prefix must not contain control characters"
+	MsgProfileFilenameEmpty          = "Enter the filename prefix"
+	MsgProfileFilenameInvalid        = "The filename prefix must not contain / \\ or control characters"
+	MsgProfileIntervalInvalid        = "Update interval must be a positive number of hours"
+	MsgProfileProxiesIntervalInvalid = "Nodes refresh interval must be a positive number of seconds"
 
 	MsgUserConfigMissing = "The user has no custom config"
 	MsgProviderNameTaken = "A rule-provider with this name already exists"
@@ -94,27 +106,7 @@ func (h *Handler) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.C
 
 	draft, err := mihomo.DecodeConfig(raw)
 	if err == nil {
-		err = mihomo.ValidateBaseYAML(draft.BaseYAML)
-	}
-
-	if err == nil {
-		err = mihomo.ValidateProxyGroups(draft.Groups)
-	}
-
-	if err == nil {
-		err = mihomo.ValidateRoutingRules(draft.Rules, len(draft.Groups), len(draft.Providers))
-	}
-
-	if err == nil {
-		err = mihomo.ValidateRuleProviders(draft.Providers)
-	}
-
-	if err == nil {
-		err = mihomo.ValidateUDPGuards(draft)
-	}
-
-	if err == nil {
-		err = mihomo.ValidateProfile(draft.Profile)
+		err = mihomo.ValidateDraft(draft)
 	}
 
 	if err != nil {
@@ -180,12 +172,16 @@ func validationMessage(err error) (string, bool) {
 	}
 
 	switch {
+	case errors.Is(err, mihomo.ErrMemberAliasInvalid):
+		return MsgMemberAliasInvalid, true
 	case errors.Is(err, mihomo.ErrInboundAliasRef):
 		return MsgInvalidAliasRef, true
 	case errors.Is(err, mihomo.ErrInboundAliasInvalid):
 		return MsgInvalidAlias, true
 	case errors.Is(err, mihomo.ErrGroupNameEmpty):
 		return MsgGroupNameEmpty, true
+	case errors.Is(err, mihomo.ErrGroupNameInvalid):
+		return MsgGroupNameInvalid, true
 	case errors.Is(err, mihomo.ErrGroupNameTaken):
 		return MsgGroupNameTaken, true
 	case errors.Is(err, mihomo.ErrGroupUnknownType):
@@ -196,6 +192,12 @@ func validationMessage(err error) (string, bool) {
 		return MsgGroupCycle, true
 	case errors.Is(err, mihomo.ErrGroupFieldNotAllowed):
 		return MsgGroupFieldNA, true
+	case errors.Is(err, mihomo.ErrGroupURLInvalid):
+		return MsgGroupURLInvalid, true
+	case errors.Is(err, mihomo.ErrGroupIntervalInvalid):
+		return MsgGroupIntervalInvalid, true
+	case errors.Is(err, mihomo.ErrGroupToleranceInvalid):
+		return MsgGroupToleranceInvalid, true
 	case errors.Is(err, mihomo.ErrUDPGuardPass):
 		return "Generated UDP rules require routing groups without PASS members. Use PASS as a rule target instead.", true
 	case errors.Is(err, mihomo.ErrBadRef):
@@ -226,8 +228,12 @@ func validationMessage(err error) (string, bool) {
 		return MsgTargetRequired, true
 	case errors.Is(err, mihomo.ErrChildTarget):
 		return MsgChildTarget, true
+	case errors.Is(err, mihomo.ErrRuleDepthExceeded):
+		return MsgRuleDepth, true
 	case errors.Is(err, mihomo.ErrBaseYAMLInvalid):
 		return MsgBaseYAMLInvalid, true
+	case errors.Is(err, mihomo.ErrBaseYAMLTooLarge):
+		return MsgBaseYAMLTooLarge, true
 	case errors.Is(err, mihomo.ErrGeneratedKeyPresent):
 		return MsgGeneratedKey, true
 	case errors.Is(err, mihomo.ErrProviderNameEmpty):
@@ -242,6 +248,12 @@ func validationMessage(err error) (string, bool) {
 		return MsgProviderBadFormat, true
 	case errors.Is(err, mihomo.ErrProviderURLEmpty):
 		return MsgProviderURLEmpty, true
+	case errors.Is(err, mihomo.ErrProviderURLInvalid):
+		return MsgProviderURLInvalid, true
+	case errors.Is(err, mihomo.ErrProviderIntervalInvalid):
+		return MsgProviderIntervalInvalid, true
+	case errors.Is(err, mihomo.ErrProviderMirrorIntervalInvalid):
+		return MsgProviderMirrorIntervalInvalid, true
 	case errors.Is(err, mihomo.ErrProviderAuthoredURLSet):
 		return MsgProviderAuthoredURLSet, true
 	case errors.Is(err, mihomo.ErrProviderAuthoredNeedsMatchers):
@@ -252,12 +264,16 @@ func validationMessage(err error) (string, bool) {
 		return MsgRuleSetUnknownProv, true
 	case errors.Is(err, mihomo.ErrProfileTitleEmpty):
 		return MsgProfileTitleEmpty, true
+	case errors.Is(err, mihomo.ErrProfileTitleInvalid):
+		return MsgProfileTitleInvalid, true
 	case errors.Is(err, mihomo.ErrProfileFilenameEmpty):
 		return MsgProfileFilenameEmpty, true
 	case errors.Is(err, mihomo.ErrProfileFilenameInvalid):
 		return MsgProfileFilenameInvalid, true
 	case errors.Is(err, mihomo.ErrProfileUpdateIntervalInvalid):
 		return MsgProfileIntervalInvalid, true
+	case errors.Is(err, mihomo.ErrProfileProxiesIntervalInvalid):
+		return MsgProfileProxiesIntervalInvalid, true
 	default:
 		return "", false
 	}

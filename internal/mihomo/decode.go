@@ -66,6 +66,7 @@ type configDTO struct {
 	ProfileTitle          string        `json:"profileTitle"`
 	Filename              string        `json:"filename"`
 	ProfileUpdateInterval int           `json:"profileUpdateInterval"`
+	ProxiesInterval       int           `json:"proxiesInterval"`
 }
 
 // DecodeConfig unmarshals the raw mihomo-config JSON (the admin form payload) into a
@@ -145,7 +146,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 		aliases = make(map[int64]string, len(dto.InboundAliases))
 		for _, a := range dto.InboundAliases {
 			name := strings.TrimSpace(a.Name)
-			if name == "" || strings.ContainsAny(name, ",\r\n") {
+			if name == "" || strings.ContainsAny(name, ",") || strings.IndexFunc(name, isControl) >= 0 {
 				return ConfigDraft{}, ErrInboundAliasInvalid
 			}
 
@@ -169,6 +170,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 			Title:               strings.TrimSpace(dto.ProfileTitle),
 			Filename:            strings.TrimSpace(dto.Filename),
 			UpdateInterval:      dto.ProfileUpdateInterval,
+			ProxiesInterval:     dto.ProxiesInterval,
 		},
 	}, nil
 }

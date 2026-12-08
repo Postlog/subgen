@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	observationTTL        = 15 * time.Second
-	partialObservationTTL = 3 * time.Second
+	observationTTL           = 15 * time.Second
+	partialObservationTTL    = 3 * time.Second
+	clientInvalidateCooldown = 5 * time.Second
 )
 
 type observation struct {
@@ -49,6 +50,23 @@ func (s *Service) InvalidateObservations() {
 	s.mu.Lock()
 	s.observation = nil
 	s.mu.Unlock()
+}
+
+// InvalidateObservationsThrottled invalidates the observation cache for client-initiated
+// refresh requests, enforcing a 5-second cooldown to prevent panel-poll amplification.
+func (s *Service) InvalidateObservationsThrottled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := time.Now()
+	if !s.lastClientI.IsZero() && now.Sub(s.lastClientI) < clientInvalidateCooldown {
+		return false
+	}
+
+	s.lastClientI = now
+	s.observation = nil
+
+	return true
 }
 
 func (s *Service) observe(parent context.Context, o *observation) {

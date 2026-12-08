@@ -22,15 +22,16 @@ const (
 	MsgNodeNameTaken     = "A node with this name already exists"
 	MsgInboundDuplicate  = "Inbound name already used in the fleet"
 
-	MsgNodeName          = "Node name: allowed characters are a-z, 0-9, -, space and country flags"
-	MsgHost              = "VPN host address is invalid — expected a host or IP (no scheme or port)"
-	MsgPanelURL          = "3x-ui base URL is invalid — expected https://host:port (no path)"
-	MsgBasePath          = "Enter the panel base path (e.g. /secret/)"
-	MsgNoInbounds        = "Add at least one inbound"
-	MsgInboundName       = "Inbound name: allowed characters are a-z, 0-9, -, space and country flags"
-	MsgInboundPort       = "Inbound port must be a number between 1 and 65535"
-	MsgInboundNameUq     = "Duplicate inbound name"
-	MsgInboundReferenced = "Inbound is in use — first detach users and rules from it"
+	MsgNodeName           = "Node name: allowed characters are a-z, 0-9, -, space and country flags"
+	MsgHost               = "VPN host address is invalid — expected a host or IP (no scheme or port)"
+	MsgPanelURL           = "3x-ui base URL is invalid — expected https://host:port (no path)"
+	MsgBasePath           = "Enter a valid panel base path (e.g. /secret/)"
+	MsgPanelTokenRequired = "Changing the 3x-ui panel URL or base path requires entering the API token again"
+	MsgNoInbounds         = "Add at least one inbound"
+	MsgInboundName        = "Inbound name: allowed characters are a-z, 0-9, -, space and country flags"
+	MsgInboundPort        = "Inbound port must be a number between 1 and 65535"
+	MsgInboundNameUq      = "Duplicate inbound name"
+	MsgInboundReferenced  = "Inbound is in use — first detach users and rules from it"
 
 	MsgInboundKind     = "Inbound kind must be vless or hysteria2"
 	MsgInboundSettings = "Hysteria2 settings are missing, or set on a non-hysteria2 inbound"
@@ -184,6 +185,8 @@ func (h *Handler) mapErr(name string, err error) (oas.NodeSaveRes, error) {
 		return bad(MsgPanelURL)
 	case errors.Is(err, entity.ErrValidationBasePath):
 		return bad(MsgBasePath)
+	case errors.Is(err, entity.ErrValidationPanelTokenRequired):
+		return bad(MsgPanelTokenRequired)
 	case errors.Is(err, entity.ErrValidationNoInbounds):
 		return bad(MsgNoInbounds)
 	case errors.Is(err, entity.ErrValidationInboundName):

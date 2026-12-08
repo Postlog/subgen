@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 
 	"github.com/postlog/subgen/internal/mihomo"
 	"github.com/postlog/subgen/internal/repository/dberr"
@@ -86,13 +85,9 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 	}
 	defer rows.Close()
 
-	reserved := map[string]error{"GLOBAL": mihomo.ErrAliasReserved, "COMPATIBLE": mihomo.ErrAliasReserved, "PASS-RULE": mihomo.ErrAliasReserved}
-	for _, kind := range mihomo.BuiltinPolicyKinds() {
-		reserved[strings.ToUpper(string(kind))] = mihomo.ErrAliasReserved
-	}
-
+	groupNames := make(map[string]bool, len(draft.Groups))
 	for _, g := range draft.Groups {
-		reserved[g.Name] = mihomo.ErrAliasGroupConflict
+		groupNames[g.Name] = true
 	}
 
 	for rows.Next() {
@@ -108,20 +103,51 @@ func saveInboundAliases(ctx context.Context, tx *sql.Tx, configID int64, draft m
 			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasProxyConflict}
 		}
 
-		if conflict := reserved[name]; conflict != nil {
-			return mihomo.AliasConflict{Name: name, Err: conflict}
+		if groupNames[name] {
+			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasGroupConflict}
+		}
+
+		if mihomo.IsReservedPolicyName(name) {
+			return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasReserved}
 		}
 	}
 
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// Ensure no group name collides with an unaliased inbound's fleet name.
+	if len(groupNames) > 0 {
+		inRows, err := tx.QueryContext(ctx, `SELECT n.name FROM node_inbounds n
+			WHERE NOT EXISTS (
+				SELECT 1 FROM mihomo_inbound_aliases a WHERE a.config_id=? AND a.inbound_id=n.id
+			) ORDER BY n.id`, configID)
+		if err != nil {
+			return fmt.Errorf("tx.QueryContext: %w", err)
+		}
+		defer inRows.Close()
+
+		for inRows.Next() {
+			var name string
+			if err := inRows.Scan(&name); err != nil {
+				return fmt.Errorf("inRows.Scan: %w", err)
+			}
+
+			if groupNames[name] {
+				return mihomo.AliasConflict{Name: name, Err: mihomo.ErrAliasGroupConflict}
+			}
+		}
+
+		if err := inRows.Err(); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func validateMemberAliasNames(ctx context.Context, tx *sql.Tx, configID int64, groups []mihomo.GroupDraft) error {
-	used := map[string]bool{"GLOBAL": true, "COMPATIBLE": true, "PASS-RULE": true}
-	for _, kind := range mihomo.BuiltinPolicyKinds() {
-		used[strings.ToUpper(string(kind))] = true
-	}
-
+	used := make(map[string]bool, len(groups))
 	for _, g := range groups {
 		used[g.Name] = true
 	}
@@ -136,7 +162,7 @@ func validateMemberAliasNames(ctx context.Context, tx *sql.Tx, configID int64, g
 
 			hasAlias = true
 
-			if used[m.Alias] {
+			if mihomo.IsReservedPolicyName(m.Alias) || used[m.Alias] {
 				return mihomo.AliasConflict{Name: m.Alias, Err: mihomo.ErrMemberAliasConflict}
 			}
 

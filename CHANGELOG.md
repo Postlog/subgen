@@ -6,9 +6,29 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-08 — Manage dynamic outbound proxies in admin UI
+## 2026-12-08 — Manage dynamic outbound proxies in admin UI and MCP (#155)
 
-Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`) edited live from a new `Proxy` dialog in the admin header (with a `Test` reachability/handshake button, synchronized in both the node and rule-provider editors) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
+Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`, with separate optional username/password fields, bullet-masked display URLs, and a password reveal eye toggle) edited live from a new `Proxy` dialog in the admin header (with a `Test` reachability/handshake button, synchronized in both the node and rule-provider editors) and via scoped MCP tools (`subgen_list_proxies` with optional `mcp:admin` `show_password`, `subgen_save_proxy`, `subgen_delete_proxy`, `subgen_test_proxy`, plus `proxy_ids` on node, Mihomo config, and provider-check tools) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
+
+## 2026-12-08 — Harden input validation across Mihomo config, nodes, and admin UI
+
+Enforce positive refresh intervals on rule-providers and proxy-group health checks, validate health-check URLs and non-negative tolerances, reject control characters and syntax-breaking values on routing rules (including typed checks for CIDR/IPv6/port/network/ASN/DSCP/regex matchers), group member aliases, and profile titles, forbid reserved Mihomo policy names on proxy-groups and inbounds (plus group vs. unaliased inbound collisions), unify strict draft validation through `mihomo.ValidateDraft`, and add matching inline validation in the admin SPA (config warnings, rule-provider modal, user modal, and node modal).
+
+## 2026-12-08 — Add MCP render tools for live proxy-providers and authored rule-providers (#158)
+
+Add `subgen_render_user_proxy_provider` (`scope`: `all`, `group`, `inbound`) and `subgen_render_user_rule_provider` read-only MCP tools to inspect rendered live proxy-provider YAML and authored classical rule-provider text without recording client fetches.
+
+## 2026-12-08 — Allow clicking to pin help and admin-note popovers (#157)
+
+Allow clicking any help `?` icon or user admin-note icon in the admin UI (on desktop as well as touch) to pin its popover open so text can be selected and copied. Clicking outside the popover, pressing Escape, or clicking the icon again unpins it back to show-on-hover behavior.
+
+## 2026-12-08 — Deliver subscriber proxies via live proxy-providers (#156)
+
+Deliver Mihomo subscriber nodes through server-filtered per-group and per-inbound HTTP `proxy-providers` (`/sub/{kind}/{token}/proxies*`) with configurable refresh interval, health-check propagation, hidden wrapper groups for direct inbound rules, and `direct` cache-eviction fallback on revocation. [OpenSpec change](openspec/changes/archive/2026-12-07-live-proxy-providers/).
+
+## 2026-12-08 — Built-in MCP server with OAuth 2.1 and security hardening (#154)
+
+Add an opt-in stateless Streamable HTTP MCP server (`/mcp`, `SUBGEN_MCP_ENABLED`) with 33 typed, hierarchically scoped `subgen_*` tools (`mcp:read`, `mcp:write`, `mcp:admin`), a built-in OAuth 2.1 Authorization Server (RFC 9728/8414 discovery, RFC 7591 DCR, Double-Submit CSRF consent, PKCE `S256`, rotating refresh tokens with reuse detection, code-replay revocation, and optional static Bearer token), and session management via `/admin/api/mcp/sessions*` and `subctl`. Harden 3x-ui token reuse on node URL/path changes, disable HTTP redirects in the 3x-ui client, enforce connect-time public-IP SSRF protection and streaming memory limits on rule-provider checks and mirrors, sanitize `/sub` client headers, coalesce fleet reads, add `GOMEMLIMIT=256MiB`, and expose client-facing Hysteria2 passwords as plain editable fields in the admin API and UI. [OpenSpec change](openspec/changes/archive/2026-12-07-add-mcp-server/).
 
 ## 2026-12-07 — Author and serve live classical rule-providers (#150)
 

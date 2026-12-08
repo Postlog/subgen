@@ -55,15 +55,26 @@ func (h *Handler) ProxiesGet(ctx context.Context) (oas.ProxiesGetRes, error) {
 			})
 		}
 
-		outProxies = append(outProxies, oas.ProxiesGetOKProxiesItem{
+		baseURL, username, password := netproxy.SplitURL(p.URL)
+
+		item := oas.ProxiesGetOKProxiesItem{
 			ID:            p.ID,
 			Name:          p.Name,
-			URL:           p.URL,
+			URL:           baseURL,
 			RedactedUrl:   netproxy.RedactURL(p.URL),
 			Enabled:       p.Enabled,
 			NodeIds:       nodeIDs,
 			RuleProviders: rps,
-		})
+		}
+		if username != "" {
+			item.Username = oas.NewOptString(username)
+		}
+
+		if password != "" {
+			item.Password = oas.NewOptString(password)
+		}
+
+		outProxies = append(outProxies, item)
 	}
 
 	outNodes := make([]oas.ProxiesGetOKNodesItem, 0, len(nodes))

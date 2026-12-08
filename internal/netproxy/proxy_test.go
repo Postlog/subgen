@@ -78,6 +78,27 @@ func TestPickRandom(t *testing.T) {
 func TestRedactURL(t *testing.T) {
 	t.Parallel()
 
-	require.Equal(t, "socks5://user:xxxxx@127.0.0.1:1080", netproxy.RedactURL("socks5://user:secret@127.0.0.1:1080"))
+	require.Equal(t, "socks5://user:•••••@127.0.0.1:1080", netproxy.RedactURL("socks5://user:secret@127.0.0.1:1080"))
+	require.Equal(t, "socks5://user@127.0.0.1:1080", netproxy.RedactURL("socks5://user@127.0.0.1:1080"))
 	require.Equal(t, "socks5://172.18.0.1:10898", netproxy.RedactURL("socks5://172.18.0.1:10898"))
+}
+
+func TestSplitAndComposeURL(t *testing.T) {
+	t.Parallel()
+
+	base, user, pass := netproxy.SplitURL("socks5://alice:s3cr%40t@172.18.0.1:10898")
+	require.Equal(t, "socks5://172.18.0.1:10898", base)
+	require.Equal(t, "alice", user)
+	require.Equal(t, "s3cr@t", pass)
+	require.True(t, netproxy.HasPassword("socks5://alice:s3cr%40t@172.18.0.1:10898"))
+	require.False(t, netproxy.HasPassword("socks5://alice@172.18.0.1:10898"))
+
+	composed, err := netproxy.ComposeURL(base, user, pass)
+	require.NoError(t, err)
+	require.Equal(t, "socks5://alice:s3cr%40t@172.18.0.1:10898", composed)
+
+	// Empty username/password preserves any embedded creds in rawURL.
+	passthrough, err := netproxy.ComposeURL("http://bob:pw@10.0.0.1:3128", "", "")
+	require.NoError(t, err)
+	require.Equal(t, "http://bob:pw@10.0.0.1:3128", passthrough)
 }

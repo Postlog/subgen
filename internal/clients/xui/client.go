@@ -33,6 +33,11 @@ func New() *Client {
 	return &Client{
 		hc: &http.Client{
 			Timeout: 15 * time.Second,
+			// Never follow HTTP redirects: a 30x response must not forward the 3x-ui
+			// Bearer API token to an arbitrary host or path.
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 			Transport: &http.Transport{
 				Proxy:           netproxy.ProxyFunc,
 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // panels serve their own cert over loopback/LAN

@@ -9,6 +9,7 @@ import (
 
 type proxiesRepo interface {
 	List(ctx context.Context) ([]entity.OutboundProxy, error)
+	Get(ctx context.Context, id int64) (entity.OutboundProxy, error)
 	Create(ctx context.Context, p entity.OutboundProxy) (int64, error)
 	Update(ctx context.Context, p entity.OutboundProxy) error
 	Delete(ctx context.Context, id int64) error

@@ -27,6 +27,10 @@ get:
                       type: string
                     url:
                       type: string
+                    username:
+                      type: string
+                    password:
+                      type: string
                     redactedUrl:
                       type: string
                     enabled:

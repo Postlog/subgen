@@ -36,6 +36,16 @@ func (s *Service) List(ctx context.Context) ([]entity.OutboundProxy, error) {
 	return list, nil
 }
 
+// Get returns one outbound proxy by id with its bindings, or entity.ErrProxyNotFound.
+func (s *Service) Get(ctx context.Context, id int64) (entity.OutboundProxy, error) {
+	p, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return entity.OutboundProxy{}, fmt.Errorf("proxies.Get: %w", err)
+	}
+
+	return p, nil
+}
+
 // ListMirroredProviders returns all external mirrored rule-providers selectable in the UI.
 func (s *Service) ListMirroredProviders(ctx context.Context) ([]entity.MirroredProviderOption, error) {
 	opts, err := s.repo.ListMirroredProviders(ctx)

@@ -3,32 +3,23 @@ package config
 import (
 	"bufio"
 	"fmt"
+	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 
 	"github.com/caarlos0/env/v11"
+
+	"github.com/postlog/subgen/internal/entity"
 )
+
+const minMCPTokenLen = 32
 
 // Load builds the bootstrap config from the process environment. If envFile is
 // non-empty and the file exists, its KEY=VALUE lines are loaded first (without
 // overriding variables already set in the environment), so a local `.env` next to
 // the binary and a systemd/Docker EnvironmentFile both work. The struct is then
 // parsed from the environment via its `env` tags and validated.
-//
-// Recognised variables (all optional except SUBGEN_SECRET):
-//
-//	SUBGEN_SECRET                  HMAC key for sub tokens + admin sessions (required)
-//	SUBGEN_LISTEN                  listen address           (default 0.0.0.0:2097)
-//	SUBGEN_TLS_CERT, SUBGEN_TLS_KEY  TLS cert/key paths; both empty => plain HTTP
-//	SUBGEN_PUBLIC_BASE             external base URL, e.g. https://host:2097/
-//	SUBGEN_DB_PATH                 SQLite path              (default db/subgen.db)
-//	SUBGEN_STATIC_DIR              serve admin assets from this on-disk dir (live,
-//	                               no rebuild); empty => embedded copy (default)
-//	SUBGEN_ADMIN_USER              admin login              (default admin)
-//	SUBGEN_ADMIN_PASSWORD          admin password (required; gates the admin API)
-//
-// Subscription-profile knobs (title, filename, update interval) are NOT here — they are
-// per-config operational data, edited in the admin "Config" tab and stored in mihomo_profile.
 func Load(envFile string) (Config, error) {
 	if err := loadDotenv(envFile); err != nil {
 		return Config{}, err
@@ -38,6 +29,10 @@ func Load(envFile string) (Config, error) {
 	if err := env.Parse(&c); err != nil {
 		return Config{}, fmt.Errorf("parse env: %w", err)
 	}
+
+	c.TrustedProxies = cleanList(c.TrustedProxies)
+	c.MCPAllowedOrigins = cleanList(c.MCPAllowedOrigins)
+	c.MCPOAuthRedirectURIs = cleanList(c.MCPOAuthRedirectURIs)
 
 	if err := validate(c); err != nil {
 		return Config{}, err
@@ -68,11 +63,94 @@ func validate(c Config) error {
 		return fmt.Errorf("SUBGEN_ADMIN_PASSWORD is required (gates the admin API)")
 	}
 
+	if c.PublicBase == "" {
+		return fmt.Errorf("SUBGEN_PUBLIC_BASE is required (e.g. https://sub.example.com)")
+	}
+
+	if !validPublicBase(c.PublicBase) {
+		return fmt.Errorf("SUBGEN_PUBLIC_BASE must be an http:// or https:// URL with a host")
+	}
+
 	if (c.TLSCert == "") != (c.TLSKey == "") {
 		return fmt.Errorf("set both SUBGEN_TLS_CERT and SUBGEN_TLS_KEY, or neither (plain HTTP)")
 	}
 
+	for _, cidr := range c.TrustedProxies {
+		if _, err := netip.ParsePrefix(cidr); err != nil {
+			if _, addrErr := netip.ParseAddr(cidr); addrErr != nil {
+				return fmt.Errorf("invalid SUBGEN_TRUSTED_PROXIES entry %q", cidr)
+			}
+		}
+	}
+
+	return validateMCP(c)
+}
+
+func validateMCP(c Config) error {
+	if !c.MCPEnabled {
+		return nil
+	}
+
+	if !validPublicBase(c.PublicBase) {
+		return fmt.Errorf("SUBGEN_PUBLIC_BASE must be a valid http(s)://host[:port] URL when SUBGEN_MCP_ENABLED=true")
+	}
+
+	if !entity.MCPScope(c.MCPMaxScope).Valid() {
+		return fmt.Errorf("SUBGEN_MCP_MAX_SCOPE must be one of mcp:read, mcp:write, mcp:admin")
+	}
+
+	if c.MCPToken != "" && len(c.MCPToken) < minMCPTokenLen {
+		return fmt.Errorf("SUBGEN_MCP_TOKEN must be at least %d characters when set", minMCPTokenLen)
+	}
+
+	hasID := c.MCPOAuthClientID != ""
+	hasSecret := c.MCPOAuthClientSecret != ""
+	hasURIs := len(c.MCPOAuthRedirectURIs) > 0
+
+	if hasID || hasSecret || hasURIs {
+		if !hasID || !hasSecret || !hasURIs {
+			return fmt.Errorf("SUBGEN_MCP_OAUTH_CLIENT_ID, SUBGEN_MCP_OAUTH_CLIENT_SECRET, and SUBGEN_MCP_OAUTH_REDIRECT_URIS must all be set together")
+		}
+	}
+
+	for _, origin := range c.MCPAllowedOrigins {
+		if !validOrigin(origin) {
+			return fmt.Errorf("invalid SUBGEN_MCP_ALLOWED_ORIGINS entry %q", origin)
+		}
+	}
+
 	return nil
+}
+
+func validPublicBase(raw string) bool {
+	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(raw), "/"))
+	if err != nil {
+		return false
+	}
+
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == ""
+}
+
+func validOrigin(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.Path == "" && u.RawQuery == "" && u.Fragment == "" && u.User == nil
+}
+
+func cleanList(in []string) []string {
+	var out []string
+
+	for _, v := range in {
+		v = strings.TrimSpace(v)
+		if v != "" {
+			out = append(out, v)
+		}
+	}
+
+	return out
 }
 
 // loadDotenv parses a minimal .env file (KEY=VALUE per line, # comments, optional

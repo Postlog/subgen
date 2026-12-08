@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/mihomo"
 )
 
 // validateNode checks a node and its inbounds, normalising the base path (mutates n) and
@@ -16,6 +17,7 @@ import (
 // and UDP Hysteria2 both on 443). Node and inbound names allow spaces and country flags so
 // migrated proxy labels can be edited.
 func validateNode(n *entity.Node) error {
+	n.Name = strings.TrimSpace(n.Name)
 	if !isRegistryName(n.Name) {
 		return entity.ErrValidationNodeName
 	}
@@ -36,15 +38,22 @@ func validateNode(n *entity.Node) error {
 		n.PanelBasePath = "/" + n.PanelBasePath
 	}
 
+	if !validPanelBasePath(n.PanelBasePath) {
+		return entity.ErrValidationBasePath
+	}
+
 	if len(n.Inbounds) == 0 {
 		return entity.ErrValidationNoInbounds
 	}
 
 	seenName := map[string]bool{}
 
-	for _, in := range n.Inbounds {
+	for i := range n.Inbounds {
+		n.Inbounds[i].Name = strings.TrimSpace(n.Inbounds[i].Name)
+		in := n.Inbounds[i]
+
 		switch {
-		case !isRegistryName(in.Name):
+		case !isRegistryName(in.Name) || mihomo.IsReservedPolicyName(in.Name):
 			return entity.ErrValidationInboundName
 		case in.Port < 1 || in.Port > 65535:
 			return entity.ErrValidationInboundPort
@@ -184,16 +193,55 @@ func validPanelURL(s string) bool {
 	return true
 }
 
+// panelBasePathRe allows only clean URL path characters so panel_base_path cannot
+// inject query strings, fragments, userinfo, or traversal segments into the panel URL.
+var panelBasePathRe = regexp.MustCompile(`^/[A-Za-z0-9/_-]*$`)
+
+func validPanelBasePath(p string) bool {
+	return panelBasePathRe.MatchString(p) && !strings.Contains(p, "..")
+}
+
+func canonicalPanelURL(s string) string {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil {
+		return strings.TrimRight(strings.TrimSpace(s), "/")
+	}
+
+	u.Scheme = strings.ToLower(u.Scheme)
+	u.Host = strings.ToLower(u.Host)
+
+	return strings.TrimRight(u.String(), "/")
+}
+
+func canonicalPanelPath(s string) string {
+	p := strings.TrimSpace(s)
+	if p == "" {
+		return "/"
+	}
+
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+
+	trimmed := strings.TrimRight(p, "/")
+	if trimmed == "" {
+		return "/"
+	}
+
+	return trimmed
+}
+
 // reservedProxyKeys cannot be overridden via custom inbound options because they
 // define proxy identity, protocol, or routing-level UDP capability.
 var reservedProxyKeys = map[string]bool{
-	"name":     true,
-	"type":     true,
-	"server":   true,
-	"port":     true,
-	"uuid":     true,
-	"password": true,
-	"udp":      true,
+	"name":          true,
+	"type":          true,
+	"server":        true,
+	"port":          true,
+	"uuid":          true,
+	"password":      true,
+	"obfs-password": true,
+	"udp":           true,
 }
 
 // knownMapProxyKeys are rendered as nested maps by the Mihomo proxy renderer and

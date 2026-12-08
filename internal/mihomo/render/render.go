@@ -1,6 +1,6 @@
 // Package render turns a subscriber + operator config into a mihomo YAML config:
 // the operator's editable "base" YAML (dns, sniffer, knobs…) with the generated
-// sections (proxies, proxy-groups, rules, rule-providers) injected.
+// sections (proxy-providers, proxy-groups, rules, rule-providers, sub-rules) injected.
 package render
 
 import (
@@ -26,13 +26,13 @@ type Options struct {
 	HideGlobal          bool
 	BlockUnsupportedUDP bool
 	ConfigID            int64
-	InboundAliases      map[int64]string
 	BaseYAML            string
 	Rules               []mihomo.RoutingRule
 	Groups              []mihomo.ProxyGroup
 	Providers           []mihomo.RuleProvider
 	PublicBase          string
 	Token               string
+	ProxiesInterval     int
 }
 
 // OptionsFromProfile builds render options from a stored subscription profile so
@@ -40,30 +40,32 @@ type Options struct {
 func OptionsFromProfile(configID int64, stored mihomo.SubscriptionProfile, publicBase string) Options {
 	return Options{
 		ConfigID:            configID,
-		InboundAliases:      stored.InboundAliases,
 		BaseYAML:            stored.BaseYAML,
 		Rules:               stored.Rules,
 		Groups:              stored.Groups,
 		Providers:           stored.Providers,
 		HideGlobal:          stored.Profile.HideGlobal,
 		BlockUnsupportedUDP: stored.Profile.BlockUnsupportedUDP,
+		ProxiesInterval:     stored.Profile.ProxiesInterval,
 		PublicBase:          publicBase,
 	}
 }
 
 // Prepared holds subscriber-independent render state for one mihomo config (parsed base
-// YAML, precomputed rule-providers, static YAML digest, and group/provider name indexes).
-// Reusing it across subscribers avoids repeating YAML unmarshaling, provider hashing,
-// and static YAML encoding per user.
+// YAML, precomputed external rule-providers, static YAML digest, and group/provider name
+// indexes). Reusing it across subscribers avoids repeating YAML unmarshaling and static
+// YAML encoding per user.
 type Prepared struct {
 	base                map[string]any
 	externalProviders   map[string]any
 	authoredProviders   []mihomo.RuleProvider
 	publicBase          string
+	proxiesInterval     int
 	staticDigest        [32]byte
 	groupName           map[int64]string
 	providerName        map[int64]string
-	inboundAliases      map[int64]string
+	takenGroups         map[string]bool
+	takenProviderKeys   map[string]bool
 	rules               []mihomo.RoutingRule
 	groups              []mihomo.ProxyGroup
 	hideGlobal          bool
@@ -72,7 +74,7 @@ type Prepared struct {
 
 // subscriberSections holds the per-subscriber generated sections of a mihomo document.
 type subscriberSections struct {
-	proxies           []map[string]any
+	proxyProviders    map[string]any
 	groups            []map[string]any
 	rules             []string
 	subRules          map[string][]string
@@ -123,15 +125,35 @@ func Prepare(o Options) (*Prepared, error) {
 		providerName[rp.ID] = rp.Name
 	}
 
+	// Collect every group name (including hidden static-member alias selectors and GLOBAL)
+	// before allocating synthetic wrapper names or proxy-provider keys. Mihomo places each
+	// group's static proxies: into the same provider namespace as proxy-providers and
+	// reserves "default", so both namespaces share one collision-free set.
+	takenGroups := map[string]bool{"GLOBAL": true}
+	for _, g := range o.Groups {
+		takenGroups[g.Name] = true
+		for _, m := range g.Members {
+			if m.Kind != mihomo.PolicyInbound && m.Alias != "" {
+				takenGroups[m.Alias] = true
+			}
+		}
+	}
+
+	takenProviderKeys := make(map[string]bool, len(takenGroups)+1)
+	maps.Copy(takenProviderKeys, takenGroups)
+	takenProviderKeys["default"] = true
+
 	return &Prepared{
 		base:                base,
 		externalProviders:   extRP,
 		authoredProviders:   authRP,
 		publicBase:          o.PublicBase,
+		proxiesInterval:     o.ProxiesInterval,
 		staticDigest:        staticDigest,
 		groupName:           groupName,
 		providerName:        providerName,
-		inboundAliases:      o.InboundAliases,
+		takenGroups:         takenGroups,
+		takenProviderKeys:   takenProviderKeys,
 		rules:               o.Rules,
 		groups:              o.Groups,
 		hideGlobal:          o.HideGlobal,
@@ -139,7 +161,10 @@ func Prepare(o Options) (*Prepared, error) {
 	}, nil
 }
 
-// Render produces the mihomo YAML bytes for one subscriber.
+// Render produces the mihomo YAML bytes for one subscriber. Nodes are delivered through
+// server-filtered proxy-providers (per group and per direct inbound rule target, or a
+// single proxies provider attached to GLOBAL when no operator groups exist) rather than
+// an inline proxies: array, so the mihomo core refreshes them live while the tunnel is up.
 func Render(sub *entity.Subscriber, o Options) ([]byte, error) {
 	p, err := Prepare(o)
 	if err != nil {
@@ -177,26 +202,38 @@ func (p *Prepared) DeliveryDigest(sub *entity.Subscriber, token, title, filename
 
 func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscriberSections {
 	res := newEntityNameResolver(sub, p.groupName, p.providerName)
-
-	proxies := make([]map[string]any, 0, len(sub.Proxies))
-	for _, pr := range sub.Proxies {
-		if alias, ok := p.inboundAliases[pr.InboundID]; ok {
-			pr.Name = alias
-			res.inboundName[pr.InboundID] = alias
-		}
-
-		proxies = append(proxies, proxyToMap(pr))
+	o := Options{
+		HideGlobal:          p.hideGlobal,
+		BlockUnsupportedUDP: p.blockUnsupportedUDP,
+		PublicBase:          p.publicBase,
+		Token:               token,
+		ProxiesInterval:     p.proxiesInterval,
 	}
 
-	groups := buildGroups(p.groups, res)
-	if p.hideGlobal {
-		groups = hideGlobalGroup(groups, proxies)
-	}
+	takenGroups := make(map[string]bool, len(p.takenGroups))
+	maps.Copy(takenGroups, p.takenGroups)
 
-	rules, subRules := buildRules(p.rules, res, p.blockUnsupportedUDP)
+	takenProviderKeys := make(map[string]bool, len(p.takenProviderKeys))
+	maps.Copy(takenProviderKeys, p.takenProviderKeys)
+
+	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys)
+	rules, subRules, hiddenGroups, inboundProviders := buildRules(p.rules, res, o, takenGroups, takenProviderKeys)
+
+	maps.Copy(proxyProviders, inboundProviders)
+
+	groups = append(groups, hiddenGroups...)
+
+	switch {
+	case len(p.groups) == 0:
+		allKey := allocProviderKey("proxies", takenProviderKeys)
+		proxyProviders[allKey] = proxyProviderEntry(allProxiesProviderURL(o), o.ProxiesInterval, nil)
+		groups = minimalGlobalGroup(groups, allKey, o.HideGlobal)
+	case p.hideGlobal:
+		groups = hideGlobalGroup(groups)
+	}
 
 	return subscriberSections{
-		proxies:           proxies,
+		proxyProviders:    proxyProviders,
 		groups:            groups,
 		rules:             rules,
 		subRules:          subRules,
@@ -208,7 +245,10 @@ func (p *Prepared) assembleDoc(sec subscriberSections) map[string]any {
 	doc := make(map[string]any, len(p.base)+5)
 	maps.Copy(doc, p.base)
 
-	doc["proxies"] = sec.proxies
+	if len(sec.proxyProviders) > 0 {
+		doc["proxy-providers"] = sec.proxyProviders
+	}
+
 	doc["proxy-groups"] = sec.groups
 	doc["rules"] = sec.rules
 

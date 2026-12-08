@@ -53,6 +53,14 @@ type LoginRes interface {
 	loginRes()
 }
 
+type McpSessionRevokeRes interface {
+	mcpSessionRevokeRes()
+}
+
+type McpSessionsGetRes interface {
+	mcpSessionsGetRes()
+}
+
 type NodeDeleteRes interface {
 	nodeDeleteRes()
 }
@@ -75,6 +83,18 @@ type ProviderCheckRes interface {
 
 type RulesRes interface {
 	rulesRes()
+}
+
+type SubGroupProxiesRes interface {
+	subGroupProxiesRes()
+}
+
+type SubInboundProxiesRes interface {
+	subInboundProxiesRes()
+}
+
+type SubProxiesRes interface {
+	subProxiesRes()
 }
 
 type SubRes interface {

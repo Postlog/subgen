@@ -254,3 +254,340 @@ func TestHandler_SubRules(t *testing.T) {
 		})
 	}
 }
+
+func TestHandler_SubProxies(t *testing.T) {
+	internalErr := errors.New("fleet down")
+	matchingToken := token.Make(testSecret, "sub1")
+
+	tt := []struct {
+		name   string
+		params oas.SubProxiesParams
+
+		buildUsersMock    func(m *MockusersRepo)
+		buildFleetMock    func(m *MockfleetService)
+		buildRendererMock func(m *MockEngineRenderer)
+
+		err       error
+		assertRes func(t *testing.T, res oas.SubProxiesRes)
+	}{
+		{
+			name:   "notfound.unknown_kind",
+			params: oas.SubProxiesParams{Kind: "nope", Token: matchingToken},
+			assertRes: func(t *testing.T, res oas.SubProxiesRes) {
+				_, ok := res.(*oas.SubProxiesNotFound)
+				require.True(t, ok, "want *oas.SubProxiesNotFound, got %T", res)
+			},
+		},
+		{
+			name:   "notfound.unmatched_token",
+			params: oas.SubProxiesParams{Kind: "mihomo", Token: "deadbeef"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), "deadbeef").Return(nil, nil)
+			},
+			assertRes: func(t *testing.T, res oas.SubProxiesRes) {
+				_, ok := res.(*oas.SubProxiesNotFound)
+				require.True(t, ok, "want *oas.SubProxiesNotFound, got %T", res)
+			},
+		},
+		{
+			name:   "success",
+			params: oas.SubProxiesParams{Kind: "mihomo", Token: matchingToken},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildFleetMock: func(m *MockfleetService) {
+				m.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(&entity.Subscriber{SubID: "sub1"}, false, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderProxies(gomock.Any(), int64(7), gomock.Any()).DoAndReturn(func(_ context.Context, _ int64, load func() (*entity.Subscriber, error)) ([]byte, error) {
+					sub, err := load()
+					if err != nil {
+						return nil, err
+					}
+
+					if sub.SubID != "sub1" {
+						return nil, errors.New("unexpected sub")
+					}
+
+					return []byte("proxies: []\n"), nil
+				})
+			},
+			assertRes: func(t *testing.T, res oas.SubProxiesRes) {
+				ok, isOK := res.(*oas.SubProxiesOKHeaders)
+				require.True(t, isOK, "want *oas.SubProxiesOKHeaders, got %T", res)
+				assert.Equal(t, "nosniff", ok.XContentTypeOptions.Value)
+
+				body, err := io.ReadAll(ok.Response.Data)
+				require.NoError(t, err)
+				assert.Equal(t, "proxies: []\n", string(body))
+			},
+		},
+		{
+			name:   "error.fleet_failed",
+			params: oas.SubProxiesParams{Kind: "mihomo", Token: matchingToken},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildFleetMock: func(m *MockfleetService) {
+				m.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(nil, false, internalErr)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderProxies(gomock.Any(), int64(7), gomock.Any()).DoAndReturn(func(_ context.Context, _ int64, load func() (*entity.Subscriber, error)) ([]byte, error) {
+					_, err := load()
+					return nil, err
+				})
+			},
+			err: internalErr,
+		},
+	}
+
+	t.Parallel()
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+
+			users := NewMockusersRepo(ctrl)
+			if tc.buildUsersMock != nil {
+				tc.buildUsersMock(users)
+			}
+
+			fleet := NewMockfleetService(ctrl)
+			if tc.buildFleetMock != nil {
+				tc.buildFleetMock(fleet)
+			}
+
+			renderer := NewMockEngineRenderer(ctrl)
+			if tc.buildRendererMock != nil {
+				tc.buildRendererMock(renderer)
+			}
+
+			res, err := New(users, fleet, map[entity.ConfigKind]EngineRenderer{entity.ConfigKindMihomo: renderer}).
+				SubProxies(context.Background(), tc.params)
+
+			require.ErrorIs(t, err, tc.err)
+
+			if tc.assertRes != nil {
+				tc.assertRes(t, res)
+				return
+			}
+
+			assert.Nil(t, res)
+		})
+	}
+}
+
+func TestHandler_SubGroupProxies(t *testing.T) {
+	internalErr := errors.New("db down")
+	matchingToken := token.Make(testSecret, "sub1")
+
+	tt := []struct {
+		name   string
+		params oas.SubGroupProxiesParams
+
+		buildUsersMock    func(m *MockusersRepo)
+		buildFleetMock    func(m *MockfleetService)
+		buildRendererMock func(m *MockEngineRenderer)
+
+		err       error
+		assertRes func(t *testing.T, res oas.SubGroupProxiesRes)
+	}{
+		{
+			name:   "notfound.group_missing",
+			params: oas.SubGroupProxiesParams{Kind: "mihomo", Token: matchingToken, Name: "Missing"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderGroupProxies(gomock.Any(), int64(7), "Missing", gomock.Any()).Return(nil, false, nil)
+			},
+			assertRes: func(t *testing.T, res oas.SubGroupProxiesRes) {
+				_, ok := res.(*oas.SubGroupProxiesNotFound)
+				require.True(t, ok, "want *oas.SubGroupProxiesNotFound, got %T", res)
+			},
+		},
+		{
+			name:   "success",
+			params: oas.SubGroupProxiesParams{Kind: "mihomo", Token: matchingToken, Name: "Auto"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildFleetMock: func(m *MockfleetService) {
+				m.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(&entity.Subscriber{SubID: "sub1"}, false, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderGroupProxies(gomock.Any(), int64(7), "Auto", gomock.Any()).DoAndReturn(func(_ context.Context, _ int64, _ string, load func() (*entity.Subscriber, error)) ([]byte, bool, error) {
+					if _, err := load(); err != nil {
+						return nil, false, err
+					}
+
+					return []byte("proxies:\n  - name: NL\n"), true, nil
+				})
+			},
+			assertRes: func(t *testing.T, res oas.SubGroupProxiesRes) {
+				ok, isOK := res.(*oas.SubGroupProxiesOKHeaders)
+				require.True(t, isOK, "want *oas.SubGroupProxiesOKHeaders, got %T", res)
+				assert.Equal(t, "nosniff", ok.XContentTypeOptions.Value)
+
+				body, err := io.ReadAll(ok.Response.Data)
+				require.NoError(t, err)
+				assert.Equal(t, "proxies:\n  - name: NL\n", string(body))
+			},
+		},
+		{
+			name:   "error.render_failed",
+			params: oas.SubGroupProxiesParams{Kind: "mihomo", Token: matchingToken, Name: "Auto"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderGroupProxies(gomock.Any(), int64(7), "Auto", gomock.Any()).Return(nil, false, internalErr)
+			},
+			err: internalErr,
+		},
+	}
+
+	t.Parallel()
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+
+			users := NewMockusersRepo(ctrl)
+			if tc.buildUsersMock != nil {
+				tc.buildUsersMock(users)
+			}
+
+			fleet := NewMockfleetService(ctrl)
+			if tc.buildFleetMock != nil {
+				tc.buildFleetMock(fleet)
+			}
+
+			renderer := NewMockEngineRenderer(ctrl)
+			if tc.buildRendererMock != nil {
+				tc.buildRendererMock(renderer)
+			}
+
+			res, err := New(users, fleet, map[entity.ConfigKind]EngineRenderer{entity.ConfigKindMihomo: renderer}).
+				SubGroupProxies(context.Background(), tc.params)
+
+			require.ErrorIs(t, err, tc.err)
+
+			if tc.assertRes != nil {
+				tc.assertRes(t, res)
+				return
+			}
+
+			assert.Nil(t, res)
+		})
+	}
+}
+
+func TestHandler_SubInboundProxies(t *testing.T) {
+	internalErr := errors.New("db down")
+	matchingToken := token.Make(testSecret, "sub1")
+
+	tt := []struct {
+		name   string
+		params oas.SubInboundProxiesParams
+
+		buildUsersMock    func(m *MockusersRepo)
+		buildFleetMock    func(m *MockfleetService)
+		buildRendererMock func(m *MockEngineRenderer)
+
+		err       error
+		assertRes func(t *testing.T, res oas.SubInboundProxiesRes)
+	}{
+		{
+			name:   "notfound.unreferenced_inbound",
+			params: oas.SubInboundProxiesParams{Kind: "mihomo", Token: matchingToken, ID: 99},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderInboundProxy(gomock.Any(), int64(7), int64(99), gomock.Any()).Return(nil, false, nil)
+			},
+			assertRes: func(t *testing.T, res oas.SubInboundProxiesRes) {
+				_, ok := res.(*oas.SubInboundProxiesNotFound)
+				require.True(t, ok, "want *oas.SubInboundProxiesNotFound, got %T", res)
+			},
+		},
+		{
+			name:   "success",
+			params: oas.SubInboundProxiesParams{Kind: "mihomo", Token: matchingToken, ID: 30},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildFleetMock: func(m *MockfleetService) {
+				m.EXPECT().Subscriber(gomock.Any(), entity.User{ID: 7, Name: "alice", SubID: "sub1"}).Return(&entity.Subscriber{SubID: "sub1"}, false, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderInboundProxy(gomock.Any(), int64(7), int64(30), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ int64, load func() (*entity.Subscriber, error)) ([]byte, bool, error) {
+					if _, err := load(); err != nil {
+						return nil, false, err
+					}
+
+					return []byte("proxies:\n  - name: RU\n"), true, nil
+				})
+			},
+			assertRes: func(t *testing.T, res oas.SubInboundProxiesRes) {
+				ok, isOK := res.(*oas.SubInboundProxiesOKHeaders)
+				require.True(t, isOK, "want *oas.SubInboundProxiesOKHeaders, got %T", res)
+				assert.Equal(t, "nosniff", ok.XContentTypeOptions.Value)
+
+				body, err := io.ReadAll(ok.Response.Data)
+				require.NoError(t, err)
+				assert.Equal(t, "proxies:\n  - name: RU\n", string(body))
+			},
+		},
+		{
+			name:   "error.render_failed",
+			params: oas.SubInboundProxiesParams{Kind: "mihomo", Token: matchingToken, ID: 30},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderInboundProxy(gomock.Any(), int64(7), int64(30), gomock.Any()).Return(nil, false, internalErr)
+			},
+			err: internalErr,
+		},
+	}
+
+	t.Parallel()
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+
+			users := NewMockusersRepo(ctrl)
+			if tc.buildUsersMock != nil {
+				tc.buildUsersMock(users)
+			}
+
+			fleet := NewMockfleetService(ctrl)
+			if tc.buildFleetMock != nil {
+				tc.buildFleetMock(fleet)
+			}
+
+			renderer := NewMockEngineRenderer(ctrl)
+			if tc.buildRendererMock != nil {
+				tc.buildRendererMock(renderer)
+			}
+
+			res, err := New(users, fleet, map[entity.ConfigKind]EngineRenderer{entity.ConfigKindMihomo: renderer}).
+				SubInboundProxies(context.Background(), tc.params)
+
+			require.ErrorIs(t, err, tc.err)
+
+			if tc.assertRes != nil {
+				tc.assertRes(t, res)
+				return
+			}
+
+			assert.Nil(t, res)
+		})
+	}
+}

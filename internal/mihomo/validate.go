@@ -2,14 +2,24 @@ package mihomo
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
+const (
+	maxBaseYAMLBytes = 256 << 10 // 256 KiB
+	maxRuleDepth     = 8
+)
+
 // ValidateBaseYAML checks the operator's base YAML parses and carries no generated
 // section (subgen injects proxies/proxy-groups/rules/rule-providers itself).
 func ValidateBaseYAML(base string) error {
+	if len(base) > maxBaseYAMLBytes {
+		return ErrBaseYAMLTooLarge
+	}
+
 	var m map[string]any
 	if err := yaml.Unmarshal([]byte(base), &m); err != nil {
 		return fmt.Errorf("%w: %v", ErrBaseYAMLInvalid, err)
@@ -61,7 +71,7 @@ func ValidateProxyGroups(groups []GroupDraft) error {
 // sub-rules (Children) are validated recursively as sub-rules (no target, no MATCH).
 func ValidateRoutingRules(rules []RuleDraft, numGroups, numProviders int) error {
 	for i, rule := range rules {
-		if err := validateRule(rule, true, numGroups, numProviders); err != nil {
+		if err := validateRule(rule, true, 1, numGroups, numProviders); err != nil {
 			return err
 		}
 
@@ -75,11 +85,14 @@ func ValidateRoutingRules(rules []RuleDraft, numGroups, numProviders int) error 
 
 // validateRule validates one rule node and its subtree. top reports whether it is a
 // top-level rule (which must carry a target) vs a sub-rule (a Child of a logical rule,
-// which must not). It checks the per-type invariant (RuleDraft.Valid), the positional
-// rules (target presence/range and MATCH placement), the
-// RULE-SET provider index range, and — for a logical rule — the child arity and each
-// child recursively.
-func validateRule(r RuleDraft, top bool, numGroups, numProviders int) error {
+// which must not). It checks the per-type invariant (RuleDraft.Valid), nesting depth,
+// positional rules (target presence/range and MATCH placement), the RULE-SET provider
+// index range, and — for a logical rule — the child arity and each child recursively.
+func validateRule(r RuleDraft, top bool, depth, numGroups, numProviders int) error {
+	if depth > maxRuleDepth {
+		return ErrRuleDepthExceeded
+	}
+
 	if err := r.Valid(); err != nil {
 		return err
 	}
@@ -115,7 +128,7 @@ func validateRule(r RuleDraft, top bool, numGroups, numProviders int) error {
 		}
 
 		for _, c := range r.Children {
-			if err := validateRule(c, false, numGroups, numProviders); err != nil {
+			if err := validateRule(c, false, depth+1, numGroups, numProviders); err != nil {
 				return err
 			}
 		}
@@ -209,6 +222,8 @@ func ValidateRuleProviders(provs []RuleProvider) error {
 				return ErrProviderBadFormat
 			case p.URL == "":
 				return ErrProviderURLEmpty
+			case !validProviderURL(p.URL):
+				return ErrProviderURLInvalid
 			}
 		default:
 			return ErrProviderBadSource
@@ -278,6 +293,21 @@ func validateAuthoredMatcher(m RoutingRule) error {
 	return nil
 }
 
+func validProviderURL(raw string) bool {
+	if strings.IndexFunc(raw, isControl) >= 0 {
+		return false
+	}
+
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+
+	scheme := strings.ToLower(u.Scheme)
+
+	return scheme == "http" || scheme == "https"
+}
+
 // ValidateProfile checks the subscription-profile knobs: a non-empty title, a non-empty
 // filename that is safe to place in a Content-Disposition header (no path separators or
 // control characters), and a positive update interval. The interval is the Clash
@@ -298,6 +328,10 @@ func ValidateProfile(p Profile) error {
 
 	if p.UpdateInterval < 1 {
 		return ErrProfileUpdateIntervalInvalid
+	}
+
+	if p.ProxiesInterval < 1 {
+		return ErrProfileProxiesIntervalInvalid
 	}
 
 	return nil

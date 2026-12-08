@@ -25,7 +25,7 @@ func (s *SubPanelSuite) TestInboundAliases() {
 	ref := map[string]any{"kind": "inbound", "inboundId": id}
 	member := map[string]any{"kind": "inbound", "inboundId": id, "alias": "My route"}
 	cfg := map[string]any{
-		"profileTitle": "Aliased", "filename": "aliases.yaml", "profileUpdateInterval": 1, "baseYAML": "", "providers": []any{},
+		"profileTitle": "Aliased", "filename": "aliases.yaml", "profileUpdateInterval": 1, "proxiesInterval": 3600, "baseYAML": "", "providers": []any{},
 		"groups": []any{map[string]any{"name": "Pick", "type": "select", "url": "", "members": []any{member}}},
 		"rules":  []any{map[string]any{"type": "MATCH", "target": ref}},
 	}
@@ -51,23 +51,48 @@ func (s *SubPanelSuite) TestInboundAliases() {
 		s.Require().Equal(http.StatusOK, resp.Status)
 
 		var profile struct {
-			Proxies []struct{ Name string }
-			Groups  []struct {
-				Name    string
-				Hidden  bool
-				Proxies []string
+			Providers map[string]struct {
+				URL string `yaml:"url"`
+			} `yaml:"proxy-providers"`
+			Groups []struct {
+				Name   string   `yaml:"name"`
+				Hidden bool     `yaml:"hidden"`
+				Use    []string `yaml:"use"`
 			} `yaml:"proxy-groups"`
-			Rules []string
+			Rules []string `yaml:"rules"`
 		}
 		s.Require().NoError(yaml.Unmarshal(resp.Body, &profile))
-		s.Require().Len(profile.Proxies, 1)
-		s.Equal(want, profile.Proxies[0].Name)
 		s.Require().Len(profile.Groups, 2)
-		s.Equal([]string{"My route"}, profile.Groups[0].Proxies)
-		s.Equal("My route", profile.Groups[1].Name)
+		s.Equal("Pick", profile.Groups[0].Name)
+		s.Equal([]string{"group-Pick"}, profile.Groups[0].Use)
+
+		wrapper := fmt.Sprintf("_inbound_%d", id)
+		s.Equal(wrapper, profile.Groups[1].Name)
 		s.True(profile.Groups[1].Hidden)
-		s.Equal([]string{want}, profile.Groups[1].Proxies)
-		s.Equal([]string{"MATCH," + want}, profile.Rules)
+		s.Equal([]string{"MATCH," + wrapper}, profile.Rules)
+
+		wantByProv := map[string]string{
+			"group-Pick":                  "My route",
+			fmt.Sprintf("inbound-%d", id): want,
+		}
+
+		for key, wantName := range wantByProv {
+			provURL := profile.Providers[key].URL
+			s.Require().NotEmpty(provURL, "missing provider %s", key)
+
+			provResp, perr := client.GetURL(provURL)
+			s.Require().NoError(perr)
+			s.Require().Equal(http.StatusOK, provResp.Status)
+
+			var doc struct {
+				Proxies []struct {
+					Name string `yaml:"name"`
+				} `yaml:"proxies"`
+			}
+			s.Require().NoError(yaml.Unmarshal(provResp.Body, &doc))
+			s.Require().Len(doc.Proxies, 1)
+			s.Equal(wantName, doc.Proxies[0].Name)
+		}
 	}
 
 	s.T().Cleanup(func() {

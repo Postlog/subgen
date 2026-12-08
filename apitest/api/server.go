@@ -51,9 +51,10 @@ func (sp *Server) Log() string {
 	return sp.logBuf.String()
 }
 
-// Options selects the SQLite store for a test server.
+// Options selects the SQLite store and optional extra env vars for a test server.
 type Options struct {
-	DBPath string // SQLite path; empty => a fresh file in t.TempDir()
+	DBPath   string   // SQLite path; empty => a fresh file in t.TempDir()
+	ExtraEnv []string // optional KEY=VALUE overrides appended to the service env
 }
 
 // StartServer builds the subgen binary and runs it as a subprocess on a free loopback
@@ -113,7 +114,9 @@ func StartServerWith(t *testing.T, opts Options) *Server {
 		"SUBGEN_ADMIN_USER="+AdminUser,
 		"SUBGEN_ADMIN_PASSWORD="+AdminPass,
 		"SUBGEN_PUBLIC_BASE="+base,
+		"SUBGEN_ALLOW_PRIVATE_RULESETS=true",
 	)
+	cmd.Env = append(cmd.Env, opts.ExtraEnv...)
 	cmd.Stdout = logBuf
 	cmd.Stderr = logBuf
 

@@ -59,6 +59,9 @@ users and a shared (or per-user) routing config — without hand-writing YAML pe
   backend; nothing is hardcoded in the frontend.
 - **Single static binary** — embedded Vue 3 SPA (no build step), pure-Go SQLite
   (`modernc.org/sqlite`, CGO-free), shipped as a distroless Docker image.
+- **Built-in MCP server & OAuth 2.1** — optional stateless Streamable HTTP MCP server at
+  `/mcp` with 33 typed, scoped tools (`mcp:read` / `mcp:write` / `mcp:admin`) compatible
+  with Claude Code, Codex CLI, Antigravity (`agy`), and Gemini Web Connector.
 - **Ordered DB migrations**, `slog` structured logging, table-driven unit tests +
   black-box API tests against real 3x-ui panels in CI.
 
@@ -203,7 +206,7 @@ documented in [`docs/subgen.md`](docs/subgen.md).
 
 ```
 cmd/service/            composition root: load config, wire services, ogen server + static, TLS, shutdown
-cmd/subctl/             CLI utility: -dump-fleet / -print <subId>
+cmd/subctl/             CLI utility: -dump-fleet / -print <subId> / -mcp-sessions / -revoke-mcp-session
 migrations/0001-init.sql baseline schema (first migration; embedded)
 cmd/migrate/            one-shot command applying pending migrations before startup
 migrations/NNNN-*.sql    ordered migrations, tracked in schema_migrations
@@ -216,6 +219,7 @@ internal/repository/    SQLite: Open() -> *sql.DB; users/ nodes/ routing/ config
 internal/service/       fleet (fetch panels + BuildFleet + TTL cache) / ruleset (mirror) / xuipanel (versioned panel API)
 internal/usecase/users/ subscriber CRUD and panel reconciliation
 internal/oas/           ogen-generated typed server from openapi/
+internal/mcp/           built-in MCP server (/mcp), OAuth 2.1 HTTP endpoints, and 33 typed tools
 internal/handlers/<action>/  one package per HTTP action (contract.go + handler.go)
 internal/handlers/api/  thin composite: forwards each ogen operation to its handler; SecurityHandler + ErrorHandler
 internal/handlers/web/  shared HTTP kit + the embedded Vue 3 SPA (static/)

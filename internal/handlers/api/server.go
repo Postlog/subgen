@@ -32,6 +32,8 @@ import (
 	"github.com/postlog/subgen/internal/handlers/healthz"
 	"github.com/postlog/subgen/internal/handlers/login"
 	"github.com/postlog/subgen/internal/handlers/logout"
+	mcpSessionRevokeHandler "github.com/postlog/subgen/internal/handlers/mcp_session_revoke"
+	mcpSessionsGetHandler "github.com/postlog/subgen/internal/handlers/mcp_sessions_get"
 	nodeDeleteHandler "github.com/postlog/subgen/internal/handlers/node_delete"
 	nodeImportVlessHandler "github.com/postlog/subgen/internal/handlers/node_import_vless"
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
@@ -93,6 +95,9 @@ type Handlers struct {
 	CustomCreate  *customCreateHandler.Handler
 	CustomDelete  *customDeleteHandler.Handler
 	ProviderCheck *providerCheckHandler.Handler
+
+	McpSessionsGet   *mcpSessionsGetHandler.Handler
+	McpSessionRevoke *mcpSessionRevokeHandler.Handler
 }
 
 // Server implements oas.Handler (by forwarding to the per-action handlers) and
@@ -117,6 +122,18 @@ func (s *Server) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, err
 
 func (s *Server) SubRules(ctx context.Context, params oas.SubRulesParams) (oas.SubRulesRes, error) {
 	return s.h.Sub.SubRules(ctx, params)
+}
+
+func (s *Server) SubProxies(ctx context.Context, params oas.SubProxiesParams) (oas.SubProxiesRes, error) {
+	return s.h.Sub.SubProxies(ctx, params)
+}
+
+func (s *Server) SubGroupProxies(ctx context.Context, params oas.SubGroupProxiesParams) (oas.SubGroupProxiesRes, error) {
+	return s.h.Sub.SubGroupProxies(ctx, params)
+}
+
+func (s *Server) SubInboundProxies(ctx context.Context, params oas.SubInboundProxiesParams) (oas.SubInboundProxiesRes, error) {
+	return s.h.Sub.SubInboundProxies(ctx, params)
 }
 
 func (s *Server) Rules(ctx context.Context, params oas.RulesParams) (oas.RulesRes, error) {
@@ -233,6 +250,14 @@ func (s *Server) CustomDelete(ctx context.Context, req *oas.CustomDeleteReq) (oa
 
 func (s *Server) ProviderCheck(ctx context.Context, req *oas.ProviderCheckReq) (oas.ProviderCheckRes, error) {
 	return s.h.ProviderCheck.ProviderCheck(ctx, req)
+}
+
+func (s *Server) McpSessionsGet(ctx context.Context) (oas.McpSessionsGetRes, error) {
+	return s.h.McpSessionsGet.McpSessionsGet(ctx)
+}
+
+func (s *Server) McpSessionRevoke(ctx context.Context, req *oas.McpSessionRevokeReq) (oas.McpSessionRevokeRes, error) {
+	return s.h.McpSessionRevoke.McpSessionRevoke(ctx, req)
 }
 
 // ---- security + errors ----------------------------------------------------------

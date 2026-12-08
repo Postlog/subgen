@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authorize MCP Client — subgen</title>
+<style>
+  :root {
+    --bg: #1a1b1f;
+    --card: #23252b;
+    --border: rgba(255, 255, 255, .12);
+    --text: rgba(255, 255, 255, .88);
+    --muted: rgba(255, 255, 255, .58);
+    --primary: #1668dc;
+    --primary-hover: #3c89e8;
+    --danger-bg: rgba(220, 68, 70, .14);
+    --danger-border: rgba(220, 68, 70, .45);
+    --warn-bg: rgba(216, 150, 20, .12);
+    --warn-border: rgba(216, 150, 20, .4);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .sub {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .meta {
+    background: rgba(0, 0, 0, .2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    word-break: break-all;
+  }
+  .meta dt {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .meta dt:first-child { margin-top: 0; }
+  .meta dd {
+    margin: 2px 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+  }
+  .warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .error {
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+  .field { margin-bottom: 12px; }
+  .field label.lbl {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    padding: 8px 10px;
+    background: #15161a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .scopes {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+  }
+  .scopes-title {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .scope-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .scope-row input { margin-top: 3px; }
+  .scope-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .scope-desc { color: var(--muted); font-size: 12px; display: block; }
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  button {
+    flex: 1;
+    padding: 9px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+  }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Authorize MCP access</h1>
+  <p class="sub">Sign in with your subgen admin credentials to grant access to this MCP client.</p>
+
+  {{if .Error}}
+  <div class="error">{{.Error}}</div>
+  {{end}}
+
+  <dl class="meta">
+    <dt>Client</dt>
+    <dd>{{.ClientName}} ({{.ClientID}})</dd>
+    <dt>Redirect URI</dt>
+    <dd>{{.RedirectURI}}</dd>
+    <dt>Resource</dt>
+    <dd>{{.Resource}}</dd>
+  </dl>
+
+  <div class="warn">
+    Only approve if you initiated this sign-in from your MCP client and trust the redirect URI above.
+  </div>
+
+  <form method="POST" action="/oauth/authorize">
+    <input type="hidden" name="client_id" value="{{.ClientID}}">
+    <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
+    <input type="hidden" name="response_type" value="code">
+    <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
+    <input type="hidden" name="code_challenge_method" value="S256">
+    <input type="hidden" name="resource" value="{{.Resource}}">
+    <input type="hidden" name="scope" value="{{.RequestedScope}}">
+    <input type="hidden" name="state" value="{{.State}}">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+    <div class="scopes">
+      <div class="scopes-title">Permissions to grant</div>
+      {{range .Scopes}}
+      <label class="scope-row">
+        <input type="checkbox" name="grant_scope" value="{{.Value}}"{{if .Checked}} checked{{end}}>
+        <span>
+          <span class="scope-name">{{.Value}}</span>
+          <span class="scope-desc">{{.Description}}</span>
+        </span>
+      </label>
+      {{end}}
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="username">Admin username</label>
+      <input id="username" type="text" name="username" value="{{.Username}}" autocomplete="username" required>
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="password">Admin password</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required>
+    </div>
+
+    <div class="actions">
+      <button type="submit" name="action" value="deny" class="btn-secondary" formnovalidate>Deny</button>
+      <button type="submit" name="action" value="approve" class="btn-primary">Approve</button>
+    </div>
+  </form>
+</div>
+</body>
+</html>

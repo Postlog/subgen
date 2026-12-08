@@ -1,0 +1,44 @@
+# GET /admin/api/mcp/sessions — list active MCP OAuth 2.1 token families.
+get:
+  operationId: mcpSessionsGet
+  summary: List active MCP OAuth sessions
+  security:
+    - adminSession: []
+  responses:
+    '200':
+      description: active MCP OAuth sessions
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [sessions]
+            properties:
+              sessions:
+                type: array
+                items:
+                  type: object
+                  required: [familyId, clientId, clientName, scope, createdAt, expiresAt, familyExpiresAt]
+                  properties:
+                    familyId:
+                      type: string
+                    clientId:
+                      type: string
+                    clientName:
+                      type: string
+                    scope:
+                      type: string
+                    createdAt:
+                      type: integer
+                      format: int64
+                    expiresAt:
+                      type: integer
+                      format: int64
+                    familyExpiresAt:
+                      type: integer
+                      format: int64
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

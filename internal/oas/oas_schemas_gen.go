@@ -205,6 +205,7 @@ type ConfigSaveReq struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+	ProxiesInterval       int              `json:"proxiesInterval"`
 	UserId                OptInt64         `json:"userId"`
 }
 
@@ -266,6 +267,11 @@ func (s *ConfigSaveReq) GetFilename() string {
 // GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
 func (s *ConfigSaveReq) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
+}
+
+// GetProxiesInterval returns the value of ProxiesInterval.
+func (s *ConfigSaveReq) GetProxiesInterval() int {
+	return s.ProxiesInterval
 }
 
 // GetUserId returns the value of UserId.
@@ -331,6 +337,11 @@ func (s *ConfigSaveReq) SetFilename(val string) {
 // SetProfileUpdateInterval sets the value of ProfileUpdateInterval.
 func (s *ConfigSaveReq) SetProfileUpdateInterval(val int) {
 	s.ProfileUpdateInterval = val
+}
+
+// SetProxiesInterval sets the value of ProxiesInterval.
+func (s *ConfigSaveReq) SetProxiesInterval(val int) {
+	s.ProxiesInterval = val
 }
 
 // SetUserId sets the value of UserId.
@@ -775,6 +786,7 @@ func (*ErrorResponse) configSchemaRes()                 {}
 func (*ErrorResponse) deviceNameDeleteRes()             {}
 func (*ErrorResponse) deviceNamesGetRes()               {}
 func (*ErrorResponse) loginRes()                        {}
+func (*ErrorResponse) mcpSessionsGetRes()               {}
 func (*ErrorResponse) nodesGetRes()                     {}
 func (*ErrorResponse) userSubscriptionClientDeleteRes() {}
 func (*ErrorResponse) userSubscriptionClientsClearRes() {}
@@ -894,6 +906,141 @@ func (s *LogoutNoContent) SetSetCookie(val OptString) {
 	s.SetCookie = val
 }
 
+type McpSessionRevokeBadRequest ErrorResponse
+
+func (*McpSessionRevokeBadRequest) mcpSessionRevokeRes() {}
+
+type McpSessionRevokeNotFound ErrorResponse
+
+func (*McpSessionRevokeNotFound) mcpSessionRevokeRes() {}
+
+type McpSessionRevokeReq struct {
+	// Specific session family ID to revoke.
+	FamilyId OptString `json:"familyId"`
+	// When true, revoke every active MCP OAuth session.
+	All OptBool `json:"all"`
+}
+
+// GetFamilyId returns the value of FamilyId.
+func (s *McpSessionRevokeReq) GetFamilyId() OptString {
+	return s.FamilyId
+}
+
+// GetAll returns the value of All.
+func (s *McpSessionRevokeReq) GetAll() OptBool {
+	return s.All
+}
+
+// SetFamilyId sets the value of FamilyId.
+func (s *McpSessionRevokeReq) SetFamilyId(val OptString) {
+	s.FamilyId = val
+}
+
+// SetAll sets the value of All.
+func (s *McpSessionRevokeReq) SetAll(val OptBool) {
+	s.All = val
+}
+
+type McpSessionRevokeUnauthorized ErrorResponse
+
+func (*McpSessionRevokeUnauthorized) mcpSessionRevokeRes() {}
+
+type McpSessionsGetOK struct {
+	Sessions []McpSessionsGetOKSessionsItem `json:"sessions"`
+}
+
+// GetSessions returns the value of Sessions.
+func (s *McpSessionsGetOK) GetSessions() []McpSessionsGetOKSessionsItem {
+	return s.Sessions
+}
+
+// SetSessions sets the value of Sessions.
+func (s *McpSessionsGetOK) SetSessions(val []McpSessionsGetOKSessionsItem) {
+	s.Sessions = val
+}
+
+func (*McpSessionsGetOK) mcpSessionsGetRes() {}
+
+type McpSessionsGetOKSessionsItem struct {
+	FamilyId        string `json:"familyId"`
+	ClientId        string `json:"clientId"`
+	ClientName      string `json:"clientName"`
+	Scope           string `json:"scope"`
+	CreatedAt       int64  `json:"createdAt"`
+	ExpiresAt       int64  `json:"expiresAt"`
+	FamilyExpiresAt int64  `json:"familyExpiresAt"`
+}
+
+// GetFamilyId returns the value of FamilyId.
+func (s *McpSessionsGetOKSessionsItem) GetFamilyId() string {
+	return s.FamilyId
+}
+
+// GetClientId returns the value of ClientId.
+func (s *McpSessionsGetOKSessionsItem) GetClientId() string {
+	return s.ClientId
+}
+
+// GetClientName returns the value of ClientName.
+func (s *McpSessionsGetOKSessionsItem) GetClientName() string {
+	return s.ClientName
+}
+
+// GetScope returns the value of Scope.
+func (s *McpSessionsGetOKSessionsItem) GetScope() string {
+	return s.Scope
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *McpSessionsGetOKSessionsItem) GetCreatedAt() int64 {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) GetExpiresAt() int64 {
+	return s.ExpiresAt
+}
+
+// GetFamilyExpiresAt returns the value of FamilyExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) GetFamilyExpiresAt() int64 {
+	return s.FamilyExpiresAt
+}
+
+// SetFamilyId sets the value of FamilyId.
+func (s *McpSessionsGetOKSessionsItem) SetFamilyId(val string) {
+	s.FamilyId = val
+}
+
+// SetClientId sets the value of ClientId.
+func (s *McpSessionsGetOKSessionsItem) SetClientId(val string) {
+	s.ClientId = val
+}
+
+// SetClientName sets the value of ClientName.
+func (s *McpSessionsGetOKSessionsItem) SetClientName(val string) {
+	s.ClientName = val
+}
+
+// SetScope sets the value of Scope.
+func (s *McpSessionsGetOKSessionsItem) SetScope(val string) {
+	s.Scope = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *McpSessionsGetOKSessionsItem) SetCreatedAt(val int64) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) SetExpiresAt(val int64) {
+	s.ExpiresAt = val
+}
+
+// SetFamilyExpiresAt sets the value of FamilyExpiresAt.
+func (s *McpSessionsGetOKSessionsItem) SetFamilyExpiresAt(val int64) {
+	s.FamilyExpiresAt = val
+}
+
 // Ref: #/components/schemas/MessageResponse
 type MessageResponse struct {
 	Message string `json:"message"`
@@ -914,6 +1061,7 @@ func (*MessageResponse) customCreateRes()                 {}
 func (*MessageResponse) customDeleteRes()                 {}
 func (*MessageResponse) deviceNameDeleteRes()             {}
 func (*MessageResponse) deviceNameSaveRes()               {}
+func (*MessageResponse) mcpSessionRevokeRes()             {}
 func (*MessageResponse) nodeDeleteRes()                   {}
 func (*MessageResponse) nodeSaveRes()                     {}
 func (*MessageResponse) providerCheckRes()                {}
@@ -969,6 +1117,7 @@ type MihomoConfig struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+	ProxiesInterval       int              `json:"proxiesInterval"`
 }
 
 // GetRevision returns the value of Revision.
@@ -1031,6 +1180,11 @@ func (s *MihomoConfig) GetProfileUpdateInterval() int {
 	return s.ProfileUpdateInterval
 }
 
+// GetProxiesInterval returns the value of ProxiesInterval.
+func (s *MihomoConfig) GetProxiesInterval() int {
+	return s.ProxiesInterval
+}
+
 // SetRevision sets the value of Revision.
 func (s *MihomoConfig) SetRevision(val OptInt64) {
 	s.Revision = val
@@ -1089,6 +1243,11 @@ func (s *MihomoConfig) SetFilename(val string) {
 // SetProfileUpdateInterval sets the value of ProfileUpdateInterval.
 func (s *MihomoConfig) SetProfileUpdateInterval(val int) {
 	s.ProfileUpdateInterval = val
+}
+
+// SetProxiesInterval sets the value of ProxiesInterval.
+func (s *MihomoConfig) SetProxiesInterval(val int) {
+	s.ProxiesInterval = val
 }
 
 func (*MihomoConfig) configGetRes() {}
@@ -1964,8 +2123,8 @@ type NodesGetOKNodesItemInboundsItem struct {
 	// "vless" (panel-managed) or "hysteria2".
 	Kind  OptString        `json:"kind"`
 	Vless OptVlessSettings `json:"vless"`
-	// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
-	// never returned.
+	// Hysteria2 client parameters (present only for kind=hysteria2). These values are rendered into
+	// client YAML subscriptions.
 	Hysteria2 OptNodesGetOKNodesItemInboundsItemHysteria2 `json:"hysteria2"`
 	// Extra Mihomo proxy options (dot-path key/value pairs) merged on top of protocol core fields.
 	Options []ProxyOption `json:"options"`
@@ -2061,18 +2220,30 @@ func (s *NodesGetOKNodesItemInboundsItem) SetOptions(val []ProxyOption) {
 	s.Options = val
 }
 
-// Non-secret hysteria2 params (present only for kind=hysteria2). The password is write-only and
-// never returned.
+// Hysteria2 client parameters (present only for kind=hysteria2). These values are rendered into
+// client YAML subscriptions.
 type NodesGetOKNodesItemInboundsItemHysteria2 struct {
-	Obfs OptString `json:"obfs"`
-	Sni  OptString `json:"sni"`
-	Up   OptString `json:"up"`
-	Down OptString `json:"down"`
+	Password     OptString `json:"password"`
+	Obfs         OptString `json:"obfs"`
+	ObfsPassword OptString `json:"obfsPassword"`
+	Sni          OptString `json:"sni"`
+	Up           OptString `json:"up"`
+	Down         OptString `json:"down"`
+}
+
+// GetPassword returns the value of Password.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetPassword() OptString {
+	return s.Password
 }
 
 // GetObfs returns the value of Obfs.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetObfs() OptString {
 	return s.Obfs
+}
+
+// GetObfsPassword returns the value of ObfsPassword.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetObfsPassword() OptString {
+	return s.ObfsPassword
 }
 
 // GetSni returns the value of Sni.
@@ -2090,9 +2261,19 @@ func (s *NodesGetOKNodesItemInboundsItemHysteria2) GetDown() OptString {
 	return s.Down
 }
 
+// SetPassword sets the value of Password.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetPassword(val OptString) {
+	s.Password = val
+}
+
 // SetObfs sets the value of Obfs.
 func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetObfs(val OptString) {
 	s.Obfs = val
+}
+
+// SetObfsPassword sets the value of ObfsPassword.
+func (s *NodesGetOKNodesItemInboundsItemHysteria2) SetObfsPassword(val OptString) {
+	s.ObfsPassword = val
 }
 
 // SetSni sets the value of Sni.
@@ -2892,6 +3073,122 @@ func (s RulesServiceUnavailable) Read(p []byte) (n int, err error) {
 
 func (*RulesServiceUnavailable) rulesRes() {}
 
+type SubGroupProxiesNotFound struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubGroupProxiesNotFound) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*SubGroupProxiesNotFound) subGroupProxiesRes() {}
+
+type SubGroupProxiesOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubGroupProxiesOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// SubGroupProxiesOKHeaders wraps SubGroupProxiesOK with response headers.
+type SubGroupProxiesOKHeaders struct {
+	XContentTypeOptions OptString
+	Response            SubGroupProxiesOK
+}
+
+// GetXContentTypeOptions returns the value of XContentTypeOptions.
+func (s *SubGroupProxiesOKHeaders) GetXContentTypeOptions() OptString {
+	return s.XContentTypeOptions
+}
+
+// GetResponse returns the value of Response.
+func (s *SubGroupProxiesOKHeaders) GetResponse() SubGroupProxiesOK {
+	return s.Response
+}
+
+// SetXContentTypeOptions sets the value of XContentTypeOptions.
+func (s *SubGroupProxiesOKHeaders) SetXContentTypeOptions(val OptString) {
+	s.XContentTypeOptions = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubGroupProxiesOKHeaders) SetResponse(val SubGroupProxiesOK) {
+	s.Response = val
+}
+
+func (*SubGroupProxiesOKHeaders) subGroupProxiesRes() {}
+
+type SubInboundProxiesNotFound struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubInboundProxiesNotFound) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*SubInboundProxiesNotFound) subInboundProxiesRes() {}
+
+type SubInboundProxiesOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubInboundProxiesOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// SubInboundProxiesOKHeaders wraps SubInboundProxiesOK with response headers.
+type SubInboundProxiesOKHeaders struct {
+	XContentTypeOptions OptString
+	Response            SubInboundProxiesOK
+}
+
+// GetXContentTypeOptions returns the value of XContentTypeOptions.
+func (s *SubInboundProxiesOKHeaders) GetXContentTypeOptions() OptString {
+	return s.XContentTypeOptions
+}
+
+// GetResponse returns the value of Response.
+func (s *SubInboundProxiesOKHeaders) GetResponse() SubInboundProxiesOK {
+	return s.Response
+}
+
+// SetXContentTypeOptions sets the value of XContentTypeOptions.
+func (s *SubInboundProxiesOKHeaders) SetXContentTypeOptions(val OptString) {
+	s.XContentTypeOptions = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubInboundProxiesOKHeaders) SetResponse(val SubInboundProxiesOK) {
+	s.Response = val
+}
+
+func (*SubInboundProxiesOKHeaders) subInboundProxiesRes() {}
+
 type SubNotFound struct {
 	Data io.Reader
 }
@@ -2982,6 +3279,64 @@ func (s *SubOKHeaders) SetResponse(val SubOK) {
 }
 
 func (*SubOKHeaders) subRes() {}
+
+type SubProxiesNotFound struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubProxiesNotFound) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*SubProxiesNotFound) subProxiesRes() {}
+
+type SubProxiesOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s SubProxiesOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// SubProxiesOKHeaders wraps SubProxiesOK with response headers.
+type SubProxiesOKHeaders struct {
+	XContentTypeOptions OptString
+	Response            SubProxiesOK
+}
+
+// GetXContentTypeOptions returns the value of XContentTypeOptions.
+func (s *SubProxiesOKHeaders) GetXContentTypeOptions() OptString {
+	return s.XContentTypeOptions
+}
+
+// GetResponse returns the value of Response.
+func (s *SubProxiesOKHeaders) GetResponse() SubProxiesOK {
+	return s.Response
+}
+
+// SetXContentTypeOptions sets the value of XContentTypeOptions.
+func (s *SubProxiesOKHeaders) SetXContentTypeOptions(val OptString) {
+	s.XContentTypeOptions = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubProxiesOKHeaders) SetResponse(val SubProxiesOK) {
+	s.Response = val
+}
+
+func (*SubProxiesOKHeaders) subProxiesRes() {}
 
 type SubRulesNotFound struct {
 	Data io.Reader

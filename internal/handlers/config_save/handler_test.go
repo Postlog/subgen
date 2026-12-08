@@ -29,6 +29,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 			ProfileTitle:          "My VPN",
 			Filename:              "my.yaml",
 			ProfileUpdateInterval: 6,
+			ProxiesInterval:       3600,
 		}
 		if userID != 0 {
 			req.UserId = oas.NewOptInt64(userID)
@@ -43,7 +44,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 		Rules:     []mihomo.RuleDraft{{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyDirect}}},
 		Groups:    []mihomo.GroupDraft{},
 		Providers: []mihomo.RuleProvider{},
-		Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6},
+		Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6, ProxiesInterval: 3600},
 	}
 
 	tt := []struct {
@@ -86,6 +87,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 				ProfileTitle:          "My VPN",
 				Filename:              "my.yaml",
 				ProfileUpdateInterval: 6,
+				ProxiesInterval:       3600,
 			},
 			buildConfigsMock: func(m *MockconfigsRepo) {
 				m.EXPECT().EnsureBaseConfigID(gomock.Any(), entity.ConfigKindMihomo).Return(int64(3), nil)
@@ -101,7 +103,7 @@ func TestHandler_ConfigSave(t *testing.T) {
 					},
 					Groups:    []mihomo.GroupDraft{},
 					Providers: []mihomo.RuleProvider{},
-					Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6},
+					Profile:   mihomo.Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6, ProxiesInterval: 3600},
 				}).Return(nil)
 			},
 			result: &oas.MessageResponse{Message: MsgSaved},
@@ -158,6 +160,11 @@ func TestHandler_ConfigSave(t *testing.T) {
 			name:   "error.profile_interval_invalid",
 			req:    func() *oas.ConfigSaveReq { r := validReq(0); r.ProfileUpdateInterval = 0; return r }(),
 			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProfileIntervalInvalid},
+		},
+		{
+			name:   "error.profile_proxies_interval_invalid",
+			req:    func() *oas.ConfigSaveReq { r := validReq(0); r.ProxiesInterval = 0; return r }(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProfileProxiesIntervalInvalid},
 		},
 		{
 			name: "error.authored_provider_no_matchers",

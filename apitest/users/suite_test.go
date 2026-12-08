@@ -88,9 +88,8 @@ func (s *UserSuite) recreateUser(id int64) {
 	s.Require().True(res.OK, "RecreateUser(%d): %s", id, res.Message())
 }
 
-// subProxies fetches the user's subscription over GET /sub/{token} (the absolute URL
-// the users API reports) and parses the rendered mihomo YAML into a proxy name->uuid
-// map — the same ground truth fleet.Sub would give, obtained purely over HTTP.
+// subProxies fetches the user's subscription over GET /sub/{token} and then follows its
+// live proxy-provider URL to parse the delivered proxies into a name->uuid map.
 func (s *UserSuite) subProxies(u *api.User) map[string]string {
 	subURL := u.Sub.SubURL()
 	s.Require().NotEmpty(subURL, "user must have a subscription URL")
@@ -99,7 +98,17 @@ func (s *UserSuite) subProxies(u *api.User) map[string]string {
 	s.Require().NoError(err)
 	s.Require().Equal(200, resp.Status, "GET %s", subURL)
 
-	px, err := api.SubProxies(resp.Body)
+	providers, err := api.SubProxyProviderURLs(resp.Body)
+	s.Require().NoError(err)
+
+	provURL := providers["proxies"]
+	s.Require().NotEmpty(provURL, "subscription must advertise the proxies provider")
+
+	provResp, err := s.API().GetURL(provURL)
+	s.Require().NoError(err)
+	s.Require().Equal(200, provResp.Status, "GET %s", provURL)
+
+	px, err := api.SubProxies(provResp.Body)
 	s.Require().NoError(err)
 
 	return px

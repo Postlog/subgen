@@ -191,7 +191,7 @@ components:
           type: string
     MihomoConfig:
       type: object
-      required: [groups, rules, providers, baseYAML, profileTitle, filename, profileUpdateInterval]
+      required: [groups, rules, providers, baseYAML, profileTitle, filename, profileUpdateInterval, proxiesInterval]
       properties:
         revision:
           type: integer
@@ -233,4 +233,6 @@ components:
         filename:
           type: string
         profileUpdateInterval:
+          type: integer
+        proxiesInterval:
           type: integer

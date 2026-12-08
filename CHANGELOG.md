@@ -6,9 +6,17 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-08 — Honor proxy env vars in 3x-ui client and support inbound public port override (#153)
+## 2026-12-08 — Support inbound public port override (#153)
 
-Allow `clients/xui` to honor standard `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` environment variables (including `socks5://` / `socks5h://`) so individual panels can be reached through a local tunnel without extra sidecars. Add an optional `public_port` (`PublicPort`) override on `node_inbounds` so inbounds sitting behind an L4 SNI proxy (e.g. Caddy L4 on `443/TCP` forwarding to 3x-ui on `24446/TCP`) keep matching 3x-ui by `inbound_port` while rendering `public_port` in Mihomo subscriptions.
+Add an optional `public_port` (`PublicPort`) override on `node_inbounds` (exposed across Admin API, UI with `Port on panel` / `Public port` help hints, and MCP `subgen_list_nodes` / `subgen_get_node` / `subgen_save_node`) so inbounds sitting behind an L4 SNI proxy (e.g. Caddy L4 on `443/TCP` forwarding to 3x-ui on `24446/TCP`) keep matching 3x-ui by `inbound_port` while rendering `public_port` in Mihomo subscriptions.
+
+## 2026-12-08 — Deliver subscriber proxies via live proxy-providers
+
+Deliver Mihomo subscriber nodes through server-filtered per-group and per-inbound HTTP `proxy-providers` (`/sub/{kind}/{token}/proxies*`) with configurable refresh interval, health-check propagation, hidden wrapper groups for direct inbound rules, and `direct` cache-eviction fallback on revocation. [OpenSpec change](openspec/changes/archive/2026-12-07-live-proxy-providers/).
+
+## 2026-12-08 — Built-in MCP server with OAuth 2.1 and security hardening (#154)
+
+Add an opt-in stateless Streamable HTTP MCP server (`/mcp`, `SUBGEN_MCP_ENABLED`) with 33 typed, hierarchically scoped `subgen_*` tools (`mcp:read`, `mcp:write`, `mcp:admin`), a built-in OAuth 2.1 Authorization Server (RFC 9728/8414 discovery, RFC 7591 DCR, Double-Submit CSRF consent, PKCE `S256`, rotating refresh tokens with reuse detection, code-replay revocation, and optional static Bearer token), and session management via `/admin/api/mcp/sessions*` and `subctl`. Harden 3x-ui token reuse on node URL/path changes, disable HTTP redirects in the 3x-ui client, enforce connect-time public-IP SSRF protection and streaming memory limits on rule-provider checks and mirrors, sanitize `/sub` client headers, coalesce fleet reads, add `GOMEMLIMIT=256MiB`, and expose client-facing Hysteria2 passwords as plain editable fields in the admin API and UI. [OpenSpec change](openspec/changes/archive/2026-12-07-add-mcp-server/).
 
 ## 2026-12-07 — Author and serve live classical rule-providers (#150)
 

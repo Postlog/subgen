@@ -16,6 +16,7 @@ var (
 	ErrAliasReserved       = errors.New("reserved proxy name")
 	// Proxy-groups.
 	ErrGroupNameEmpty       = errors.New("proxy-group name is empty")
+	ErrGroupNameInvalid     = errors.New("proxy-group name contains forbidden characters")
 	ErrGroupNameTaken       = errors.New("proxy-group name is duplicated")
 	ErrGroupUnknownType     = errors.New("unknown proxy-group type")
 	ErrGroupNoMembers       = errors.New("proxy-group has no members")
@@ -42,6 +43,7 @@ var (
 	ErrMatchChild         = errors.New("MATCH cannot be a sub-rule")
 	ErrTargetRequired     = errors.New("rule has no target")
 	ErrChildTarget        = errors.New("a sub-rule cannot carry a target")
+	ErrRuleDepthExceeded  = errors.New("logical rule nesting depth exceeded")
 
 	// Rule-providers. (Name uniqueness is enforced by the DB UNIQUE(config_id,name),
 	// translated to entity.ErrRuleProviderNameTaken in the repository — not here.)
@@ -51,19 +53,22 @@ var (
 	ErrProviderBadBehavior           = errors.New("unknown rule-provider behavior")
 	ErrProviderBadFormat             = errors.New("unknown rule-provider format")
 	ErrProviderURLEmpty              = errors.New("rule-provider url is empty")
+	ErrProviderURLInvalid            = errors.New("rule-provider url must be http or https without userinfo")
 	ErrProviderAuthoredURLSet        = errors.New("authored rule-provider must not set a url")
 	ErrProviderAuthoredNeedsMatchers = errors.New("authored rule-provider has no matchers")
 	ErrProviderMatcherUnsupported    = errors.New("authored rule-provider matcher cannot be MATCH or RULE-SET")
 
 	// Base YAML.
 	ErrBaseYAMLInvalid     = errors.New("base YAML is invalid")
+	ErrBaseYAMLTooLarge    = errors.New("base YAML exceeds 256 KB limit")
 	ErrGeneratedKeyPresent = errors.New("base YAML carries a generated section")
 
 	// Subscription profile.
-	ErrProfileTitleEmpty            = errors.New("profile title is empty")
-	ErrProfileFilenameEmpty         = errors.New("profile filename is empty")
-	ErrProfileFilenameInvalid       = errors.New("profile filename has path separators or control characters")
-	ErrProfileUpdateIntervalInvalid = errors.New("profile update interval must be a positive number of hours")
+	ErrProfileTitleEmpty             = errors.New("profile title is empty")
+	ErrProfileFilenameEmpty          = errors.New("profile filename is empty")
+	ErrProfileFilenameInvalid        = errors.New("profile filename has path separators or control characters")
+	ErrProfileUpdateIntervalInvalid  = errors.New("profile update interval must be a positive number of hours")
+	ErrProfileProxiesIntervalInvalid = errors.New("profile proxies interval must be a positive number of seconds")
 )
 
 // AliasConflict identifies the name the operator can change.

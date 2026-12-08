@@ -111,6 +111,18 @@ type Invoker interface {
 	//
 	// POST /admin/api/logout
 	Logout(ctx context.Context) (*LogoutNoContent, error)
+	// McpSessionRevoke invokes mcpSessionRevoke operation.
+	//
+	// Revoke MCP OAuth session(s).
+	//
+	// POST /admin/api/mcp/sessions/revoke
+	McpSessionRevoke(ctx context.Context, request *McpSessionRevokeReq) (McpSessionRevokeRes, error)
+	// McpSessionsGet invokes mcpSessionsGet operation.
+	//
+	// List active MCP OAuth sessions.
+	//
+	// GET /admin/api/mcp/sessions
+	McpSessionsGet(ctx context.Context) (McpSessionsGetRes, error)
 	// NodeDelete invokes nodeDelete operation.
 	//
 	// Delete a node.
@@ -153,6 +165,24 @@ type Invoker interface {
 	//
 	// GET /sub/{kind}/{token}
 	Sub(ctx context.Context, params SubParams) (SubRes, error)
+	// SubGroupProxies invokes subGroupProxies operation.
+	//
+	// Fetch a proxy-group's inbound proxies (mihomo proxy-provider YAML).
+	//
+	// GET /sub/{kind}/{token}/proxies/groups/{name}
+	SubGroupProxies(ctx context.Context, params SubGroupProxiesParams) (SubGroupProxiesRes, error)
+	// SubInboundProxies invokes subInboundProxies operation.
+	//
+	// Fetch a single rule-referenced inbound proxy (mihomo proxy-provider YAML).
+	//
+	// GET /sub/{kind}/{token}/proxies/inbounds/{id}
+	SubInboundProxies(ctx context.Context, params SubInboundProxiesParams) (SubInboundProxiesRes, error)
+	// SubProxies invokes subProxies operation.
+	//
+	// Fetch all subscriber proxies (mihomo proxy-provider YAML).
+	//
+	// GET /sub/{kind}/{token}/proxies
+	SubProxies(ctx context.Context, params SubProxiesParams) (SubProxiesRes, error)
 	// SubRules invokes subRules operation.
 	//
 	// Fetch an authored rule-provider's list (classical text).
@@ -1315,6 +1345,149 @@ func (c *Client) sendLogout(ctx context.Context) (res *LogoutNoContent, err erro
 	return result, nil
 }
 
+// McpSessionRevoke invokes mcpSessionRevoke operation.
+//
+// Revoke MCP OAuth session(s).
+//
+// POST /admin/api/mcp/sessions/revoke
+func (c *Client) McpSessionRevoke(ctx context.Context, request *McpSessionRevokeReq) (McpSessionRevokeRes, error) {
+	res, err := c.sendMcpSessionRevoke(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendMcpSessionRevoke(ctx context.Context, request *McpSessionRevokeReq) (res McpSessionRevokeRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/mcp/sessions/revoke"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeMcpSessionRevokeRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, McpSessionRevokeOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeMcpSessionRevokeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// McpSessionsGet invokes mcpSessionsGet operation.
+//
+// List active MCP OAuth sessions.
+//
+// GET /admin/api/mcp/sessions
+func (c *Client) McpSessionsGet(ctx context.Context) (McpSessionsGetRes, error) {
+	res, err := c.sendMcpSessionsGet(ctx)
+	return res, err
+}
+
+func (c *Client) sendMcpSessionsGet(ctx context.Context) (res McpSessionsGetRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/mcp/sessions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, McpSessionsGetOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeMcpSessionsGetResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // NodeDelete invokes nodeDelete operation.
 //
 // Delete a node.
@@ -1849,6 +2022,267 @@ func (c *Client) sendSub(ctx context.Context, params SubParams) (res SubRes, err
 	defer body.Close()
 
 	result, err := decodeSubResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SubGroupProxies invokes subGroupProxies operation.
+//
+// Fetch a proxy-group's inbound proxies (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies/groups/{name}
+func (c *Client) SubGroupProxies(ctx context.Context, params SubGroupProxiesParams) (SubGroupProxiesRes, error) {
+	res, err := c.sendSubGroupProxies(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendSubGroupProxies(ctx context.Context, params SubGroupProxiesParams) (res SubGroupProxiesRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [6]string
+	pathParts[0] = "/sub/"
+	{
+		// Encode "kind" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "kind",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Kind))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	{
+		// Encode "token" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "token",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Token))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/proxies/groups/"
+	{
+		// Encode "name" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "name",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Name))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[5] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeSubGroupProxiesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SubInboundProxies invokes subInboundProxies operation.
+//
+// Fetch a single rule-referenced inbound proxy (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies/inbounds/{id}
+func (c *Client) SubInboundProxies(ctx context.Context, params SubInboundProxiesParams) (SubInboundProxiesRes, error) {
+	res, err := c.sendSubInboundProxies(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendSubInboundProxies(ctx context.Context, params SubInboundProxiesParams) (res SubInboundProxiesRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [6]string
+	pathParts[0] = "/sub/"
+	{
+		// Encode "kind" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "kind",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Kind))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	{
+		// Encode "token" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "token",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Token))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/proxies/inbounds/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[5] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeSubInboundProxiesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SubProxies invokes subProxies operation.
+//
+// Fetch all subscriber proxies (mihomo proxy-provider YAML).
+//
+// GET /sub/{kind}/{token}/proxies
+func (c *Client) SubProxies(ctx context.Context, params SubProxiesParams) (SubProxiesRes, error) {
+	res, err := c.sendSubProxies(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendSubProxies(ctx context.Context, params SubProxiesParams) (res SubProxiesRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/sub/"
+	{
+		// Encode "kind" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "kind",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Kind))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	{
+		// Encode "token" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "token",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Token))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/proxies"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeSubProxiesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -274,6 +274,26 @@ func TestValidateProxyGroups(t *testing.T) {
 			err:    ErrGroupNameEmpty,
 		},
 		{
+			name:   "error.name_dotdot",
+			groups: []GroupDraft{{Name: "..", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupNameInvalid,
+		},
+		{
+			name:   "error.name_slash",
+			groups: []GroupDraft{{Name: "RU/EU", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupNameInvalid,
+		},
+		{
+			name:   "error.name_comma",
+			groups: []GroupDraft{{Name: "RU,EU", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupNameInvalid,
+		},
+		{
+			name:   "error.name_reserved_sentinel",
+			groups: []GroupDraft{{Name: "__SUBGEN_EMPTY__", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupNameInvalid,
+		},
+		{
 			name: "error.dup_name",
 			groups: []GroupDraft{
 				{Name: "g", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}},
@@ -472,37 +492,47 @@ func TestValidateProfile(t *testing.T) {
 	}{
 		{
 			name:    "success.valid",
-			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: 1},
+			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: 1, ProxiesInterval: 3600},
 		},
 		{
 			name:    "error.title_empty",
-			profile: Profile{Title: "", Filename: "freedom.yaml", UpdateInterval: 1},
+			profile: Profile{Title: "", Filename: "freedom.yaml", UpdateInterval: 1, ProxiesInterval: 3600},
 			err:     ErrProfileTitleEmpty,
 		},
 		{
 			name:    "error.filename_empty",
-			profile: Profile{Title: "Freedom", Filename: "", UpdateInterval: 1},
+			profile: Profile{Title: "Freedom", Filename: "", UpdateInterval: 1, ProxiesInterval: 3600},
 			err:     ErrProfileFilenameEmpty,
 		},
 		{
 			name:    "error.filename_path_separator",
-			profile: Profile{Title: "Freedom", Filename: "sub/dir.yaml", UpdateInterval: 1},
+			profile: Profile{Title: "Freedom", Filename: "sub/dir.yaml", UpdateInterval: 1, ProxiesInterval: 3600},
 			err:     ErrProfileFilenameInvalid,
 		},
 		{
 			name:    "error.filename_control_char",
-			profile: Profile{Title: "Freedom", Filename: "a\nb.yaml", UpdateInterval: 1},
+			profile: Profile{Title: "Freedom", Filename: "a\nb.yaml", UpdateInterval: 1, ProxiesInterval: 3600},
 			err:     ErrProfileFilenameInvalid,
 		},
 		{
 			name:    "error.interval_zero",
-			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: 0},
+			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: 0, ProxiesInterval: 3600},
 			err:     ErrProfileUpdateIntervalInvalid,
 		},
 		{
 			name:    "error.interval_negative",
-			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: -3},
+			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: -3, ProxiesInterval: 3600},
 			err:     ErrProfileUpdateIntervalInvalid,
+		},
+		{
+			name:    "error.proxies_interval_zero",
+			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: 1, ProxiesInterval: 0},
+			err:     ErrProfileProxiesIntervalInvalid,
+		},
+		{
+			name:    "error.proxies_interval_negative",
+			profile: Profile{Title: "Freedom", Filename: "freedom.yaml", UpdateInterval: 1, ProxiesInterval: -10},
+			err:     ErrProfileProxiesIntervalInvalid,
 		},
 	}
 

@@ -119,6 +119,10 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 			mg.Lazy = oas.NewOptBool(*g.Lazy)
 		}
 
+		if g.Hidden {
+			mg.Hidden = oas.NewOptBool(true)
+		}
+
 		out.Groups = append(out.Groups, mg)
 	}
 

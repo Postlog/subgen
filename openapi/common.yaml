@@ -179,6 +179,8 @@ components:
           type: integer
         lazy:
           type: boolean
+        hidden:
+          type: boolean
         members:
           type: array
           items:

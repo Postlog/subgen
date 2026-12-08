@@ -1264,6 +1264,7 @@ type MihomoGroup struct {
 	Interval  OptInt              `json:"interval"`
 	Tolerance OptInt              `json:"tolerance"`
 	Lazy      OptBool             `json:"lazy"`
+	Hidden    OptBool             `json:"hidden"`
 	Members   []MihomoGroupMember `json:"members"`
 }
 
@@ -1295,6 +1296,11 @@ func (s *MihomoGroup) GetTolerance() OptInt {
 // GetLazy returns the value of Lazy.
 func (s *MihomoGroup) GetLazy() OptBool {
 	return s.Lazy
+}
+
+// GetHidden returns the value of Hidden.
+func (s *MihomoGroup) GetHidden() OptBool {
+	return s.Hidden
 }
 
 // GetMembers returns the value of Members.
@@ -1330,6 +1336,11 @@ func (s *MihomoGroup) SetTolerance(val OptInt) {
 // SetLazy sets the value of Lazy.
 func (s *MihomoGroup) SetLazy(val OptBool) {
 	s.Lazy = val
+}
+
+// SetHidden sets the value of Hidden.
+func (s *MihomoGroup) SetHidden(val OptBool) {
+	s.Hidden = val
 }
 
 // SetMembers sets the value of Members.

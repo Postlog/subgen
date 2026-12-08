@@ -306,6 +306,7 @@ type GroupDTO struct {
 	Interval  *int             `json:"interval,omitempty" jsonschema:"Health-check interval in seconds (>= 1, for health-checked groups)."`
 	Tolerance *int             `json:"tolerance,omitempty" jsonschema:"Latency switching tolerance in milliseconds (>= 0, for url-test groups)."`
 	Lazy      *bool            `json:"lazy,omitempty" jsonschema:"Defer health checks until the group is actively used."`
+	Hidden    bool             `json:"hidden,omitempty" jsonschema:"Hide this proxy-group in clients that honor Mihomo's hidden: true (defaults to false). Useful for automatic fallback or relay helper groups."`
 	Members   []GroupMemberDTO `json:"members" jsonschema:"Ordered list of group members (proxies, nested groups, or built-in actions)."`
 }
 
@@ -877,6 +878,7 @@ func groupsFromDTO(in []GroupDTO) []mihomo.GroupDraft {
 			Interval:  g.Interval,
 			Tolerance: g.Tolerance,
 			Lazy:      g.Lazy,
+			Hidden:    g.Hidden,
 			Members:   members,
 		})
 	}
@@ -905,6 +907,7 @@ func groupsToDTO(in []mihomo.GroupDraft) []GroupDTO {
 			Interval:  g.Interval,
 			Tolerance: g.Tolerance,
 			Lazy:      g.Lazy,
+			Hidden:    g.Hidden,
 			Members:   members,
 		})
 	}

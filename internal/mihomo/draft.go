@@ -127,6 +127,7 @@ type GroupDraft struct {
 	Interval  *int
 	Tolerance *int
 	Lazy      *bool
+	Hidden    bool
 	Members   []RefDraft
 }
 

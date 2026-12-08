@@ -36,7 +36,7 @@ function transferRows(source, selected, dest, editor) {
     if (existing) return existing._uid;
     visiting.add(uid);
     const copy = { _uid: editor.uid(), name: freeName(g.name, groupNames), type: g.type, url: g.url,
-      interval: g.interval, tolerance: g.tolerance, lazy: g.lazy, members: [] };
+      interval: g.interval, tolerance: g.tolerance, lazy: g.lazy, hidden: !!g.hidden, members: [] };
     groups.push(copy);
     groupMap.set(uid, copy._uid);
     copy.members = g.members.map(m => ({ _uid: editor.uid(), pref: target(m.pref), alias: m.alias, isDefault: !!m.isDefault }));

@@ -68,12 +68,12 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 	for i, g := range draft.Groups {
 		groupRows[i] = []any{
 			configID, i, g.Name, g.Type, g.URL,
-			utils.DereferenceOrNil(g.Interval), utils.DereferenceOrNil(g.Tolerance), boolIntPtr(g.Lazy),
+			utils.DereferenceOrNil(g.Interval), utils.DereferenceOrNil(g.Tolerance), boolIntPtr(g.Lazy), boolInt(g.Hidden),
 		}
 	}
 
 	if err := batchInsert(ctx, tx, "mihomo_proxy_groups",
-		[]string{"config_id", "position", "name", "type", "url", "interval", "tolerance", "lazy"}, groupRows); err != nil {
+		[]string{"config_id", "position", "name", "type", "url", "interval", "tolerance", "lazy", "hidden"}, groupRows); err != nil {
 		return 0, false, err
 	}
 
@@ -197,27 +197,38 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 
 // subscriptionDraftDigest fingerprints the portions of draft that change the main
 // /sub/{kind}/{token} YAML. Live-delivered inputs (authored rule-provider matchers,
-// inbound aliases, and inbound member lists/aliases inside groups whose has-inbound flag
-// did not change) are excluded so editing them does not mark subscribed clients outdated.
+// inbound aliases, and inbound member lists/aliases inside groups whose main YAML
+// structure does not depend on individual inbound IDs) are excluded so editing them does
+// not mark subscribed clients outdated. Mixed ordered groups (fallback/relay with an
+// inbound preceding a static member) render per-inbound wrapper references directly into
+// the main YAML's proxies: list, so their full ordered member list IS included.
 func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 	type groupDigest struct {
-		Name       string
-		Type       mihomo.ProxyGroupType
-		URL        string
-		Interval   *int
-		Tolerance  *int
-		Lazy       *bool
-		Static     []mihomo.RefDraft
-		HasInbound bool
-		Default    *mihomo.RefDraft
+		Name           string
+		Type           mihomo.ProxyGroupType
+		URL            string
+		Interval       *int
+		Tolerance      *int
+		Lazy           *bool
+		Hidden         bool
+		Static         []mihomo.RefDraft
+		HasInbound     bool
+		OrderedMembers []mihomo.RefDraft
+		Default        *mihomo.RefDraft
 	}
 
 	groups := make([]groupDigest, len(draft.Groups))
 	for i, g := range draft.Groups {
 		gd := groupDigest{
 			Name: g.Name, Type: g.Type, URL: g.URL,
-			Interval: g.Interval, Tolerance: g.Tolerance, Lazy: g.Lazy,
+			Interval: g.Interval, Tolerance: g.Tolerance, Lazy: g.Lazy, Hidden: g.Hidden,
 		}
+
+		// Mirror render.needsOrderedInboundWrappers: an inbound before a static member in
+		// fallback/relay emits individual wrapper names in proxies:, changing main YAML.
+		orderedWrapped := false
+		seenInbound := false
+
 		for _, m := range g.Members {
 			if m.Default {
 				def := m
@@ -226,10 +237,29 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 
 			if m.Kind == mihomo.PolicyInbound {
 				gd.HasInbound = true
+				seenInbound = true
+
 				continue
 			}
 
+			if g.Type.PreservesMemberOrder() && seenInbound {
+				orderedWrapped = true
+			}
+
 			gd.Static = append(gd.Static, m)
+		}
+
+		if orderedWrapped {
+			gd.OrderedMembers = make([]mihomo.RefDraft, len(g.Members))
+			for j, m := range g.Members {
+				// Per-inbound aliases live in /proxies/inbounds/{id} (live-delivered),
+				// whereas static-member aliases emit hidden alias selectors in main YAML.
+				if m.Kind == mihomo.PolicyInbound {
+					m.Alias = ""
+				}
+
+				gd.OrderedMembers[j] = m
+			}
 		}
 
 		groups[i] = gd

@@ -72,10 +72,11 @@ func cloneGroups(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]int
 		interval  sql.Null[int64]
 		tolerance sql.Null[int64]
 		lazy      sql.Null[int64]
+		hidden    int
 	}
 
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id,position,name,type,url,interval,tolerance,lazy
+		`SELECT id,position,name,type,url,interval,tolerance,lazy,hidden
 		   FROM mihomo_proxy_groups WHERE config_id=? ORDER BY position`, src)
 	if err != nil {
 		return nil, err
@@ -85,7 +86,7 @@ func cloneGroups(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]int
 
 	for rows.Next() {
 		var g group
-		if err := rows.Scan(&g.id, &g.position, &g.name, &g.typ, &g.url, &g.interval, &g.tolerance, &g.lazy); err != nil {
+		if err := rows.Scan(&g.id, &g.position, &g.name, &g.typ, &g.url, &g.interval, &g.tolerance, &g.lazy, &g.hidden); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -102,11 +103,11 @@ func cloneGroups(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]int
 
 	groupRows := make([][]any, len(groups))
 	for i, g := range groups {
-		groupRows[i] = []any{dst, g.position, g.name, g.typ, g.url, g.interval, g.tolerance, g.lazy}
+		groupRows[i] = []any{dst, g.position, g.name, g.typ, g.url, g.interval, g.tolerance, g.lazy, g.hidden}
 	}
 
 	if err := batchInsert(ctx, tx, "mihomo_proxy_groups",
-		[]string{"config_id", "position", "name", "type", "url", "interval", "tolerance", "lazy"}, groupRows); err != nil {
+		[]string{"config_id", "position", "name", "type", "url", "interval", "tolerance", "lazy", "hidden"}, groupRows); err != nil {
 		return nil, err
 	}
 

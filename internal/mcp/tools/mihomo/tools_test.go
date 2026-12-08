@@ -234,4 +234,52 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, out.Saved)
 	})
+
+	t.Run("group_hidden_roundtrip", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		svc := buildServiceMock(ctrl, func(m *MockmihomoConfigService) {
+			m.EXPECT().Save(gomock.Any(), (*int64)(nil), (*int64)(nil), gomock.Any()).
+				DoAndReturn(func(_ any, _ *int64, _ *int64, d mihomo.ConfigDraft) (mihomocfg.SaveResult, error) {
+					require.Len(t, d.Groups, 2)
+					assert.False(t, d.Groups[0].Hidden)
+					assert.True(t, d.Groups[1].Hidden)
+
+					return mihomocfg.SaveResult{Scope: "base", ConfigID: 1, Revision: 4, Changed: true}, nil
+				})
+			m.EXPECT().Get(gomock.Any(), (*int64)(nil), false).Return(mihomocfg.ConfigView{
+				Scope:    "base",
+				ConfigID: 1,
+				Revision: 4,
+				Draft: mihomo.ConfigDraft{
+					Groups: []mihomo.GroupDraft{
+						{Name: "Blocked", Type: mihomo.GroupSelect, Hidden: false},
+						{Name: "YouTubeAuto", Type: mihomo.GroupFallback, Hidden: true},
+					},
+					Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 1800},
+				},
+			}, nil)
+		})
+
+		tools := New(svc)
+
+		_, sOut, err := tools.SaveMihomoConfig(t.Context(), nil, SaveConfigInput{
+			Groups: []GroupDTO{
+				{Name: "Blocked", Type: "select", Members: []GroupMemberDTO{{Kind: "direct"}}},
+				{Name: "YouTubeAuto", Type: "fallback", Hidden: true, Members: []GroupMemberDTO{{Kind: "group", GroupIdx: utils.Ptr(0)}}},
+			},
+			ProfileTitle:          "subgen",
+			Filename:              "subgen.yaml",
+			ProfileUpdateInterval: 24,
+		})
+		require.NoError(t, err)
+		assert.True(t, sOut.Saved)
+
+		_, gOut, err := tools.GetMihomoConfig(t.Context(), nil, GetConfigInput{})
+		require.NoError(t, err)
+		require.Len(t, gOut.Groups, 2)
+		assert.False(t, gOut.Groups[0].Hidden)
+		assert.True(t, gOut.Groups[1].Hidden)
+	})
 }

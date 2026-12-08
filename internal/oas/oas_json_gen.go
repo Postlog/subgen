@@ -4131,6 +4131,12 @@ func (s *MihomoGroup) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Hidden.Set {
+			e.FieldStart("hidden")
+			s.Hidden.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("members")
 		e.ArrStart()
 		for _, elem := range s.Members {
@@ -4140,14 +4146,15 @@ func (s *MihomoGroup) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfMihomoGroup = [7]string{
+var jsonFieldsNameOfMihomoGroup = [8]string{
 	0: "name",
 	1: "type",
 	2: "url",
 	3: "interval",
 	4: "tolerance",
 	5: "lazy",
-	6: "members",
+	6: "hidden",
+	7: "members",
 }
 
 // Decode decodes MihomoGroup from json.
@@ -4225,8 +4232,18 @@ func (s *MihomoGroup) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lazy\"")
 			}
+		case "hidden":
+			if err := func() error {
+				s.Hidden.Reset()
+				if err := s.Hidden.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
+			}
 		case "members":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.Members = make([]MihomoGroupMember, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -4253,7 +4270,7 @@ func (s *MihomoGroup) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01000111,
+		0b10000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

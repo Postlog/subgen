@@ -111,9 +111,17 @@ func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupNam
 	return mihomo.ProxyGroup{ID: groupID, Name: groupName, Members: members}, aliases, true, nil
 }
 
-// InboundProxyAlias reports whether inboundID is targeted directly by at least one
-// top-level routing rule in userID's effective mihomo config, returning its config-scoped
-// alias (if any) in a single SQL query.
+// InboundProxyAlias reports whether inboundID needs a live per-inbound proxy-provider
+// (`/proxies/inbounds/{id}`) in userID's effective mihomo config, returning its
+// config-scoped alias (if any) in a single SQL query.
+//
+// Per-inbound providers are generated in exactly two situations (matching
+// render.inboundWrapperPool):
+//  1. A top-level routing rule targets inboundID directly.
+//  2. A mixed ordered proxy-group (fallback or relay) contains inboundID AND has at
+//     least one inbound member positioned before a static member, so the renderer wraps
+//     every inbound member of that group in a hidden `_inbound_<id>` selector to
+//     preserve exact operator order.
 func (r *Repository) InboundProxyAlias(ctx context.Context, userID, inboundID int64) (string, bool, error) {
 	var alias string
 
@@ -122,16 +130,41 @@ func (r *Repository) InboundProxyAlias(ctx context.Context, userID, inboundID in
  FROM users u
  LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = 'mihomo'
  LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = 'mihomo'
- JOIN mihomo_routing_rules r
-   ON r.config_id = COALESCE(custom.id, base.id, 0)
-  AND r.parent_id IS NULL
-  AND r.target_kind = 'inbound'
-  AND r.inbound_id = ?
  LEFT JOIN mihomo_inbound_aliases a
-   ON a.config_id = r.config_id
+   ON a.config_id = COALESCE(custom.id, base.id, 0)
   AND a.inbound_id = ?
  WHERE u.id = ?
- LIMIT 1`, inboundID, inboundID, userID).Scan(&alias)
+   AND (
+     EXISTS (
+       SELECT 1
+       FROM mihomo_routing_rules r
+       WHERE r.config_id = COALESCE(custom.id, base.id, 0)
+         AND r.parent_id IS NULL
+         AND r.target_kind = 'inbound'
+         AND r.inbound_id = ?
+     )
+     OR EXISTS (
+       SELECT 1
+       FROM mihomo_proxy_groups g
+       JOIN mihomo_proxy_group_members m
+         ON m.group_id = g.id
+        AND m.kind = 'inbound'
+        AND m.inbound_id = ?
+       WHERE g.config_id = COALESCE(custom.id, base.id, 0)
+         AND g.type IN ('fallback', 'relay')
+         AND EXISTS (
+           SELECT 1
+           FROM mihomo_proxy_group_members m_in
+           JOIN mihomo_proxy_group_members m_st
+             ON m_st.group_id = g.id
+            AND m_st.kind != 'inbound'
+            AND m_in.position < m_st.position
+           WHERE m_in.group_id = g.id
+             AND m_in.kind = 'inbound'
+         )
+     )
+   )
+ LIMIT 1`, inboundID, userID, inboundID, inboundID).Scan(&alias)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}

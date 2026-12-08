@@ -353,6 +353,7 @@ func storedToDraft(stored mihomo.SubscriptionProfile) mihomo.ConfigDraft {
 			Interval:  g.Interval,
 			Tolerance: g.Tolerance,
 			Lazy:      g.Lazy,
+			Hidden:    g.Hidden,
 			Members:   members,
 		})
 	}

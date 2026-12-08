@@ -79,4 +79,35 @@ func TestRepository_SaveIfRevision_ValidateAliases_And_MirrorsDetailed(t *testin
 	okDraft := draft
 	okDraft.InboundAliases = map[int64]string{seeded.Smart.ID: "Fast Route"}
 	assert.NoError(t, routingRepo.ValidateInboundAliases(t.Context(), okDraft))
+
+	// Hidden flag and mixed ordered fallback inbound order must affect the main YAML digest.
+	fbDraft := draft
+	fbDraft.Groups = []mihomo.GroupDraft{
+		{
+			Name: "yt-auto", Type: mihomo.GroupFallback,
+			URL: "https://www.youtube.com/generate_204", Interval: dbtest.Ptr(300), Lazy: dbtest.Ptr(true),
+			Members: []mihomo.RefDraft{
+				{Kind: mihomo.PolicyInbound, InboundID: dbtest.Ptr(seeded.Smart.ID)},
+				{Kind: mihomo.PolicyDirect},
+			},
+		},
+	}
+	rev3, changed3, err := routingRepo.SaveMihomoConfigIfRevision(t.Context(), cfgID, dbtest.Ptr(int64(2)), fbDraft)
+	require.NoError(t, err)
+	assert.True(t, changed3)
+	assert.Equal(t, int64(3), rev3)
+
+	// Enabling hidden bumps revision.
+	fbDraft.Groups[0].Hidden = true
+	rev4, changed4, err := routingRepo.SaveMihomoConfigIfRevision(t.Context(), cfgID, dbtest.Ptr(int64(3)), fbDraft)
+	require.NoError(t, err)
+	assert.True(t, changed4)
+	assert.Equal(t, int64(4), rev4)
+
+	// Changing the inbound in a mixed ordered fallback (inbound before static) bumps revision.
+	fbDraft.Groups[0].Members[0].InboundID = dbtest.Ptr(seeded.Force.ID)
+	rev5, changed5, err := routingRepo.SaveMihomoConfigIfRevision(t.Context(), cfgID, dbtest.Ptr(int64(4)), fbDraft)
+	require.NoError(t, err)
+	assert.True(t, changed5)
+	assert.Equal(t, int64(5), rev5)
 }

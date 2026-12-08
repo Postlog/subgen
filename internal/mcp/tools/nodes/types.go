@@ -13,38 +13,38 @@ import (
 
 // ProxyOption is one dot-path Mihomo proxy option merged on top of protocol core fields.
 type ProxyOption struct {
-	Key   string `json:"key"`
-	Type  string `json:"type,omitempty"`
-	Value string `json:"value"`
+	Key   string `json:"key" jsonschema:"Dot-path Mihomo proxy field key (e.g. packet-encoding, smux.enabled). Protocol core keys are reserved."`
+	Type  string `json:"type,omitempty" jsonschema:"Value rendering type in YAML: string (default), int, or bool."`
+	Value string `json:"value" jsonschema:"String-encoded option value matching the declared type."`
 }
 
 // VlessSettings mirrors entity.VLESSSettings in snake_case for MCP tools.
 type VlessSettings struct {
-	Network     string   `json:"network"`
-	Security    string   `json:"security"`
-	Flow        string   `json:"flow,omitempty"`
-	PublicKey   string   `json:"public_key,omitempty"`
-	ShortID     string   `json:"short_id,omitempty"`
-	ServerName  string   `json:"server_name,omitempty"`
-	Fingerprint string   `json:"fingerprint,omitempty"`
-	SNI         string   `json:"sni,omitempty"`
-	ALPN        []string `json:"alpn,omitempty"`
-	WSPath      string   `json:"ws_path,omitempty"`
-	WSHost      string   `json:"ws_host,omitempty"`
-	GRPCService string   `json:"grpc_service,omitempty"`
-	XHTTPPath   string   `json:"xhttp_path,omitempty"`
-	XHTTPHost   string   `json:"xhttp_host,omitempty"`
-	XHTTPMode   string   `json:"xhttp_mode,omitempty"`
+	Network     string   `json:"network" jsonschema:"VLESS transport network (tcp, ws, grpc, or xhttp)."`
+	Security    string   `json:"security" jsonschema:"VLESS transport security (none, tls, or reality)."`
+	Flow        string   `json:"flow,omitempty" jsonschema:"VLESS flow (e.g. xtls-rprx-vision)."`
+	PublicKey   string   `json:"public_key,omitempty" jsonschema:"REALITY public key (required when security=reality)."`
+	ShortID     string   `json:"short_id,omitempty" jsonschema:"REALITY short ID hex string."`
+	ServerName  string   `json:"server_name,omitempty" jsonschema:"REALITY serverName (SNI) spoofed during handshake."`
+	Fingerprint string   `json:"fingerprint,omitempty" jsonschema:"uTLS client fingerprint (e.g. chrome, firefox, randomized)."`
+	SNI         string   `json:"sni,omitempty" jsonschema:"TLS SNI hostname when security=tls (defaults to vpn_host if omitted)."`
+	ALPN        []string `json:"alpn,omitempty" jsonschema:"TLS ALPN protocol list (e.g. [h2, http/1.1])."`
+	WSPath      string   `json:"ws_path,omitempty" jsonschema:"WebSocket request path when network=ws."`
+	WSHost      string   `json:"ws_host,omitempty" jsonschema:"WebSocket Host header when network=ws."`
+	GRPCService string   `json:"grpc_service,omitempty" jsonschema:"gRPC serviceName when network=grpc."`
+	XHTTPPath   string   `json:"xhttp_path,omitempty" jsonschema:"XHTTP request path when network=xhttp."`
+	XHTTPHost   string   `json:"xhttp_host,omitempty" jsonschema:"XHTTP Host header when network=xhttp."`
+	XHTTPMode   string   `json:"xhttp_mode,omitempty" jsonschema:"XHTTP mode when network=xhttp (e.g. auto, packet-up, stream-up)."`
 }
 
 // Hysteria2Settings carries client-facing Hysteria2 parameters (rendered into YAML).
 type Hysteria2Settings struct {
-	Password     string `json:"password"`
-	Obfs         string `json:"obfs,omitempty"`
-	ObfsPassword string `json:"obfs_password,omitempty"`
-	SNI          string `json:"sni,omitempty"`
-	Up           string `json:"up,omitempty"`
-	Down         string `json:"down,omitempty"`
+	Password     string `json:"password" jsonschema:"Client-facing Hysteria2 authentication password rendered into subscription YAML."`
+	Obfs         string `json:"obfs,omitempty" jsonschema:"Optional Hysteria2 obfuscator (only salamander is supported). Must be paired with obfs_password."`
+	ObfsPassword string `json:"obfs_password,omitempty" jsonschema:"Salamander obfuscation password (required when obfs=salamander)."`
+	SNI          string `json:"sni,omitempty" jsonschema:"Optional TLS SNI hostname for Hysteria2."`
+	Up           string `json:"up,omitempty" jsonschema:"Optional client upload bandwidth hint (e.g. 50 Mbps)."`
+	Down         string `json:"down,omitempty" jsonschema:"Optional client download bandwidth hint (e.g. 100 Mbps)."`
 }
 
 // InboundOut is the public representation of one node inbound.

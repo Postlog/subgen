@@ -34,24 +34,58 @@ func (s *MCPSuite) TestToolCatalog_Exactly33TypedTools() {
 
 	defer func() { _ = sess.Close() }()
 
+	initRes := sess.InitializeResult()
+	s.Require().NotNil(initRes)
+	s.Contains(initRes.Instructions, "expected_revision")
+	s.Contains(initRes.Instructions, "get_mihomo_schema")
+
 	listed, err := sess.ListTools(context.Background(), nil)
 	s.Require().NoError(err)
 	s.Len(listed.Tools, 33)
 
-	names := make(map[string]bool, len(listed.Tools))
+	byName := make(map[string]*mcp.Tool, len(listed.Tools))
 	for _, t := range listed.Tools {
-		names[t.Name] = true
+		byName[t.Name] = t
 	}
 
 	// Ensure raw HTTP escape hatches do not exist.
-	s.False(names["call_endpoint"])
-	s.False(names["get_openapi_spec"])
-	s.True(names["get_status"])
-	s.True(names["save_node"])
-	s.True(names["edit_user"])
-	s.True(names["render_user_subscription"])
-	s.True(names["patch_mihomo_config"])
-	s.True(names["refresh_rule_mirrors"])
+	s.NotContains(byName, "call_endpoint")
+	s.NotContains(byName, "get_openapi_spec")
+	s.Contains(byName, "get_status")
+	s.Contains(byName, "save_node")
+	s.Contains(byName, "edit_user")
+	s.Contains(byName, "render_user_subscription")
+	s.Contains(byName, "patch_mihomo_config")
+	s.Contains(byName, "refresh_rule_mirrors")
+
+	// Verify schema quality improvements: descriptions, enums, non-null required arrays, clean bounds.
+	s.Contains(byName["patch_mihomo_config"].Description, "replaces that entire array")
+
+	saveNodeRaw, err := json.Marshal(byName["save_node"].InputSchema)
+	s.Require().NoError(err)
+	s.Contains(string(saveNodeRaw), `"enum":["vless","hysteria2"]`)
+	s.Contains(string(saveNodeRaw), `"enum":["string","int","bool"]`)
+
+	var saveNodeSchema struct {
+		Properties map[string]struct {
+			Type        any    `json:"type"`
+			Description string `json:"description"`
+		} `json:"properties"`
+	}
+	s.Require().NoError(json.Unmarshal(saveNodeRaw, &saveNodeSchema))
+	s.Equal("array", saveNodeSchema.Properties["inbounds"].Type)
+	s.NotEmpty(saveNodeSchema.Properties["inbounds"].Description)
+
+	patchRaw, err := json.Marshal(byName["patch_mihomo_config"].InputSchema)
+	s.Require().NoError(err)
+	s.Contains(string(patchRaw), `"reject-drop"`)
+	s.Contains(string(patchRaw), `"enum":["domain","ipcidr","classical"]`)
+	s.Contains(string(patchRaw), `"enum":["mrs","yaml","text"]`)
+
+	devNamesRaw, err := json.Marshal(byName["list_user_device_names"].InputSchema)
+	s.Require().NoError(err)
+	s.Contains(string(devNamesRaw), `"minimum":1`)
+	s.NotContains(string(devNamesRaw), "-2147483648")
 }
 
 func (s *MCPSuite) TestMihomoAndMirrorsLifecycle() {

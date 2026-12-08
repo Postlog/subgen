@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -41,11 +42,14 @@ func New(users usersRepo, ops usersUseCase, fleet fleetService, routing routingR
 
 // Register adds all 8 subscription/fleet tools to the MCP server.
 func (t *Tools) Register(s *mcp.Server) {
+	kindEnum := mcpserver.SetEnum([]string{"kind"}, string(entity.ConfigKindMihomo))
+
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
 			Name:        "list_user_subscription_clients",
 			Description: "List observed subscription fetch clients (devices/User-Agents) and revision sync status for a user.",
+			InputSchema: mcpserver.InputSchemaFor[ListSubscriptionClientsInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "List user subscription clients",
 				ReadOnlyHint:  true,
@@ -61,8 +65,10 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "delete_user_subscription_client",
 			Description: "Delete one observed subscription client record for a user.",
+			InputSchema: mcpserver.InputSchemaFor[DeleteSubscriptionClientInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete subscription client record",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(false),
 			},
@@ -76,8 +82,10 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "clear_user_subscription_clients",
 			Description: "Clear all observed subscription client history for a user.",
+			InputSchema: mcpserver.InputSchemaFor[ClearSubscriptionClientsInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Clear subscription client history",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(false),
 			},
@@ -91,6 +99,9 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "list_user_device_names",
 			Description: "List custom HWID-to-label device names for a user (paginated).",
+			InputSchema: mcpserver.InputSchemaFor[ListDeviceNamesInput](
+				mcpserver.SetMin([]string{"page"}, 1),
+			),
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "List user device names",
 				ReadOnlyHint:  true,
@@ -123,6 +134,7 @@ func (t *Tools) Register(s *mcp.Server) {
 			Description: "Delete a custom device name mapping for a user's HWID.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete user device name",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(false),
 			},
@@ -136,6 +148,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "render_user_subscription",
 			Description: "Render a user's full Mihomo YAML subscription config and profile metadata without recording a client fetch.",
+			InputSchema: mcpserver.InputSchemaFor[RenderSubscriptionInput](kindEnum),
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "Render user subscription YAML",
 				ReadOnlyHint:  true,
@@ -150,7 +163,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "get_fleet_snapshot",
-			Description: "Fetch a live snapshot of all fleet subscribers, unreachable nodes, traffic counters, and resolved proxies (equivalent to subctl -dump-fleet).",
+			Description: "Fetch a single-call overview of all fleet subscribers, unreachable nodes, traffic counters, and optionally resolved proxies. Prefer this over multiple list_users + get_users_live calls for a fleet-wide health check.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "Get fleet snapshot",
 				ReadOnlyHint:  true,
@@ -178,8 +191,8 @@ func resolveKind(raw string) (entity.ConfigKind, error) {
 // ---- list_user_subscription_clients -----------------------------------------
 
 type ListSubscriptionClientsInput struct {
-	UserID int64  `json:"user_id"`
-	Kind   string `json:"kind,omitempty"`
+	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
+	Kind   string `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
 }
 
 type SubscriptionClientOut struct {
@@ -248,10 +261,10 @@ func (t *Tools) ListUserSubscriptionClients(ctx context.Context, _ *mcp.CallTool
 // ---- delete_user_subscription_client ----------------------------------------
 
 type DeleteSubscriptionClientInput struct {
-	UserID    int64  `json:"user_id"`
-	UserAgent string `json:"user_agent"`
-	HWID      string `json:"hwid"`
-	Kind      string `json:"kind,omitempty"`
+	UserID    int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
+	UserAgent string `json:"user_agent" jsonschema:"Exact user_agent value from list_user_subscription_clients."`
+	HWID      string `json:"hwid" jsonschema:"Device hardware ID (X-HWID header value from list_user_subscription_clients; empty string if none)."`
+	Kind      string `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
 }
 
 type DeleteSubscriptionClientOutput struct {
@@ -274,8 +287,8 @@ func (t *Tools) DeleteUserSubscriptionClient(ctx context.Context, _ *mcp.CallToo
 // ---- clear_user_subscription_clients ----------------------------------------
 
 type ClearSubscriptionClientsInput struct {
-	UserID int64  `json:"user_id"`
-	Kind   string `json:"kind,omitempty"`
+	UserID int64  `json:"user_id" jsonschema:"Numeric user ID whose observed client history should be cleared."`
+	Kind   string `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
 }
 
 type ClearSubscriptionClientsOutput struct {
@@ -299,8 +312,8 @@ func (t *Tools) ClearUserSubscriptionClients(ctx context.Context, _ *mcp.CallToo
 // ---- list_user_device_names -------------------------------------------------
 
 type ListDeviceNamesInput struct {
-	UserID int64 `json:"user_id"`
-	Page   int32 `json:"page,omitempty"`
+	UserID int64 `json:"user_id" jsonschema:"Numeric user ID from list_users."`
+	Page   int   `json:"page,omitempty" jsonschema:"1-based page number (defaults to 1)."`
 }
 
 type DeviceNameOut struct {
@@ -310,15 +323,18 @@ type DeviceNameOut struct {
 
 type ListDeviceNamesOutput struct {
 	UserID  int64           `json:"user_id"`
-	Page    int32           `json:"page"`
+	Page    int             `json:"page"`
 	HasMore bool            `json:"has_more"`
 	Devices []DeviceNameOut `json:"devices"`
 }
 
 func (t *Tools) ListUserDeviceNames(ctx context.Context, _ *mcp.CallToolRequest, in ListDeviceNamesInput) (*mcp.CallToolResult, ListDeviceNamesOutput, error) {
 	page := max(in.Page, 1)
+	if page > math.MaxInt32 {
+		page = math.MaxInt32
+	}
 
-	devices, hasMore, err := t.users.ListDeviceNames(ctx, in.UserID, page)
+	devices, hasMore, err := t.users.ListDeviceNames(ctx, in.UserID, int32(page)) //nolint:gosec // bounded above by math.MaxInt32
 	if err != nil {
 		return nil, ListDeviceNamesOutput{}, fmt.Errorf("users.ListDeviceNames: %w", err)
 	}
@@ -342,9 +358,9 @@ func (t *Tools) ListUserDeviceNames(ctx context.Context, _ *mcp.CallToolRequest,
 // ---- save_user_device_name --------------------------------------------------
 
 type SaveDeviceNameInput struct {
-	UserID int64  `json:"user_id"`
-	HWID   string `json:"hwid"`
-	Name   string `json:"name"`
+	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
+	HWID   string `json:"hwid" jsonschema:"Observed device hardware ID (X-HWID from list_user_subscription_clients)."`
+	Name   string `json:"name" jsonschema:"Human-readable device label (e.g. Alice iPhone)."`
 }
 
 type SaveDeviceNameOutput struct {
@@ -380,8 +396,8 @@ func (t *Tools) SaveUserDeviceName(ctx context.Context, _ *mcp.CallToolRequest, 
 // ---- delete_user_device_name ------------------------------------------------
 
 type DeleteDeviceNameInput struct {
-	UserID int64  `json:"user_id"`
-	HWID   string `json:"hwid"`
+	UserID int64  `json:"user_id" jsonschema:"Numeric user ID from list_users."`
+	HWID   string `json:"hwid" jsonschema:"Device hardware ID (X-HWID) whose custom label should be deleted."`
 }
 
 type DeleteDeviceNameOutput struct {
@@ -410,9 +426,9 @@ func (t *Tools) DeleteUserDeviceName(ctx context.Context, _ *mcp.CallToolRequest
 // ---- render_user_subscription -----------------------------------------------
 
 type RenderSubscriptionInput struct {
-	UserID   *int64  `json:"user_id,omitempty"`
-	UserName *string `json:"user_name,omitempty"`
-	Kind     string  `json:"kind,omitempty"`
+	UserID   *int64  `json:"user_id,omitempty" jsonschema:"Numeric user ID. Specify exactly one of user_id or user_name."`
+	UserName *string `json:"user_name,omitempty" jsonschema:"Exact user name (case-insensitive). Specify exactly one of user_id or user_name."`
+	Kind     string  `json:"kind,omitempty" jsonschema:"Subscription format kind (defaults to mihomo)."`
 }
 
 type RenderSubscriptionOutput struct {
@@ -525,7 +541,7 @@ func formatUserinfo(up, down, total, expiryMs int64) string {
 // ---- get_fleet_snapshot -----------------------------------------------------
 
 type GetFleetSnapshotInput struct {
-	IncludeProxies *bool `json:"include_proxies,omitempty"`
+	IncludeProxies *bool `json:"include_proxies,omitempty" jsonschema:"Include the resolved proxies list per subscriber (defaults to true; set false for a smaller overview)."`
 }
 
 type FleetProxyOut struct {

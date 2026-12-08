@@ -41,6 +41,10 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "list_users",
 			Description: "List users with optional substring name query, inbound_ids filter, pagination, and optional subscription links (include_links defaults to false).",
+			InputSchema: mcpserver.InputSchemaFor[ListUsersInput](
+				mcpserver.SetMin([]string{"page"}, 1),
+				mcpserver.SetIntBounds([]string{"per_page"}, 1, maxPerPage),
+			),
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "List users",
 				ReadOnlyHint:  true,
@@ -85,7 +89,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "create_user",
-			Description: "Create a new subscriber and provision VLESS clients on assigned 3x-ui panels.",
+			Description: "Create a new subscriber and assign inbounds (VLESS inbounds are provisioned on their 3x-ui panels; Hysteria2 inbounds are stored in subgen only).",
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "Create user",
 				OpenWorldHint: utils.Ptr(true),
@@ -116,6 +120,7 @@ func (t *Tools) Register(s *mcp.Server) {
 			Description: "Delete a user from subgen and best-effort remove their client from every 3x-ui panel.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete user",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(true),
 			},
@@ -175,11 +180,11 @@ func toSubLinks(in []entity.SubLink) []SubLinkOut {
 // ---- list_users -------------------------------------------------------------
 
 type ListUsersInput struct {
-	Query        string  `json:"query,omitempty"`
-	InboundIDs   []int64 `json:"inbound_ids,omitempty"`
-	Page         int     `json:"page,omitempty"`
-	PerPage      int     `json:"per_page,omitempty"`
-	IncludeLinks bool    `json:"include_links,omitempty"`
+	Query        string  `json:"query,omitempty" jsonschema:"Optional case-insensitive substring filter on user name."`
+	InboundIDs   []int64 `json:"inbound_ids,omitempty" jsonschema:"Optional filter returning only users assigned to at least one of these inbound IDs."`
+	Page         int     `json:"page,omitempty" jsonschema:"1-based page number (defaults to 1)."`
+	PerPage      int     `json:"per_page,omitempty" jsonschema:"Items per page (defaults to 50, max 200)."`
+	IncludeLinks bool    `json:"include_links,omitempty" jsonschema:"Include subscription URLs in each item (defaults to false to keep list responses compact and avoid leaking links)."`
 }
 
 type UserListItem struct {
@@ -197,6 +202,7 @@ type ListUsersOutput struct {
 	Total   int64          `json:"total"`
 	Page    int            `json:"page"`
 	PerPage int            `json:"per_page"`
+	HasMore bool           `json:"has_more"`
 }
 
 func (t *Tools) ListUsers(ctx context.Context, _ *mcp.CallToolRequest, in ListUsersInput) (*mcp.CallToolResult, ListUsersOutput, error) {
@@ -271,14 +277,15 @@ func (t *Tools) ListUsers(ctx context.Context, _ *mcp.CallToolRequest, in ListUs
 		Total:   page.Total,
 		Page:    pageNum,
 		PerPage: perPage,
+		HasMore: int64(pageNum*perPage) < page.Total,
 	}, nil
 }
 
 // ---- get_user ---------------------------------------------------------------
 
 type GetUserInput struct {
-	ID   *int64  `json:"id,omitempty"`
-	Name *string `json:"name,omitempty"`
+	ID   *int64  `json:"id,omitempty" jsonschema:"Numeric user ID from list_users. Specify exactly one of id or name."`
+	Name *string `json:"name,omitempty" jsonschema:"Exact user name (case-insensitive). Specify exactly one of id or name."`
 }
 
 type UserConnectionOut struct {
@@ -376,8 +383,8 @@ func (t *Tools) GetUser(ctx context.Context, _ *mcp.CallToolRequest, in GetUserI
 // ---- get_users_live ---------------------------------------------------------
 
 type GetUsersLiveInput struct {
-	UserIDs []int64 `json:"user_ids,omitempty"`
-	Refresh bool    `json:"refresh,omitempty"`
+	UserIDs []int64 `json:"user_ids,omitempty" jsonschema:"Optional list of user IDs to inspect; omit to inspect all users."`
+	Refresh bool    `json:"refresh,omitempty" jsonschema:"When true, bypass the short fleet observation cache (subject to a 5s server-side cooldown) to fetch fresh counters from 3x-ui panels."`
 }
 
 type UserLiveStats struct {
@@ -491,9 +498,9 @@ func (t *Tools) GetUsersLive(ctx context.Context, _ *mcp.CallToolRequest, in Get
 // ---- create_user ------------------------------------------------------------
 
 type CreateUserInput struct {
-	Name        string  `json:"name"`
-	InboundIDs  []int64 `json:"inbound_ids"`
-	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name" jsonschema:"Unique subscriber nickname (lowercase letters, digits, hyphens, underscores)."`
+	InboundIDs  []int64 `json:"inbound_ids" jsonschema:"Non-empty list of registered inbound IDs from list_nodes to assign to this user."`
+	Description *string `json:"description,omitempty" jsonschema:"Optional operator note describing this user."`
 }
 
 type CreatedUserOut struct {
@@ -551,9 +558,9 @@ func (t *Tools) CreateUser(ctx context.Context, _ *mcp.CallToolRequest, in Creat
 // ---- edit_user --------------------------------------------------------------
 
 type EditUserInput struct {
-	ID          int64   `json:"id"`
-	InboundIDs  []int64 `json:"inbound_ids,omitempty"`
-	Description *string `json:"description,omitempty"`
+	ID          int64   `json:"id" jsonschema:"Numeric user ID to update."`
+	InboundIDs  []int64 `json:"inbound_ids,omitempty" jsonschema:"Complete replacement list of assigned inbound IDs (omit to keep current assignments)."`
+	Description *string `json:"description,omitempty" jsonschema:"New operator note (omit to preserve; pass empty string to clear)."`
 }
 
 type EditedUserOut struct {
@@ -627,7 +634,7 @@ func (t *Tools) EditUser(ctx context.Context, _ *mcp.CallToolRequest, in EditUse
 // ---- delete_user ------------------------------------------------------------
 
 type DeleteUserInput struct {
-	ID int64 `json:"id"`
+	ID int64 `json:"id" jsonschema:"Numeric user ID to delete."`
 }
 
 type DeleteUserOutput struct {
@@ -646,7 +653,7 @@ func (t *Tools) DeleteUser(ctx context.Context, _ *mcp.CallToolRequest, in Delet
 // ---- recreate_user ----------------------------------------------------------
 
 type RecreateUserInput struct {
-	ID int64 `json:"id"`
+	ID int64 `json:"id" jsonschema:"Numeric user ID whose VLESS credentials should be rotated and re-provisioned on all assigned 3x-ui panels."`
 }
 
 type RecreateUserOutput struct {

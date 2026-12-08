@@ -24,16 +24,32 @@ const (
 	maxMCPRequestBytes    = 1 << 20 // 1 MiB
 )
 
+const serverInstructions = `subgen is a Mihomo (Clash.Meta) subscription server backed by SQLite and 3x-ui panels.
+
+Key conventions and workflows:
+- Mihomo configs: omit user_id to target the shared base config (scope="base"); pass user_id to target a per-user custom config (scope="custom").
+- Recommended Mihomo edit workflow: get_mihomo_schema -> get_mihomo_config -> validate_mihomo_config -> patch_mihomo_config (pass expected_revision from get_mihomo_config for optimistic locking).
+- Array replacement: in patch_mihomo_config, providing groups, rules, or providers replaces that entire array (no element-level merge). Always fetch the current config first and preserve existing entries such as the trailing MATCH rule.
+- Index references: group_idx and provider_idx are 0-based indices into the groups and providers arrays. Recompute them if you insert, delete, or reorder groups or providers.
+- Nodes and inbounds: kind="vless" inbounds are managed on 3x-ui panels; kind="hysteria2" inbounds are stored in subgen only and never provisioned on 3x-ui. Changing panel_base_url or panel_base_path on an existing node requires passing a new token.
+- Fleet overview: prefer get_fleet_snapshot for a single-call view of nodes, users, and cached live observations; use get_users_live(refresh=true) only when fresh 3x-ui counters are required (5s server-side cooldown).
+- Safe reads: render_user_subscription previews YAML without recording a client fetch; list_users omits subscription links unless include_links=true.`
+
 // NewServer builds the core MCP server instance to which tool packages register handlers.
 func NewServer(version string) *mcp.Server {
 	if version == "" {
 		version = "dev"
 	}
 
-	return mcp.NewServer(&mcp.Implementation{
-		Name:    "subgen",
-		Version: version,
-	}, nil)
+	return mcp.NewServer(
+		&mcp.Implementation{
+			Name:    "subgen",
+			Version: version,
+		},
+		&mcp.ServerOptions{
+			Instructions: serverInstructions,
+		},
+	)
 }
 
 // AddScopedTool registers a typed MCP tool wrapped with hierarchical scope enforcement,
@@ -44,6 +60,10 @@ func AddScopedTool[In, Out any](
 	required entity.MCPScope,
 	h mcp.ToolHandlerFor[In, Out],
 ) {
+	if tool.InputSchema == nil {
+		tool.InputSchema = InputSchemaFor[In]()
+	}
+
 	mcp.AddTool(s, tool, func(ctx context.Context, req *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
 		var zero Out
 

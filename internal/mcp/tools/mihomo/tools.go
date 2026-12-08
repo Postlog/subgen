@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -78,11 +79,14 @@ func (t *Tools) Register(s *mcp.Server) {
 		t.GetMihomoConfig,
 	)
 
+	cfgSchemaOpts := mihomoConfigSchemaOpts()
+
 	mcpserver.AddScopedTool(
 		s,
 		&mcp.Tool{
 			Name:        "validate_mihomo_config",
 			Description: "Dry-run full Mihomo configuration validation (YAML syntax, generated keys, groups, cycles, rules, providers, UDP guards, and DB inbound/alias conflicts) without saving.",
+			InputSchema: mcpserver.InputSchemaFor[ValidateConfigInput](cfgSchemaOpts...),
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "Validate Mihomo config",
 				ReadOnlyHint:  true,
@@ -98,8 +102,10 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "save_mihomo_config",
 			Description: "Atomically replace the base Mihomo config (user_id omitted) or a user's custom config, optionally guarded by expected_revision for optimistic locking.",
+			InputSchema: mcpserver.InputSchemaFor[SaveConfigInput](cfgSchemaOpts...),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Save Mihomo config",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(false),
 			},
@@ -112,9 +118,11 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "patch_mihomo_config",
-			Description: "Partially update specific fields of the base or a user's custom Mihomo config (omitted fields are preserved), optionally guarded by expected_revision.",
+			Description: "Partially update specific fields of the base (user_id omitted) or a user's custom Mihomo config (omitted fields are preserved), optionally guarded by expected_revision. IMPORTANT: Providing groups, rules, providers, or inbound_aliases replaces that entire array (no element-level merge); fetch current config first with get_mihomo_config.",
+			InputSchema: mcpserver.InputSchemaFor[PatchConfigInput](cfgSchemaOpts...),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Patch Mihomo config",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(false),
 			},
@@ -144,6 +152,7 @@ func (t *Tools) Register(s *mcp.Server) {
 			Description: "Delete a user's personal custom Mihomo config so their subscription reverts to the base config.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete custom Mihomo config",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(false),
 			},
@@ -153,53 +162,126 @@ func (t *Tools) Register(s *mcp.Server) {
 	)
 }
 
+func mihomoConfigSchemaOpts() []mcpserver.SchemaOption {
+	policyKinds := make([]string, 0, len(mihomo.BuiltinPolicyKinds())+2)
+	for _, k := range mihomo.BuiltinPolicyKinds() {
+		policyKinds = append(policyKinds, string(k))
+	}
+
+	policyKinds = append(policyKinds, string(mihomo.PolicyInbound), string(mihomo.PolicyGroup))
+
+	groupTypes := make([]string, 0, len(mihomo.ProxyGroupTypeCatalog()))
+	for gt := range mihomo.ProxyGroupTypeCatalog() {
+		groupTypes = append(groupTypes, gt.String())
+	}
+
+	slices.Sort(groupTypes)
+
+	ruleTypes := make([]string, 0, len(mihomo.RuleTypeCatalog()))
+	for rt := range mihomo.RuleTypeCatalog() {
+		ruleTypes = append(ruleTypes, rt.String())
+	}
+
+	slices.Sort(ruleTypes)
+
+	ruleTypeEnum := make([]any, len(ruleTypes))
+	for i, rt := range ruleTypes {
+		ruleTypeEnum[i] = rt
+	}
+
+	return []mcpserver.SchemaOption{
+		mcpserver.SetEnum([]string{"groups", "type"}, groupTypes...),
+		mcpserver.SetEnum([]string{"groups", "members", "kind"}, policyKinds...),
+		mcpserver.SetMin([]string{"groups", "interval"}, 1),
+		mcpserver.SetEnum([]string{"rules", "type"}, ruleTypes...),
+		mcpserver.SetEnum([]string{"rules", "target", "kind"}, policyKinds...),
+		func(root *jsonschema.Schema) {
+			children := mcpserver.WalkPath(root, "rules", "children")
+			children.Items = &jsonschema.Schema{
+				Type:        "object",
+				Description: "Nested sub-rule inside a logical rule (AND/OR/NOT). Same fields as a rule except no target.",
+				Required:    []string{"type"},
+				Properties: map[string]*jsonschema.Schema{
+					"type": {
+						Type:        "string",
+						Enum:        ruleTypeEnum,
+						Description: "Sub-rule match type from get_mihomo_schema (e.g. DOMAIN-SUFFIX, DST-PORT, NETWORK, AND, OR, NOT).",
+					},
+					"value": {
+						Type:        "string",
+						Description: "Match argument for non-logical, non-RULE-SET sub-rules (e.g. example.com, 443, udp).",
+					},
+					"provider_idx": {
+						Type:        "integer",
+						Minimum:     utils.Ptr(0.0),
+						Description: "0-based index into providers array (required when type=RULE-SET).",
+					},
+					"no_resolve": {
+						Type:        "boolean",
+						Description: "Skip DNS resolution for IP-based sub-rules (IP-CIDR, GEOIP, etc.).",
+					},
+					"children": {
+						Type:        "array",
+						Description: "Further nested sub-rules when this sub-rule is logical (AND/OR/NOT, max depth 8).",
+						Items:       &jsonschema.Schema{Type: "object"},
+					},
+				},
+			}
+		},
+		mcpserver.SetEnum([]string{"providers", "behavior"}, mihomo.RuleProviderBehaviors()...),
+		mcpserver.SetEnum([]string{"providers", "format"}, mihomo.RuleProviderFormats()...),
+		mcpserver.SetMin([]string{"providers", "interval"}, 1),
+		mcpserver.SetMin([]string{"profile_update_interval"}, 1),
+	}
+}
+
 // ---- shared wire DTOs (snake_case) ------------------------------------------
 
 type PolicyRefDTO struct {
-	Kind      string `json:"kind"`
-	InboundID *int64 `json:"inbound_id,omitempty"`
-	GroupIdx  *int   `json:"group_idx,omitempty"`
+	Kind      string `json:"kind" jsonschema:"Routing policy kind: built-in action (direct, reject, reject-drop, reject-no-drop, pass), inbound (requires inbound_id), or group (requires group_idx)."`
+	InboundID *int64 `json:"inbound_id,omitempty" jsonschema:"Registered inbound ID from list_nodes (required when kind=inbound)."`
+	GroupIdx  *int   `json:"group_idx,omitempty" jsonschema:"0-based index into the groups array (required when kind=group). Recompute if groups are inserted, deleted, or reordered."`
 }
 
 type GroupMemberDTO struct {
-	Kind      string `json:"kind"`
-	InboundID *int64 `json:"inbound_id,omitempty"`
-	GroupIdx  *int   `json:"group_idx,omitempty"`
-	Alias     string `json:"alias,omitempty"`
+	Kind      string `json:"kind" jsonschema:"Member policy kind: built-in action, inbound (requires inbound_id), or group (requires group_idx)."`
+	InboundID *int64 `json:"inbound_id,omitempty" jsonschema:"Registered inbound ID from list_nodes (required when kind=inbound)."`
+	GroupIdx  *int   `json:"group_idx,omitempty" jsonschema:"0-based index into the groups array (required when kind=group)."`
+	Alias     string `json:"alias,omitempty" jsonschema:"Optional per-group-member display name override for an inbound (shadows inbound_aliases only inside this group)."`
 }
 
 type GroupDTO struct {
-	Name      string           `json:"name"`
-	Type      string           `json:"type"`
-	URL       string           `json:"url,omitempty"`
-	Interval  *int             `json:"interval,omitempty"`
-	Tolerance *int             `json:"tolerance,omitempty"`
-	Lazy      *bool            `json:"lazy,omitempty"`
-	Members   []GroupMemberDTO `json:"members"`
+	Name      string           `json:"name" jsonschema:"Unique proxy-group name rendered in Mihomo YAML."`
+	Type      string           `json:"type" jsonschema:"Proxy-group strategy from get_mihomo_schema (e.g. select, url-test, fallback, load-balance)."`
+	URL       string           `json:"url,omitempty" jsonschema:"Health-check probe URL for url-test/fallback/load-balance groups."`
+	Interval  *int             `json:"interval,omitempty" jsonschema:"Health-check interval in seconds (positive integer for health-checked groups)."`
+	Tolerance *int             `json:"tolerance,omitempty" jsonschema:"Latency switching tolerance in milliseconds for url-test groups."`
+	Lazy      *bool            `json:"lazy,omitempty" jsonschema:"Defer health checks until the group is actively used."`
+	Members   []GroupMemberDTO `json:"members" jsonschema:"Ordered list of group members (proxies, nested groups, or built-in actions)."`
 }
 
 type RuleDTO struct {
-	Type        string           `json:"type"`
-	Value       *string          `json:"value,omitempty"`
-	ProviderIdx *int             `json:"provider_idx,omitempty"`
-	NoResolve   *bool            `json:"no_resolve,omitempty"`
-	Target      *PolicyRefDTO    `json:"target,omitempty"`
-	Children    []map[string]any `json:"children,omitempty" jsonschema:"Nested sub-rules for logical rules (AND/OR/NOT), same shape as a rule without target."`
+	Type        string           `json:"type" jsonschema:"Mihomo rule type from get_mihomo_schema (e.g. DOMAIN-SUFFIX, IP-CIDR, DST-PORT, NETWORK, RULE-SET, AND, OR, NOT, MATCH). MATCH must be last."`
+	Value       *string          `json:"value,omitempty" jsonschema:"Rule match value in Mihomo syntax (e.g. example.com, 10.0.0.0/8, 443, udp). Omit for MATCH, RULE-SET, and logical rules."`
+	ProviderIdx *int             `json:"provider_idx,omitempty" jsonschema:"0-based index into the providers array (required when type=RULE-SET). Recompute if providers change order."`
+	NoResolve   *bool            `json:"no_resolve,omitempty" jsonschema:"Append no-resolve to IP-based rules (IP-CIDR, IP-CIDR6, GEOIP, etc.) to avoid DNS lookups."`
+	Target      *PolicyRefDTO    `json:"target,omitempty" jsonschema:"Routing destination policy (required on top-level rules)."`
+	Children    []map[string]any `json:"children,omitempty" jsonschema:"Nested sub-rules for logical rules (AND/OR/NOT, max depth 8). Each child has the same shape as a rule without target."`
 }
 
 type ProviderDTO struct {
-	Name           string `json:"name"`
-	Behavior       string `json:"behavior"`
-	Format         string `json:"format"`
-	URL            string `json:"url"`
-	Interval       int    `json:"interval"`
-	Mirror         bool   `json:"mirror"`
-	MirrorInterval int    `json:"mirror_interval"`
+	Name           string `json:"name" jsonschema:"Unique rule-provider name referenced by RULE-SET via its 0-based provider_idx."`
+	Behavior       string `json:"behavior" jsonschema:"Mihomo rule-provider behavior (domain, ipcidr, or classical)."`
+	Format         string `json:"format" jsonschema:"Mihomo rule-provider file format (yaml, text, or mrs)."`
+	URL            string `json:"url" jsonschema:"Upstream HTTP(S) URL of the rule-provider list."`
+	Interval       int    `json:"interval" jsonschema:"Client-side Mihomo update interval in seconds."`
+	Mirror         bool   `json:"mirror" jsonschema:"When true, subgen mirrors this provider locally and rewrites the subscription URL to subgen's mirror endpoint."`
+	MirrorInterval int    `json:"mirror_interval" jsonschema:"Server-side mirror refresh interval in seconds when mirror=true."`
 }
 
 type InboundAliasDTO struct {
-	InboundID int64  `json:"inbound_id"`
-	Name      string `json:"name"`
+	InboundID int64  `json:"inbound_id" jsonschema:"Registered inbound ID from list_nodes."`
+	Name      string `json:"name" jsonschema:"Config-wide custom display alias for this inbound across rendered proxies and groups."`
 }
 
 // ---- get_mihomo_schema ------------------------------------------------------
@@ -357,8 +439,8 @@ func (t *Tools) ListMihomoCustomConfigs(ctx context.Context, _ *mcp.CallToolRequ
 // ---- get_mihomo_config ------------------------------------------------------
 
 type GetConfigInput struct {
-	UserID         *int64 `json:"user_id,omitempty"`
-	FallbackToBase bool   `json:"fallback_to_base,omitempty"`
+	UserID         *int64 `json:"user_id,omitempty" jsonschema:"Omit to load the shared base config (scope=base); set to load a user's personal custom config."`
+	FallbackToBase bool   `json:"fallback_to_base,omitempty" jsonschema:"When user_id is set and the user has no personal custom config, return the base config instead of not_found."`
 }
 
 type GetConfigOutput struct {
@@ -412,16 +494,16 @@ func (t *Tools) GetMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in 
 // ---- validate_mihomo_config -------------------------------------------------
 
 type ValidateConfigInput struct {
-	HideGlobal            bool              `json:"hide_global,omitempty"`
-	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty"`
-	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty"`
-	Groups                []GroupDTO        `json:"groups"`
-	Rules                 []RuleDTO         `json:"rules"`
-	Providers             []ProviderDTO     `json:"providers"`
-	BaseYAML              string            `json:"base_yaml"`
-	ProfileTitle          string            `json:"profile_title"`
-	Filename              string            `json:"filename"`
-	ProfileUpdateInterval int               `json:"profile_update_interval"`
+	HideGlobal            bool              `json:"hide_global,omitempty" jsonschema:"Hide Mihomo's built-in GLOBAL group in clients (sets global-client-fingerprint/hide behavior)."`
+	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for inbounds with udp=false."`
+	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`
+	Groups                []GroupDTO        `json:"groups" jsonschema:"Ordered proxy-groups array (referenced by 0-based group_idx)."`
+	Rules                 []RuleDTO         `json:"rules" jsonschema:"Ordered routing rules array (MATCH, if present, must be last)."`
+	Providers             []ProviderDTO     `json:"providers" jsonschema:"Ordered rule-providers array (referenced by 0-based provider_idx)."`
+	BaseYAML              string            `json:"base_yaml" jsonschema:"Base Mihomo YAML snippet (max 256 KiB; must not contain generated keys like proxies, proxy-groups, rules, rule-providers)."`
+	ProfileTitle          string            `json:"profile_title" jsonschema:"Subscription profile display title (supports {user} placeholder)."`
+	Filename              string            `json:"filename" jsonschema:"Content-Disposition download filename (supports {user} placeholder)."`
+	ProfileUpdateInterval int               `json:"profile_update_interval" jsonschema:"Recommended client subscription refresh interval in hours (>= 1)."`
 }
 
 type ValidationErrorDTO struct {
@@ -471,18 +553,18 @@ func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest
 // ---- save_mihomo_config -----------------------------------------------------
 
 type SaveConfigInput struct {
-	UserID                *int64            `json:"user_id,omitempty"`
-	ExpectedRevision      *int64            `json:"expected_revision,omitempty"`
-	HideGlobal            bool              `json:"hide_global,omitempty"`
-	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty"`
-	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty"`
-	Groups                []GroupDTO        `json:"groups"`
-	Rules                 []RuleDTO         `json:"rules"`
-	Providers             []ProviderDTO     `json:"providers"`
-	BaseYAML              string            `json:"base_yaml"`
-	ProfileTitle          string            `json:"profile_title"`
-	Filename              string            `json:"filename"`
-	ProfileUpdateInterval int               `json:"profile_update_interval"`
+	UserID                *int64            `json:"user_id,omitempty" jsonschema:"Omit to save the shared base config; set to save an existing personal custom config for this user."`
+	ExpectedRevision      *int64            `json:"expected_revision,omitempty" jsonschema:"Optimistic-locking revision from get_mihomo_config; fails with conflict if the stored revision changed."`
+	HideGlobal            bool              `json:"hide_global,omitempty" jsonschema:"Hide Mihomo's built-in GLOBAL group in clients."`
+	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for inbounds with udp=false."`
+	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`
+	Groups                []GroupDTO        `json:"groups" jsonschema:"Complete ordered proxy-groups array (referenced by 0-based group_idx)."`
+	Rules                 []RuleDTO         `json:"rules" jsonschema:"Complete ordered routing rules array (MATCH, if present, must be last)."`
+	Providers             []ProviderDTO     `json:"providers" jsonschema:"Complete ordered rule-providers array (referenced by 0-based provider_idx)."`
+	BaseYAML              string            `json:"base_yaml" jsonschema:"Base Mihomo YAML snippet (max 256 KiB; must not contain generated keys)."`
+	ProfileTitle          string            `json:"profile_title" jsonschema:"Subscription profile display title (supports {user} placeholder)."`
+	Filename              string            `json:"filename" jsonschema:"Download filename (supports {user} placeholder)."`
+	ProfileUpdateInterval int               `json:"profile_update_interval" jsonschema:"Client subscription refresh interval in hours (>= 1)."`
 }
 
 type SaveConfigOutput struct {
@@ -522,18 +604,18 @@ func (t *Tools) SaveMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in
 // ---- patch_mihomo_config ----------------------------------------------------
 
 type PatchConfigInput struct {
-	UserID                *int64             `json:"user_id,omitempty"`
-	ExpectedRevision      *int64             `json:"expected_revision,omitempty"`
-	HideGlobal            *bool              `json:"hide_global,omitempty"`
-	BlockUnsupportedUDP   *bool              `json:"block_unsupported_udp,omitempty"`
-	InboundAliases        *[]InboundAliasDTO `json:"inbound_aliases,omitempty"`
-	Groups                *[]GroupDTO        `json:"groups,omitempty"`
-	Rules                 *[]RuleDTO         `json:"rules,omitempty"`
-	Providers             *[]ProviderDTO     `json:"providers,omitempty"`
-	BaseYAML              *string            `json:"base_yaml,omitempty"`
-	ProfileTitle          *string            `json:"profile_title,omitempty"`
-	Filename              *string            `json:"filename,omitempty"`
-	ProfileUpdateInterval *int               `json:"profile_update_interval,omitempty"`
+	UserID                *int64             `json:"user_id,omitempty" jsonschema:"Omit to patch the shared base config; set to patch an existing personal custom config for this user."`
+	ExpectedRevision      *int64             `json:"expected_revision,omitempty" jsonschema:"Optimistic-locking revision from get_mihomo_config; fails with conflict if the stored revision changed."`
+	HideGlobal            *bool              `json:"hide_global,omitempty" jsonschema:"Update hide_global flag (omit to preserve current value)."`
+	BlockUnsupportedUDP   *bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Update block_unsupported_udp flag (omit to preserve current value)."`
+	InboundAliases        *[]InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Replaces the entire inbound_aliases array when provided (pass [] to clear; omit to preserve)."`
+	Groups                *[]GroupDTO        `json:"groups,omitempty" jsonschema:"Replaces the ENTIRE groups array when provided (no element-level merge; omit to preserve). Fetch current config first."`
+	Rules                 *[]RuleDTO         `json:"rules,omitempty" jsonschema:"Replaces the ENTIRE rules array when provided (no element-level merge; omit to preserve). Always include existing rules such as trailing MATCH."`
+	Providers             *[]ProviderDTO     `json:"providers,omitempty" jsonschema:"Replaces the ENTIRE providers array when provided (no element-level merge; omit to preserve)."`
+	BaseYAML              *string            `json:"base_yaml,omitempty" jsonschema:"Replace base_yaml (max 256 KiB; omit to preserve)."`
+	ProfileTitle          *string            `json:"profile_title,omitempty" jsonschema:"Replace profile_title (omit to preserve)."`
+	Filename              *string            `json:"filename,omitempty" jsonschema:"Replace download filename (omit to preserve)."`
+	ProfileUpdateInterval *int               `json:"profile_update_interval,omitempty" jsonschema:"Replace client subscription refresh interval in hours (>= 1; omit to preserve)."`
 }
 
 func (t *Tools) PatchMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in PatchConfigInput) (*mcp.CallToolResult, SaveConfigOutput, error) {
@@ -592,7 +674,7 @@ func (t *Tools) PatchMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, i
 // ---- create_mihomo_custom_config --------------------------------------------
 
 type CreateCustomInput struct {
-	UserID int64 `json:"user_id"`
+	UserID int64 `json:"user_id" jsonschema:"Numeric user ID for whom to create a personal custom Mihomo config cloned from the base config."`
 }
 
 type CreateCustomOutput struct {
@@ -619,7 +701,7 @@ func (t *Tools) CreateMihomoCustomConfig(ctx context.Context, _ *mcp.CallToolReq
 // ---- delete_mihomo_custom_config --------------------------------------------
 
 type DeleteCustomInput struct {
-	UserID int64 `json:"user_id"`
+	UserID int64 `json:"user_id" jsonschema:"Numeric user ID whose personal custom Mihomo config should be deleted."`
 }
 
 type DeleteCustomOutput struct {

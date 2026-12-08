@@ -11,6 +11,7 @@ import (
 
 	"github.com/postlog/subgen/internal/entity"
 	mcpserver "github.com/postlog/subgen/internal/mcp/server"
+	"github.com/postlog/subgen/internal/mihomo"
 	"github.com/postlog/subgen/internal/utils"
 )
 
@@ -48,6 +49,9 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "check_rule_provider",
 			Description: "Probe an upstream rule-provider URL for reachability and format validity (mrs, yaml, text) without persisting anything. Non-public/private IPs are blocked.",
+			InputSchema: mcpserver.InputSchemaFor[CheckProviderInput](
+				mcpserver.SetEnum([]string{"format"}, mihomo.RuleProviderFormats()...),
+			),
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "Check rule provider URL",
 				ReadOnlyHint:  true,
@@ -64,8 +68,9 @@ func (t *Tools) Register(s *mcp.Server) {
 			Name:        "refresh_rule_mirrors",
 			Description: "Trigger a mirror refresh pass over due (or forced) rule-providers, optionally filtered by config_id and/or provider_name.",
 			Annotations: &mcp.ToolAnnotations{
-				Title:         "Refresh rule mirrors",
-				OpenWorldHint: utils.Ptr(true),
+				Title:          "Refresh rule mirrors",
+				IdempotentHint: true,
+				OpenWorldHint:  utils.Ptr(true),
 			},
 		},
 		entity.MCPScopeWrite,
@@ -76,7 +81,7 @@ func (t *Tools) Register(s *mcp.Server) {
 // ---- list_mirrored_providers ------------------------------------------------
 
 type ListMirrorsInput struct {
-	ConfigID *int64 `json:"config_id,omitempty"`
+	ConfigID *int64 `json:"config_id,omitempty" jsonschema:"Optional Mihomo config_id filter (from get_mihomo_config or list_mihomo_custom_configs); omit to list all configs."`
 }
 
 type MirroredProviderOut struct {
@@ -145,8 +150,8 @@ func (t *Tools) ListMirroredProviders(ctx context.Context, _ *mcp.CallToolReques
 // ---- check_rule_provider ----------------------------------------------------
 
 type CheckProviderInput struct {
-	URL    string `json:"url"`
-	Format string `json:"format"`
+	URL    string `json:"url" jsonschema:"Public HTTP(S) upstream URL of the rule-provider to probe (private/loopback IPs are blocked)."`
+	Format string `json:"format" jsonschema:"Expected Mihomo rule-provider format (yaml, text, or mrs)."`
 }
 
 type CheckProviderOutput struct {
@@ -194,9 +199,9 @@ func outcomeString(o entity.RulesetCheckOutcome) string {
 // ---- refresh_rule_mirrors ---------------------------------------------------
 
 type RefreshMirrorsInput struct {
-	Force        bool   `json:"force,omitempty"`
-	ConfigID     *int64 `json:"config_id,omitempty"`
-	ProviderName string `json:"provider_name,omitempty"`
+	Force        bool   `json:"force,omitempty" jsonschema:"When true, re-download matching mirrored providers immediately even if their cache is still fresh."`
+	ConfigID     *int64 `json:"config_id,omitempty" jsonschema:"Optional Mihomo config_id filter; omit to consider providers across all configs."`
+	ProviderName string `json:"provider_name,omitempty" jsonschema:"Optional exact rule-provider name filter; omit to refresh all matching providers."`
 }
 
 type RefreshMirrorResultOut struct {

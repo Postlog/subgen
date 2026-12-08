@@ -66,9 +66,19 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "save_node",
-			Description: "Create (id omitted or 0) or update a VPN node and its inbounds. Changing panel_base_url or panel_base_path on an existing node requires supplying a new token.",
+			Description: "Create (id omitted or 0) or update a VPN node and its inbounds. Replaces the node's inbound list with the provided inbounds array. Changing panel_base_url or panel_base_path on an existing node requires supplying a new token.",
+			InputSchema: mcpserver.InputSchemaFor[SaveNodeInput](
+				mcpserver.SetEnum([]string{"inbounds", "kind"}, entity.InboundKindVLESS, entity.InboundKindHysteria2),
+				mcpserver.SetIntBounds([]string{"inbounds", "port"}, 1, 65535),
+				mcpserver.SetEnum([]string{"inbounds", "vless", "network"}, "tcp", "ws", "grpc", entity.NetworkXHTTP),
+				mcpserver.SetEnum([]string{"inbounds", "vless", "security"}, "none", "tls", "reality"),
+				mcpserver.SetEnum([]string{"inbounds", "hysteria2", "obfs"}, "salamander"),
+				mcpserver.SetEnum([]string{"inbounds", "options", "type"},
+					string(entity.ProxyOptionString), string(entity.ProxyOptionInt), string(entity.ProxyOptionBool)),
+			),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Save node",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(true),
 			},
@@ -84,6 +94,7 @@ func (t *Tools) Register(s *mcp.Server) {
 			Description: "Delete a node by id. Fails with referenced if any inbound is still assigned to users or referenced by mihomo configs.",
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Delete node",
+				IdempotentHint:  true,
 				DestructiveHint: utils.Ptr(true),
 				OpenWorldHint:   utils.Ptr(false),
 			},
@@ -97,6 +108,11 @@ func (t *Tools) Register(s *mcp.Server) {
 		&mcp.Tool{
 			Name:        "import_node_vless",
 			Description: "Live-read VLESS transport/security settings and panel-mapped options from a 3x-ui panel for a given port without saving.",
+			InputSchema: mcpserver.InputSchemaFor[ImportNodeVLESSInput](
+				mcpserver.SetIntBounds([]string{"port"}, 1, 65535),
+				mcpserver.SetEnum([]string{"options", "type"},
+					string(entity.ProxyOptionString), string(entity.ProxyOptionInt), string(entity.ProxyOptionBool)),
+			),
 			Annotations: &mcp.ToolAnnotations{
 				Title:         "Import VLESS settings from panel",
 				ReadOnlyHint:  true,
@@ -148,8 +164,8 @@ func (t *Tools) ListNodes(ctx context.Context, _ *mcp.CallToolRequest, _ ListNod
 // ---- get_node ---------------------------------------------------------------
 
 type GetNodeInput struct {
-	ID   *int64  `json:"id,omitempty"`
-	Name *string `json:"name,omitempty"`
+	ID   *int64  `json:"id,omitempty" jsonschema:"Numeric node ID from list_nodes. Specify exactly one of id or name."`
+	Name *string `json:"name,omitempty" jsonschema:"Exact node name. Specify exactly one of id or name."`
 }
 
 type GetNodeOutput struct {
@@ -194,25 +210,25 @@ func (t *Tools) GetNode(ctx context.Context, _ *mcp.CallToolRequest, in GetNodeI
 // ---- save_node --------------------------------------------------------------
 
 type SaveInboundInput struct {
-	ID          int64              `json:"id,omitempty"`
-	Name        string             `json:"name"`
-	Port        int                `json:"port"`
-	Kind        string             `json:"kind,omitempty"`
-	UDP         *bool              `json:"udp,omitempty"`
-	VLESS       *VlessSettings     `json:"vless,omitempty"`
-	ImportVLESS bool               `json:"import_vless,omitempty"`
-	Hysteria2   *Hysteria2Settings `json:"hysteria2,omitempty"`
-	Options     []ProxyOption      `json:"options,omitempty"`
+	ID          int64              `json:"id,omitempty" jsonschema:"Existing inbound ID when updating a node; omit or pass 0 for a new inbound."`
+	Name        string             `json:"name" jsonschema:"Fleet-wide unique proxy label (ASCII letters, digits, hyphens, spaces, or country flag emojis)."`
+	Port        int                `json:"port" jsonschema:"Listening port (1-65535). For kind=vless this must match the 3x-ui inbound port."`
+	Kind        string             `json:"kind,omitempty" jsonschema:"Inbound protocol kind: vless (default, panel-managed on 3x-ui) or hysteria2 (stored in subgen only)."`
+	UDP         *bool              `json:"udp,omitempty" jsonschema:"Enable UDP relay in rendered Mihomo proxy (defaults to true on create; hysteria2 requires true)."`
+	VLESS       *VlessSettings     `json:"vless,omitempty" jsonschema:"Explicit VLESS transport/security settings (ignored when import_vless=true)."`
+	ImportVLESS bool               `json:"import_vless,omitempty" jsonschema:"When true on a vless inbound, fetch VLESS settings and panel-mapped options live from the 3x-ui panel on save."`
+	Hysteria2   *Hysteria2Settings `json:"hysteria2,omitempty" jsonschema:"Required credentials and tuning when kind=hysteria2; must be omitted for kind=vless."`
+	Options     []ProxyOption      `json:"options,omitempty" jsonschema:"Extra dot-path Mihomo proxy options merged over protocol core fields."`
 }
 
 type SaveNodeInput struct {
-	ID            int64              `json:"id,omitempty"`
-	Name          string             `json:"name"`
-	VPNHost       string             `json:"vpn_host"`
-	PanelBaseURL  string             `json:"panel_base_url"`
-	PanelBasePath string             `json:"panel_base_path"`
-	Token         string             `json:"token,omitempty"`
-	Inbounds      []SaveInboundInput `json:"inbounds"`
+	ID            int64              `json:"id,omitempty" jsonschema:"Existing node ID to update; omit or pass 0 to create a new node."`
+	Name          string             `json:"name" jsonschema:"Unique node display name."`
+	VPNHost       string             `json:"vpn_host" jsonschema:"Public hostname or IP that VPN clients connect to (rendered as server in Mihomo proxies)."`
+	PanelBaseURL  string             `json:"panel_base_url" jsonschema:"3x-ui panel origin URL (e.g. https://panel.example.com:61001)."`
+	PanelBasePath string             `json:"panel_base_path" jsonschema:"3x-ui panel base path starting with / (e.g. / or /secretpath)."`
+	Token         string             `json:"token,omitempty" jsonschema:"3x-ui API Bearer token. Required on create and whenever panel_base_url or panel_base_path changes on update; omit on edit to keep existing token."`
+	Inbounds      []SaveInboundInput `json:"inbounds" jsonschema:"Complete list of inbounds exposed by this node (at least one required)."`
 }
 
 type SaveNodeOutput struct {
@@ -282,7 +298,7 @@ func (t *Tools) SaveNode(ctx context.Context, _ *mcp.CallToolRequest, in SaveNod
 // ---- delete_node ------------------------------------------------------------
 
 type DeleteNodeInput struct {
-	ID int64 `json:"id"`
+	ID int64 `json:"id" jsonschema:"Numeric node ID to delete."`
 }
 
 type DeleteNodeOutput struct {
@@ -301,12 +317,12 @@ func (t *Tools) DeleteNode(ctx context.Context, _ *mcp.CallToolRequest, in Delet
 // ---- import_node_vless ------------------------------------------------------
 
 type ImportNodeVLESSInput struct {
-	NodeID        int64         `json:"node_id,omitempty"`
-	PanelBaseURL  string        `json:"panel_base_url,omitempty"`
-	PanelBasePath string        `json:"panel_base_path,omitempty"`
-	Token         string        `json:"token,omitempty"`
-	Port          int           `json:"port"`
-	Options       []ProxyOption `json:"options,omitempty"`
+	NodeID        int64         `json:"node_id,omitempty" jsonschema:"Existing node ID whose stored 3x-ui token may be reused if panel_base_url and panel_base_path match."`
+	PanelBaseURL  string        `json:"panel_base_url,omitempty" jsonschema:"3x-ui panel origin URL (optional when node_id is set and URL is unchanged)."`
+	PanelBasePath string        `json:"panel_base_path,omitempty" jsonschema:"3x-ui panel base path starting with / (optional when node_id is set and path is unchanged)."`
+	Token         string        `json:"token,omitempty" jsonschema:"3x-ui API Bearer token (required when node_id is omitted or URL/base path changed)."`
+	Port          int           `json:"port" jsonschema:"Target VLESS inbound port on the 3x-ui panel (1-65535)."`
+	Options       []ProxyOption `json:"options,omitempty" jsonschema:"Existing custom proxy options to merge with panel-managed options."`
 }
 
 type ImportNodeVLESSOutput struct {
@@ -341,7 +357,7 @@ func (t *Tools) ImportNodeVLESS(ctx context.Context, _ *mcp.CallToolRequest, in 
 // ---- probe_node -------------------------------------------------------------
 
 type ProbeNodeInput struct {
-	ID int64 `json:"id"`
+	ID int64 `json:"id" jsonschema:"Numeric ID of a registered node from list_nodes."`
 }
 
 type RegisteredInboundRef struct {

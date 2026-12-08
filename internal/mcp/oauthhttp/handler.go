@@ -50,8 +50,8 @@ func New(svc oauthService, trustedProxies []string) *Handler {
 		svc:             svc,
 		trustedProxies:  parseTrustedProxies(trustedProxies),
 		authorizeLimit:  newTokenBucket(5, time.Minute),
-		registerIPLimit: newTokenBucket(5, time.Hour),
-		registerGlobal:  newTokenBucket(20, time.Hour),
+		registerIPLimit: newTokenBucket(20, time.Hour),
+		registerGlobal:  newTokenBucket(60, time.Hour),
 		tokenLimit:      newTokenBucket(20, time.Minute),
 		revokeLimit:     newTokenBucket(20, time.Minute),
 	}

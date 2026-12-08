@@ -6,7 +6,7 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-08 — Remove obsolete mixed fallback-order warning in admin UI
+## 2026-12-08 — Remove obsolete mixed fallback-order warning in admin UI (#165)
 
 Remove the outdated client-side warning in `internal/handlers/web/static/app.js` claiming Mihomo tests groups and built-in actions before inbounds in `fallback` groups, now that #163/#164 preserve exact operator member order via hidden `_inbound_<id>` wrappers.
 

@@ -163,24 +163,116 @@ func ValidateUDPGuards(d ConfigDraft) error {
 	return nil
 }
 
-// ValidateRuleProviders checks each provider has a non-empty name, a known behavior
-// and format, and a URL. Name uniqueness is NOT checked here — it is enforced by the
-// table's PK and translated to entity.ErrRuleProviderNameTaken in the repository.
+// ValidateRuleProviders checks each provider per its source. Every provider needs a
+// non-empty name. An external provider needs a known behavior and format and a URL. An
+// authored provider must carry no URL and at least one valid target-less matcher (leaf or
+// logical AND/OR/NOT; never MATCH or RULE-SET). An empty source is treated as external
+// for backwards compatibility. Name uniqueness is enforced by the DB constraint.
 func ValidateRuleProviders(provs []RuleProvider) error {
 	behaviors := sliceSet(RuleProviderBehaviors())
 	formats := sliceSet(RuleProviderFormats())
 
 	for _, p := range provs {
-		switch {
-		case p.Name == "":
+		if p.Name == "" {
 			return ErrProviderNameEmpty
-		case !behaviors[p.Behavior]:
-			return ErrProviderBadBehavior
-		case !formats[p.Format]:
-			return ErrProviderBadFormat
-		case p.URL == "":
-			return ErrProviderURLEmpty
 		}
+
+		if p.Name == "." || p.Name == ".." || strings.ContainsAny(p.Name, `/\,`) || strings.IndexFunc(p.Name, isControl) >= 0 {
+			return ErrProviderNameInvalid
+		}
+
+		src := p.Source
+		if src == "" {
+			src = RuleProviderExternal
+		}
+
+		switch src {
+		case RuleProviderAuthored:
+			if p.URL != "" {
+				return ErrProviderAuthoredURLSet
+			}
+
+			if len(p.Matchers) == 0 {
+				return ErrProviderAuthoredNeedsMatchers
+			}
+
+			for _, m := range p.Matchers {
+				if err := validateAuthoredMatcher(m); err != nil {
+					return err
+				}
+			}
+		case RuleProviderExternal:
+			switch {
+			case !behaviors[p.Behavior]:
+				return ErrProviderBadBehavior
+			case !formats[p.Format]:
+				return ErrProviderBadFormat
+			case p.URL == "":
+				return ErrProviderURLEmpty
+			}
+		default:
+			return ErrProviderBadSource
+		}
+	}
+
+	return nil
+}
+
+// validateAuthoredMatcher checks one node of an authored rule-provider's matcher tree.
+// Supported IP matchers may set no-resolve at any depth.
+func validateAuthoredMatcher(m RoutingRule) error {
+	if !m.Type.Valid() {
+		return ErrUnknownRuleType
+	}
+
+	if m.Type.IsMatch() || m.Type.TakesProvider() {
+		return ErrProviderMatcherUnsupported
+	}
+
+	if m.Target != nil {
+		return ErrChildTarget
+	}
+
+	if m.ProviderID != nil {
+		return ErrRulePayloadNotAllowed
+	}
+
+	if m.NoResolve != nil && *m.NoResolve && !m.Type.SupportsNoResolve() {
+		return ErrNoResolveUnsupported
+	}
+
+	if m.Type.IsLogical() {
+		if m.Value != nil {
+			return ErrRulePayloadNotAllowed
+		}
+
+		if m.Type == RuleNot {
+			if len(m.Children) != 1 {
+				return ErrNotArity
+			}
+		} else if len(m.Children) < 2 {
+			return ErrLogicalArity
+		}
+
+		for _, c := range m.Children {
+			if err := validateAuthoredMatcher(c); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+
+	if len(m.Children) != 0 {
+		return ErrChildrenNotAllowed
+	}
+
+	if m.Value == nil || *m.Value == "" {
+		return ErrRuleValueRequired
+	}
+
+	if strings.IndexFunc(*m.Value, isControl) >= 0 {
+		return ErrRuleValueInvalid
 	}
 
 	return nil

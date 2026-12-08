@@ -30,6 +30,7 @@ var (
 	ErrUnknownRuleType       = errors.New("unknown rule type")
 	ErrMatchNotLast          = errors.New("MATCH rule must be last")
 	ErrRuleValueRequired     = errors.New("rule needs a value")
+	ErrRuleValueInvalid      = errors.New("rule value contains control characters")
 	ErrRulePayloadNotAllowed = errors.New("rule type does not take this payload")
 	ErrNoResolveUnsupported  = errors.New("rule type does not support no-resolve")
 	ErrProviderRefRange      = errors.New("RULE-SET references a non-existent provider")
@@ -44,10 +45,15 @@ var (
 
 	// Rule-providers. (Name uniqueness is enforced by the DB UNIQUE(config_id,name),
 	// translated to entity.ErrRuleProviderNameTaken in the repository — not here.)
-	ErrProviderNameEmpty   = errors.New("rule-provider name is empty")
-	ErrProviderBadBehavior = errors.New("unknown rule-provider behavior")
-	ErrProviderBadFormat   = errors.New("unknown rule-provider format")
-	ErrProviderURLEmpty    = errors.New("rule-provider url is empty")
+	ErrProviderNameEmpty             = errors.New("rule-provider name is empty")
+	ErrProviderNameInvalid           = errors.New("rule-provider name contains forbidden characters")
+	ErrProviderBadSource             = errors.New("unknown rule-provider source")
+	ErrProviderBadBehavior           = errors.New("unknown rule-provider behavior")
+	ErrProviderBadFormat             = errors.New("unknown rule-provider format")
+	ErrProviderURLEmpty              = errors.New("rule-provider url is empty")
+	ErrProviderAuthoredURLSet        = errors.New("authored rule-provider must not set a url")
+	ErrProviderAuthoredNeedsMatchers = errors.New("authored rule-provider has no matchers")
+	ErrProviderMatcherUnsupported    = errors.New("authored rule-provider matcher cannot be MATCH or RULE-SET")
 
 	// Base YAML.
 	ErrBaseYAMLInvalid     = errors.New("base YAML is invalid")

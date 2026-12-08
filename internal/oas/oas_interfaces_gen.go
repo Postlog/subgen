@@ -81,6 +81,10 @@ type SubRes interface {
 	subRes()
 }
 
+type SubRulesRes interface {
+	subRulesRes()
+}
+
 type UserCreateRes interface {
 	userCreateRes()
 }

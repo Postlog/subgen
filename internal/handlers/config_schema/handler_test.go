@@ -20,6 +20,7 @@ func TestHandler_ConfigSchema(t *testing.T) {
 	require.True(t, isOK, "want *oas.ConfigSchemaOK, got %T", res)
 
 	assert.NotEmpty(t, ok.Actions)
+	assert.Equal(t, []string{"authored", "external"}, ok.RuleProvider.Sources)
 	assert.NotEmpty(t, ok.RuleProvider.Behaviors)
 	assert.NotEmpty(t, ok.RuleProvider.Formats)
 	assert.NotEmpty(t, ok.ProxyGroup.Types)

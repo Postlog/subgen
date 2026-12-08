@@ -14,7 +14,10 @@ import (
 	"github.com/postlog/subgen/internal/mihomo"
 	"github.com/postlog/subgen/internal/mihomo/render"
 	"github.com/postlog/subgen/internal/service/fleet"
+	"github.com/postlog/subgen/internal/token"
 )
+
+const testSecret = "test-secret"
 
 func testDigest(t *testing.T, configID int64, stored mihomo.SubscriptionProfile, publicBase string, user entity.User, rows []entity.SubscriptionInbound) []byte {
 	t.Helper()
@@ -26,7 +29,7 @@ func testDigest(t *testing.T, configID int64, stored mihomo.SubscriptionProfile,
 	p, err := render.Prepare(render.OptionsFromProfile(configID, stored, publicBase))
 	require.NoError(t, err)
 
-	sum := p.DeliveryDigest(sub, stored.Profile.TitleFor(user.Name), stored.Profile.FilenameFor(user.Name), stored.Profile.UpdateInterval)
+	sum := p.DeliveryDigest(sub, token.Make(testSecret, user.SubID), stored.Profile.TitleFor(user.Name), stored.Profile.FilenameFor(user.Name), stored.Profile.UpdateInterval)
 
 	return sum[:]
 }
@@ -287,7 +290,7 @@ func TestService_ClientCounts(t *testing.T) {
 				tc.buildRoutingMock(routing)
 			}
 
-			got, err := New(users, nodes, routing, publicBase).ClientCounts(context.Background(), tc.users)
+			got, err := New(users, nodes, routing, testSecret, publicBase).ClientCounts(context.Background(), tc.users)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.result, got)
@@ -469,7 +472,7 @@ func TestService_UserClients(t *testing.T) {
 				tc.buildRoutingMock(routing)
 			}
 
-			target, clients, err := New(users, nodes, routing, publicBase).UserClients(context.Background(), 7)
+			target, clients, err := New(users, nodes, routing, testSecret, publicBase).UserClients(context.Background(), 7)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.wantTarget, target)

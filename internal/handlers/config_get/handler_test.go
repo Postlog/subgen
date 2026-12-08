@@ -79,7 +79,15 @@ func TestHandler_ConfigGet(t *testing.T) {
 						}},
 					}},
 					{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyDirect}},
-				}, Providers: []mihomo.RuleProvider{{ID: 9, Name: "ads"}}}, entity.ConfigVersion{ID: 7, Revision: 1}, nil)
+				}, Providers: []mihomo.RuleProvider{
+					{ID: 9, Name: "ads", Source: mihomo.RuleProviderExternal},
+					{
+						ID: 10, Name: "own", Source: mihomo.RuleProviderAuthored, Behavior: "classical", Format: "text",
+						Matchers: []mihomo.RoutingRule{
+							{Type: mihomo.RuleIPCIDR, Value: utils.Ptr("10.0.0.0/8"), NoResolve: utils.Ptr(true)},
+						},
+					},
+				}}, entity.ConfigVersion{ID: 7, Revision: 1}, nil)
 			},
 			result: &oas.MihomoConfig{
 				Revision:            oas.NewOptInt64(1),
@@ -96,7 +104,15 @@ func TestHandler_ConfigGet(t *testing.T) {
 					}},
 					{Type: "MATCH", Target: oas.NewOptPolicyRef(oas.PolicyRef{Kind: "direct"})},
 				},
-				Providers: []oas.MihomoProvider{{Name: "ads"}},
+				Providers: []oas.MihomoProvider{
+					{Name: "ads", Source: oas.NewOptString("external")},
+					{
+						Name: "own", Source: oas.NewOptString("authored"), Behavior: "classical", Format: "text",
+						Matchers: []oas.MihomoRule{
+							{Type: "IP-CIDR", Value: oas.NewOptString("10.0.0.0/8"), NoResolve: oas.NewOptBool(true)},
+						},
+					},
+				},
 			},
 		},
 		{

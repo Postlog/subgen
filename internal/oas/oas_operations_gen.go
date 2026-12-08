@@ -28,6 +28,7 @@ const (
 	ProviderCheckOperation                OperationName = "ProviderCheck"
 	RulesOperation                        OperationName = "Rules"
 	SubOperation                          OperationName = "Sub"
+	SubRulesOperation                     OperationName = "SubRules"
 	UserCreateOperation                   OperationName = "UserCreate"
 	UserDeleteOperation                   OperationName = "UserDelete"
 	UserEditOperation                     OperationName = "UserEdit"

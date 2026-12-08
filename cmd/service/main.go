@@ -186,7 +186,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 	// Subscription-link catalog (raw sub URLs + app deeplinks) for the users list; it
 	// resolves each user's effective profile title for the deeplink name.
 	subLinksSvc := sublinks.New(cfg.Secret, cfg.PublicBase, routingRepo)
-	subStatusSvc := substatus.New(usersRepo, nodesRepo, routingRepo, cfg.PublicBase)
+	subStatusSvc := substatus.New(usersRepo, nodesRepo, routingRepo, cfg.Secret, cfg.PublicBase)
 
 	// The login handler serves both the sign-in action (POST /admin/api/login) and the
 	// login PAGE (GET /admin/login).

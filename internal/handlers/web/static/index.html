@@ -373,9 +373,12 @@
             <input v-if="activeSections.has('providers')" type="checkbox" class="form-check-input block-pick" :checked="picked.includes('providers:'+p._uid)" @click="selectBlock('providers',p._uid,$event)" :aria-label="'Select provider '+(p.name || i+1)" title="Shift-click to select a range">
                 <span class="drag h-provider" title="Drag to reorder">⋮⋮</span>
             <span class="prov-name">{{ p.name }}</span>
-            <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
-            <span v-if="p.mirror" class="prov-meta" title="mirrored through subgen">· mirror</span>
-            <button class="btn btn-sm btn-outline-secondary act prov-check" :disabled="p._checking" @click="checkProvider(p)" title="check URL availability and format"><span v-if="p._checking" class="spin me-1"></span>check</button>
+            <span v-if="p.source==='authored'" class="prov-meta" title="authored in subgen, served as classical text">own list · {{ (p.matchers||[]).length }} {{ (p.matchers||[]).length===1 ? 'rule' : 'rules' }}</span>
+            <template v-else>
+              <span class="prov-meta">{{ p.behavior }} · {{ p.format }}</span>
+              <span v-if="p.mirror" class="prov-meta" title="mirrored through subgen">· mirror</span>
+            </template>
+            <button v-if="p.source!=='authored'" class="btn btn-sm btn-outline-secondary act prov-check" :disabled="p._checking" @click="checkProvider(p)" title="check URL availability and format"><span v-if="p._checking" class="spin me-1"></span>check</button>
             <button class="btn btn-sm btn-outline-secondary act prov-edit" @click="openProvider(i)">edit</button>
             <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['providers:'+p._uid])" title="delete">✕</button>
           </div>
@@ -418,22 +421,51 @@
     </modal>
 
         <!-- ============ RULE-PROVIDER EDIT MODAL ============ -->
-    <modal :open="provForm.open" wide title="Rule provider" @close="provForm.open=false">
-      <div v-if="editProv" class="provider-editor">
+    <modal :open="provForm.open" wide :title="(editProv && editProv.name) ? ('Rule provider · ' + editProv.name) : 'Rule provider'" @close="provForm.open=false">
+      <div v-if="editProv" class="provider-editor" :class="{authored: editProv.source==='authored'}">
         <section class="provider-source">
           <h3>Rule source</h3>
-          <label class="field">Provider name<input class="form-control" v-model="editProv.name" placeholder="google-ai"></label>
-          <label class="field">Source URL<input class="form-control" type="url" v-model="editProv.url" placeholder="https://example.com/rules.mrs"></label>
-          <div class="source-options">
-            <label class="field">Behavior<select class="form-select" v-model="editProv.behavior">
-              <option v-for="b in (schema?.ruleProvider?.behaviors||[])" :key="b" :value="b">{{ b }}</option>
-            </select></label>
-            <label class="field">Format<select class="form-select" v-model="editProv.format">
-              <option v-for="f in (schema?.ruleProvider?.formats||[])" :key="f" :value="f">{{ f }}</option>
+          <div class="source-options mt-3">
+            <label class="field mt-0">Provider name<input class="form-control" v-model="editProv.name" placeholder="google-ai"></label>
+            <label class="field mt-0">Source<select class="form-select" v-model="editProv.source">
+              <option v-for="s in (schema?.ruleProvider?.sources||[])" :key="s" :value="s">{{ s === 'authored' ? 'Own rule list (authored)' : 'External URL' }}</option>
             </select></label>
           </div>
+          <template v-if="editProv.source !== 'authored'">
+            <label class="field">Source URL<input class="form-control" type="url" v-model="editProv.url" placeholder="https://example.com/rules.mrs"></label>
+            <div class="source-options">
+              <label class="field">Behavior<select class="form-select" v-model="editProv.behavior">
+                <option v-for="b in (schema?.ruleProvider?.behaviors||[])" :key="b" :value="b">{{ b }}</option>
+              </select></label>
+              <label class="field">Format<select class="form-select" v-model="editProv.format">
+                <option v-for="f in (schema?.ruleProvider?.formats||[])" :key="f" :value="f">{{ f }}</option>
+              </select></label>
+            </div>
+          </template>
+          <template v-else>
+            <div class="provider-interval">
+              <label class="form-label" for="authored-refresh">Client refresh interval</label>
+              <duration-input input-id="authored-refresh" v-model="editProv.interval"></duration-input>
+            </div>
+            <p class="delivery-path">Subgen serves this list live as classical text at <code>/sub/mihomo/&lt;token&gt;/rules/&lt;name&gt;</code>. The routing target comes from the referencing <code>RULE-SET</code> rule.</p>
+            <div class="authored-bulk">
+              <button type="button" class="alias-disclosure small" :aria-expanded="provForm.bulkOpen" @click="provForm.bulkOpen=!provForm.bulkOpen">Bulk add lines</button>
+              <div v-if="provForm.bulkOpen" class="authored-bulk-body">
+                <label class="field mt-2">Default type for bare values<select class="form-select form-select-sm" v-model="provForm.bulkType">
+                  <option v-for="rt in authoredLeafRuleTypes" :key="rt.type" :value="rt.type">{{ rt.type }}</option>
+                </select></label>
+                <label class="field mt-2">Lines <span class="field-aside">One per line</span>
+                  <textarea class="form-control mono small" rows="5" v-model="provForm.bulkText" placeholder="example.com&#10;DOMAIN-KEYWORD,ads&#10;IP-CIDR,10.0.0.0/8,no-resolve"></textarea>
+                </label>
+                <div v-if="provForm.bulkErr" class="cfg-warn mt-2 mb-0">⚠ {{ provForm.bulkErr }}</div>
+                <div class="d-flex justify-content-end mt-2">
+                  <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!provForm.bulkText.trim()" @click="applyAuthoredBulk()">Add lines</button>
+                </div>
+              </div>
+            </div>
+          </template>
         </section>
-        <section class="provider-delivery">
+        <section v-if="editProv.source !== 'authored'" class="provider-delivery">
           <h3>Delivery</h3>
           <div class="provider-interval">
             <label class="form-label" for="client-refresh">Client refresh interval</label>
@@ -448,6 +480,33 @@
             <label class="form-label" for="mirror-refresh">Mirror cache TTL</label>
             <duration-input input-id="mirror-refresh" v-model="editProv.mirrorInterval"></duration-input>
           </div>
+        </section>
+        <section v-else class="provider-delivery authored-rules">
+          <div class="access-head mb-2">
+            <h3>Rules ({{ editProv.matchers.length }})</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="addMatcher(editProv)">+ Add rule</button>
+          </div>
+          <div class="authored-scroll" v-sortable="{handle:'.h-amatch', item:'.authored-item', list:editProv.matchers}">
+            <div v-for="(m,mi) in editProv.matchers" :key="m._uid" class="rule-item authored-item">
+              <div class="rule-row">
+                <span class="drag h-amatch" title="Drag to reorder">⋮⋮</span>
+                <select class="form-select form-select-sm" style="max-width:190px" v-model="m.type">
+                  <option v-for="rt in authoredRuleTypes" :key="rt.type" :value="rt.type">{{ rt.type }}</option>
+                </select>
+                <span v-if="isLogical(m.type)" class="grow text-dim small">nested rules below</span>
+                <input v-else class="form-control form-control-sm grow" v-model="m.value" placeholder="value">
+                <label v-if="!isLogical(m.type) && supportsNoResolve(m.type)" class="form-check mb-0 nr" title="no-resolve">
+                  <input class="form-check-input" type="checkbox" v-model="m.noResolve"><span class="form-check-label small">no-resolve</span>
+                </label>
+                <button type="button" class="btn btn-sm btn-danger-soft act" @click="editProv.matchers.splice(mi,1)" title="Remove rule">✕</button>
+              </div>
+              <div v-if="isLogical(m.type)" class="rule-conds" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:m.children}">
+                <rule-node v-for="(c,ci) in m.children" :key="c._uid" :node="c" :schema="schema" :providers="[]" :authored="true" @remove="m.children.splice(ci,1)" @remove-child="(parent,child) => parent.children.splice(parent.children.indexOf(child),1)"></rule-node>
+                <button type="button" class="btn btn-sm btn-outline-secondary mt-1" @click="addChild(m)">Add nested rule</button>
+              </div>
+            </div>
+          </div>
+          <p v-if="!editProv.matchers.length" class="picker-empty px-0">No rules yet — add one or paste lines in bulk.</p>
         </section>
       </div>
       <template #footer><button class="btn btn-primary" @click="provForm.open=false">Done</button></template>

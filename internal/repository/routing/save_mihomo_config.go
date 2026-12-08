@@ -69,11 +69,16 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 	// RULE-SET rule's ProviderIdx resolves to provider_id.
 	providerRows := make([][]any, len(draft.Providers))
 	for i, rp := range draft.Providers {
-		providerRows[i] = []any{configID, rp.Name, rp.Behavior, rp.Format, boolInt(rp.Mirror), rp.URL, rp.Interval, rp.MirrorInterval}
+		src := rp.Source
+		if src == "" {
+			src = mihomo.RuleProviderExternal
+		}
+
+		providerRows[i] = []any{configID, rp.Name, string(src), rp.Behavior, rp.Format, boolInt(rp.Mirror), rp.URL, rp.Interval, rp.MirrorInterval}
 	}
 
 	if err := batchInsert(ctx, tx, "mihomo_rule_providers",
-		[]string{"config_id", "name", "behavior", "format", "mirror", "url", "interval", "mirror_interval"}, providerRows); err != nil {
+		[]string{"config_id", "name", "source", "behavior", "format", "mirror", "url", "interval", "mirror_interval"}, providerRows); err != nil {
 		// Groups are pre-validated in-memory, so a uniqueness violation here is the
 		// rule-provider UNIQUE(config_id,name). Translate from the constraint, no pre-check.
 		if dberr.IsUniqueViolation(err) {
@@ -85,6 +90,10 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 
 	providerID, err := readIDs(ctx, tx, `SELECT id FROM mihomo_rule_providers WHERE config_id=? ORDER BY id`, configID)
 	if err != nil {
+		return err
+	}
+
+	if err := insertAuthoredMatchers(ctx, tx, draft.Providers, providerID); err != nil {
 		return err
 	}
 
@@ -132,20 +141,46 @@ func (r *Repository) SaveMihomoConfig(ctx context.Context, configID int64, draft
 		return err
 	}
 
-	// The draft uses stable array indices for references. Its fingerprint excludes
-	// newly assigned row IDs so repeated saves keep the revision.
-	encoded, err := json.Marshal(draft)
+	// Fingerprint only what affects the rendered /sub YAML (excluding live-delivered
+	// authored rule-provider matchers) using stable array indices so repeated saves and
+	// live-only edits keep the subscription revision unchanged.
+	digest, err := subscriptionDraftDigest(draft)
 	if err != nil {
-		return fmt.Errorf("json.Marshal: %w", err)
+		return fmt.Errorf("subscriptionDraftDigest: %w", err)
 	}
 
-	digest := sha256.Sum256(encoded)
 	if _, err := tx.ExecContext(ctx, `UPDATE subscription_configs
  SET revision=revision+1, draft_digest=? WHERE id=? AND draft_digest IS NOT ?`, digest[:], configID, digest[:]); err != nil {
 		return fmt.Errorf("tx.ExecContext: %w", err)
 	}
 
 	return tx.Commit()
+}
+
+// subscriptionDraftDigest fingerprints the portions of draft that change the main
+// /sub/{kind}/{token} YAML. Authored rule-provider matchers are served live via
+// /sub/{kind}/{token}/rules/{name}, so editing them without changing provider metadata
+// does not invalidate subscribed clients.
+func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
+	if len(draft.Providers) > 0 {
+		provs := make([]mihomo.RuleProvider, len(draft.Providers))
+		copy(provs, draft.Providers)
+
+		for i := range provs {
+			if provs[i].Source == mihomo.RuleProviderAuthored {
+				provs[i].Matchers = nil
+			}
+		}
+
+		draft.Providers = provs
+	}
+
+	encoded, err := json.Marshal(draft)
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("json.Marshal: %w", err)
+	}
+
+	return sha256.Sum256(encoded), nil
 }
 
 // insertRules inserts the whole rule tree (top-level rules + their logical sub-rules, all
@@ -224,32 +259,43 @@ func maxRuleID(ctx context.Context, tx *sql.Tx) (int64, error) {
 	return maxID, err
 }
 
-// batchInsert inserts every row into table(cols) in ONE multi-row INSERT (no per-row
-// round-trip). An empty rows is a no-op; each row must hold len(cols) values. Configs are
-// small, so the total placeholder count stays well under SQLite's variable limit.
+// maxSQLiteVars stays safely under SQLITE_MAX_VARIABLE_NUMBER (32766) when chunking
+// multi-row INSERT batches (e.g. large authored rule-provider matcher lists).
+const maxSQLiteVars = 30000
+
+// batchInsert inserts rows into table(cols) in multi-row INSERT statements, chunked so
+// the placeholder count never exceeds maxSQLiteVars. An empty rows slice is a no-op;
+// each row must hold len(cols) values.
 func batchInsert(ctx context.Context, tx *sql.Tx, table string, cols []string, rows [][]any) error {
 	if len(rows) == 0 {
 		return nil
 	}
 
+	chunkSize := max(1, maxSQLiteVars/len(cols))
 	tuple := "(" + strings.Repeat("?,", len(cols)-1) + "?)"
-	tuples := strings.Repeat(tuple+",", len(rows)-1) + tuple
+	prefix := "INSERT INTO " + table + "(" + strings.Join(cols, ",") + ") VALUES "
 
-	// Grow by append rather than pre-sizing to len(rows)*len(cols): the product is a
-	// capacity hint only, and CodeQL flags the multiplication as a possible overflow.
-	// Configs are tiny, so the few reallocs are immaterial.
-	var args []any
-	for _, row := range rows {
-		args = append(args, row...)
+	for start := 0; start < len(rows); start += chunkSize {
+		chunk := rows[start:min(start+chunkSize, len(rows))]
+		tuples := strings.Repeat(tuple+",", len(chunk)-1) + tuple
+
+		// Grow by append rather than pre-sizing to len(chunk)*len(cols): CodeQL flags
+		// the multiplication as a possible overflow.
+		var args []any
+		for _, row := range chunk {
+			args = append(args, row...)
+		}
+
+		// table/cols are package-internal constants (never user input) and every value
+		// is a bound parameter, so the concatenation is safe.
+		query := prefix + tuples //nolint:gosec // table/cols constant; values parameterized
+
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return err
+		}
 	}
 
-	// table/cols are package-internal constants (never user input) and every value is a
-	// bound parameter, so the concatenation is safe.
-	query := "INSERT INTO " + table + "(" + strings.Join(cols, ",") + ") VALUES " + tuples //nolint:gosec // table/cols constant; values parameterized
-
-	_, err := tx.ExecContext(ctx, query, args...)
-
-	return err
+	return nil
 }
 
 // readIDs runs a single id-selecting query and collects the ids in row order.

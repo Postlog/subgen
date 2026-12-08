@@ -27,7 +27,7 @@ func (m *MihomoRenderer) Kind() entity.ConfigKind { return entity.ConfigKindMiho
 
 // Render builds the subscriber YAML and response metadata from the same saved revision.
 // The title and filename combine the stored prefixes with the Subgen username.
-func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, userID int64, username string) ([]byte, RenderMeta, error) {
+func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, userID int64, username, token string) ([]byte, RenderMeta, error) {
 	stored, version, err := m.routing.SubscriptionProfile(ctx, userID)
 	if err != nil {
 		return nil, RenderMeta{}, fmt.Errorf("routing.SubscriptionProfile: %w", err)
@@ -42,7 +42,7 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, use
 		return nil, RenderMeta{}, fmt.Errorf("render.Prepare: %w", err)
 	}
 
-	body, digest, err := prepared.RenderWithDigest(sub, title, filename, profile.UpdateInterval)
+	body, digest, err := prepared.RenderWithDigest(sub, token, title, filename, profile.UpdateInterval)
 	if err != nil {
 		return nil, RenderMeta{}, fmt.Errorf("prepared.RenderWithDigest: %w", err)
 	}
@@ -57,4 +57,20 @@ func (m *MihomoRenderer) Render(ctx context.Context, sub *entity.Subscriber, use
 	}
 
 	return body, meta, nil
+}
+
+// RenderRuleProvider builds the classical-text body served at /sub/mihomo/{token}/rules/{name}:
+// the named authored rule-provider's matcher list from the user's effective config.
+// External providers are not served here.
+func (m *MihomoRenderer) RenderRuleProvider(ctx context.Context, userID int64, name string) ([]byte, bool, error) {
+	matchers, found, err := m.routing.AuthoredRuleProviderMatchers(ctx, userID, name)
+	if err != nil {
+		return nil, false, fmt.Errorf("routing.AuthoredRuleProviderMatchers: %w", err)
+	}
+
+	if !found {
+		return nil, false, nil
+	}
+
+	return render.RenderAuthoredProvider(matchers), true, nil
 }

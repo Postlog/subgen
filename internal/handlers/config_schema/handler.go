@@ -54,9 +54,15 @@ func build() oas.ConfigSchemaOK {
 
 	sort.Slice(groups, func(i, j int) bool { return groups[i].Type < groups[j].Type })
 
+	sources := mihomo.RuleProviderSources()
+	sort.Strings(sources)
+
+	behaviors := mihomo.RuleProviderBehaviors()
+	formats := mihomo.RuleProviderFormats()
+
 	return oas.ConfigSchemaOK{
 		Actions:       actions,
-		RuleProvider:  oas.ConfigSchemaOKRuleProvider{Behaviors: mihomo.RuleProviderBehaviors(), Formats: mihomo.RuleProviderFormats()},
+		RuleProvider:  oas.ConfigSchemaOKRuleProvider{Sources: sources, Behaviors: behaviors, Formats: formats},
 		ProxyGroup:    oas.ConfigSchemaOKProxyGroup{Types: groups},
 		Rules:         oas.ConfigSchemaOKRules{Types: rules},
 		GeneratedKeys: mihomo.GeneratedKeys(),

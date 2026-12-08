@@ -130,19 +130,6 @@ func inboundWrapperName(inboundID int64, taken map[string]bool) string {
 	return name
 }
 
-// inboundWrapperKey uniquely identifies a synthesized hidden inbound wrapper group by
-// inbound ID and its provider health-check parameters. Two consumers needing the same
-// inbound with identical health-check settings reuse one wrapper and one HTTP provider;
-// consumers with different health-check URLs/intervals get separate providers so one
-// group's probe URL never overwrites another's.
-type inboundWrapperKey struct {
-	inboundID int64
-	hasHC     bool
-	url       string
-	interval  int
-	lazy      bool
-}
-
 // inboundWrapperPool synthesizes hidden single-inbound `select` wrapper groups backed
 // by live `/proxies/inbounds/{id}` proxy-providers.
 //
@@ -155,14 +142,25 @@ type inboundWrapperKey struct {
 //     static `proxies:` list before its `use:` providers, which would otherwise silently
 //     reverse the operator's priority or hop order.
 //
-// Sharing one pool per render pass deduplicates `_inbound_<id>` wrappers across both
-// callers while keeping proxy credentials/ports updating live without a profile reload.
+// Each inbound gets at most ONE `_inbound_<id>` wrapper and ONE `inbound-<id>` HTTP
+// provider across the entire config (no provider-level `health-check:`): parent
+// `fallback` groups already run their own `CompatibleProvider` health-checks against
+// `_inbound_<id>` (keyed per testUrl inside Mihomo's `Proxy.extra`), so attaching
+// `health-check:` on `inbound-<id>` would only perform redundant duplicate probes.
+//
+// Revocation safety: each wrapper sets `exclude-filter: ^__subgen_empty__$` and
+// `empty-fallback: REJECT`. When an inbound is revoked before the client reloads the
+// main subscription profile, `/proxies/inbounds/{id}` serves the `__subgen_empty__`
+// sentinel to evict stale cached credentials on disk, the filter strips the sentinel,
+// and Mihomo v1.19+ substitutes `REJECT` so parent `fallback` groups immediately fail
+// over to the next healthy member (even when the probe URL is reachable via `DIRECT`)
+// and direct inbound rules fail closed. Older Mihomo releases ignore unknown keys and
+// fall back to `COMPATIBLE` (`DIRECT`) cleanly without parse errors.
 type inboundWrapperPool struct {
 	o                 Options
 	takenGroups       map[string]bool
 	takenProviderKeys map[string]bool
-	byKey             map[inboundWrapperKey]string
-	anyByInbound      map[int64]string
+	byInbound         map[int64]string
 	groups            []map[string]any
 	providers         map[string]any
 }
@@ -172,63 +170,33 @@ func newInboundWrapperPool(o Options, takenGroups, takenProviderKeys map[string]
 		o:                 o,
 		takenGroups:       takenGroups,
 		takenProviderKeys: takenProviderKeys,
-		byKey:             map[inboundWrapperKey]string{},
-		anyByInbound:      map[int64]string{},
+		byInbound:         map[int64]string{},
 		providers:         map[string]any{},
 	}
 }
 
-// ensure returns the name of a hidden `select` wrapper group backed by the live
-// `/proxies/inbounds/{inboundID}` provider, creating it on first use. When hc is nil
-// (e.g. a routing rule), any existing wrapper for inboundID is reused to avoid polling
-// the same inbound provider twice.
-func (p *inboundWrapperPool) ensure(inboundID int64, hc *providerHealthCheck) string {
-	if hc == nil {
-		if existing, ok := p.anyByInbound[inboundID]; ok {
-			return existing
-		}
-	}
-
-	key := inboundWrapperKey{inboundID: inboundID}
-	if hc != nil {
-		key.hasHC = true
-		key.url = hc.url
-		key.interval = hc.interval
-		key.lazy = hc.lazy
-	}
-
-	if existing, ok := p.byKey[key]; ok {
+// ensure returns the name of the hidden `select` wrapper group backed by the live
+// `/proxies/inbounds/{inboundID}` provider, creating it on first use.
+func (p *inboundWrapperPool) ensure(inboundID int64) string {
+	if existing, ok := p.byInbound[inboundID]; ok {
 		return existing
 	}
-
-	_, duplicateForInbound := p.anyByInbound[inboundID]
 
 	wrapper := inboundWrapperName(inboundID, p.takenGroups)
 	p.takenProviderKeys[wrapper] = true
 
 	provKey := allocProviderKey("inbound-"+strconv.FormatInt(inboundID, 10), p.takenProviderKeys)
-	providerURL := inboundProviderURL(p.o, inboundID)
-	entry := proxyProviderEntry(providerURL, p.o.ProxiesInterval, hc)
-
-	if duplicateForInbound {
-		// Distinct providers for the same inbound (e.g. different health-check probes)
-		// must not share one cache file path on disk.
-		digest := sha256.Sum256([]byte("proxy-provider\x00" + providerURL + "\x00" + provKey))
-		entry["path"] = fmt.Sprintf("./providers/%x.yaml", digest[:16])
-	}
-
-	p.providers[provKey] = entry
+	p.providers[provKey] = proxyProviderEntry(inboundProviderURL(p.o, inboundID), p.o.ProxiesInterval, nil)
 	p.groups = append(p.groups, map[string]any{
-		"name":   wrapper,
-		"type":   mihomo.GroupSelect.String(),
-		"hidden": true,
-		"use":    []string{provKey},
+		"name":           wrapper,
+		"type":           mihomo.GroupSelect.String(),
+		"hidden":         true,
+		"use":            []string{provKey},
+		"exclude-filter": emptyProxyExcludeFilter,
+		"empty-fallback": "REJECT",
 	})
 
-	p.byKey[key] = wrapper
-	if _, exists := p.anyByInbound[inboundID]; !exists {
-		p.anyByInbound[inboundID] = wrapper
-	}
+	p.byInbound[inboundID] = wrapper
 
 	return wrapper
 }

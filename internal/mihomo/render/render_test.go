@@ -146,6 +146,8 @@ proxy-groups:
     hidden: true
     use:
       - inbound-30
+    exclude-filter: ^__subgen_empty__$
+    empty-fallback: REJECT
 rules:
   - GEOIP,private,DIRECT,no-resolve
   - RULE-SET,allow,_inbound_30
@@ -493,6 +495,8 @@ proxy-groups:
     hidden: true
     use:
       - inbound-1
+    exclude-filter: ^__subgen_empty__$
+    empty-fallback: REJECT
   - name: GLOBAL
     type: select
     proxies:
@@ -545,6 +549,8 @@ proxy-groups:
     hidden: true
     use:
       - inbound-1
+    exclude-filter: ^__subgen_empty__$
+    empty-fallback: REJECT
 rules:
   - MATCH,__inbound_1
 `,
@@ -605,6 +611,8 @@ proxy-groups:
     hidden: true
     use:
       - inbound-1_2
+    exclude-filter: ^__subgen_empty__$
+    empty-fallback: REJECT
 rules:
   - MATCH,__inbound_1
 `,
@@ -952,16 +960,13 @@ func TestRender_OrderedMixedGroups(t *testing.T) {
 		assert.Equal(t, "select", wrapper["type"])
 		assert.Equal(t, true, wrapper["hidden"])
 		assert.Equal(t, []any{"inbound-24"}, wrapper["use"])
+		assert.Equal(t, emptyProxyExcludeFilter, wrapper["exclude-filter"])
+		assert.Equal(t, "REJECT", wrapper["empty-fallback"])
 
 		prov := doc.ProxyProviders["inbound-24"]
 		require.NotNil(t, prov)
 		assert.Equal(t, "https://sub.example:2097/sub/mihomo/tok1/proxies/inbounds/24", prov["url"])
-		assert.Equal(t, map[string]any{
-			"enable":   true,
-			"url":      "https://www.youtube.com/generate_204",
-			"interval": 300,
-			"lazy":     true,
-		}, prov["health-check"])
+		assert.Nil(t, prov["health-check"], "parent fallback probes _inbound_24 directly; provider health-check would duplicate probes")
 
 		// Direct rule reused _inbound_24 without creating a second provider.
 		assert.Contains(t, doc.Rules, "DOMAIN-SUFFIX,youtu.be,_inbound_24")
@@ -1086,7 +1091,7 @@ func TestRender_OrderedMixedGroups(t *testing.T) {
 		assert.Nil(t, doc.ProxyProviders["inbound-10"]["health-check"], "relay does not use health-check")
 	})
 
-	t.Run("distinct_health_check_urls_allocate_separate_wrappers", func(t *testing.T) {
+	t.Run("distinct_health_check_urls_share_single_wrapper", func(t *testing.T) {
 		t.Parallel()
 
 		out, err := Render(subFull, Options{
@@ -1123,10 +1128,14 @@ func TestRender_OrderedMixedGroups(t *testing.T) {
 			byName[g["name"].(string)] = g
 		}
 
+		// Both fallback groups track per-testUrl health state on _inbound_24 inside Mihomo,
+		// so they reuse one wrapper and one HTTP provider without duplicate health-checks.
 		assert.Equal(t, []any{"_inbound_24", "DIRECT"}, byName["FB1"]["proxies"])
-		assert.Equal(t, []any{"__inbound_24", "DIRECT"}, byName["FB2"]["proxies"])
-		assert.Equal(t, "https://www.youtube.com/generate_204", doc.ProxyProviders["inbound-24"]["health-check"].(map[string]any)["url"])
-		assert.Equal(t, "https://cp.cloudflare.com/generate_204", doc.ProxyProviders["inbound-24_2"]["health-check"].(map[string]any)["url"])
-		assert.NotEqual(t, doc.ProxyProviders["inbound-24"]["path"], doc.ProxyProviders["inbound-24_2"]["path"], "distinct providers for the same inbound must use distinct cache paths")
+		assert.Equal(t, []any{"_inbound_24", "DIRECT"}, byName["FB2"]["proxies"])
+		assert.Nil(t, byName["__inbound_24"])
+		assert.Len(t, doc.ProxyProviders, 1)
+		assert.Nil(t, doc.ProxyProviders["inbound-24"]["health-check"])
+		assert.Equal(t, emptyProxyExcludeFilter, byName["_inbound_24"]["exclude-filter"])
+		assert.Equal(t, "REJECT", byName["_inbound_24"]["empty-fallback"])
 	})
 }

@@ -17,7 +17,7 @@ context: |
   - External 3x-ui panels via internal/clients/xui (thin DTO->domain adapter, Bearer token).
   - Frontend: a minimal Vue 3 SPA (no bundler) in internal/handlers/web/static.
 
-  Architecture (hard rules — see AGENTS.md "Target rules"):
+  Architecture (hard rules — see AGENTS.md and .agents/skills/subgen-go-architecture/SKILL.md):
   - Layers flow bottom-up: repository|clients -> service -> handler. The lower layer never
     knows the upper one. No `App` oracle; composition is in cmd/service/main.go.
   - One package per action (internal/handlers/<action>) / per entity repository.

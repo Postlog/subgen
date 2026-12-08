@@ -77,7 +77,7 @@ client GET /sub/{kind}/{token} ──(token = HMAC(secret, subId))──►  res
   3x-ui client** (email = nickname, one uuid, the shared sub_id) bound to all its
   inbounds there via a single `addClient(inboundIds=[…])` — 3x-ui's native
   multi-inbound client, so delete-by-email and inbound edits stay unambiguous
-  (see AGENTS.md “Client identity model”). Editing re-binds that client,
+  (see [Client identity model](xui-and-ops.md#client-identity-model)). Editing re-binds that client,
   preserving its uuid; subgen tracks per-inbound health.
 - **Tokens:** `token = HMAC-SHA256(secret, subId)`, so proxy UUIDs never appear in
   the URL. SQLite indexes the SHA-256 digest of the URL token. Subgen writes it when creating a user. After upgrading through migration 0010, populate `users.subscription_digest` manually for existing users. Their URLs return 404 until populated, then work with the same secret. Rotating `SUBGEN_SECRET` invalidates old URLs and requires a manual digest update for existing users before their new URLs work.

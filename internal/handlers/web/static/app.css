@@ -360,6 +360,9 @@ body:has(.modal-backdrop-custom){overflow:hidden;}
 .inbound-editor+.inbound-editor{margin-top:1rem;}
 .inbound-basics,.inbound-connection-fields{display:grid;gap:.85rem 1rem;}
 .inbound-basics{grid-template-columns:minmax(0,1.25fr) minmax(7.4rem,.9fr) minmax(6.8rem,.85fr) minmax(6.8rem,.85fr);}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+input[type="number"]{-moz-appearance:textfield;appearance:textfield;}
 .inbound-connection-fields{grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--divider);margin-top:1rem;padding-top:1rem;}
 .inbound-vless-section{border-top:1px solid var(--divider);margin-top:1rem;padding-top:.85rem;}
 .inbound-vless-section .inbound-connection-fields{border-top:0;margin-top:.65rem;padding-top:0;}

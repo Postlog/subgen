@@ -128,6 +128,24 @@ type Handler interface {
 	//
 	// POST /admin/api/config/mihomo/provider/check
 	ProviderCheck(ctx context.Context, req *ProviderCheckReq) (ProviderCheckRes, error)
+	// ProxiesGet implements proxiesGet operation.
+	//
+	// List outbound proxies and target catalogs.
+	//
+	// GET /admin/api/proxies
+	ProxiesGet(ctx context.Context) (ProxiesGetRes, error)
+	// ProxyDelete implements proxyDelete operation.
+	//
+	// Delete an outbound proxy.
+	//
+	// POST /admin/api/proxies/delete
+	ProxyDelete(ctx context.Context, req *ProxyDeleteReq) (ProxyDeleteRes, error)
+	// ProxySave implements proxySave operation.
+	//
+	// Create or update an outbound proxy.
+	//
+	// POST /admin/api/proxies/save
+	ProxySave(ctx context.Context, req *ProxySaveReq) (ProxySaveRes, error)
 	// Rules implements rules operation.
 	//
 	// Fetch a mirrored rule-provider file.

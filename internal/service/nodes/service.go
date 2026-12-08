@@ -16,14 +16,15 @@ import (
 
 // Service owns node operations over the nodes repository.
 type Service struct {
-	nodes nodesRepo
-	panel panelService
-	fleet fleetService
+	nodes   nodesRepo
+	panel   panelService
+	fleet   fleetService
+	proxies proxyStore
 }
 
 // New builds the service.
-func New(nodes nodesRepo, panel panelService, fleet fleetService) *Service {
-	return &Service{nodes: nodes, panel: panel, fleet: fleet}
+func New(nodes nodesRepo, panel panelService, fleet fleetService, proxies proxyStore) *Service {
+	return &Service{nodes: nodes, panel: panel, fleet: fleet, proxies: proxies}
 }
 
 // Save validates a node and persists it: create when n.ID == 0, else update. Returns the
@@ -34,8 +35,17 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 		return 0, err
 	}
 
+	if n.ProxyIDs != nil && s.proxies != nil {
+		urls, err := s.proxies.EnabledURLsByIDs(ctx, n.ProxyIDs)
+		if err != nil {
+			return 0, fmt.Errorf("proxies.EnabledURLsByIDs: %w", err)
+		}
+
+		n.ProxyURLs = urls
+	}
+
 	if n.ID <= 0 {
-		target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token}
+		target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token, ProxyURLs: n.ProxyURLs}
 		checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		err := s.panel.CheckCompatibility(checkCtx, target)
 
@@ -56,6 +66,12 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 			return 0, fmt.Errorf("nodes.Create: %w", err)
 		}
 
+		if n.ProxyIDs != nil && s.proxies != nil {
+			if err := s.proxies.SetNodeProxies(ctx, id, n.ProxyIDs); err != nil {
+				return 0, fmt.Errorf("proxies.SetNodeProxies: %w", err)
+			}
+		}
+
 		s.fleet.InvalidateObservations()
 
 		return id, nil
@@ -63,6 +79,12 @@ func (s *Service) Save(ctx context.Context, n entity.Node) (int64, error) {
 
 	if err := s.nodes.Update(ctx, n.ID, n, n.Token != ""); err != nil {
 		return 0, fmt.Errorf("nodes.Update: %w", err)
+	}
+
+	if n.ProxyIDs != nil && s.proxies != nil {
+		if err := s.proxies.SetNodeProxies(ctx, n.ID, n.ProxyIDs); err != nil {
+			return 0, fmt.Errorf("proxies.SetNodeProxies: %w", err)
+		}
 	}
 
 	s.fleet.InvalidateObservations()

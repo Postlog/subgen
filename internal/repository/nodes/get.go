@@ -42,5 +42,13 @@ func (r *Repository) Get(ctx context.Context, id int64) (*entity.Node, error) {
 		n.Inbounds = append(n.Inbounds, in)
 	}
 
-	return &n, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if err := r.loadNodeProxies(ctx, map[int64]*entity.Node{n.ID: &n}); err != nil {
+		return nil, err
+	}
+
+	return &n, nil
 }

@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/postlog/subgen/internal/mihomo"
+	"github.com/postlog/subgen/internal/netproxy"
 )
 
 type mirrorKey struct {
@@ -25,6 +26,7 @@ type mirrorKey struct {
 type Mirror struct {
 	hc      *http.Client
 	routing routingRepo
+	proxies proxyResolver
 	dir     string
 
 	catalogMu sync.Mutex
@@ -32,12 +34,14 @@ type Mirror struct {
 	catalog   map[mirrorKey]mihomo.RuleProvider
 }
 
-func New(routing routingRepo, dir string) *Mirror {
+func New(routing routingRepo, proxies proxyResolver, dir string) *Mirror {
 	return &Mirror{
 		hc: &http.Client{Timeout: downloadTimeout, Transport: &http.Transport{
+			Proxy:           netproxy.ProxyFunc,
 			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 		}},
 		routing: routing,
+		proxies: proxies,
 		dir:     dir,
 	}
 }
@@ -66,7 +70,7 @@ func (m *Mirror) Get(ctx context.Context, file string, configID int64) (io.ReadC
 		return nil, err
 	}
 
-	if err := m.update(ctx, p, path, 0); err != nil {
+	if err := m.update(ctx, p, []mihomo.RuleProvider{p}, path, 0); err != nil {
 		return nil, err
 	}
 

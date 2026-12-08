@@ -530,7 +530,7 @@ func (s *UseCase) emailExistsOnPanel(ctx context.Context, t entity.PanelTarget, 
 
 // target builds the per-call panel credentials from a node.
 func target(n entity.Node) entity.PanelTarget {
-	return entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token}
+	return entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token, ProxyURLs: n.ProxyURLs}
 }
 
 // nodeIDs returns the distinct node ids across targets.

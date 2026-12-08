@@ -147,7 +147,7 @@ func TestService_Save(t *testing.T) {
 				fleet.EXPECT().InvalidateObservations()
 			}
 
-			id, err := New(m, client, fleet).Save(ctx, tc.node)
+			id, err := New(m, client, fleet, nil).Save(ctx, tc.node)
 
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.wantID, id)
@@ -209,7 +209,7 @@ func TestService_Delete(t *testing.T) {
 				fleet.EXPECT().InvalidateObservations()
 			}
 
-			err := New(m, nil, fleet).Delete(ctx, 7)
+			err := New(m, nil, fleet, nil).Delete(ctx, 7)
 
 			require.ErrorIs(t, err, tc.err)
 		})

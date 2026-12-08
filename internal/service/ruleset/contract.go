@@ -11,3 +11,7 @@ type routingRepo interface {
 	MirrorRevision(ctx context.Context) (int64, error)
 	MirroredProviders(ctx context.Context) ([]mihomo.RuleProvider, error)
 }
+
+type proxyResolver interface {
+	EnabledURLsByRuleProvider(ctx context.Context, configID int64, providerName string) ([]string, error)
+}

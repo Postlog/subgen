@@ -39,7 +39,10 @@ const app = createApp({
       schema: null, // config UI schema (rule/group/policy/provider catalogs), from the backend
       uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
       subscription: { open: false, name: "", tab: "links", links: [] },
-      nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [] },
+      nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", proxyIds: [], inbounds: [] },
+      proxyModal: { open: false },
+      proxyCatalog: { proxies: [], nodes: [], mirroredProviders: [] },
+      proxyForm: { id: 0, originalName: "", name: "", url: "", enabled: true, nodeIds: [], ruleProviders: [] },
       provForm: { open: false, idx: -1, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
 
       // cfg: structured mihomo config. groups/rules carry a client-side _uid; a
@@ -112,6 +115,11 @@ const app = createApp({
     // The provider the edit modal edits (same object ref → edits
     // flow straight back into cfg.providers).
     editProv() { return this.cfg.providers[this.provForm.idx] || null; },
+    activeProxyCount() { return (this.proxyCatalog.proxies || []).filter((p) => p.enabled).length; },
+    nodeEnabledProxyCount() {
+      const selected = new Set(this.nodeForm.proxyIds || []);
+      return (this.proxyCatalog.proxies || []).filter((p) => p.enabled && selected.has(p.id)).length;
+    },
     authoredRuleTypes() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch && !t.takesProvider); },
     authoredLeafRuleTypes() { return this.authoredRuleTypes.filter((t) => !t.isLogical); },
     // Inline validation hints for the routing config.
@@ -496,10 +504,16 @@ const app = createApp({
       if (!p.url) { this.toast(false, "Set the provider URL first"); return; }
       p._checking = true;
       try {
+        const payload = { url: p.url, format: p.format };
+        if (p.mirror && p.name) {
+          const scopeLabel = this.cfgScope.kind === "user" ? this.cfgScope.name : "All (base)";
+          const matched = (this.proxyCatalog.mirroredProviders || []).find((m) => m.name === p.name && m.configLabel === scopeLabel);
+          if (matched) { payload.configId = matched.configId; payload.name = matched.name; }
+        }
         const r = await fetch("/admin/api/config/mihomo/provider/check", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ url: p.url, format: p.format }),
+          body: JSON.stringify(payload),
         });
         if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
         const d = await r.json().catch(() => ({}));
@@ -734,11 +748,15 @@ const app = createApp({
     // A blank inbound row: vless by default, with an empty hysteria2 cred bag ready for
     // when the operator switches the kind to hysteria2.
     blankInbound() { return { key: this.uid(), id: 0, name: "", port: "", kind: "vless", udp: true, hasSavedVless: false, vlessTouched: false, importing: false, showAllOptions: false, vless: { network: "tcp", security: "none", flow: "", xhttpMode: "auto" }, alpn: "", hy2: { password: "", obfs: "salamander", obfsPassword: "", sni: "", up: "", down: "" }, options: [] }; },
-    openCreateNode() { this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [this.blankInbound()] }; },
+    openCreateNode() {
+      this.loadProxies().catch(() => {});
+      this.nodeForm = { open: true, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", proxyIds: [], inbounds: [this.blankInbound()] };
+    },
     openNode(n) {
+      this.loadProxies().catch(() => {});
       this.nodeForm = {
         open: true, id: n.id, originalName: n.name, name: n.name, vpnHost: n.vpnHost, panelBaseURL: n.panelBaseURL,
-        panelBasePath: n.panelBasePath, token: "",
+        panelBasePath: n.panelBasePath, token: "", proxyIds: [...(n.proxyIds || [])],
         inbounds: (n.inbounds || []).map((i) => ({
           key: this.uid(), id: i.id, name: i.name, port: i.port, kind: i.kind || "vless", udp: i.udp !== false,
           hasSavedVless: !!i.vless, vlessTouched: false, importing: false, showAllOptions: false,
@@ -790,6 +808,7 @@ const app = createApp({
             panelBaseURL: f.panelBaseURL,
             panelBasePath: f.panelBasePath,
             token: f.token,
+            proxyIds: f.proxyIds || [],
             port: Number(inb.port),
             options,
           }),
@@ -854,14 +873,115 @@ const app = createApp({
         });
       const d = await this.post("/admin/api/nodes/save", {
         id: f.id || 0, name: f.name, vpnHost: f.vpnHost, panelBaseURL: f.panelBaseURL,
-        panelBasePath: f.panelBasePath, token: f.token, inbounds,
+        panelBasePath: f.panelBasePath, token: f.token, proxyIds: f.proxyIds || [], inbounds,
       });
-      if (d.ok) { this.nodeForm.open = false; await this.reloadNodes(); }
+      if (d.ok) { this.nodeForm.open = false; await Promise.all([this.reloadNodes(), this.loadProxies().catch(() => {})]); }
     },
     async deleteNode(n) {
       if (!await this.confirmDelete("Delete node?", n.name, "This removes the node and its inbounds from the registry.")) return;
       const d = await this.post("/admin/api/nodes/delete", { id: n.id });
-      if (d.ok) await this.reloadNodes();
+      if (d.ok) await Promise.all([this.reloadNodes(), this.loadProxies().catch(() => {})]);
+    },
+
+    // ---- outbound proxies ------------------------------------------------------
+    async loadProxies() {
+      const data = await this.getJSON("/admin/api/proxies");
+      this.proxyCatalog = {
+        proxies: data.proxies || [],
+        nodes: data.nodes || [],
+        mirroredProviders: data.mirroredProviders || [],
+      };
+    },
+    async openProxyModal() {
+      this.navOpen = false;
+      try { await this.loadProxies(); } catch (e) { this.toast(false, "Loading proxies: " + e); return; }
+      const list = this.proxyCatalog.proxies;
+      const current = list.find((p) => p.id === this.proxyForm.id);
+      if (current) this.selectProxy(current);
+      else if (list.length) this.selectProxy(list[0]);
+      else this.startNewProxy();
+      this.proxyModal.open = true;
+    },
+    startNewProxy() {
+      this.proxyForm = { id: 0, originalName: "", name: "", url: "", enabled: true, nodeIds: [], ruleProviders: [] };
+    },
+    selectProxy(p) {
+      this.proxyForm = {
+        id: p.id, originalName: p.name, name: p.name, url: p.url, enabled: !!p.enabled,
+        nodeIds: [...(p.nodeIds || [])],
+        ruleProviders: (p.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
+      };
+    },
+    toggleNodeProxy(proxyId) {
+      const ids = this.nodeForm.proxyIds || [];
+      const idx = ids.indexOf(proxyId);
+      if (idx >= 0) ids.splice(idx, 1); else ids.push(proxyId);
+    },
+    toggleProxyNode(nodeId) {
+      const ids = this.proxyForm.nodeIds;
+      const idx = ids.indexOf(nodeId);
+      if (idx >= 0) ids.splice(idx, 1); else ids.push(nodeId);
+    },
+    hasProxyProvider(configId, name) {
+      return this.proxyForm.ruleProviders.some((rp) => rp.configId === configId && rp.name === name);
+    },
+    toggleProxyProvider(configId, name) {
+      const idx = this.proxyForm.ruleProviders.findIndex((rp) => rp.configId === configId && rp.name === name);
+      if (idx >= 0) this.proxyForm.ruleProviders.splice(idx, 1);
+      else this.proxyForm.ruleProviders.push({ configId, name });
+    },
+    nodeProxyCollisions(nodeId) {
+      return (this.proxyCatalog.proxies || [])
+        .filter((p) => p.enabled && p.id !== this.proxyForm.id && (p.nodeIds || []).includes(nodeId))
+        .map((p) => p.name);
+    },
+    providerProxyCollisions(configId, name) {
+      return (this.proxyCatalog.proxies || [])
+        .filter((p) => p.enabled && p.id !== this.proxyForm.id && (p.ruleProviders || []).some((rp) => rp.configId === configId && rp.name === name))
+        .map((p) => p.name);
+    },
+    proxyTargetSummary(p) {
+      const n = (p.nodeIds || []).length;
+      const m = (p.ruleProviders || []).length;
+      const parts = [];
+      if (n) parts.push(n === 1 ? "1 panel" : n + " panels");
+      if (m) parts.push(m === 1 ? "1 mirror" : m + " mirrors");
+      return parts.length ? parts.join(" · ") : "No targets";
+    },
+    async saveProxy() {
+      const f = this.proxyForm;
+      const d = await this.post("/admin/api/proxies/save", {
+        id: f.id || 0,
+        name: f.name,
+        url: f.url,
+        enabled: !!f.enabled,
+        nodeIds: f.nodeIds || [],
+        ruleProviders: (f.ruleProviders || []).map((rp) => ({ configId: rp.configId, name: rp.name })),
+      });
+      if (!d.ok) return;
+      await this.loadProxies();
+      this.nodesFreshUntil = 0;
+      await this.loadNodes();
+      if (this.nodeForm.open && this.nodeForm.id) {
+        const updatedNode = this.nodes.find((n) => n.id === this.nodeForm.id);
+        if (updatedNode) this.nodeForm.proxyIds = [...(updatedNode.proxyIds || [])];
+      }
+      const saved = this.proxyCatalog.proxies.find((p) => (f.id ? p.id === f.id : p.name === f.name.trim()));
+      if (saved) this.selectProxy(saved);
+    },
+    async deleteProxy(p) {
+      if (!p.id) return;
+      if (!await this.confirmDelete("Delete proxy?", p.originalName || p.name, "Panels and mirrors using only this proxy will fall back to direct connections.")) return;
+      const d = await this.post("/admin/api/proxies/delete", { id: p.id });
+      if (!d.ok) return;
+      await this.loadProxies();
+      this.nodesFreshUntil = 0;
+      await this.loadNodes();
+      if (this.nodeForm.open) {
+        this.nodeForm.proxyIds = (this.nodeForm.proxyIds || []).filter((id) => id !== p.id);
+      }
+      if (this.proxyCatalog.proxies.length) this.selectProxy(this.proxyCatalog.proxies[0]);
+      else this.startNewProxy();
     },
 
     confirmDelete(title, name, effect, requireName = false) {
@@ -895,11 +1015,12 @@ const app = createApp({
     },
     closeModals() {
       if (this.deletePrompt) { this.answerDelete(false); return; }
-      this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
+      this.openTouchHelp = null; this.uForm.open = false; this.nodeForm.open = false; this.proxyModal.open = false; this.inboundFilterOpen = false; this.subscription.open = false; this.navOpen = false;
     },
   },
   mounted() {
     this.load(this.tab);
+    this.loadProxies().catch(() => {});
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     document.addEventListener("pointerdown", this.dismissTouchHelp);
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeModals(); });

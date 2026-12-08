@@ -104,5 +104,5 @@ func readPanels(ctx context.Context, client panelService, nodes []entity.Node, v
 }
 
 func target(n entity.Node) entity.PanelTarget {
-	return entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token}
+	return entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token, ProxyURLs: n.ProxyURLs}
 }

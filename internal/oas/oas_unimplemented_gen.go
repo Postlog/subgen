@@ -193,6 +193,33 @@ func (UnimplementedHandler) ProviderCheck(ctx context.Context, req *ProviderChec
 	return r, ht.ErrNotImplemented
 }
 
+// ProxiesGet implements proxiesGet operation.
+//
+// List outbound proxies and target catalogs.
+//
+// GET /admin/api/proxies
+func (UnimplementedHandler) ProxiesGet(ctx context.Context) (r ProxiesGetRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ProxyDelete implements proxyDelete operation.
+//
+// Delete an outbound proxy.
+//
+// POST /admin/api/proxies/delete
+func (UnimplementedHandler) ProxyDelete(ctx context.Context, req *ProxyDeleteReq) (r ProxyDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ProxySave implements proxySave operation.
+//
+// Create or update an outbound proxy.
+//
+// POST /admin/api/proxies/save
+func (UnimplementedHandler) ProxySave(ctx context.Context, req *ProxySaveReq) (r ProxySaveRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Rules implements rules operation.
 //
 // Fetch a mirrored rule-provider file.

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/netproxy"
 )
 
 // Checker probes a rule-provider URL without persisting anything. It is stateless
@@ -21,8 +22,11 @@ type Checker struct {
 // NewChecker builds a Checker with a short timeout (a probe shouldn't hang the UI).
 func NewChecker() *Checker {
 	return &Checker{hc: &http.Client{
-		Timeout:   15 * time.Second,
-		Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}},
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			Proxy:           netproxy.ProxyFunc,
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+		},
 	}}
 }
 

@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-08 — Manage dynamic outbound proxies in admin UI
+
+Add an SQLite-backed outbound proxies registry (`http://`, `https://`, `socks5://`, `socks5h://`) edited live from a new `Proxy` dialog in the admin header (and synchronized in the node create/edit modal) without restarting the service or the mirror-refresh cron. Operators can assign proxies to specific 3x-ui panels and mirrored external rule-providers, toggle them on/off without deleting, and attach multiple overlapping proxies to any target (selecting one uniformly at random per outbound request). [OpenSpec change](openspec/changes/archive/2026-12-08-outbound-proxies/).
+
 ## 2026-12-07 — Author and serve live classical rule-providers (#150)
 
 Allow operators to build and bulk-import classical rule-provider lists directly in Subgen and serve them live per subscription token at `/sub/{kind}/{token}/rules/{name}` without panel queries. [OpenSpec change](openspec/changes/archive/2026-12-07-authored-rule-providers/).

@@ -59,6 +59,7 @@ func (h *Handler) NodeSave(ctx context.Context, req *oas.NodeSaveReq) (oas.NodeS
 		PanelBaseURL:  strings.TrimSpace(req.PanelBaseURL),
 		PanelBasePath: strings.TrimSpace(req.PanelBasePath),
 		Token:         strings.TrimSpace(req.Token.Or("")),
+		ProxyIDs:      req.ProxyIds,
 	}
 
 	for _, in := range req.Inbounds {

@@ -84,7 +84,8 @@ type ClientSpec struct {
 // is stateless and receives this as a method argument, because different nodes use
 // different credentials (creds belong on the call, not in the client).
 type PanelTarget struct {
-	BaseURL  string
-	BasePath string
-	Token    string
+	BaseURL   string
+	BasePath  string
+	Token     string
+	ProxyURLs []string // enabled outbound proxy URLs; empty falls back to env/direct
 }

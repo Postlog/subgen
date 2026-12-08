@@ -55,6 +55,7 @@ func (h *Handler) NodeImportVless(ctx context.Context, req *oas.NodeImportVlessR
 		PanelBaseURL:  strings.TrimSpace(req.PanelBaseURL),
 		PanelBasePath: strings.TrimSpace(req.PanelBasePath),
 		Token:         strings.TrimSpace(req.Token.Or("")),
+		ProxyIDs:      req.ProxyIds,
 		Port:          req.Port,
 		Options:       opts,
 	})

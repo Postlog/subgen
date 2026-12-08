@@ -187,3 +187,56 @@ func (mr *MockfleetServiceMockRecorder) InvalidateObservations() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InvalidateObservations", reflect.TypeOf((*MockfleetService)(nil).InvalidateObservations))
 }
+
+// MockproxyStore is a mock of proxyStore interface.
+type MockproxyStore struct {
+	ctrl     *gomock.Controller
+	recorder *MockproxyStoreMockRecorder
+	isgomock struct{}
+}
+
+// MockproxyStoreMockRecorder is the mock recorder for MockproxyStore.
+type MockproxyStoreMockRecorder struct {
+	mock *MockproxyStore
+}
+
+// NewMockproxyStore creates a new mock instance.
+func NewMockproxyStore(ctrl *gomock.Controller) *MockproxyStore {
+	mock := &MockproxyStore{ctrl: ctrl}
+	mock.recorder = &MockproxyStoreMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockproxyStore) EXPECT() *MockproxyStoreMockRecorder {
+	return m.recorder
+}
+
+// EnabledURLsByIDs mocks base method.
+func (m *MockproxyStore) EnabledURLsByIDs(ctx context.Context, ids []int64) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnabledURLsByIDs", ctx, ids)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EnabledURLsByIDs indicates an expected call of EnabledURLsByIDs.
+func (mr *MockproxyStoreMockRecorder) EnabledURLsByIDs(ctx, ids any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnabledURLsByIDs", reflect.TypeOf((*MockproxyStore)(nil).EnabledURLsByIDs), ctx, ids)
+}
+
+// SetNodeProxies mocks base method.
+func (m *MockproxyStore) SetNodeProxies(ctx context.Context, nodeID int64, proxyIDs []int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetNodeProxies", ctx, nodeID, proxyIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetNodeProxies indicates an expected call of SetNodeProxies.
+func (mr *MockproxyStoreMockRecorder) SetNodeProxies(ctx, nodeID, proxyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetNodeProxies", reflect.TypeOf((*MockproxyStore)(nil).SetNodeProxies), ctx, nodeID, proxyIDs)
+}

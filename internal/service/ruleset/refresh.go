@@ -9,6 +9,7 @@ import (
 
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/mihomo"
+	"github.com/postlog/subgen/internal/netproxy"
 )
 
 const defaultTTL = 24 * time.Hour
@@ -23,6 +24,7 @@ func (m *Mirror) RefreshDue(ctx context.Context) error {
 
 	type source struct {
 		provider mihomo.RuleProvider
+		owners   []mihomo.RuleProvider
 		ttl      time.Duration
 	}
 
@@ -34,9 +36,20 @@ func (m *Mirror) RefreshDue(ctx context.Context) error {
 		}
 
 		path := m.path(p)
-		if current, ok := sources[path]; !ok || ttl < current.ttl {
-			sources[path] = source{provider: p, ttl: ttl}
+		current, ok := sources[path]
+
+		if !ok {
+			sources[path] = source{provider: p, owners: []mihomo.RuleProvider{p}, ttl: ttl}
+			continue
 		}
+
+		current.owners = append(current.owners, p)
+		if ttl < current.ttl {
+			current.provider = p
+			current.ttl = ttl
+		}
+
+		sources[path] = current
 	}
 
 	var failures []error
@@ -46,7 +59,7 @@ func (m *Mirror) RefreshDue(ctx context.Context) error {
 			return err
 		}
 
-		if err := m.update(ctx, s.provider, path, s.ttl); err != nil {
+		if err := m.update(ctx, s.provider, s.owners, path, s.ttl); err != nil {
 			failures = append(failures, fmt.Errorf("refresh %s: %w", s.provider.File(), err))
 		}
 	}
@@ -55,7 +68,7 @@ func (m *Mirror) RefreshDue(ctx context.Context) error {
 }
 
 // ttl == 0 is a cold API read: any existing copy satisfies it, even if stale.
-func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, path string, ttl time.Duration) error {
+func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, owners []mihomo.RuleProvider, path string, ttl time.Duration) error {
 	if ok, err := usable(path, ttl); err != nil || ok {
 		return err
 	}
@@ -85,7 +98,17 @@ func (m *Mirror) update(ctx context.Context, p mihomo.RuleProvider, path string,
 		return entity.ErrMirrorUnavailable
 	}
 
-	err = m.publish(ctx, p.URL, p.Format, path)
+	fetchCtx := ctx
+	if m.proxies != nil {
+		proxyURLs, err := m.resolveProxyURLs(ctx, owners)
+		if err != nil {
+			return fmt.Errorf("resolve proxies: %w", err)
+		}
+
+		fetchCtx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(proxyURLs))
+	}
+
+	err = m.publish(fetchCtx, p.URL, p.Format, path)
 	if err == nil {
 		return nil
 	}
@@ -114,4 +137,28 @@ func usable(path string, ttl time.Duration) (bool, error) {
 	}
 
 	return ttl == 0 || time.Since(info.ModTime()) < ttl, nil
+}
+
+func (m *Mirror) resolveProxyURLs(ctx context.Context, owners []mihomo.RuleProvider) ([]string, error) {
+	seen := make(map[string]struct{})
+
+	var out []string
+
+	for _, owner := range owners {
+		urls, err := m.proxies.EnabledURLsByRuleProvider(ctx, owner.ConfigID, owner.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, u := range urls {
+			if _, ok := seen[u]; ok {
+				continue
+			}
+
+			seen[u] = struct{}{}
+			out = append(out, u)
+		}
+	}
+
+	return out, nil
 }

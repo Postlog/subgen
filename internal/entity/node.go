@@ -12,7 +12,9 @@ type Node struct {
 	// Format is validated at the handler boundary (web.ValidateNode).
 	PanelBaseURL  string
 	PanelBasePath string
-	Token         string // 3x-ui API Bearer token (write-only in the UI)
+	Token         string   // 3x-ui API Bearer token (write-only in the UI)
+	ProxyIDs      []int64  // assigned outbound proxy IDs (nil on save = preserve existing bindings)
+	ProxyURLs     []string // resolved enabled outbound proxy URLs for panel calls
 	Inbounds      []Inbound
 }
 
@@ -78,6 +80,7 @@ type VLESSImportRequest struct {
 	PanelBaseURL  string
 	PanelBasePath string
 	Token         string
+	ProxyIDs      []int64 // nil = fall back to existing node bindings when NodeID > 0
 	Port          int
 	Options       []ProxyOption
 }

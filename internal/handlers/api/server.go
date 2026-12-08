@@ -37,6 +37,9 @@ import (
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
 	nodesGetHandler "github.com/postlog/subgen/internal/handlers/nodes_get"
 	providerCheckHandler "github.com/postlog/subgen/internal/handlers/provider_check"
+	proxiesGetHandler "github.com/postlog/subgen/internal/handlers/proxies_get"
+	proxyDeleteHandler "github.com/postlog/subgen/internal/handlers/proxy_delete"
+	proxySaveHandler "github.com/postlog/subgen/internal/handlers/proxy_save"
 	"github.com/postlog/subgen/internal/handlers/rules"
 	"github.com/postlog/subgen/internal/handlers/sub"
 	userCreateHandler "github.com/postlog/subgen/internal/handlers/user_create"
@@ -85,6 +88,10 @@ type Handlers struct {
 	NodeSave        *nodeSaveHandler.Handler
 	NodeImportVless *nodeImportVlessHandler.Handler
 	NodeDelete      *nodeDeleteHandler.Handler
+
+	ProxiesGet  *proxiesGetHandler.Handler
+	ProxySave   *proxySaveHandler.Handler
+	ProxyDelete *proxyDeleteHandler.Handler
 
 	ConfigGet     *configGetHandler.Handler
 	ConfigSchema  *configSchemaHandler.Handler
@@ -205,6 +212,18 @@ func (s *Server) NodeImportVless(ctx context.Context, req *oas.NodeImportVlessRe
 
 func (s *Server) NodeDelete(ctx context.Context, req *oas.NodeDeleteReq) (oas.NodeDeleteRes, error) {
 	return s.h.NodeDelete.NodeDelete(ctx, req)
+}
+
+func (s *Server) ProxiesGet(ctx context.Context) (oas.ProxiesGetRes, error) {
+	return s.h.ProxiesGet.ProxiesGet(ctx)
+}
+
+func (s *Server) ProxySave(ctx context.Context, req *oas.ProxySaveReq) (oas.ProxySaveRes, error) {
+	return s.h.ProxySave.ProxySave(ctx, req)
+}
+
+func (s *Server) ProxyDelete(ctx context.Context, req *oas.ProxyDeleteReq) (oas.ProxyDeleteRes, error) {
+	return s.h.ProxyDelete.ProxyDelete(ctx, req)
 }
 
 func (s *Server) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oas.ConfigGetRes, error) {

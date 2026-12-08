@@ -31,13 +31,28 @@ func (s *Service) ImportVLESS(ctx context.Context, req entity.VLESSImportRequest
 	}
 
 	target := entity.PanelTarget{BaseURL: req.PanelBaseURL, BasePath: req.PanelBasePath, Token: req.Token}
-	if target.Token == "" && req.NodeID > 0 {
+	if req.NodeID > 0 && (target.Token == "" || req.ProxyIDs == nil) {
 		prev, err := s.nodes.Get(ctx, req.NodeID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("nodes.Get: %w", err)
 		}
 
-		target.Token = prev.Token
+		if target.Token == "" {
+			target.Token = prev.Token
+		}
+
+		if req.ProxyIDs == nil {
+			target.ProxyURLs = prev.ProxyURLs
+		}
+	}
+
+	if req.ProxyIDs != nil && s.proxies != nil {
+		urls, err := s.proxies.EnabledURLsByIDs(ctx, req.ProxyIDs)
+		if err != nil {
+			return nil, nil, fmt.Errorf("proxies.EnabledURLsByIDs: %w", err)
+		}
+
+		target.ProxyURLs = urls
 	}
 
 	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -127,9 +142,15 @@ func (s *Service) resolveVLESS(ctx context.Context, n *entity.Node) error {
 		return nil
 	}
 
-	target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token}
-	if previous != nil && target.Token == "" {
-		target.Token = previous.Token
+	target := entity.PanelTarget{BaseURL: n.PanelBaseURL, BasePath: n.PanelBasePath, Token: n.Token, ProxyURLs: n.ProxyURLs}
+	if previous != nil {
+		if target.Token == "" {
+			target.Token = previous.Token
+		}
+
+		if n.ProxyIDs == nil && len(target.ProxyURLs) == 0 {
+			target.ProxyURLs = previous.ProxyURLs
+		}
 	}
 
 	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)

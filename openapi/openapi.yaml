@@ -65,6 +65,13 @@ paths:
   /admin/api/nodes/delete:
     $ref: './node_delete.yaml'
 
+  /admin/api/proxies:
+    $ref: './proxies_get.yaml'
+  /admin/api/proxies/save:
+    $ref: './proxy_save.yaml'
+  /admin/api/proxies/delete:
+    $ref: './proxy_delete.yaml'
+
   /admin/api/config/mihomo:
     $ref: './config_get.yaml'
   /admin/api/config/mihomo/schema:

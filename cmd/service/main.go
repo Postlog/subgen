@@ -44,6 +44,9 @@ import (
 	nodeSaveHandler "github.com/postlog/subgen/internal/handlers/node_save"
 	nodesGetHandler "github.com/postlog/subgen/internal/handlers/nodes_get"
 	providerCheckHandler "github.com/postlog/subgen/internal/handlers/provider_check"
+	proxiesGetHandler "github.com/postlog/subgen/internal/handlers/proxies_get"
+	proxyDeleteHandler "github.com/postlog/subgen/internal/handlers/proxy_delete"
+	proxySaveHandler "github.com/postlog/subgen/internal/handlers/proxy_save"
 	"github.com/postlog/subgen/internal/handlers/rules"
 	"github.com/postlog/subgen/internal/handlers/sub"
 	userCreateHandler "github.com/postlog/subgen/internal/handlers/user_create"
@@ -60,10 +63,12 @@ import (
 	"github.com/postlog/subgen/internal/repository"
 	"github.com/postlog/subgen/internal/repository/configs"
 	"github.com/postlog/subgen/internal/repository/nodes"
+	"github.com/postlog/subgen/internal/repository/proxies"
 	"github.com/postlog/subgen/internal/repository/routing"
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
 	nodesService "github.com/postlog/subgen/internal/service/nodes"
+	proxiesService "github.com/postlog/subgen/internal/service/proxies"
 	"github.com/postlog/subgen/internal/service/ruleset"
 	"github.com/postlog/subgen/internal/service/sublinks"
 	"github.com/postlog/subgen/internal/service/substatus"
@@ -98,6 +103,7 @@ func run() error {
 
 	usersRepo := users.New(db, cfg.Secret)
 	nodesRepo := nodes.New(db)
+	proxiesRepo := proxies.New(db)
 	routingRepo := routing.New(db)
 	configsRepo := configs.New(db, routingRepo)
 
@@ -105,10 +111,11 @@ func run() error {
 	panels := xuipanel.New(xui.New())
 	fleetSvc := fleet.New(panels, nodesRepo, usersRepo)
 	userOps := userUseCase.New(usersRepo, nodesRepo, panels, fleetSvc)
+	proxiesSvc := proxiesService.New(proxiesRepo, fleetSvc)
 
-	mirror := ruleset.New(routingRepo, cfg.MirrorDir())
+	mirror := ruleset.New(routingRepo, proxiesRepo, cfg.MirrorDir())
 
-	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels, fleetSvc))
+	router, err := buildRouter(cfg, usersRepo, nodesRepo, proxiesRepo, routingRepo, configsRepo, fleetSvc, userOps, mirror, nodesService.New(nodesRepo, panels, fleetSvc, proxiesRepo), proxiesSvc)
 	if err != nil {
 		return fmt.Errorf("router: %w", err)
 	}
@@ -174,7 +181,7 @@ func serve(cfg config.Config, srv *http.Server) error {
 // root handler. The only thing mounted alongside it is the static-asset tree
 // (/admin/static/*), a plain filesystem handler — not a typed API — as ogen's
 // static-router guidance recommends. No third-party mux.
-func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, nodesSvc *nodesService.Service) (http.Handler, error) {
+func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *nodes.Repository, proxiesRepo *proxies.Repository, routingRepo *routing.Repository, configsRepo *configs.Repository, fleetSvc *fleet.Service, userOps *userUseCase.UseCase, mirror *ruleset.Mirror, nodesSvc *nodesService.Service, proxiesSvc *proxiesService.Service) (http.Handler, error) {
 	// Per-engine subscription renderers, keyed by config kind. Adding an engine = a
 	// new engineRenderer + one entry here; the route and handler don't change.
 	renderers := map[entity.ConfigKind]sub.EngineRenderer{
@@ -220,6 +227,9 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		NodeSave:                     nodeSaveHandler.New(nodesSvc),
 		NodeImportVless:              nodeImportVlessHandler.New(nodesSvc),
 		NodeDelete:                   nodeDeleteHandler.New(nodesSvc),
+		ProxiesGet:                   proxiesGetHandler.New(proxiesSvc, nodesRepo),
+		ProxySave:                    proxySaveHandler.New(proxiesSvc),
+		ProxyDelete:                  proxyDeleteHandler.New(proxiesSvc),
 
 		ConfigGet:     configGetHandler.New(routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),
@@ -227,7 +237,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		ConfigSave:    configSaveHandler.New(configsRepo, routingRepo),
 		CustomCreate:  customCreateHandler.New(configsRepo),
 		CustomDelete:  customDeleteHandler.New(configsRepo),
-		ProviderCheck: providerCheckHandler.New(ruleset.NewChecker()),
+		ProviderCheck: providerCheckHandler.New(ruleset.NewChecker(), proxiesRepo),
 	})
 
 	oasSrv, err := oas.NewServer(composite, composite, oas.WithErrorHandler(composite.ErrorHandler))

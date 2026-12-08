@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/postlog/subgen/internal/entity"
+	"github.com/postlog/subgen/internal/netproxy"
 )
 
 // Client talks to 3x-ui panels using a Bearer API token. Token-authenticated
@@ -33,6 +34,7 @@ func New() *Client {
 		hc: &http.Client{
 			Timeout: 15 * time.Second,
 			Transport: &http.Transport{
+				Proxy:           netproxy.ProxyFunc,
 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // panels serve their own cert over loopback/LAN
 				DialContext:     (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
 			},
@@ -50,6 +52,8 @@ func reqURL(t entity.PanelTarget, path string) string {
 
 // get performs an authenticated GET against the target and returns the body.
 func (c *Client) get(ctx context.Context, t entity.PanelTarget, path string) ([]byte, error) {
+	ctx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(t.ProxyURLs))
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL(t, path), nil)
 	if err != nil {
 		return nil, err
@@ -89,6 +93,8 @@ func (c *Client) postResult(ctx context.Context, t entity.PanelTarget, path stri
 
 		rd = bytes.NewReader(b)
 	}
+
+	ctx = netproxy.WithProxyURL(ctx, netproxy.PickRandom(t.ProxyURLs))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL(t, path), rd)
 	if err != nil {

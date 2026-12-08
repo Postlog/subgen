@@ -1,0 +1,83 @@
+# GET /admin/api/proxies — list outbound proxies alongside selectable 3x-ui panels
+# and mirrored external rule-providers.
+get:
+  operationId: proxiesGet
+  summary: List outbound proxies and target catalogs
+  security:
+    - adminSession: []
+  responses:
+    '200':
+      description: proxies and target catalogs
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [proxies, nodes, mirroredProviders]
+            properties:
+              proxies:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, url, redactedUrl, enabled, nodeIds, ruleProviders]
+                  properties:
+                    id:
+                      type: integer
+                      format: int64
+                    name:
+                      type: string
+                    url:
+                      type: string
+                    redactedUrl:
+                      type: string
+                    enabled:
+                      type: boolean
+                    nodeIds:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    ruleProviders:
+                      type: array
+                      items:
+                        type: object
+                        required: [configId, name]
+                        properties:
+                          configId:
+                            type: integer
+                            format: int64
+                          name:
+                            type: string
+              nodes:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, panelBaseURL]
+                  properties:
+                    id:
+                      type: integer
+                      format: int64
+                    name:
+                      type: string
+                    panelBaseURL:
+                      type: string
+              mirroredProviders:
+                type: array
+                items:
+                  type: object
+                  required: [configId, configLabel, name, url]
+                  properties:
+                    configId:
+                      type: integer
+                      format: int64
+                    configLabel:
+                      type: string
+                    name:
+                      type: string
+                    url:
+                      type: string
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

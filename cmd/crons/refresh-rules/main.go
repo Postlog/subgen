@@ -9,6 +9,7 @@ import (
 
 	"github.com/postlog/subgen/internal/config"
 	"github.com/postlog/subgen/internal/repository"
+	"github.com/postlog/subgen/internal/repository/proxies"
 	"github.com/postlog/subgen/internal/repository/routing"
 	"github.com/postlog/subgen/internal/service/ruleset"
 )
@@ -34,5 +35,5 @@ func run() error {
 	}
 	defer db.Close()
 
-	return ruleset.New(routing.New(db), cfg.MirrorDir()).RefreshDue(ctx)
+	return ruleset.New(routing.New(db), proxies.New(db), cfg.MirrorDir()).RefreshDue(ctx)
 }

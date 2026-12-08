@@ -21,7 +21,12 @@
           <li class="nav-item"><button type="button" class="nav-link" :class="{active:tab==='nodes'}" @click="go('nodes')">Nodes</button></li>
           <li class="nav-item"><button type="button" class="nav-link" :class="{active:tab==='config'}" @click="go('config')">Mihomo config</button></li>
         </ul>
-        <button type="button" class="btn btn-sm btn-outline-secondary nav-logout" @click="logout">Log out</button>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-sm btn-outline-secondary nav-proxy" @click="openProxyModal()">
+            Proxy<span v-if="activeProxyCount" class="nav-proxy-count">{{ activeProxyCount }}</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary nav-logout" @click="logout">Log out</button>
+        </div>
       </div>
     </div>
   </nav>
@@ -625,6 +630,25 @@
             <label class="field">Base URL<input class="form-control" v-model="nodeForm.panelBaseURL" placeholder="https://host:2096"></label>
             <label class="field">Base path<input class="form-control" v-model="nodeForm.panelBasePath" placeholder="/secret/"></label>
             <label class="field">API token<input class="form-control" type="password" autocomplete="new-password" v-model="nodeForm.token" :placeholder="nodeForm.id ? '••••••' : ''"></label>
+            <div class="field node-proxy-field">
+              <span class="field-head">
+                <span>Outbound proxies</span>
+                <span class="option-help" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'node-proxy-help' }">
+                  <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'node-proxy-help')" aria-label="About Outbound proxies" aria-describedby="node-proxy-help">?</button>
+                  <span class="udesc-pop" role="tooltip" id="node-proxy-help"><strong>Outbound proxies</strong>Optional proxies used when subgen talks to this 3x-ui panel, including initial checks and VLESS import. If multiple enabled proxies are selected, one is picked randomly per request.</span>
+                </span>
+                <button type="button" class="btn btn-sm btn-link node-proxy-manage" @click="openProxyModal()">Manage…</button>
+              </span>
+              <div v-if="proxyCatalog.proxies.length" class="node-proxy-list">
+                <label v-for="p in proxyCatalog.proxies" :key="p.id" class="node-proxy-opt" :class="{ off: !p.enabled }">
+                  <input class="form-check-input" type="checkbox" :checked="nodeForm.proxyIds.includes(p.id)" @change="toggleNodeProxy(p.id)">
+                  <span class="node-proxy-name">{{ p.name }}</span>
+                  <span v-if="!p.enabled" class="proxy-pill off">Off</span>
+                </label>
+              </div>
+              <p v-else class="node-proxy-empty">Direct connection (no proxies configured).</p>
+              <p v-if="nodeEnabledProxyCount > 1" class="proxy-collision-note">Multiple enabled proxies selected — one is picked randomly per request.</p>
+            </div>
           </section>
         </div>
         <section class="node-inbounds" aria-labelledby="inbound-settings">
@@ -746,6 +770,106 @@
         <button class="btn btn-outline-secondary" @click="nodeForm.open=false">Cancel</button>
         <button class="btn btn-primary" :disabled="busy" @click="saveNode()">
           <span v-if="busy" class="spin me-1"></span>{{ nodeForm.id ? 'Save changes' : 'Create node' }}
+        </button>
+      </template>
+    </modal>
+
+    <!-- ============ PROXY MODAL ============ -->
+    <modal :open="proxyModal.open" lg title="Outbound proxies" @close="proxyModal.open=false">
+      <div class="proxy-editor">
+        <aside class="proxy-sidebar" aria-label="Configured proxies">
+          <div class="proxy-sidebar-head">
+            <h3>Proxies</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="startNewProxy()">+ Add</button>
+          </div>
+          <div v-if="proxyCatalog.proxies.length" class="proxy-list">
+            <button v-for="p in proxyCatalog.proxies" :key="p.id" type="button"
+                    class="proxy-item" :class="{ active: proxyForm.id === p.id, off: !p.enabled }"
+                    @click="selectProxy(p)">
+              <div class="proxy-item-top">
+                <span class="proxy-item-name">{{ p.name }}</span>
+                <span class="proxy-pill" :class="p.enabled ? 'on' : 'off'">{{ p.enabled ? 'On' : 'Off' }}</span>
+              </div>
+              <span class="proxy-item-url">{{ p.redactedUrl }}</span>
+              <span class="proxy-item-meta">{{ proxyTargetSummary(p) }}</span>
+            </button>
+          </div>
+          <p v-else class="proxy-empty">No outbound proxies yet. Fill out the form to add one.</p>
+        </aside>
+
+        <section class="proxy-form-pane" aria-labelledby="proxy-form-heading">
+          <div class="proxy-form-head">
+            <h3 id="proxy-form-heading">{{ proxyForm.id ? ('Edit proxy · ' + proxyForm.originalName) : 'New proxy' }}</h3>
+            <label class="form-check proxy-enable-toggle">
+              <input class="form-check-input" type="checkbox" v-model="proxyForm.enabled">
+              <span>Enabled</span>
+            </label>
+          </div>
+
+          <div class="proxy-basics">
+            <label class="field">Name
+              <input class="form-control" v-model.trim="proxyForm.name" placeholder="RU1 local SOCKS5">
+            </label>
+            <div class="field">
+              <span class="field-head">
+                <label for="proxy-url-input">Proxy URL</label>
+                <span class="option-help help-left" @pointerenter="positionHelp" @focusin="positionHelp" :class="{ 'touch-open': openTouchHelp === 'proxy-url-help' }">
+                  <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'proxy-url-help')" aria-label="About Proxy URL" aria-describedby="proxy-url-help">?</button>
+                  <span class="udesc-pop" role="tooltip" id="proxy-url-help"><strong>Supported proxy URLs</strong>Use <code>socks5://</code>, <code>socks5h://</code>, <code>http://</code>, or <code>https://</code> (for example <code>socks5://172.18.0.1:10898</code>). Credentials are redacted in lists and logs.</span>
+                </span>
+              </span>
+              <input id="proxy-url-input" class="form-control" v-model.trim="proxyForm.url" placeholder="socks5://172.18.0.1:10898">
+            </div>
+          </div>
+
+          <div class="proxy-target-group">
+            <div class="proxy-target-head">
+              <h4>3x-ui panels</h4>
+              <span class="text-dim small">{{ proxyForm.nodeIds.length }} selected</span>
+            </div>
+            <div v-if="proxyCatalog.nodes.length" class="proxy-target-list">
+              <label v-for="n in proxyCatalog.nodes" :key="n.id" class="proxy-target-row" :class="{ chosen: proxyForm.nodeIds.includes(n.id) }">
+                <input class="form-check-input" type="checkbox" :checked="proxyForm.nodeIds.includes(n.id)" @change="toggleProxyNode(n.id)">
+                <span class="proxy-target-main">
+                  <strong>{{ n.name }}</strong>
+                  <span class="proxy-target-sub">{{ n.panelBaseURL }}</span>
+                  <span v-if="proxyForm.nodeIds.includes(n.id) && proxyForm.enabled && nodeProxyCollisions(n.id).length" class="proxy-collision-note">
+                    Also via {{ nodeProxyCollisions(n.id).join(', ') }} — random per request
+                  </span>
+                </span>
+              </label>
+            </div>
+            <p v-else class="proxy-empty">No nodes configured yet.</p>
+          </div>
+
+          <div class="proxy-target-group">
+            <div class="proxy-target-head">
+              <h4>Mirrored rule providers</h4>
+              <span class="text-dim small">{{ proxyForm.ruleProviders.length }} selected</span>
+            </div>
+            <div v-if="proxyCatalog.mirroredProviders.length" class="proxy-target-list">
+              <label v-for="m in proxyCatalog.mirroredProviders" :key="m.configId + ':' + m.name"
+                     class="proxy-target-row" :class="{ chosen: hasProxyProvider(m.configId, m.name) }">
+                <input class="form-check-input" type="checkbox" :checked="hasProxyProvider(m.configId, m.name)" @change="toggleProxyProvider(m.configId, m.name)">
+                <span class="proxy-target-main">
+                  <span class="proxy-target-title"><strong>{{ m.name }}</strong><span class="proxy-scope-tag">{{ m.configLabel }}</span></span>
+                  <span class="proxy-target-sub">{{ m.url }}</span>
+                  <span v-if="hasProxyProvider(m.configId, m.name) && proxyForm.enabled && providerProxyCollisions(m.configId, m.name).length" class="proxy-collision-note">
+                    Also via {{ providerProxyCollisions(m.configId, m.name).join(', ') }} — random per request
+                  </span>
+                </span>
+              </label>
+            </div>
+            <p v-else class="proxy-empty">No mirrored external rule providers configured.</p>
+          </div>
+        </section>
+      </div>
+
+      <template #footer>
+        <button v-if="proxyForm.id" type="button" class="btn btn-danger-soft me-auto" :disabled="busy" @click="deleteProxy(proxyForm)">Delete</button>
+        <button type="button" class="btn btn-outline-secondary" @click="proxyModal.open=false">Close</button>
+        <button type="button" class="btn btn-primary" :disabled="busy" @click="saveProxy()">
+          <span v-if="busy" class="spin me-1"></span>{{ proxyForm.id ? 'Save proxy' : 'Create proxy' }}
         </button>
       </template>
     </modal>

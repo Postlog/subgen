@@ -46,6 +46,7 @@ import (
 	providerCheckHandler "github.com/postlog/subgen/internal/handlers/provider_check"
 	proxiesGetHandler "github.com/postlog/subgen/internal/handlers/proxies_get"
 	proxyDeleteHandler "github.com/postlog/subgen/internal/handlers/proxy_delete"
+	proxyProbeHandler "github.com/postlog/subgen/internal/handlers/proxy_probe"
 	proxySaveHandler "github.com/postlog/subgen/internal/handlers/proxy_save"
 	"github.com/postlog/subgen/internal/handlers/rules"
 	"github.com/postlog/subgen/internal/handlers/sub"
@@ -230,6 +231,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		ProxiesGet:                   proxiesGetHandler.New(proxiesSvc, nodesRepo),
 		ProxySave:                    proxySaveHandler.New(proxiesSvc),
 		ProxyDelete:                  proxyDeleteHandler.New(proxiesSvc),
+		ProxyTest:                    proxyProbeHandler.New(proxiesSvc),
 
 		ConfigGet:     configGetHandler.New(routingRepo, usersRepo),
 		ConfigSchema:  configSchemaHandler.New(),

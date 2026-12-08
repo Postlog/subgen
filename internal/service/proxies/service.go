@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/postlog/subgen/internal/entity"
@@ -80,6 +81,16 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	s.invalidate()
 
 	return nil
+}
+
+// Test probes rawURL without persisting anything and returns the handshake latency.
+func (s *Service) Test(ctx context.Context, rawURL string) (time.Duration, error) {
+	rawURL = strings.TrimSpace(rawURL)
+	if err := netproxy.ValidateURL(rawURL); err != nil {
+		return 0, entity.ErrValidationProxyURL
+	}
+
+	return netproxy.Probe(ctx, rawURL)
 }
 
 func (s *Service) invalidate() {

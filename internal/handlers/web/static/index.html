@@ -838,7 +838,12 @@
                   <span class="udesc-pop" role="tooltip" id="proxy-url-help"><strong>Supported proxy URLs</strong>Use <code>socks5://</code>, <code>socks5h://</code>, <code>http://</code>, or <code>https://</code> (for example <code>socks5://172.18.0.1:10898</code>). Credentials are redacted in lists and logs.</span>
                 </span>
               </span>
-              <input id="proxy-url-input" class="form-control" v-model.trim="proxyForm.url" placeholder="socks5://172.18.0.1:10898">
+              <div class="proxy-url-row">
+                <input id="proxy-url-input" class="form-control" v-model.trim="proxyForm.url" placeholder="socks5://172.18.0.1:10898">
+                <button type="button" class="btn btn-outline-secondary proxy-test-btn" :disabled="proxyTesting || !proxyForm.url" @click="testProxy()">
+                  <span v-if="proxyTesting" class="spin me-1"></span>{{ proxyTesting ? 'Testing…' : 'Test' }}
+                </button>
+              </div>
             </div>
           </div>
 

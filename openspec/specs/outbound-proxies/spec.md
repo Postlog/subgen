@@ -20,6 +20,11 @@ Operators SHALL be able to create, edit, enable/disable, and delete named outbou
 - **WHEN** a proxy URL contains userinfo credentials
 - **THEN** API listing summaries and error/log outputs use redacted URLs without exposing the password
 
+#### Scenario: Test proxy reachability before saving
+
+- **WHEN** an operator clicks `Test` next to the Proxy URL field in the Proxy dialog
+- **THEN** `POST /admin/api/proxies/test` probes the entered URL (SOCKS5 greeting/auth handshake, HTTP TCP connect, or HTTPS TLS handshake) without persisting changes and reports either the latency or the failure reason
+
 ### Requirement: Random selection on overlapping target assignments
 
 Multiple enabled outbound proxies MAY target the same 3x-ui panel or mirrored rule provider. On each outbound HTTP request, subgen SHALL pick one proxy uniformly at random from the target's enabled proxies. Disabled proxies SHALL be ignored. When no enabled proxy targets a destination, subgen SHALL fall back to direct / environment proxy routing (`http.ProxyFromEnvironment`).

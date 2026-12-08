@@ -159,6 +159,12 @@ type Invoker interface {
 	//
 	// POST /admin/api/proxies/save
 	ProxySave(ctx context.Context, request *ProxySaveReq) (ProxySaveRes, error)
+	// ProxyTest invokes proxyTest operation.
+	//
+	// Test an outbound proxy URL.
+	//
+	// POST /admin/api/proxies/test
+	ProxyTest(ctx context.Context, request *ProxyTestReq) (ProxyTestRes, error)
 	// Rules invokes rules operation.
 	//
 	// Fetch a mirrored rule-provider file.
@@ -1904,6 +1910,79 @@ func (c *Client) sendProxySave(ctx context.Context, request *ProxySaveReq) (res 
 	defer body.Close()
 
 	result, err := decodeProxySaveResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ProxyTest invokes proxyTest operation.
+//
+// Test an outbound proxy URL.
+//
+// POST /admin/api/proxies/test
+func (c *Client) ProxyTest(ctx context.Context, request *ProxyTestReq) (ProxyTestRes, error) {
+	res, err := c.sendProxyTest(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendProxyTest(ctx context.Context, request *ProxyTestReq) (res ProxyTestRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/proxies/test"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeProxyTestRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, ProxyTestOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeProxyTestResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

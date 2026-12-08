@@ -41,6 +41,7 @@ const app = createApp({
       subscription: { open: false, name: "", tab: "links", links: [] },
       nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", proxyIds: [], inbounds: [] },
       proxyModal: { open: false },
+      proxyTesting: false,
       proxyCatalog: { proxies: [], nodes: [], mirroredProviders: [] },
       proxyForm: { id: 0, originalName: "", name: "", url: "", enabled: true, nodeIds: [], ruleProviders: [] },
       provForm: { open: false, idx: -1, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
@@ -967,6 +968,25 @@ const app = createApp({
       if (n) parts.push(n === 1 ? "1 panel" : n + " panels");
       if (m) parts.push(m === 1 ? "1 mirror" : m + " mirrors");
       return parts.length ? parts.join(" · ") : "No targets";
+    },
+    async testProxy() {
+      const url = (this.proxyForm.url || "").trim();
+      if (!url) { this.toast(false, "Enter a proxy URL first"); return; }
+      this.proxyTesting = true;
+      try {
+        const r = await fetch("/admin/api/proxies/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
+        const d = await r.json().catch(() => ({}));
+        this.toast(r.ok, r.ok ? (d.message || "Proxy reachable") : (d.errMessage || "Test failed"));
+      } catch (e) {
+        this.toast(false, "Network: " + e);
+      } finally {
+        this.proxyTesting = false;
+      }
     },
     async saveProxy() {
       const f = this.proxyForm;

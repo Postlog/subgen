@@ -920,6 +920,7 @@ func (*MessageResponse) nodeSaveRes()                     {}
 func (*MessageResponse) providerCheckRes()                {}
 func (*MessageResponse) proxyDeleteRes()                  {}
 func (*MessageResponse) proxySaveRes()                    {}
+func (*MessageResponse) proxyTestRes()                    {}
 func (*MessageResponse) userCreateRes()                   {}
 func (*MessageResponse) userDeleteRes()                   {}
 func (*MessageResponse) userEditRes()                     {}
@@ -3239,6 +3240,28 @@ func (s *ProxySaveReqRuleProvidersItem) SetName(val string) {
 type ProxySaveUnauthorized ErrorResponse
 
 func (*ProxySaveUnauthorized) proxySaveRes() {}
+
+type ProxyTestBadRequest ErrorResponse
+
+func (*ProxyTestBadRequest) proxyTestRes() {}
+
+type ProxyTestReq struct {
+	URL string `json:"url"`
+}
+
+// GetURL returns the value of URL.
+func (s *ProxyTestReq) GetURL() string {
+	return s.URL
+}
+
+// SetURL sets the value of URL.
+func (s *ProxyTestReq) SetURL(val string) {
+	s.URL = val
+}
+
+type ProxyTestUnauthorized ErrorResponse
+
+func (*ProxyTestUnauthorized) proxyTestRes() {}
 
 type RulesNotFound struct {
 	Data io.Reader

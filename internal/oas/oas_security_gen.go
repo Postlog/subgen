@@ -51,6 +51,7 @@ var operationRolesAdminSession = map[string][]string{
 	ProxiesGetOperation:                   []string{},
 	ProxyDeleteOperation:                  []string{},
 	ProxySaveOperation:                    []string{},
+	ProxyTestOperation:                    []string{},
 	UserCreateOperation:                   []string{},
 	UserDeleteOperation:                   []string{},
 	UserEditOperation:                     []string{},

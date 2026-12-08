@@ -861,6 +861,9 @@ td.user-actions{text-align:right;}
 .proxy-enable-toggle{display:inline-flex;align-items:center;gap:.45rem;margin:0;cursor:pointer;font-size:.86rem;}
 .proxy-enable-toggle input{margin:0;}
 .proxy-basics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:.85rem 1rem;margin-top:1rem;}
+.proxy-url-row{display:flex;align-items:stretch;gap:.5rem;margin-top:.4rem;}
+.proxy-url-row input{margin-top:0;flex:1;min-width:0;}
+.proxy-test-btn{flex:none;min-height:2.55rem;padding-inline:.85rem;white-space:nowrap;}
 .proxy-target-group{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--divider);}
 .proxy-target-list{display:flex;flex-direction:column;margin-top:.55rem;border:1px solid var(--divider);border-radius:8px;overflow:hidden;}
 .proxy-target-row{display:flex;align-items:flex-start;gap:.65rem;padding:.6rem .8rem;background:var(--card-bg);border-bottom:1px solid var(--divider);margin:0;cursor:pointer;}

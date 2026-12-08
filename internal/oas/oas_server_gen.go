@@ -146,6 +146,12 @@ type Handler interface {
 	//
 	// POST /admin/api/proxies/save
 	ProxySave(ctx context.Context, req *ProxySaveReq) (ProxySaveRes, error)
+	// ProxyTest implements proxyTest operation.
+	//
+	// Test an outbound proxy URL.
+	//
+	// POST /admin/api/proxies/test
+	ProxyTest(ctx context.Context, req *ProxyTestReq) (ProxyTestRes, error)
 	// Rules implements rules operation.
 	//
 	// Fetch a mirrored rule-provider file.

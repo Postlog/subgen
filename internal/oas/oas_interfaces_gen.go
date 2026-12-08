@@ -85,6 +85,10 @@ type ProxySaveRes interface {
 	proxySaveRes()
 }
 
+type ProxyTestRes interface {
+	proxyTestRes()
+}
+
 type RulesRes interface {
 	rulesRes()
 }

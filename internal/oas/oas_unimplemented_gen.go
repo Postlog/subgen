@@ -220,6 +220,15 @@ func (UnimplementedHandler) ProxySave(ctx context.Context, req *ProxySaveReq) (r
 	return r, ht.ErrNotImplemented
 }
 
+// ProxyTest implements proxyTest operation.
+//
+// Test an outbound proxy URL.
+//
+// POST /admin/api/proxies/test
+func (UnimplementedHandler) ProxyTest(ctx context.Context, req *ProxyTestReq) (r ProxyTestRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Rules implements rules operation.
 //
 // Fetch a mirrored rule-provider file.

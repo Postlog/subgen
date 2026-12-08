@@ -39,6 +39,7 @@ import (
 	providerCheckHandler "github.com/postlog/subgen/internal/handlers/provider_check"
 	proxiesGetHandler "github.com/postlog/subgen/internal/handlers/proxies_get"
 	proxyDeleteHandler "github.com/postlog/subgen/internal/handlers/proxy_delete"
+	proxyProbeHandler "github.com/postlog/subgen/internal/handlers/proxy_probe"
 	proxySaveHandler "github.com/postlog/subgen/internal/handlers/proxy_save"
 	"github.com/postlog/subgen/internal/handlers/rules"
 	"github.com/postlog/subgen/internal/handlers/sub"
@@ -92,6 +93,7 @@ type Handlers struct {
 	ProxiesGet  *proxiesGetHandler.Handler
 	ProxySave   *proxySaveHandler.Handler
 	ProxyDelete *proxyDeleteHandler.Handler
+	ProxyTest   *proxyProbeHandler.Handler
 
 	ConfigGet     *configGetHandler.Handler
 	ConfigSchema  *configSchemaHandler.Handler
@@ -224,6 +226,10 @@ func (s *Server) ProxySave(ctx context.Context, req *oas.ProxySaveReq) (oas.Prox
 
 func (s *Server) ProxyDelete(ctx context.Context, req *oas.ProxyDeleteReq) (oas.ProxyDeleteRes, error) {
 	return s.h.ProxyDelete.ProxyDelete(ctx, req)
+}
+
+func (s *Server) ProxyTest(ctx context.Context, req *oas.ProxyTestReq) (oas.ProxyTestRes, error) {
+	return s.h.ProxyTest.ProxyTest(ctx, req)
 }
 
 func (s *Server) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oas.ConfigGetRes, error) {

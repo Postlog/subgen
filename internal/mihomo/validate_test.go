@@ -346,6 +346,112 @@ func TestValidateRuleProviders(t *testing.T) {
 			provs: []RuleProvider{{Name: "p", Behavior: "domain", Format: "mrs"}},
 			err:   ErrProviderURLEmpty,
 		},
+		{
+			name: "success.authored",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored, Behavior: "classical", Format: "text",
+				Matchers: []RoutingRule{
+					{Type: RuleDomainKeyword, Value: utils.Ptr("ads")},
+					{Type: RuleIPCIDR, Value: utils.Ptr("10.0.0.0/8"), NoResolve: utils.Ptr(true)},
+					{Type: RuleAnd, Children: []RoutingRule{
+						{Type: RuleNetwork, Value: utils.Ptr("udp")},
+						{Type: RuleDstPort, Value: utils.Ptr("53")},
+					}},
+				},
+			}},
+		},
+		{
+			name: "error.authored_url_set",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored, URL: "https://x",
+				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}},
+			}},
+			err: ErrProviderAuthoredURLSet,
+		},
+		{
+			name:  "error.authored_no_matchers",
+			provs: []RuleProvider{{Name: "own", Source: RuleProviderAuthored}},
+			err:   ErrProviderAuthoredNeedsMatchers,
+		},
+		{
+			name: "error.authored_matcher_match",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored,
+				Matchers: []RoutingRule{{Type: RuleMatch}},
+			}},
+			err: ErrProviderMatcherUnsupported,
+		},
+		{
+			name: "error.authored_matcher_ruleset",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored,
+				Matchers: []RoutingRule{{Type: RuleRuleSet}},
+			}},
+			err: ErrProviderMatcherUnsupported,
+		},
+		{
+			name: "error.authored_matcher_target",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored,
+				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com"), Target: &PolicyRef{Kind: PolicyDirect}}},
+			}},
+			err: ErrChildTarget,
+		},
+		{
+			name: "error.authored_no_resolve_unsupported",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored,
+				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com"), NoResolve: utils.Ptr(true)}},
+			}},
+			err: ErrNoResolveUnsupported,
+		},
+		{
+			name: "success.authored_child_no_resolve",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored,
+				Matchers: []RoutingRule{{Type: RuleNot, Children: []RoutingRule{
+					{Type: RuleIPCIDR, Value: utils.Ptr("10.0.0.0/8"), NoResolve: utils.Ptr(true)},
+				}}},
+			}},
+		},
+		{
+			name:  "error.bad_source",
+			provs: []RuleProvider{{Name: "p", Source: "weird", Behavior: "domain", Format: "mrs", URL: "https://x"}},
+			err:   ErrProviderBadSource,
+		},
+		{
+			name:  "error.name_dot",
+			provs: []RuleProvider{{Name: ".", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			err:   ErrProviderNameInvalid,
+		},
+		{
+			name:  "error.name_dotdot",
+			provs: []RuleProvider{{Name: "..", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			err:   ErrProviderNameInvalid,
+		},
+		{
+			name:  "error.name_slash",
+			provs: []RuleProvider{{Name: "a/b", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			err:   ErrProviderNameInvalid,
+		},
+		{
+			name:  "error.name_comma",
+			provs: []RuleProvider{{Name: "a,b", Source: RuleProviderExternal, Behavior: "domain", Format: "mrs", URL: "https://x"}},
+			err:   ErrProviderNameInvalid,
+		},
+		{
+			name:  "error.name_newline",
+			provs: []RuleProvider{{Name: "a\nb", Source: RuleProviderAuthored, Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com")}}}},
+			err:   ErrProviderNameInvalid,
+		},
+		{
+			name: "error.authored_matcher_value_newline",
+			provs: []RuleProvider{{
+				Name: "own", Source: RuleProviderAuthored,
+				Matchers: []RoutingRule{{Type: RuleDomain, Value: utils.Ptr("a.com\nDOMAIN,evil.com")}},
+			}},
+			err: ErrRuleValueInvalid,
+		},
 	}
 
 	t.Parallel()

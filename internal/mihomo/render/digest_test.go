@@ -36,7 +36,11 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 		Hysteria2: &entity.Hysteria2Proxy{Server: "cn.example", Port: 443, Password: "pw", SNI: "cn.example"},
 	})
 
-	body, want, err := prepared.RenderWithDigest(sub, "Freedom alice", "freedom_alice.yaml", 24)
+	const tok = "tok123"
+
+	opts.Token = tok
+
+	body, want, err := prepared.RenderWithDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24)
 	require.NoError(t, err)
 
 	rendered, err := Render(sub, opts)
@@ -45,7 +49,7 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 	assert.Contains(t, string(body), "sub-rules:")
 
 	// Fast digest without YAML encoding must match RenderWithDigest byte-for-byte.
-	got := prepared.DeliveryDigest(sub, "Freedom alice", "freedom_alice.yaml", 24)
+	got := prepared.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24)
 	assert.Equal(t, want, got)
 
 	// Repeated calls with a different subscriber must not mutate Prepared state.
@@ -53,15 +57,15 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 	other.Proxies = other.Proxies[:1]
 	other.Proxies[0].VLESS.Port = 9999
 
-	_, otherWant, err := prepared.RenderWithDigest(other, "Freedom bob", "freedom_bob.yaml", 24)
+	_, otherWant, err := prepared.RenderWithDigest(other, "tok456", "Freedom bob", "freedom_bob.yaml", 24)
 	require.NoError(t, err)
 
-	otherGot := prepared.DeliveryDigest(other, "Freedom bob", "freedom_bob.yaml", 24)
+	otherGot := prepared.DeliveryDigest(other, "tok456", "Freedom bob", "freedom_bob.yaml", 24)
 	assert.Equal(t, otherWant, otherGot)
 	assert.NotEqual(t, got, otherGot)
 
 	// Calling again for the first subscriber still produces the original digest.
-	again := prepared.DeliveryDigest(sub, "Freedom alice", "freedom_alice.yaml", 24)
+	again := prepared.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24)
 	assert.Equal(t, got, again)
 
 	// Any subscriber proxy or profile metadata mutation changes the digest.
@@ -155,7 +159,7 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 				tc.mutateSub(s)
 			}
 
-			d := prepared.DeliveryDigest(s, tc.title, tc.filename, tc.updateInterval)
+			d := prepared.DeliveryDigest(s, tok, tc.title, tc.filename, tc.updateInterval)
 			assert.NotEqual(t, got, d)
 		})
 	}
@@ -182,7 +186,7 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 
 			p2, err := Prepare(o)
 			require.NoError(t, err)
-			assert.NotEqual(t, got, p2.DeliveryDigest(sub, "Freedom alice", "freedom_alice.yaml", 24))
+			assert.NotEqual(t, got, p2.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24))
 		})
 	}
 
@@ -195,6 +199,44 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 
 		p2, err := Prepare(o)
 		require.NoError(t, err)
-		assert.Equal(t, got, p2.DeliveryDigest(sub, "Freedom alice", "freedom_alice.yaml", 24))
+		assert.Equal(t, got, p2.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24))
+	})
+
+	// Authored rule-providers embed the subscriber token in their URL, so changing token
+	// or provider metadata changes the digest while live-only matcher edits do not.
+	t.Run("authored_provider_token_and_metadata_vs_live_matchers", func(t *testing.T) {
+		t.Parallel()
+
+		o := opts
+		o.Providers = append([]mihomo.RuleProvider(nil), opts.Providers...)
+		o.Providers = append(o.Providers, mihomo.RuleProvider{
+			ID: 77, Name: "own", Source: mihomo.RuleProviderAuthored, Behavior: "classical", Format: "text", Interval: 1800,
+			Matchers: []mihomo.RoutingRule{{Type: mihomo.RuleDomain, Value: utils.Ptr("a.example")}},
+		})
+
+		p1, err := Prepare(o)
+		require.NoError(t, err)
+
+		_, d1, err := p1.RenderWithDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24)
+		require.NoError(t, err)
+		assert.Equal(t, d1, p1.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24))
+		assert.NotEqual(t, d1, p1.DeliveryDigest(sub, "other-token", "Freedom alice", "freedom_alice.yaml", 24))
+
+		oLive := o
+		oLive.Providers = append([]mihomo.RuleProvider(nil), o.Providers...)
+		oLive.Providers[len(oLive.Providers)-1].Matchers = append(oLive.Providers[len(oLive.Providers)-1].Matchers,
+			mihomo.RoutingRule{Type: mihomo.RuleDomain, Value: utils.Ptr("b.example")})
+
+		pLive, err := Prepare(oLive)
+		require.NoError(t, err)
+		assert.Equal(t, d1, pLive.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24))
+
+		oMeta := o
+		oMeta.Providers = append([]mihomo.RuleProvider(nil), o.Providers...)
+		oMeta.Providers[len(oMeta.Providers)-1].Interval = 600
+
+		pMeta, err := Prepare(oMeta)
+		require.NoError(t, err)
+		assert.NotEqual(t, d1, pMeta.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24))
 	})
 }

@@ -375,6 +375,38 @@ rules: []
 `,
 		},
 		{
+			name: "success.authored_provider",
+			sub:  &entity.Subscriber{SubID: "x"},
+			opts: Options{
+				BaseYAML:   "mode: rule",
+				PublicBase: "https://ru1.example:2097",
+				Token:      "tok123",
+				Providers: []mihomo.RuleProvider{
+					{ID: 3, Name: "my-own", Source: mihomo.RuleProviderAuthored, Behavior: "classical", Format: "text", Interval: 1800},
+				},
+				Rules: []mihomo.RoutingRule{
+					{Type: mihomo.RuleRuleSet, ProviderID: utils.Ptr[int64](3), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyReject}},
+					{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyDirect}},
+				},
+			},
+			wantYAML: `
+mode: rule
+proxies: []
+proxy-groups: []
+rules:
+  - RULE-SET,my-own,REJECT
+  - MATCH,DIRECT
+rule-providers:
+  my-own:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ru1.example:2097/sub/mihomo/tok123/rules/my-own
+    path: ./ruleset/cd505e2c9967f2effd971f71ed2790a3.txt
+    interval: 1800
+`,
+		},
+		{
 			name: "success.guard_unsupported_udp",
 			sub:  &entity.Subscriber{Proxies: []entity.Proxy{{Name: "node", InboundID: 1, UDPDisabled: true, VLESS: &entity.VLESSProxy{}}}},
 			opts: Options{BlockUnsupportedUDP: true, Rules: []mihomo.RoutingRule{

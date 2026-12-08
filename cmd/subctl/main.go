@@ -116,7 +116,7 @@ func printOne(ctx context.Context, cfg config.Config, usersRepo *users.Repositor
 		return fmt.Errorf("config scope: %w", err)
 	}
 
-	opts, err := renderOptions(ctx, cfg, routingRepo, configID)
+	opts, err := renderOptions(ctx, cfg, routingRepo, configID, subID)
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
@@ -149,7 +149,7 @@ func resolveConfigID(ctx context.Context, configsRepo *configs.Repository, userI
 	return 0, nil
 }
 
-func renderOptions(ctx context.Context, cfg config.Config, routingRepo *routing.Repository, configID int64) (render.Options, error) {
+func renderOptions(ctx context.Context, cfg config.Config, routingRepo *routing.Repository, configID int64, subID string) (render.Options, error) {
 	rules, err := routingRepo.Rules(ctx, configID)
 	if err != nil {
 		return render.Options{}, err
@@ -175,13 +175,20 @@ func renderOptions(ctx context.Context, cfg config.Config, routingRepo *routing.
 		return render.Options{}, err
 	}
 
+	profile, err := routingRepo.Profile(ctx, configID)
+	if err != nil {
+		return render.Options{}, err
+	}
+
 	return render.Options{
-		InboundAliases: aliases,
-		ConfigID:       configID,
-		BaseYAML:       base,
-		Rules:          rules,
-		Groups:         groups,
-		Providers:      provs,
-		PublicBase:     cfg.PublicBase,
+		BlockUnsupportedUDP: profile.BlockUnsupportedUDP,
+		InboundAliases:      aliases,
+		ConfigID:            configID,
+		BaseYAML:            base,
+		Rules:               rules,
+		Groups:              groups,
+		Providers:           provs,
+		PublicBase:          cfg.PublicBase,
+		Token:               token.Make(cfg.Secret, subID),
 	}, nil
 }

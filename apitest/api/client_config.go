@@ -52,15 +52,26 @@ type ConfigGroup struct {
 	Members   []ConfigRef `json:"members"`
 }
 
-// ConfigProvider is one rule-provider for read/save.
+// ConfigMatcher is one matcher in an authored rule-provider's list on the wire.
+type ConfigMatcher struct {
+	Type      string          `json:"type"`
+	Value     string          `json:"value,omitempty"`
+	NoResolve bool            `json:"noResolve,omitempty"`
+	Children  []ConfigMatcher `json:"children,omitempty"`
+}
+
+// ConfigProvider is one rule-provider for read/save. Source is optional on the wire and
+// defaults to "external" on the server when omitted.
 type ConfigProvider struct {
-	Name           string `json:"name"`
-	Behavior       string `json:"behavior"`
-	Format         string `json:"format"`
-	URL            string `json:"url"`
-	Interval       int    `json:"interval"`
-	Mirror         bool   `json:"mirror"`
-	MirrorInterval int    `json:"mirrorInterval"`
+	Name           string          `json:"name"`
+	Source         string          `json:"source,omitempty"`
+	Behavior       string          `json:"behavior"`
+	Format         string          `json:"format"`
+	URL            string          `json:"url"`
+	Interval       int             `json:"interval"`
+	Mirror         bool            `json:"mirror"`
+	MirrorInterval int             `json:"mirrorInterval"`
+	Matchers       []ConfigMatcher `json:"matchers,omitempty"`
 }
 
 // Config is the whole mihomo routing config (read via ReadConfig, posted via

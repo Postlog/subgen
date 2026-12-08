@@ -73,7 +73,7 @@ func TestHandler_Sub(t *testing.T) {
 			},
 			buildRendererMock: func(m *MockEngineRenderer) {
 				m.EXPECT().
-					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(7), "alice").
+					Render(gomock.Any(), &entity.Subscriber{SubID: "sub1", Up: 10, Down: 20, Total: 100, Expiry: 5000}, int64(7), "alice", matchingToken).
 					Return([]byte("yaml"), RenderMeta{Version: entity.ConfigVersion{ID: 3, Revision: 7}, Digest: []byte("digest"), Filename: "f.yaml", ProfileTitle: "Profile", UpdateInterval: 300}, nil)
 			},
 			assertRes: func(t *testing.T, res oas.SubRes) {
@@ -126,6 +126,122 @@ func TestHandler_Sub(t *testing.T) {
 
 			res, err := New(users, fleet, renderers).
 				Sub(context.Background(), tc.params)
+
+			require.ErrorIs(t, err, tc.err)
+
+			if tc.assertRes != nil {
+				tc.assertRes(t, res)
+				return
+			}
+
+			assert.Nil(t, res)
+		})
+	}
+}
+
+func TestHandler_SubRules(t *testing.T) {
+	internalErr := errors.New("db down")
+	matchingToken := token.Make(testSecret, "sub1")
+
+	tt := []struct {
+		name   string
+		params oas.SubRulesParams
+
+		buildUsersMock    func(m *MockusersRepo)
+		buildRendererMock func(m *MockEngineRenderer)
+
+		err error
+
+		assertRes func(t *testing.T, res oas.SubRulesRes)
+	}{
+		{
+			name:   "notfound.unknown_kind",
+			params: oas.SubRulesParams{Kind: "nope", Token: matchingToken, Name: "own"},
+			assertRes: func(t *testing.T, res oas.SubRulesRes) {
+				_, ok := res.(*oas.SubRulesNotFound)
+				require.True(t, ok, "want *oas.SubRulesNotFound, got %T", res)
+			},
+		},
+		{
+			name:   "notfound.unmatched_token",
+			params: oas.SubRulesParams{Kind: "mihomo", Token: "deadbeef", Name: "own"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), "deadbeef").Return(nil, nil)
+			},
+			assertRes: func(t *testing.T, res oas.SubRulesRes) {
+				_, ok := res.(*oas.SubRulesNotFound)
+				require.True(t, ok, "want *oas.SubRulesNotFound, got %T", res)
+			},
+		},
+		{
+			name:   "notfound.provider_missing",
+			params: oas.SubRulesParams{Kind: "mihomo", Token: matchingToken, Name: "missing"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderRuleProvider(gomock.Any(), int64(7), "missing").Return(nil, false, nil)
+			},
+			assertRes: func(t *testing.T, res oas.SubRulesRes) {
+				_, ok := res.(*oas.SubRulesNotFound)
+				require.True(t, ok, "want *oas.SubRulesNotFound, got %T", res)
+			},
+		},
+		{
+			name:   "success",
+			params: oas.SubRulesParams{Kind: "mihomo", Token: matchingToken, Name: "own"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderRuleProvider(gomock.Any(), int64(7), "own").Return([]byte("DOMAIN-SUFFIX,example.com\n"), true, nil)
+			},
+			assertRes: func(t *testing.T, res oas.SubRulesRes) {
+				ok, isOK := res.(*oas.SubRulesOKHeaders)
+				require.True(t, isOK, "want *oas.SubRulesOKHeaders, got %T", res)
+				assert.Equal(t, "nosniff", ok.XContentTypeOptions.Value)
+
+				body, err := io.ReadAll(ok.Response.Data)
+				require.NoError(t, err)
+				assert.Equal(t, "DOMAIN-SUFFIX,example.com\n", string(body))
+			},
+		},
+		{
+			name:   "error.render_failed",
+			params: oas.SubRulesParams{Kind: "mihomo", Token: matchingToken, Name: "own"},
+			buildUsersMock: func(m *MockusersRepo) {
+				m.EXPECT().BySubscriptionToken(gomock.Any(), matchingToken).Return(&entity.User{ID: 7, Name: "alice", SubID: "sub1"}, nil)
+			},
+			buildRendererMock: func(m *MockEngineRenderer) {
+				m.EXPECT().RenderRuleProvider(gomock.Any(), int64(7), "own").Return(nil, false, internalErr)
+			},
+			err: internalErr,
+		},
+	}
+
+	t.Parallel()
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+
+			users := NewMockusersRepo(ctrl)
+			if tc.buildUsersMock != nil {
+				tc.buildUsersMock(users)
+			}
+
+			fleet := NewMockfleetService(ctrl)
+
+			renderer := NewMockEngineRenderer(ctrl)
+			if tc.buildRendererMock != nil {
+				tc.buildRendererMock(renderer)
+			}
+
+			renderers := map[entity.ConfigKind]EngineRenderer{entity.ConfigKindMihomo: renderer}
+
+			res, err := New(users, fleet, renderers).
+				SubRules(context.Background(), tc.params)
 
 			require.ErrorIs(t, err, tc.err)
 

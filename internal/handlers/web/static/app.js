@@ -40,7 +40,7 @@ const app = createApp({
       uForm: { open: false, id: 0, name: "", description: "", inbounds: [] },
       subscription: { open: false, name: "", tab: "links", links: [] },
       nodeForm: { open: false, id: 0, name: "", vpnHost: "", panelBaseURL: "", panelBasePath: "", token: "", inbounds: [] },
-      provForm: { open: false, idx: -1 }, // which provider the edit modal is editing
+      provForm: { open: false, idx: -1, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }, // which provider the edit modal is editing
 
       // cfg: structured mihomo config. groups/rules carry a client-side _uid; a
       // policy ref is encoded as a string `pref` (direct|reject|…|smart|force:<id>|
@@ -112,6 +112,8 @@ const app = createApp({
     // The provider the edit modal edits (same object ref → edits
     // flow straight back into cfg.providers).
     editProv() { return this.cfg.providers[this.provForm.idx] || null; },
+    authoredRuleTypes() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch && !t.takesProvider); },
+    authoredLeafRuleTypes() { return this.authoredRuleTypes.filter((t) => !t.isLogical); },
     // Inline validation hints for the routing config.
     cfgWarnings() {
       const w = [];
@@ -350,7 +352,12 @@ const app = createApp({
         groups[gi].members = (g.members || []).map((m) => ({ _uid: this.uid(), pref: this.refToPref(m, gUid), alias: m.alias || "" }));
       });
       this.cfg.groups = groups;
-      this.cfg.providers = (c.providers || []).map((p) => ({ ...p, _uid: this.uid() }));
+      this.cfg.providers = (c.providers || []).map((p) => ({
+        _uid: this.uid(), name: p.name || "", source: p.source || "external",
+        behavior: p.behavior || "domain", format: p.format || "mrs", url: p.url || "",
+        interval: p.interval || 0, mirror: !!p.mirror, mirrorInterval: p.mirrorInterval || 0,
+        matchers: this.loadMatchers(p.matchers),
+      }));
       const pUid = this.cfg.providers.map((p) => p._uid); // providerIdx -> uid
       this.cfg.rules = (c.rules || []).map((r) => ({
         _uid: this.uid(), type: r.type, value: r.value || "",
@@ -388,6 +395,15 @@ const app = createApp({
       }
       return rule;
     },
+    loadMatchers(matchers) {
+      return (matchers || []).map((m) => ({
+        _uid: cuid(), type: m.type, value: m.value || "", noResolve: !!m.noResolve,
+        children: this.loadChildren(m.children, []),
+      }));
+    },
+    dumpMatchers(matchers) {
+      return (matchers || []).map((m) => this.dumpRule(m, {}));
+    },
     // refToPref encodes an API PolicyRef ({kind,inboundId,groupIdx}) into the select
     // string; a group ref is stored by the referenced group's stable uid.
     refToPref(ref, gUid) {
@@ -410,8 +426,69 @@ const app = createApp({
     addRule() { this.cfg.rules.unshift({ _uid: this.uid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, pref: "direct", children: [] }); },
     // addChild prepends a fresh leaf sub-rule to a logical rule (or sub-rule).
     addChild(node) { node.children.unshift(newChild()); },
-    addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400 }); this.openProvider(0); },
-    openProvider(i) { this.provForm = { open: true, idx: i }; },
+    addMatcher(p) { p.matchers.unshift({ _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", noResolve: false, children: [] }); },
+    addProvider() { this.cfg.providers.unshift({ _uid: this.uid(), name: "", source: "external", behavior: "domain", format: "mrs", url: "", interval: 86400, mirror: false, mirrorInterval: 86400, matchers: [] }); this.openProvider(0); },
+    openProvider(i) { this.provForm = { open: true, idx: i, bulkOpen: false, bulkType: "DOMAIN-SUFFIX", bulkText: "", bulkErr: "" }; },
+    applyAuthoredBulk() {
+      if (!this.editProv) return;
+      this.provForm.bulkErr = "";
+      try {
+        const parsed = this.parseAuthoredBulk(this.provForm.bulkText, this.provForm.bulkType || "DOMAIN-SUFFIX");
+        if (!parsed.length) { this.provForm.bulkErr = "Enter at least one rule line."; return; }
+        this.editProv.matchers = parsed.concat(this.editProv.matchers);
+        this.provForm.bulkText = "";
+        this.toast(true, "Added " + parsed.length + (parsed.length === 1 ? " rule." : " rules."));
+      } catch (err) {
+        this.provForm.bulkErr = err.message;
+      }
+    },
+    parseAuthoredBulk(text, defaultType) {
+      const out = [];
+      const lines = text.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        let raw = lines[i].trim();
+        if (!raw || raw.startsWith("#") || raw.startsWith("//") || raw === "payload:") continue;
+        if (raw.startsWith("- ")) raw = raw.slice(2).trim();
+        if ((raw.startsWith("'") && raw.endsWith("'")) || (raw.startsWith('"') && raw.endsWith('"'))) {
+          raw = raw.slice(1, -1).trim();
+        }
+        if (!raw) continue;
+        out.push(this.parseAuthoredMatcherExpr(raw, defaultType, true, i + 1));
+      }
+      return out;
+    },
+    parseAuthoredMatcherExpr(expr, defaultType, top, lineNo) {
+      const comma = expr.indexOf(",");
+      if (comma === -1) {
+        if (!top) throw new Error("Line " + lineNo + ": nested rule needs TYPE,VALUE.");
+        const upper = expr.toUpperCase();
+        if (this.ruleInfo(upper)) throw new Error("Line " + lineNo + ": " + upper + " requires a value or nested conditions.");
+        return { _uid: cuid(), type: defaultType, value: expr, noResolve: false, children: [] };
+      }
+      const type = expr.slice(0, comma).trim().toUpperCase();
+      const info = this.ruleInfo(type);
+      if (!info) throw new Error("Line " + lineNo + ": unknown rule type " + type + ".");
+      if (info.isMatch || info.takesProvider) throw new Error("Line " + lineNo + ": " + type + " cannot be used in an authored list.");
+      const rest = expr.slice(comma + 1).trim();
+      if (info.isLogical) {
+        if (!rest.startsWith("(") || !rest.endsWith(")")) throw new Error("Line " + lineNo + ": " + type + " expects ((rule1),(rule2)).");
+        const inner = rest.slice(1, -1).trim();
+        const parts = splitParenthesizedRules(inner, lineNo);
+        if (type === "NOT" && parts.length !== 1) throw new Error("Line " + lineNo + ": NOT must contain exactly one nested rule.");
+        if (type !== "NOT" && parts.length < 2) throw new Error("Line " + lineNo + ": " + type + " must contain at least two nested rules.");
+        return { _uid: cuid(), type, value: "", noResolve: false, children: parts.map((p) => this.parseAuthoredMatcherExpr(p, defaultType, false, lineNo)) };
+      }
+      const segs = rest.split(",").map((s) => s.trim());
+      if (!segs[0]) throw new Error("Line " + lineNo + ": " + type + " requires a value.");
+      let noResolve = false;
+      if (segs.length === 2 && segs[1].toLowerCase() === "no-resolve") {
+        if (!info.supportsNoResolve) throw new Error("Line " + lineNo + ": no-resolve is not supported here.");
+        noResolve = true;
+      } else if (segs.length > 1) {
+        throw new Error("Line " + lineNo + ": authored rules must not include a routing target (" + segs.slice(1).join(",") + ").");
+      }
+      return { _uid: cuid(), type, value: segs[0], noResolve, children: [] };
+    },
     // checkProvider probes the provider URL via the backend (reachable / file present /
     // right format) and toasts the outcome. Saves nothing; a per-row _checking flag
     // drives the inline spinner.
@@ -472,11 +549,20 @@ const app = createApp({
         target: this.prefToRef(r.pref, uidToIdx),
       }));
 
-      const providers = this.cfg.providers.map((p) => ({
-        name: p.name, behavior: p.behavior || "", format: p.format || "",
-        url: p.url || "", interval: p.interval || 0,
-        mirror: !!p.mirror, mirrorInterval: p.mirror ? (p.mirrorInterval || 0) : 0,
-      }));
+      const providers = this.cfg.providers.map((p) => {
+        if (p.source === "authored") {
+          return {
+            name: p.name, source: "authored", behavior: "classical", format: "text",
+            url: "", interval: p.interval || 0, mirror: false, mirrorInterval: 0,
+            matchers: this.dumpMatchers(p.matchers),
+          };
+        }
+        return {
+          name: p.name, source: "external", behavior: p.behavior || "", format: p.format || "",
+          url: p.url || "", interval: p.interval || 0,
+          mirror: !!p.mirror, mirrorInterval: p.mirror ? (p.mirrorInterval || 0) : 0,
+        };
+      });
 
       const payload = {
         inboundAliases: Object.entries(this.cfg.inboundAliases)
@@ -874,6 +960,35 @@ let _cuidc = 0;
 const cuid = () => "c" + (++_cuidc);
 function newChild() { return { _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", providerUid: null, noResolve: false, children: [] }; }
 
+// splitParenthesizedRules splits "(A),(B),..." into ["A","B",...], respecting nested parens.
+function splitParenthesizedRules(inner, lineNo) {
+  const parts = [];
+  let i = 0;
+  while (i < inner.length) {
+    while (i < inner.length && (inner[i] === " " || inner[i] === "\t")) i++;
+    if (inner[i] !== "(") throw new Error("Line " + lineNo + ": expected '(' around nested rule.");
+    let depth = 0, start = i;
+    while (i < inner.length) {
+      if (inner[i] === "(") depth++;
+      else if (inner[i] === ")") {
+        depth--;
+        if (depth === 0) { i++; break; }
+      }
+      i++;
+    }
+    if (depth !== 0) throw new Error("Line " + lineNo + ": unbalanced parentheses.");
+    parts.push(inner.slice(start + 1, i - 1).trim());
+    while (i < inner.length && (inner[i] === " " || inner[i] === "\t")) i++;
+    if (i < inner.length) {
+      if (inner[i] !== ",") throw new Error("Line " + lineNo + ": expected ',' between nested rules.");
+      i++;
+      while (i < inner.length && (inner[i] === " " || inner[i] === "\t")) i++;
+      if (i >= inner.length) throw new Error("Line " + lineNo + ": unexpected trailing ','.");
+    }
+  }
+  return parts;
+}
+
 // rule-node: one sub-rule inside a logical rule (AND/OR/NOT), rendered recursively. A leaf
 // shows a type select + a value input (or a provider select for RULE-SET); a logical node
 // shows its children (each another rule-node) with add/remove and any depth of nesting. A
@@ -882,10 +997,10 @@ function newChild() { return { _uid: cuid(), type: "DOMAIN-SUFFIX", value: "", p
 // sub-rule); nothing about the taxonomy is hardcoded.
 app.component("rule-node", {
   name: "rule-node",
-  props: { node: Object, schema: Object, providers: Array },
+  props: { node: Object, schema: Object, providers: Array, authored: Boolean },
   emits: ["remove", "remove-child"],
   computed: {
-    types() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch); },
+    types() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch && !(this.authored && t.takesProvider)); },
   },
   methods: {
     info(t) { return (this.schema?.rules?.types || []).find((r) => r.type === t); },
@@ -912,7 +1027,7 @@ app.component("rule-node", {
         <button class="btn btn-sm btn-danger-soft act" @click="$emit('remove')" title="delete nested rule">✕</button>
       </div>
       <div v-if="isLogical(node.type)" class="cond-children" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:node.children}">
-        <rule-node v-for="(c,ci) in node.children" :key="c._uid" :node="c" :schema="schema" :providers="providers" @remove="$emit('remove-child',node,c)" @remove-child="(parent,child) => $emit('remove-child',parent,child)"></rule-node>
+        <rule-node v-for="(c,ci) in node.children" :key="c._uid" :node="c" :schema="schema" :providers="providers" :authored="authored" @remove="$emit('remove-child',node,c)" @remove-child="(parent,child) => $emit('remove-child',parent,child)"></rule-node>
         <button class="btn btn-sm btn-outline-secondary mt-1" @click="addChild()">Add nested rule</button>
       </div>
     </div>`,

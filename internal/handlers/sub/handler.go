@@ -49,21 +49,13 @@ func New(users usersRepo, fleet fleetService, renderers map[entity.ConfigKind]En
 // Note: ogen pins the 200 media type from the spec (application/yaml), so RenderMeta's
 // content type is not echoed per-request — every engine here serves YAML.
 func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, error) {
-	kind := entity.ConfigKind(params.Kind)
-
-	renderer, ok := h.renderers[kind]
-	if !ok || params.Token == "" {
-		return &oas.SubNotFound{Data: strings.NewReader("not found\n")}, nil
-	}
-
-	// Resolve the token against service-owned users only — clients created
-	// directly on a panel are not served.
-	user, err := h.users.BySubscriptionToken(ctx, params.Token)
+	renderer, user, kind, ok, err := h.resolveUser(ctx, params.Kind, params.Token)
 	if err != nil {
-		return nil, fmt.Errorf("users.BySubscriptionToken: %w", err)
+		slog.ErrorContext(ctx, "handler sub: resolve user failed", "kind", params.Kind, "err", err)
+		return nil, err
 	}
 
-	if user == nil {
+	if !ok {
 		return &oas.SubNotFound{Data: strings.NewReader("not found\n")}, nil
 	}
 
@@ -73,6 +65,7 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 
 	sub, hasUsage, err := h.fleet.Subscriber(ctx, *user)
 	if err != nil {
+		slog.ErrorContext(ctx, "handler sub: load subscriber failed", "userID", user.ID, "err", err)
 		return nil, fmt.Errorf("fleet.Subscriber: %w", err)
 	}
 
@@ -81,8 +74,9 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 		usage = oas.NewOptString(userinfo(sub.Up, sub.Down, sub.Total, sub.Expiry))
 	}
 
-	body, meta, err := renderer.Render(ctx, sub, user.ID, user.Name)
+	body, meta, err := renderer.Render(ctx, sub, user.ID, user.Name, params.Token)
 	if err != nil {
+		slog.ErrorContext(ctx, "handler sub: render failed", "userID", user.ID, "kind", kind, "err", err)
 		return nil, fmt.Errorf("renderer.Render: %w", err)
 	}
 
@@ -104,6 +98,60 @@ func (h *Handler) Sub(ctx context.Context, params oas.SubParams) (oas.SubRes, er
 		SubscriptionUserinfo:  usage,
 		Response:              oas.SubOK{Data: bytes.NewReader(body)},
 	}, nil
+}
+
+// SubRules implements oas.Handler: GET /sub/{kind}/{token}/rules/{name} — an authored
+// rule-provider's classical-text matcher list. Resolves the user and effective config
+// directly from SQLite without touching the fleet or panels.
+func (h *Handler) SubRules(ctx context.Context, params oas.SubRulesParams) (oas.SubRulesRes, error) {
+	renderer, user, _, ok, err := h.resolveUser(ctx, params.Kind, params.Token)
+	if err != nil {
+		slog.ErrorContext(ctx, "handler sub_rules: resolve user failed", "kind", params.Kind, "provider", params.Name, "err", err)
+		return nil, err
+	}
+
+	if !ok {
+		return &oas.SubRulesNotFound{Data: strings.NewReader("not found\n")}, nil
+	}
+
+	body, found, err := renderer.RenderRuleProvider(ctx, user.ID, params.Name)
+	if err != nil {
+		slog.ErrorContext(ctx, "handler sub_rules: render provider failed", "userID", user.ID, "provider", params.Name, "err", err)
+		return nil, fmt.Errorf("renderer.RenderRuleProvider: %w", err)
+	}
+
+	if !found {
+		return &oas.SubRulesNotFound{Data: strings.NewReader("not found\n")}, nil
+	}
+
+	return &oas.SubRulesOKHeaders{
+		XContentTypeOptions: oas.NewOptString("nosniff"),
+		Response:            oas.SubRulesOK{Data: bytes.NewReader(body)},
+	}, nil
+}
+
+// resolveUser validates the engine kind and resolves the indexed subscription token to a
+// service-owned user.
+func (h *Handler) resolveUser(ctx context.Context, kindStr, tokenStr string) (EngineRenderer, *entity.User, entity.ConfigKind, bool, error) {
+	kind := entity.ConfigKind(kindStr)
+
+	renderer, ok := h.renderers[kind]
+	if !ok || tokenStr == "" {
+		return nil, nil, "", false, nil
+	}
+
+	// Resolve the token against service-owned users only — clients created
+	// directly on a panel are not served.
+	user, err := h.users.BySubscriptionToken(ctx, tokenStr)
+	if err != nil {
+		return nil, nil, "", false, fmt.Errorf("users.BySubscriptionToken: %w", err)
+	}
+
+	if user == nil {
+		return nil, nil, "", false, nil
+	}
+
+	return renderer, user, kind, true, nil
 }
 
 // userinfo formats the Subscription-Userinfo header. Expiry is ms epoch; we emit

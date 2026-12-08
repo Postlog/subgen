@@ -124,10 +124,16 @@ func (h *Handler) ConfigGet(ctx context.Context, params oas.ConfigGetParams) (oa
 
 	out.Providers = make([]oas.MihomoProvider, 0, len(rps))
 	for _, rp := range rps {
-		out.Providers = append(out.Providers, oas.MihomoProvider{
-			Name: rp.Name, Behavior: rp.Behavior, Format: rp.Format,
+		mp := oas.MihomoProvider{
+			Name: rp.Name, Source: oas.NewOptString(string(rp.Source)), Behavior: rp.Behavior, Format: rp.Format,
 			URL: rp.URL, Interval: rp.Interval, Mirror: rp.Mirror, MirrorInterval: rp.MirrorInterval,
-		})
+		}
+
+		for _, m := range rp.Matchers {
+			mp.Matchers = append(mp.Matchers, ruleToView(m, idx, provIdx))
+		}
+
+		out.Providers = append(out.Providers, mp)
 	}
 
 	return out, nil

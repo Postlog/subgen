@@ -711,6 +711,11 @@ td.user-actions{text-align:right;}
 .alias-row span{overflow-wrap:anywhere;}
 .form-select option:disabled{color:var(--bs-secondary-color);}
 
+.modal-card:has(.provider-editor.authored){width:min(100%,68rem);}
+@media(min-width:641px){.provider-editor.authored{grid-template-columns:minmax(16rem,.85fr) minmax(0,1.55fr);}}
+.authored-bulk{border-top:1px solid var(--divider);margin-top:1.25rem;padding-top:1rem;}
+.authored-scroll{max-height:26rem;overflow:auto;overscroll-behavior:contain;}
+
 
 /* The slot makes room in the page while the full-size toolbar slides beneath the navbar. */
 .block-toolbar-dock{

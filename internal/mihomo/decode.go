@@ -40,13 +40,15 @@ type groupDTO struct {
 }
 
 type providerDTO struct {
-	Name           string `json:"name"`
-	Behavior       string `json:"behavior"`
-	Format         string `json:"format"`
-	URL            string `json:"url"`
-	Interval       int    `json:"interval"`
-	Mirror         bool   `json:"mirror"`
-	MirrorInterval int    `json:"mirrorInterval"`
+	Name           string    `json:"name"`
+	Source         string    `json:"source"`
+	Behavior       string    `json:"behavior"`
+	Format         string    `json:"format"`
+	URL            string    `json:"url"`
+	Interval       int       `json:"interval"`
+	Mirror         bool      `json:"mirror"`
+	MirrorInterval int       `json:"mirrorInterval"`
+	Matchers       []ruleDTO `json:"matchers"`
 }
 
 type configDTO struct {
@@ -108,11 +110,31 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 	// nameless one — silently dropping it would let a half-filled row "save" as a no-op.
 	provs := make([]RuleProvider, 0, len(dto.Providers))
 	for _, p := range dto.Providers {
-		provs = append(provs, RuleProvider{
-			Name: strings.TrimSpace(p.Name), Behavior: p.Behavior, Format: p.Format,
-			URL: strings.TrimSpace(p.URL), Interval: p.Interval,
-			Mirror: p.Mirror, MirrorInterval: p.MirrorInterval,
-		})
+		src := RuleProviderSource(strings.TrimSpace(p.Source))
+		if src == "" {
+			src = RuleProviderExternal
+		}
+
+		rp := RuleProvider{
+			Name:           strings.TrimSpace(p.Name),
+			Source:         src,
+			Behavior:       p.Behavior,
+			Format:         p.Format,
+			URL:            strings.TrimSpace(p.URL),
+			Interval:       p.Interval,
+			Mirror:         p.Mirror,
+			MirrorInterval: p.MirrorInterval,
+		}
+
+		if src == RuleProviderAuthored {
+			rp.Behavior = "classical"
+			rp.Format = "text"
+			rp.Mirror = false
+			rp.MirrorInterval = 0
+			rp.Matchers = matchersFromDTO(p.Matchers)
+		}
+
+		provs = append(provs, rp)
 	}
 
 	var aliases map[int64]string
@@ -187,6 +209,41 @@ func rulesFromDTO(in []ruleDTO) []RuleDraft {
 			NoResolve:   ru.NoResolve,
 			Target:      target,
 			Children:    rulesFromDTO(ru.Children),
+		})
+	}
+
+	return out
+}
+
+// matchersFromDTO maps JSON authored matchers to RoutingRule trees, recursively. Any
+// disallowed target or providerIdx in the wire payload is preserved so validation can
+// reject it explicitly instead of silently dropping it.
+func matchersFromDTO(in []ruleDTO) []RoutingRule {
+	if len(in) == 0 {
+		return nil
+	}
+
+	out := make([]RoutingRule, 0, len(in))
+	for _, ru := range in {
+		var target *PolicyRef
+		if ru.Target != nil {
+			target = &PolicyRef{Kind: PolicyKind(strings.TrimSpace(ru.Target.Kind))}
+		}
+
+		var providerID *int64
+
+		if ru.ProviderIdx != nil {
+			id := int64(*ru.ProviderIdx)
+			providerID = &id
+		}
+
+		out = append(out, RoutingRule{
+			Type:       RuleType(strings.TrimSpace(ru.Type)),
+			Value:      trimPtr(ru.Value),
+			ProviderID: providerID,
+			NoResolve:  ru.NoResolve,
+			Target:     target,
+			Children:   matchersFromDTO(ru.Children),
 		})
 	}
 

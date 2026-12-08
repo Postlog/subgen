@@ -34,6 +34,10 @@ func (r *Repository) CloneConfig(ctx context.Context, tx *sql.Tx, srcConfigID, d
 		return err
 	}
 
+	if err := cloneAuthoredMatchers(ctx, tx, srcConfigID, provMap); err != nil {
+		return err
+	}
+
 	if err := cloneRules(ctx, tx, srcConfigID, dstConfigID, groupMap, provMap); err != nil {
 		return err
 	}
@@ -287,6 +291,7 @@ func cloneProviders(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]
 	type prov struct {
 		id             int64
 		name           string
+		source         string
 		behavior       string
 		format         string
 		mirror         int
@@ -296,7 +301,7 @@ func cloneProviders(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]
 	}
 
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id,name,behavior,format,mirror,url,interval,mirror_interval
+		`SELECT id,name,source,behavior,format,mirror,url,interval,mirror_interval
 		   FROM mihomo_rule_providers WHERE config_id=? ORDER BY id`, src)
 	if err != nil {
 		return nil, err
@@ -306,7 +311,7 @@ func cloneProviders(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]
 
 	for rows.Next() {
 		var p prov
-		if err := rows.Scan(&p.id, &p.name, &p.behavior, &p.format, &p.mirror, &p.url, &p.interval, &p.mirrorInterval); err != nil {
+		if err := rows.Scan(&p.id, &p.name, &p.source, &p.behavior, &p.format, &p.mirror, &p.url, &p.interval, &p.mirrorInterval); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -323,11 +328,11 @@ func cloneProviders(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]
 
 	provRows := make([][]any, len(provs))
 	for i, p := range provs {
-		provRows[i] = []any{dst, p.name, p.behavior, p.format, p.mirror, p.url, p.interval, p.mirrorInterval}
+		provRows[i] = []any{dst, p.name, p.source, p.behavior, p.format, p.mirror, p.url, p.interval, p.mirrorInterval}
 	}
 
 	if err := batchInsert(ctx, tx, "mihomo_rule_providers",
-		[]string{"config_id", "name", "behavior", "format", "mirror", "url", "interval", "mirror_interval"}, provRows); err != nil {
+		[]string{"config_id", "name", "source", "behavior", "format", "mirror", "url", "interval", "mirror_interval"}, provRows); err != nil {
 		return nil, err
 	}
 
@@ -342,6 +347,90 @@ func cloneProviders(ctx context.Context, tx *sql.Tx, src, dst int64) (map[int64]
 	}
 
 	return idMap, nil
+}
+
+// cloneAuthoredMatchers copies the authored providers' matcher trees (recursive via
+// parent_id, in ONE batched INSERT), remapping provider_id to the cloned providers and
+// parent_id to the cloned matchers.
+func cloneAuthoredMatchers(ctx context.Context, tx *sql.Tx, src int64, provMap map[int64]int64) error {
+	if len(provMap) == 0 {
+		return nil
+	}
+
+	type matcher struct {
+		id        int64
+		provider  int64
+		parentID  sql.Null[int64]
+		position  int
+		typ       string
+		value     sql.Null[string]
+		noResolve int
+	}
+
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id,provider_id,parent_id,position,type,value,no_resolve
+		   FROM mihomo_authored_matchers
+		  WHERE provider_id IN (SELECT id FROM mihomo_rule_providers WHERE config_id=?)
+		  ORDER BY id`, src)
+	if err != nil {
+		return err
+	}
+
+	var matchers []matcher
+
+	for rows.Next() {
+		var m matcher
+		if err := rows.Scan(&m.id, &m.provider, &m.parentID, &m.position, &m.typ, &m.value, &m.noResolve); err != nil {
+			rows.Close()
+			return err
+		}
+
+		matchers = append(matchers, m)
+	}
+
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+
+	rows.Close()
+
+	if len(matchers) == 0 {
+		return nil
+	}
+
+	base, err := maxAuthoredMatcherID(ctx, tx)
+	if err != nil {
+		return err
+	}
+
+	idMap := make(map[int64]int64, len(matchers))
+
+	var (
+		matcherRows [][]any
+		n           int64
+	)
+
+	for _, m := range matchers {
+		newProv, ok := provMap[m.provider]
+		if !ok {
+			continue
+		}
+
+		n++
+		newID := base + n
+		idMap[m.id] = newID
+
+		var parent any
+		if m.parentID.Valid {
+			parent = idMap[m.parentID.V]
+		}
+
+		matcherRows = append(matcherRows, []any{newID, newProv, parent, m.position, m.typ, m.value, m.noResolve})
+	}
+
+	return batchInsert(ctx, tx, "mihomo_authored_matchers",
+		[]string{"id", "provider_id", "parent_id", "position", "type", "value", "no_resolve"}, matcherRows)
 }
 
 // cloneSettings copies the free-form settings (base_yaml) under the new config_id.

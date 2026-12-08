@@ -160,6 +160,39 @@ func TestHandler_ConfigSave(t *testing.T) {
 			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProfileIntervalInvalid},
 		},
 		{
+			name: "error.authored_provider_no_matchers",
+			req: func() *oas.ConfigSaveReq {
+				r := validReq(0)
+				r.Providers = []oas.MihomoProvider{{Name: "own", Source: oas.NewOptString("authored")}}
+
+				return r
+			}(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProviderAuthoredNeedsMatchers},
+		},
+		{
+			name: "error.provider_name_invalid",
+			req: func() *oas.ConfigSaveReq {
+				r := validReq(0)
+				r.Providers = []oas.MihomoProvider{{Name: "..", Source: oas.NewOptString("authored")}}
+
+				return r
+			}(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgProviderNameInvalid},
+		},
+		{
+			name: "error.matcher_value_invalid",
+			req: func() *oas.ConfigSaveReq {
+				r := validReq(0)
+				r.Providers = []oas.MihomoProvider{{
+					Name: "own", Source: oas.NewOptString("authored"),
+					Matchers: []oas.MihomoRule{{Type: "DOMAIN", Value: oas.NewOptString("a.com\nDOMAIN,b.com")}},
+				}}
+
+				return r
+			}(),
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgRuleValueInvalid},
+		},
+		{
 			name: "error.user_config_not_found",
 			req:  validReq(5),
 			buildConfigsMock: func(m *MockconfigsRepo) {

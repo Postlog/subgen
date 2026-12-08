@@ -13,6 +13,7 @@ import (
 	"github.com/postlog/subgen/internal/entity"
 	"github.com/postlog/subgen/internal/mihomo/render"
 	"github.com/postlog/subgen/internal/service/fleet"
+	"github.com/postlog/subgen/internal/token"
 )
 
 // Service evaluates subscription client freshness for the admin API.
@@ -20,15 +21,17 @@ type Service struct {
 	users      usersRepo
 	nodes      nodesRepo
 	routing    routingRepo
+	secret     string
 	publicBase string
 }
 
 // New builds the service.
-func New(users usersRepo, nodes nodesRepo, routing routingRepo, publicBase string) *Service {
+func New(users usersRepo, nodes nodesRepo, routing routingRepo, secret, publicBase string) *Service {
 	return &Service{
 		users:      users,
 		nodes:      nodes,
 		routing:    routing,
+		secret:     secret,
 		publicBase: publicBase,
 	}
 }
@@ -157,7 +160,7 @@ func (s *Service) UserClients(ctx context.Context, userID int64) (entity.ConfigV
 	}
 
 	p := stored.Profile
-	expected := prepared.DeliveryDigest(sub, p.TitleFor(history.UserName), p.FilenameFor(history.UserName), p.UpdateInterval)
+	expected := prepared.DeliveryDigest(sub, token.Make(s.secret, history.SubID), p.TitleFor(history.UserName), p.FilenameFor(history.UserName), p.UpdateInterval)
 
 	for i := range history.Clients {
 		c := &history.Clients[i]
@@ -247,7 +250,7 @@ func (s *Service) expectedDigests(ctx context.Context, userIDs []int64, userByID
 
 		u := userByID[userID]
 		p := profilesByConfig[version.ID].Profile
-		expected[userID] = prepared.DeliveryDigest(subsByUser[userID], p.TitleFor(u.Name), p.FilenameFor(u.Name), p.UpdateInterval)
+		expected[userID] = prepared.DeliveryDigest(subsByUser[userID], token.Make(s.secret, u.SubID), p.TitleFor(u.Name), p.FilenameFor(u.Name), p.UpdateInterval)
 	}
 
 	return expected, versionByUser, nil

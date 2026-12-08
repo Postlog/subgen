@@ -150,9 +150,9 @@ func (mr *MockEngineRendererMockRecorder) Kind() *gomock.Call {
 }
 
 // Render mocks base method.
-func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber, userID int64, username string) ([]byte, RenderMeta, error) {
+func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber, userID int64, username, token string) ([]byte, RenderMeta, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Render", ctx, sub, userID, username)
+	ret := m.ctrl.Call(m, "Render", ctx, sub, userID, username, token)
 	ret0, _ := ret[0].([]byte)
 	ret1, _ := ret[1].(RenderMeta)
 	ret2, _ := ret[2].(error)
@@ -160,9 +160,25 @@ func (m *MockEngineRenderer) Render(ctx context.Context, sub *entity.Subscriber,
 }
 
 // Render indicates an expected call of Render.
-func (mr *MockEngineRendererMockRecorder) Render(ctx, sub, userID, username any) *gomock.Call {
+func (mr *MockEngineRendererMockRecorder) Render(ctx, sub, userID, username, token any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Render", reflect.TypeOf((*MockEngineRenderer)(nil).Render), ctx, sub, userID, username)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Render", reflect.TypeOf((*MockEngineRenderer)(nil).Render), ctx, sub, userID, username, token)
+}
+
+// RenderRuleProvider mocks base method.
+func (m *MockEngineRenderer) RenderRuleProvider(ctx context.Context, userID int64, name string) ([]byte, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenderRuleProvider", ctx, userID, name)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// RenderRuleProvider indicates an expected call of RenderRuleProvider.
+func (mr *MockEngineRendererMockRecorder) RenderRuleProvider(ctx, userID, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenderRuleProvider", reflect.TypeOf((*MockEngineRenderer)(nil).RenderRuleProvider), ctx, userID, name)
 }
 
 // MockroutingRepo is a mock of routingRepo interface.
@@ -187,6 +203,22 @@ func NewMockroutingRepo(ctrl *gomock.Controller) *MockroutingRepo {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockroutingRepo) EXPECT() *MockroutingRepoMockRecorder {
 	return m.recorder
+}
+
+// AuthoredRuleProviderMatchers mocks base method.
+func (m *MockroutingRepo) AuthoredRuleProviderMatchers(ctx context.Context, userID int64, name string) ([]mihomo.RoutingRule, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AuthoredRuleProviderMatchers", ctx, userID, name)
+	ret0, _ := ret[0].([]mihomo.RoutingRule)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// AuthoredRuleProviderMatchers indicates an expected call of AuthoredRuleProviderMatchers.
+func (mr *MockroutingRepoMockRecorder) AuthoredRuleProviderMatchers(ctx, userID, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AuthoredRuleProviderMatchers", reflect.TypeOf((*MockroutingRepo)(nil).AuthoredRuleProviderMatchers), ctx, userID, name)
 }
 
 // SubscriptionProfile mocks base method.

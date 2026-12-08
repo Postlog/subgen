@@ -38,6 +38,7 @@ const (
 	MsgUnknownRuleType  = "Unknown rule type"
 	MsgMatchNotLast     = "The MATCH rule must be last"
 	MsgRuleValueReq     = "The rule has no value"
+	MsgRuleValueInvalid = "The rule value must not contain control characters"
 	MsgRulePayloadNA    = "This rule type does not accept a value"
 	MsgNoResolveNA      = "no-resolve does not apply to this rule type"
 	MsgChildrenNA       = "Nested rules are allowed only for logical rules (AND/OR/NOT)"
@@ -49,11 +50,16 @@ const (
 	MsgBaseYAMLInvalid  = "Invalid YAML — check the syntax"
 	MsgGeneratedKey     = "Remove the generated sections from the YAML"
 
-	MsgProviderNameEmpty   = "Enter a rule-provider name"
-	MsgProviderBadBehavior = "Unknown rule-provider behavior"
-	MsgProviderBadFormat   = "Unknown rule-provider format"
-	MsgProviderURLEmpty    = "Enter the rule-provider URL"
-	MsgRuleSetUnknownProv  = "RULE-SET references a non-existent rule-provider"
+	MsgProviderNameEmpty             = "Enter a rule-provider name"
+	MsgProviderNameInvalid           = "The rule-provider name must not be . or .. or contain / \\ , or control characters"
+	MsgProviderBadSource             = "Unknown rule-provider source"
+	MsgProviderBadBehavior           = "Unknown rule-provider behavior"
+	MsgProviderBadFormat             = "Unknown rule-provider format"
+	MsgProviderURLEmpty              = "Enter the rule-provider URL"
+	MsgProviderAuthoredURLSet        = "An authored rule-provider must not have a URL"
+	MsgProviderAuthoredNeedsMatchers = "Add at least one rule to the authored rule-provider"
+	MsgProviderMatcherUnsupported    = "MATCH and RULE-SET cannot be used in an authored rule-provider"
+	MsgRuleSetUnknownProv            = "RULE-SET references a non-existent rule-provider"
 
 	MsgProfileTitleEmpty      = "Enter the profile title prefix"
 	MsgProfileFilenameEmpty   = "Enter the filename prefix"
@@ -202,6 +208,8 @@ func validationMessage(err error) (string, bool) {
 		return MsgMatchNotLast, true
 	case errors.Is(err, mihomo.ErrRuleValueRequired):
 		return MsgRuleValueReq, true
+	case errors.Is(err, mihomo.ErrRuleValueInvalid):
+		return MsgRuleValueInvalid, true
 	case errors.Is(err, mihomo.ErrRulePayloadNotAllowed):
 		return MsgRulePayloadNA, true
 	case errors.Is(err, mihomo.ErrNoResolveUnsupported):
@@ -224,12 +232,22 @@ func validationMessage(err error) (string, bool) {
 		return MsgGeneratedKey, true
 	case errors.Is(err, mihomo.ErrProviderNameEmpty):
 		return MsgProviderNameEmpty, true
+	case errors.Is(err, mihomo.ErrProviderNameInvalid):
+		return MsgProviderNameInvalid, true
+	case errors.Is(err, mihomo.ErrProviderBadSource):
+		return MsgProviderBadSource, true
 	case errors.Is(err, mihomo.ErrProviderBadBehavior):
 		return MsgProviderBadBehavior, true
 	case errors.Is(err, mihomo.ErrProviderBadFormat):
 		return MsgProviderBadFormat, true
 	case errors.Is(err, mihomo.ErrProviderURLEmpty):
 		return MsgProviderURLEmpty, true
+	case errors.Is(err, mihomo.ErrProviderAuthoredURLSet):
+		return MsgProviderAuthoredURLSet, true
+	case errors.Is(err, mihomo.ErrProviderAuthoredNeedsMatchers):
+		return MsgProviderAuthoredNeedsMatchers, true
+	case errors.Is(err, mihomo.ErrProviderMatcherUnsupported):
+		return MsgProviderMatcherUnsupported, true
 	case errors.Is(err, mihomo.ErrProviderRefRange):
 		return MsgRuleSetUnknownProv, true
 	case errors.Is(err, mihomo.ErrProfileTitleEmpty):

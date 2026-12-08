@@ -12,13 +12,16 @@ import (
 
 // SubscriptionProfile selects the effective owner, version and content from one
 // SQLite snapshot, including when a concurrent save or custom deletion commits.
+// Authored rule-provider matcher trees are omitted here because rendering the main
+// subscription YAML only emits live provider URLs; the rules endpoint reads a single
+// provider's matchers via AuthoredRuleProviderMatchers.
 func (r *Repository) SubscriptionProfile(ctx context.Context, userID int64) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
 	p, v, err := r.readVersionedProfile(ctx, `
  SELECT COALESCE(custom.id, base.id, 0), COALESCE(custom.revision, base.revision, 0), custom.id IS NOT NULL
  FROM users u
  LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = 'mihomo'
  LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = 'mihomo'
- WHERE u.id = ?`, userID)
+ WHERE u.id = ?`, userID, false)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, v, entity.ErrUserNotFound
 	}
@@ -26,7 +29,7 @@ func (r *Repository) SubscriptionProfile(ctx context.Context, userID int64) (mih
 	return p, v, err
 }
 
-func (r *Repository) readVersionedProfile(ctx context.Context, query string, owner any) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
+func (r *Repository) readVersionedProfile(ctx context.Context, query string, owner any, withAuthoredMatchers bool) (mihomo.SubscriptionProfile, entity.ConfigVersion, error) {
 	var (
 		p mihomo.SubscriptionProfile
 		v entity.ConfigVersion
@@ -42,7 +45,7 @@ func (r *Repository) readVersionedProfile(ctx context.Context, query string, own
 		return p, v, fmt.Errorf("tx.QueryRowContext: %w", err)
 	}
 
-	p, err = readProfileContent(ctx, tx, v.ID)
+	p, err = readProfileContent(ctx, tx, v.ID, withAuthoredMatchers)
 	if err != nil {
 		return p, v, err
 	}
@@ -50,7 +53,7 @@ func (r *Repository) readVersionedProfile(ctx context.Context, query string, own
 	return p, v, nil
 }
 
-func readProfileContent(ctx context.Context, tx *sql.Tx, configID int64) (mihomo.SubscriptionProfile, error) {
+func readProfileContent(ctx context.Context, tx *sql.Tx, configID int64, withAuthoredMatchers bool) (mihomo.SubscriptionProfile, error) {
 	if configID == 0 {
 		return mihomo.SubscriptionProfile{}, nil
 	}
@@ -72,7 +75,7 @@ func readProfileContent(ctx context.Context, tx *sql.Tx, configID int64) (mihomo
 		return p, fmt.Errorf("readProxyGroups: %w", err)
 	}
 
-	if p.Providers, err = readRuleProviders(ctx, tx, configID); err != nil {
+	if p.Providers, err = readRuleProviders(ctx, tx, configID, withAuthoredMatchers); err != nil {
 		return p, fmt.Errorf("readRuleProviders: %w", err)
 	}
 

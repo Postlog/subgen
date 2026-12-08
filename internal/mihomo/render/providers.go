@@ -7,19 +7,35 @@ import (
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/postlog/subgen/internal/mihomo"
 )
 
-// ruleProviders renders the mihomo rule-providers block. Mirrored providers point
-// at subgen's own /rules/<name><ext> endpoint; others use the upstream URL.
-func ruleProviders(o Options) map[string]any {
+// splitRuleProviders partitions the config's rule-providers into subscriber-independent
+// external entries (precomputed once in Prepare) and authored providers whose URLs carry
+// each subscriber's token (rendered per subscriber in buildSections).
+func splitRuleProviders(o Options) (map[string]any, []mihomo.RuleProvider) {
 	if len(o.Providers) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	base := strings.TrimRight(o.PublicBase, "/")
-	out := map[string]any{}
+
+	var (
+		external map[string]any
+		authored []mihomo.RuleProvider
+	)
 
 	for _, rp := range o.Providers {
+		if rp.Source == mihomo.RuleProviderAuthored {
+			authored = append(authored, rp)
+			continue
+		}
+
+		if external == nil {
+			external = map[string]any{}
+		}
+
 		file := rp.File()
 		providerURL := rp.URL
 
@@ -48,8 +64,41 @@ func ruleProviders(o Options) map[string]any {
 			entry["interval"] = rp.Interval
 		}
 
-		out[rp.Name] = entry
+		external[rp.Name] = entry
+	}
+
+	return external, authored
+}
+
+func buildAuthoredRuleProviders(provs []mihomo.RuleProvider, publicBase, token string) map[string]any {
+	if len(provs) == 0 {
+		return nil
+	}
+
+	base := strings.TrimRight(publicBase, "/")
+	out := make(map[string]any, len(provs))
+
+	for _, rp := range provs {
+		out[rp.Name] = authoredProviderEntry(rp, base, token)
 	}
 
 	return out
+}
+
+func authoredProviderEntry(rp mihomo.RuleProvider, base, token string) map[string]any {
+	providerURL := base + "/sub/mihomo/" + url.PathEscape(token) + "/rules/" + url.PathEscape(rp.Name)
+	digest := sha256.Sum256([]byte("authored\x00" + providerURL))
+
+	entry := map[string]any{
+		"type":     "http",
+		"behavior": "classical",
+		"format":   "text",
+		"url":      providerURL,
+		"path":     fmt.Sprintf("./ruleset/%x.txt", digest[:16]),
+	}
+	if rp.Interval > 0 {
+		entry["interval"] = rp.Interval
+	}
+
+	return entry
 }

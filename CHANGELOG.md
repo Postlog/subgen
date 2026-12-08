@@ -6,9 +6,13 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-08 — Honor proxy env vars in 3x-ui client and support inbound public port override
+## 2026-12-08 — Honor proxy env vars in 3x-ui client and support inbound public port override (#153)
 
 Allow `clients/xui` to honor standard `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` environment variables (including `socks5://` / `socks5h://`) so individual panels can be reached through a local tunnel without extra sidecars. Add an optional `public_port` (`PublicPort`) override on `node_inbounds` so inbounds sitting behind an L4 SNI proxy (e.g. Caddy L4 on `443/TCP` forwarding to 3x-ui on `24446/TCP`) keep matching 3x-ui by `inbound_port` while rendering `public_port` in Mihomo subscriptions.
+
+## 2026-12-07 — Author and serve live classical rule-providers (#150)
+
+Allow operators to build and bulk-import classical rule-provider lists directly in Subgen and serve them live per subscription token at `/sub/{kind}/{token}/rules/{name}` without panel queries. [OpenSpec change](openspec/changes/archive/2026-12-07-authored-rule-providers/).
 
 ## 2026-12-07 — Track rendered delivery digests for subscription client freshness (#152)
 

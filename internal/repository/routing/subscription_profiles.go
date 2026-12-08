@@ -67,7 +67,7 @@ func (r *Repository) SubscriptionProfiles(ctx context.Context, userIDs []int64) 
 
 	profiles := make(map[int64]mihomo.SubscriptionProfile, len(distinct))
 	for configID := range distinct {
-		p, err := readProfileContent(ctx, tx, configID)
+		p, err := readProfileContent(ctx, tx, configID, false)
 		if err != nil {
 			return nil, nil, err
 		}

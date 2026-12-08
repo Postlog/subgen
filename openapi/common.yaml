@@ -108,6 +108,8 @@ components:
       properties:
         name:
           type: string
+        source:
+          type: string
         behavior:
           type: string
         format:
@@ -120,6 +122,10 @@ components:
           type: boolean
         mirrorInterval:
           type: integer
+        matchers:
+          type: array
+          items:
+            $ref: './common.yaml#/components/schemas/MihomoRule'
 
     # A routing rule — recursive: a logical rule (AND/OR/NOT) carries its sub-rules in
     # children, every other type is a leaf. value is the plain matcher payload — optional,

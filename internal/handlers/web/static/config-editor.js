@@ -50,13 +50,20 @@ function transferRows(source, selected, dest, editor) {
     }
     return pref;
   };
+  const copyMatcher = (row) => {
+    const info = editor.ruleInfo(row.type);
+    if (!info || info.isMatch || info.takesProvider) throw Error("Unsupported matcher type in clipboard.");
+    return { _uid: editor.uid(), type: row.type, value: row.value || "", noResolve: !!row.noResolve,
+      children: editor.isLogical(row.type) ? (row.children || []).map(c => copyMatcher(c)) : [] };
+  };
   const resolveProvider = uid => {
     if (providerMap.has(uid)) return providerMap.get(uid);
     const p = named(source.providers, uid, "provider");
     const existing = !selected.providers.includes(uid) && dest.providers.find(other => other.name === p.name);
     if (existing) return existing._uid;
-    const copy = { _uid: editor.uid(), name: freeName(p.name, providerNames), behavior: p.behavior,
-      format: p.format, url: p.url, interval: p.interval, mirror: p.mirror, mirrorInterval: p.mirrorInterval };
+    const copy = { _uid: editor.uid(), name: freeName(p.name, providerNames), source: p.source || "external",
+      behavior: p.behavior, format: p.format, url: p.url, interval: p.interval, mirror: p.mirror,
+      mirrorInterval: p.mirrorInterval, matchers: (p.matchers || []).map(m => copyMatcher(m)) };
     providerMap.set(uid, copy._uid);
     providers.push(copy);
     return copy._uid;

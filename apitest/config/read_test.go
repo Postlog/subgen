@@ -60,6 +60,7 @@ func (s *ConfigSuite) TestSchema() {
 	s.Run("provider_options", func() {
 		rp, ok := schema["ruleProvider"].(map[string]any)
 		s.Require().True(ok, "ruleProvider must be an object")
+		s.Equal([]any{"authored", "external"}, rp["sources"])
 		s.ElementsMatch([]any{"domain", "ipcidr", "classical"}, rp["behaviors"])
 		s.ElementsMatch([]any{"mrs", "yaml", "text"}, rp["formats"])
 	})

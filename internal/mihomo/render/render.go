@@ -32,6 +32,7 @@ type Options struct {
 	Groups              []mihomo.ProxyGroup
 	Providers           []mihomo.RuleProvider
 	PublicBase          string
+	Token               string
 }
 
 // OptionsFromProfile builds render options from a stored subscription profile so
@@ -56,7 +57,9 @@ func OptionsFromProfile(configID int64, stored mihomo.SubscriptionProfile, publi
 // and static YAML encoding per user.
 type Prepared struct {
 	base                map[string]any
-	ruleProviders       map[string]any
+	externalProviders   map[string]any
+	authoredProviders   []mihomo.RuleProvider
+	publicBase          string
 	staticDigest        [32]byte
 	groupName           map[int64]string
 	providerName        map[int64]string
@@ -69,10 +72,11 @@ type Prepared struct {
 
 // subscriberSections holds the per-subscriber generated sections of a mihomo document.
 type subscriberSections struct {
-	proxies  []map[string]any
-	groups   []map[string]any
-	rules    []string
-	subRules map[string][]string
+	proxies           []map[string]any
+	groups            []map[string]any
+	rules             []string
+	subRules          map[string][]string
+	authoredProviders map[string]any
 }
 
 // Prepare parses the static base YAML and precomputes subscriber-independent maps and
@@ -93,13 +97,13 @@ func Prepare(o Options) (*Prepared, error) {
 		delete(base, k)
 	}
 
-	rp := ruleProviders(o)
+	extRP, authRP := splitRuleProviders(o)
 
 	staticDoc := make(map[string]any, len(base)+1)
 	maps.Copy(staticDoc, base)
 
-	if rp != nil {
-		staticDoc["rule-providers"] = rp
+	if extRP != nil {
+		staticDoc["rule-providers"] = extRP
 	}
 
 	staticYAML, err := yaml.Marshal(staticDoc)
@@ -121,7 +125,9 @@ func Prepare(o Options) (*Prepared, error) {
 
 	return &Prepared{
 		base:                base,
-		ruleProviders:       rp,
+		externalProviders:   extRP,
+		authoredProviders:   authRP,
+		publicBase:          o.PublicBase,
 		staticDigest:        staticDigest,
 		groupName:           groupName,
 		providerName:        providerName,
@@ -140,19 +146,19 @@ func Render(sub *entity.Subscriber, o Options) ([]byte, error) {
 		return nil, err
 	}
 
-	return p.Render(sub)
+	return p.Render(sub, o.Token)
 }
 
 // Render produces the mihomo YAML bytes for one subscriber from the prepared config.
-func (p *Prepared) Render(sub *entity.Subscriber) ([]byte, error) {
-	return yaml.Marshal(p.assembleDoc(p.buildSections(sub)))
+func (p *Prepared) Render(sub *entity.Subscriber, token string) ([]byte, error) {
+	return yaml.Marshal(p.assembleDoc(p.buildSections(sub, token)))
 }
 
 // RenderWithDigest produces the mihomo YAML bytes and the canonical delivery digest in a
 // single pass, sharing the built subscriber sections so neither YAML rendering nor digest
 // computation duplicates work.
-func (p *Prepared) RenderWithDigest(sub *entity.Subscriber, title, filename string, updateInterval int) ([]byte, [32]byte, error) {
-	sec := p.buildSections(sub)
+func (p *Prepared) RenderWithDigest(sub *entity.Subscriber, token, title, filename string, updateInterval int) ([]byte, [32]byte, error) {
+	sec := p.buildSections(sub, token)
 
 	body, err := yaml.Marshal(p.assembleDoc(sec))
 	if err != nil {
@@ -165,11 +171,11 @@ func (p *Prepared) RenderWithDigest(sub *entity.Subscriber, title, filename stri
 // DeliveryDigest computes the canonical SHA-256 fingerprint of the subscriber's rendered
 // subscription and profile metadata without running the YAML emitter per subscriber. It
 // always matches the digest returned by RenderWithDigest for the same inputs.
-func (p *Prepared) DeliveryDigest(sub *entity.Subscriber, title, filename string, updateInterval int) [32]byte {
-	return p.hashSections(p.buildSections(sub), title, filename, updateInterval)
+func (p *Prepared) DeliveryDigest(sub *entity.Subscriber, token, title, filename string, updateInterval int) [32]byte {
+	return p.hashSections(p.buildSections(sub, token), title, filename, updateInterval)
 }
 
-func (p *Prepared) buildSections(sub *entity.Subscriber) subscriberSections {
+func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscriberSections {
 	res := newEntityNameResolver(sub, p.groupName, p.providerName)
 
 	proxies := make([]map[string]any, 0, len(sub.Proxies))
@@ -190,10 +196,11 @@ func (p *Prepared) buildSections(sub *entity.Subscriber) subscriberSections {
 	rules, subRules := buildRules(p.rules, res, p.blockUnsupportedUDP)
 
 	return subscriberSections{
-		proxies:  proxies,
-		groups:   groups,
-		rules:    rules,
-		subRules: subRules,
+		proxies:           proxies,
+		groups:            groups,
+		rules:             rules,
+		subRules:          subRules,
+		authoredProviders: buildAuthoredRuleProviders(p.authoredProviders, p.publicBase, token),
 	}
 }
 
@@ -209,8 +216,11 @@ func (p *Prepared) assembleDoc(sec subscriberSections) map[string]any {
 		doc["sub-rules"] = sec.subRules
 	}
 
-	if p.ruleProviders != nil {
-		doc["rule-providers"] = p.ruleProviders
+	if len(p.externalProviders) > 0 || len(sec.authoredProviders) > 0 {
+		rp := make(map[string]any, len(p.externalProviders)+len(sec.authoredProviders))
+		maps.Copy(rp, p.externalProviders)
+		maps.Copy(rp, sec.authoredProviders)
+		doc["rule-providers"] = rp
 	}
 
 	return doc

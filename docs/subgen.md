@@ -206,8 +206,9 @@ over the same TLS; session is a 12h HMAC-signed cookie. Three sections:
   - **Rules** — ordered rule rows: a **type** select (mihomo matcher, grouped),
     a **value** (a rule-provider select for `RULE-SET`, hidden for `MATCH`, else a
     text input), a **no-resolve** toggle (IP matchers / `RULE-SET`), and a **target**
-    PolicyRef picker. Drag-to-reorder; inline hints flag a missing/misplaced `MATCH`,
-    a `RULE-SET` pointing at an unknown provider, or a dangling group reference.
+    PolicyRef picker. Drag-to-reorder; inline hints flag a missing trailing `MATCH`,
+    a non-last `MATCH` whose target cannot return `PASS`, a `RULE-SET` pointing at an
+    unknown provider, or a dangling group reference.
   - **mrs rule-providers** (add/del rows) and the **base YAML** textarea (everything
     except the generated sections; save rejects `proxies`/`proxy-groups`/`rules`/
     `rule-providers`).

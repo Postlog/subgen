@@ -161,11 +161,6 @@ func (s *Service) Validate(ctx context.Context, draft mihomo.ConfigDraft) ([]Val
 		seenProv[p.Name] = true
 	}
 
-	// Only run UDP guard when groups and rules are structurally valid (avoids out-of-range group_idx panics).
-	if len(issues) == 0 {
-		addErr(mihomo.ValidateUDPGuards(draft))
-	}
-
 	addErr(mihomo.ValidateProfile(draft.Profile))
 
 	// Validate alias string format.
@@ -444,8 +439,7 @@ func isDomainValidationErr(err error) bool {
 		return true
 	}
 
-	return errors.Is(err, mihomo.ErrUDPGuardPass) ||
-		errors.Is(err, mihomo.ErrMemberAliasConflict) ||
+	return errors.Is(err, mihomo.ErrMemberAliasConflict) ||
 		errors.Is(err, mihomo.ErrMemberAliasInvalid) ||
 		errors.Is(err, mihomo.ErrInboundAliasInvalid) ||
 		errors.Is(err, mihomo.ErrInboundAliasRef) ||
@@ -466,7 +460,6 @@ func isDomainValidationErr(err error) bool {
 		errors.Is(err, mihomo.ErrBadRef) ||
 		errors.Is(err, mihomo.ErrGroupRefRange) ||
 		errors.Is(err, mihomo.ErrUnknownRuleType) ||
-		errors.Is(err, mihomo.ErrMatchNotLast) ||
 		errors.Is(err, mihomo.ErrRuleValueRequired) ||
 		errors.Is(err, mihomo.ErrRuleValueInvalid) ||
 		errors.Is(err, mihomo.ErrRulePayloadNotAllowed) ||

@@ -79,6 +79,7 @@ type ConfigProvider struct {
 // unconditionally (no omitempty) — a zero value reads back as the server default.
 type Config struct {
 	HideGlobal            bool             `json:"hideGlobal,omitempty"`
+	BlockUnsupportedUDP   bool             `json:"blockUnsupportedUDP,omitempty"`
 	Rules                 []ConfigRule     `json:"rules"`
 	Groups                []ConfigGroup    `json:"groups"`
 	Providers             []ConfigProvider `json:"providers"`

@@ -42,7 +42,6 @@ const (
 	MsgBadRef                = "Invalid rule/group-member target"
 	MsgGroupRefRange         = "Reference to a non-existent group"
 	MsgUnknownRuleType       = "Unknown rule type"
-	MsgMatchNotLast          = "The MATCH rule must be last"
 	MsgRuleValueReq          = "The rule has no value"
 	MsgRuleValueInvalid      = "The rule value is invalid for this rule type"
 	MsgRulePayloadNA         = "This rule type does not accept a value"
@@ -206,16 +205,12 @@ func validationMessage(err error) (string, bool) {
 		return MsgGroupToleranceInvalid, true
 	case errors.Is(err, mihomo.ErrGroupMultipleDefaults):
 		return MsgGroupMultipleDefaults, true
-	case errors.Is(err, mihomo.ErrUDPGuardPass):
-		return "Generated UDP rules require routing groups without PASS members. Use PASS as a rule target instead.", true
 	case errors.Is(err, mihomo.ErrBadRef):
 		return MsgBadRef, true
 	case errors.Is(err, mihomo.ErrGroupRefRange):
 		return MsgGroupRefRange, true
 	case errors.Is(err, mihomo.ErrUnknownRuleType):
 		return MsgUnknownRuleType, true
-	case errors.Is(err, mihomo.ErrMatchNotLast):
-		return MsgMatchNotLast, true
 	case errors.Is(err, mihomo.ErrRuleValueRequired):
 		return MsgRuleValueReq, true
 	case errors.Is(err, mihomo.ErrRuleValueInvalid):

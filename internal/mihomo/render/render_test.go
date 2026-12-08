@@ -1139,3 +1139,115 @@ func TestRender_OrderedMixedGroups(t *testing.T) {
 		assert.Equal(t, "REJECT", byName["_inbound_24"]["empty-fallback"])
 	})
 }
+
+func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
+	t.Parallel()
+
+	sub := &entity.Subscriber{
+		Proxies: []entity.Proxy{
+			{InboundID: 10, Name: "WorkVLESS", UDPDisabled: true, VLESS: &entity.VLESSProxy{Server: "ru1.example", Port: 10583, UUID: uuidRU1force}},
+			{InboundID: 20, Name: "NL2", Hysteria2: &entity.Hysteria2Proxy{Server: "nl2.example", Port: 443, Password: "pw"}},
+		},
+	}
+
+	out, err := Render(sub, Options{
+		BlockUnsupportedUDP: true,
+		Groups: []mihomo.ProxyGroup{
+			{
+				ID: 1, Name: "WorkVPN", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))}},
+			},
+			{
+				// Direct PASS member -> upper MATCH must NOT emit NETWORK,UDP,REJECT.
+				ID: 2, Name: "AllThroughWork", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyPass, Alias: "No"},
+					{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1)), Alias: "Yes"},
+				},
+			},
+			{
+				// Transitive PASS via group 2 -> DOMAIN-SUFFIX must NOT emit UDP guard.
+				ID: 3, Name: "NestedPass", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(20))},
+				},
+			},
+			{
+				// Normal group without PASS -> keeps its UDP guard.
+				ID: 4, Name: "Default", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyDirect},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(20))},
+				},
+			},
+		},
+		Rules: []mihomo.RoutingRule{
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2))}},
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyPass}},
+			// Non-last MATCH on an unavailable inbound (999) drops both the rule and its UDP guard.
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(999))}},
+			// Non-last MATCH on an available inbound (10) keeps its NETWORK,UDP,REJECT guard.
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))}},
+			// no-resolve rule targeting a transitive PASS group must NOT create a udp-guard sub-rule.
+			{Type: mihomo.RuleIPCIDR, Value: utils.Ptr("198.51.100.0/24"), NoResolve: utils.Ptr(true), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3))}},
+			// Logical rule targeting a transitive PASS group must NOT emit a UDP guard.
+			{
+				Type: mihomo.RuleOr,
+				Children: []mihomo.RoutingRule{
+					{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("google.com")},
+					{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("gstatic.com")},
+				},
+				Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3))},
+			},
+			// Non-PASS no-resolve rule still receives udp-guard-1.
+			{Type: mihomo.RuleIPCIDR, Value: utils.Ptr("203.0.113.0/24"), NoResolve: utils.Ptr(true), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
+			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("avito.ru"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
+			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(4))}},
+		},
+		PublicBase:      "https://sub.example:2097",
+		Token:           "tok1",
+		ProxiesInterval: 1800,
+	})
+	require.NoError(t, err)
+
+	var doc struct {
+		Rules    []string            `yaml:"rules"`
+		SubRules map[string][]string `yaml:"sub-rules"`
+	}
+	require.NoError(t, yaml.Unmarshal(out, &doc))
+
+	assert.Equal(t, []string{
+		"MATCH,AllThroughWork",
+		"MATCH,PASS",
+		"MATCH,_inbound_10",
+		"NETWORK,UDP,REJECT",
+		"IP-CIDR,198.51.100.0/24,NestedPass,no-resolve",
+		"OR,((DOMAIN-SUFFIX,google.com),(DOMAIN-SUFFIX,gstatic.com)),NestedPass",
+		"IP-CIDR,203.0.113.0/24,WorkVPN,no-resolve",
+		"SUB-RULE,(NETWORK,UDP),udp-guard-1",
+		"DOMAIN-SUFFIX,avito.ru,WorkVPN",
+		"AND,((NETWORK,UDP),(DOMAIN-SUFFIX,avito.ru)),REJECT",
+		"MATCH,Default",
+		"NETWORK,UDP,REJECT",
+	}, doc.Rules)
+	assert.Equal(t, map[string][]string{
+		"udp-guard-1": {"IP-CIDR,203.0.113.0/24,REJECT,no-resolve"},
+	}, doc.SubRules)
+}
+
+func TestComputePassGroups_ExactOnCycles(t *testing.T) {
+	t.Parallel()
+
+	// Even on an unvalidated cyclic graph (A -> [B, PASS], B -> [A], C -> [DIRECT]),
+	// reverse BFS accurately marks both A and B as PASS-reachable without recursing.
+	got := computePassGroups([]mihomo.ProxyGroup{
+		{ID: 1, Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2))}, {Kind: mihomo.PolicyPass}}},
+		{ID: 2, Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}}},
+		{ID: 3, Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyDirect}}},
+	})
+
+	assert.True(t, got[1])
+	assert.True(t, got[2])
+	assert.False(t, got[3])
+}

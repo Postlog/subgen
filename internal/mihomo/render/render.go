@@ -66,6 +66,7 @@ type Prepared struct {
 	staticDigest        [32]byte
 	inboundAliases      map[int64]string
 	groupName           map[int64]string
+	passGroups          map[int64]bool
 	providerName        map[int64]string
 	takenGroups         map[string]bool
 	takenProviderKeys   map[string]bool
@@ -161,6 +162,7 @@ func Prepare(o Options) (*Prepared, error) {
 		staticDigest:        staticDigest,
 		inboundAliases:      inboundAliases,
 		groupName:           groupName,
+		passGroups:          computePassGroups(o.Groups),
 		providerName:        providerName,
 		takenGroups:         takenGroups,
 		takenProviderKeys:   takenProviderKeys,
@@ -229,7 +231,7 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 	wrappers := newInboundWrapperPool(o, takenGroups, takenProviderKeys)
 
 	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys, wrappers)
-	rules, subRules := buildRules(p.rules, res, o, wrappers)
+	rules, subRules := buildRules(p.rules, res, o, wrappers, p.passGroups)
 
 	maps.Copy(proxyProviders, wrappers.providers)
 

@@ -60,12 +60,12 @@ func TestValidateRoutingRules(t *testing.T) {
 			err:   ErrRuleValueRequired,
 		},
 		{
-			name: "error.match_not_last",
+			name: "success.match_before_other_rules",
 			rules: []RuleDraft{
+				{Type: RuleMatch, Target: &RefDraft{Kind: PolicyPass}},
+				{Type: RuleDomain, Value: utils.Ptr("x.com"), Target: &RefDraft{Kind: PolicyDirect}},
 				{Type: RuleMatch, Target: &RefDraft{Kind: PolicyDirect}},
-				{Type: RuleDomain, Value: utils.Ptr("x"), Target: &RefDraft{Kind: PolicyDirect}},
 			},
-			err: ErrMatchNotLast,
 		},
 		{
 			name:      "error.group_oob",
@@ -682,29 +682,28 @@ func TestValidateRuleValue(t *testing.T) {
 	}
 }
 
-func TestValidateUDPGuards(t *testing.T) {
+func TestValidateDraft_AllowsPassGroupWithUDPGuardsAndMultipleMatch(t *testing.T) {
 	t.Parallel()
 
 	first, nested := 0, 1
-	group := RefDraft{Kind: PolicyGroup, GroupIdx: &first}
-
-	pass := RefDraft{Kind: PolicyPass}
-	for _, tc := range []struct {
-		name    string
-		enabled bool
-		target  RefDraft
-		err     error
-	}{
-		{"off", false, group, nil}, {"direct_pass", true, pass, nil}, {"nested_pass", true, group, ErrUDPGuardPass},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			d := ConfigDraft{
-				Profile: Profile{BlockUnsupportedUDP: tc.enabled}, Rules: []RuleDraft{{Target: &tc.target}},
-				Groups: []GroupDraft{{Members: []RefDraft{{Kind: PolicyGroup, GroupIdx: &nested}}}, {Members: []RefDraft{pass}}},
-			}
-			require.ErrorIs(t, ValidateUDPGuards(d), tc.err)
-		})
+	d := ConfigDraft{
+		Profile: Profile{
+			Title:               "Demo",
+			Filename:            "demo.yaml",
+			UpdateInterval:      24,
+			ProxiesInterval:     1800,
+			BlockUnsupportedUDP: true,
+		},
+		Groups: []GroupDraft{
+			{Name: "Toggle", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyGroup, GroupIdx: &nested}, {Kind: PolicyDirect}}},
+			{Name: "PassHelper", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyPass}}},
+		},
+		Rules: []RuleDraft{
+			{Type: RuleMatch, Target: &RefDraft{Kind: PolicyGroup, GroupIdx: &first}},
+			{Type: RuleDomainSuffix, Value: utils.Ptr("example.com"), Target: &RefDraft{Kind: PolicyDirect}},
+			{Type: RuleMatch, Target: &RefDraft{Kind: PolicyDirect}},
+		},
 	}
+
+	require.NoError(t, ValidateDraft(d))
 }

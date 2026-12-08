@@ -13,7 +13,8 @@ import (
 // test, and asserts the EXACT message:
 //   - happy.round_trip       — a small valid config saves and reads back identically.
 //   - happy.logical_round_trip — an OR rule with nested rule-sets and no-resolve round-trips intact.
-//   - err.match_not_last      — a MATCH followed by another rule → "The MATCH rule must be last".
+//   - happy.multiple_match_pass_udp — non-last MATCH + PASS group + BlockUnsupportedUDP round-trips intact.
+//   - err.match_child         — a MATCH nested inside a logical rule → "MATCH cannot be used as a nested rule".
 //   - err.sub_rules_in_base   — base YAML carrying `sub-rules:` → "Remove the generated sections".
 //   - err.rule_value_required — a non-MATCH rule with no value → "has no value".
 //   - err.group_no_members    — a proxy-group with no members → "Empty proxy-group".
@@ -99,13 +100,48 @@ func (s *ConfigSuite) TestSaveLogicalRoundTrip() {
 	s.Equal(want.Rules, got.Rules)
 }
 
+func (s *ConfigSuite) TestSaveMultipleMatchAndPassUDPGuard() {
+	idxPass, idxToggle, idxDefault := 0, 1, 2
+	cfg := api.Config{
+		BlockUnsupportedUDP: true,
+		Groups: []api.ConfigGroup{
+			{Name: "PassHelper", Type: "select", Members: []api.ConfigRef{{Kind: "pass"}}},
+			{Name: "AllThroughWork", Type: "select", Members: []api.ConfigRef{
+				{Kind: "group", GroupIdx: &idxPass},
+				{Kind: "direct"},
+			}},
+			{Name: "Default", Type: "select", Members: []api.ConfigRef{{Kind: "direct"}}},
+		},
+		Rules: []api.ConfigRule{
+			{Type: "MATCH", Target: api.ConfigRef{Kind: "group", GroupIdx: &idxToggle}},
+			{Type: "DOMAIN-SUFFIX", Value: "example.com", Target: api.ConfigRef{Kind: "group", GroupIdx: &idxDefault}},
+			{Type: "MATCH", Target: api.ConfigRef{Kind: "group", GroupIdx: &idxDefault}},
+		},
+	}
+
+	res, err := s.api.SaveConfig(cfg)
+	s.Require().NoError(err)
+	s.Require().True(res.OK, "multiple MATCH + PASS group + BlockUnsupportedUDP must save: %s", res.Message())
+	s.T().Cleanup(func() { _, _ = s.api.SaveConfig(api.Config{}) })
+
+	got, err := s.api.ReadConfig()
+	s.Require().NoError(err)
+	s.True(got.BlockUnsupportedUDP)
+	s.Len(got.Rules, 3)
+	s.Equal("MATCH", got.Rules[0].Type)
+	s.Equal("MATCH", got.Rules[2].Type)
+}
+
 // TestSaveValidation covers every rejected save with its exact friendly message.
 func (s *ConfigSuite) TestSaveValidation() {
-	s.Run("match_not_last", func() {
+	s.Run("match_child", func() {
 		s.saveRejected(api.Config{Rules: []api.ConfigRule{
-			{Type: "MATCH", Target: api.ConfigRef{Kind: "direct"}},
-			{Type: "DOMAIN-SUFFIX", Value: "example.com", Target: api.ConfigRef{Kind: "reject"}},
-		}}, configSaveHandler.MsgMatchNotLast)
+			{
+				Type:     "NOT",
+				Target:   api.ConfigRef{Kind: "direct"},
+				Children: []api.ConfigChild{{Type: "MATCH"}},
+			},
+		}}, configSaveHandler.MsgMatchChild)
 	})
 
 	s.Run("rule_value_required", func() {

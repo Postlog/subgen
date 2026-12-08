@@ -71,7 +71,7 @@ targets the base config and a positive `userId` targets that user's custom confi
 
 #### Scenario: Routing-rule validation
 
-- **WHEN** a rule has an unknown type, a `MATCH` that is not last or is nested, a missing value where required (or a value where not allowed), `no-resolve` on an unsupported type, an out-of-range provider reference, a top-level rule without a target, or a nested rule that carries a target
+- **WHEN** a rule has an unknown type, a `MATCH` nested inside a logical rule, a missing value where required (or a value where not allowed), `no-resolve` on an unsupported type, an out-of-range provider reference, a top-level rule without a target, or a nested rule that carries a target
 - **THEN** the response is `400` reporting that specific rule error
 
 #### Scenario: Logical-rule arity
@@ -217,8 +217,8 @@ The rules editor SHALL expose one opt-in setting per config. It defaults to off 
 
 #### Scenario: Generate UDP rejection rules
 
-- **WHEN** saving a guarded config targeting a group with a reachable PASS member
-- **THEN** the API reports a validation error. A standalone PASS rule remains valid.
+- **WHEN** saving a guarded config (`blockUnsupportedUDP: true`) containing non-last `MATCH` rules or a rule targeting a group with a reachable `PASS` member
+- **THEN** the API accepts and persists the config without rejecting `PASS` groups, and the renderer skips generated UDP rejection rules solely on those `PASS`-reachable targets.
 
 ### Requirement: Author nested matcher options
 

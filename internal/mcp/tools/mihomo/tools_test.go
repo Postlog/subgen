@@ -282,4 +282,63 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 		assert.False(t, gOut.Groups[0].Hidden)
 		assert.True(t, gOut.Groups[1].Hidden)
 	})
+
+	t.Run("validate_and_save_multiple_match_pass_udp_guard", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		svc := buildServiceMock(ctrl, func(m *MockmihomoConfigService) {
+			m.EXPECT().Validate(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ any, d mihomo.ConfigDraft) ([]mihomocfg.ValidationIssue, error) {
+					assert.True(t, d.Profile.BlockUnsupportedUDP)
+					require.Len(t, d.Rules, 3)
+					assert.Equal(t, mihomo.RuleMatch, d.Rules[0].Type)
+					assert.Equal(t, mihomo.RuleMatch, d.Rules[2].Type)
+
+					return nil, nil
+				})
+			m.EXPECT().Save(gomock.Any(), (*int64)(nil), (*int64)(nil), gomock.Any()).
+				DoAndReturn(func(_ any, _ *int64, _ *int64, d mihomo.ConfigDraft) (mihomocfg.SaveResult, error) {
+					assert.True(t, d.Profile.BlockUnsupportedUDP)
+					require.Len(t, d.Rules, 3)
+
+					return mihomocfg.SaveResult{Scope: "base", ConfigID: 1, Revision: 6, Changed: true}, nil
+				})
+		})
+
+		tools := New(svc)
+		groups := []GroupDTO{
+			{Name: "Toggle", Type: "select", Members: []GroupMemberDTO{{Kind: "pass"}, {Kind: "direct"}}},
+			{Name: "Default", Type: "select", Members: []GroupMemberDTO{{Kind: "direct"}}},
+		}
+		rules := []RuleDTO{
+			{Type: "MATCH", Target: &PolicyRefDTO{Kind: "group", GroupIdx: utils.Ptr(0)}},
+			{Type: "DOMAIN-SUFFIX", Value: utils.Ptr("example.com"), Target: &PolicyRefDTO{Kind: "group", GroupIdx: utils.Ptr(1)}},
+			{Type: "MATCH", Target: &PolicyRefDTO{Kind: "group", GroupIdx: utils.Ptr(1)}},
+		}
+
+		_, vOut, err := tools.ValidateMihomoConfig(t.Context(), nil, ValidateConfigInput{
+			BlockUnsupportedUDP:   true,
+			Groups:                groups,
+			Rules:                 rules,
+			ProfileTitle:          "subgen",
+			Filename:              "subgen.yaml",
+			ProfileUpdateInterval: 24,
+		})
+		require.NoError(t, err)
+		assert.True(t, vOut.Valid)
+		assert.Empty(t, vOut.Errors)
+
+		_, sOut, err := tools.SaveMihomoConfig(t.Context(), nil, SaveConfigInput{
+			BlockUnsupportedUDP:   true,
+			Groups:                groups,
+			Rules:                 rules,
+			ProfileTitle:          "subgen",
+			Filename:              "subgen.yaml",
+			ProfileUpdateInterval: 24,
+		})
+		require.NoError(t, err)
+		assert.True(t, sOut.Saved)
+		assert.Equal(t, int64(6), sOut.Revision)
+	})
 }

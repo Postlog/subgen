@@ -16,7 +16,7 @@ func (r *Repository) ProxyGroups(ctx context.Context, configID int64) ([]mihomo.
 
 func readProxyGroups(ctx context.Context, db querier, configID int64) ([]mihomo.ProxyGroup, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT id,position,name,type,url,interval,tolerance,lazy
+		`SELECT id,position,name,type,url,interval,tolerance,lazy,hidden
 		   FROM mihomo_proxy_groups WHERE config_id=? ORDER BY position`, configID)
 	if err != nil {
 		return nil, err
@@ -34,11 +34,14 @@ func readProxyGroups(ctx context.Context, db querier, configID int64) ([]mihomo.
 			interval  sql.Null[int64]
 			tolerance sql.Null[int64]
 			lazy      sql.Null[int64]
+			hidden    int
 		)
 
-		if err := rows.Scan(&g.ID, &g.Position, &g.Name, &g.Type, &g.URL, &interval, &tolerance, &lazy); err != nil {
+		if err := rows.Scan(&g.ID, &g.Position, &g.Name, &g.Type, &g.URL, &interval, &tolerance, &lazy, &hidden); err != nil {
 			return nil, err
 		}
+
+		g.Hidden = hidden != 0
 
 		if interval.Valid {
 			v := int(interval.V)

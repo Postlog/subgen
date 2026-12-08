@@ -130,6 +130,109 @@ func inboundWrapperName(inboundID int64, taken map[string]bool) string {
 	return name
 }
 
+// inboundWrapperKey uniquely identifies a synthesized hidden inbound wrapper group by
+// inbound ID and its provider health-check parameters. Two consumers needing the same
+// inbound with identical health-check settings reuse one wrapper and one HTTP provider;
+// consumers with different health-check URLs/intervals get separate providers so one
+// group's probe URL never overwrites another's.
+type inboundWrapperKey struct {
+	inboundID int64
+	hasHC     bool
+	url       string
+	interval  int
+	lazy      bool
+}
+
+// inboundWrapperPool synthesizes hidden single-inbound `select` wrapper groups backed
+// by live `/proxies/inbounds/{id}` proxy-providers.
+//
+// Mihomo requires a named proxy-group (rather than a raw proxy inside a provider) in
+// exactly two situations:
+//  1. Direct inbound routing rules (`buildRules`), because Mihomo rules cannot target
+//     a proxy-provider item directly.
+//  2. Mixed ordered proxy-groups (`fallback` and `relay`) where an inbound appears
+//     before a static member (`buildGroups`), because Mihomo always evaluates a group's
+//     static `proxies:` list before its `use:` providers, which would otherwise silently
+//     reverse the operator's priority or hop order.
+//
+// Sharing one pool per render pass deduplicates `_inbound_<id>` wrappers across both
+// callers while keeping proxy credentials/ports updating live without a profile reload.
+type inboundWrapperPool struct {
+	o                 Options
+	takenGroups       map[string]bool
+	takenProviderKeys map[string]bool
+	byKey             map[inboundWrapperKey]string
+	anyByInbound      map[int64]string
+	groups            []map[string]any
+	providers         map[string]any
+}
+
+func newInboundWrapperPool(o Options, takenGroups, takenProviderKeys map[string]bool) *inboundWrapperPool {
+	return &inboundWrapperPool{
+		o:                 o,
+		takenGroups:       takenGroups,
+		takenProviderKeys: takenProviderKeys,
+		byKey:             map[inboundWrapperKey]string{},
+		anyByInbound:      map[int64]string{},
+		providers:         map[string]any{},
+	}
+}
+
+// ensure returns the name of a hidden `select` wrapper group backed by the live
+// `/proxies/inbounds/{inboundID}` provider, creating it on first use. When hc is nil
+// (e.g. a routing rule), any existing wrapper for inboundID is reused to avoid polling
+// the same inbound provider twice.
+func (p *inboundWrapperPool) ensure(inboundID int64, hc *providerHealthCheck) string {
+	if hc == nil {
+		if existing, ok := p.anyByInbound[inboundID]; ok {
+			return existing
+		}
+	}
+
+	key := inboundWrapperKey{inboundID: inboundID}
+	if hc != nil {
+		key.hasHC = true
+		key.url = hc.url
+		key.interval = hc.interval
+		key.lazy = hc.lazy
+	}
+
+	if existing, ok := p.byKey[key]; ok {
+		return existing
+	}
+
+	_, duplicateForInbound := p.anyByInbound[inboundID]
+
+	wrapper := inboundWrapperName(inboundID, p.takenGroups)
+	p.takenProviderKeys[wrapper] = true
+
+	provKey := allocProviderKey("inbound-"+strconv.FormatInt(inboundID, 10), p.takenProviderKeys)
+	providerURL := inboundProviderURL(p.o, inboundID)
+	entry := proxyProviderEntry(providerURL, p.o.ProxiesInterval, hc)
+
+	if duplicateForInbound {
+		// Distinct providers for the same inbound (e.g. different health-check probes)
+		// must not share one cache file path on disk.
+		digest := sha256.Sum256([]byte("proxy-provider\x00" + providerURL + "\x00" + provKey))
+		entry["path"] = fmt.Sprintf("./providers/%x.yaml", digest[:16])
+	}
+
+	p.providers[provKey] = entry
+	p.groups = append(p.groups, map[string]any{
+		"name":   wrapper,
+		"type":   mihomo.GroupSelect.String(),
+		"hidden": true,
+		"use":    []string{provKey},
+	})
+
+	p.byKey[key] = wrapper
+	if _, exists := p.anyByInbound[inboundID]; !exists {
+		p.anyByInbound[inboundID] = wrapper
+	}
+
+	return wrapper
+}
+
 // RenderAllProxies renders all proxies assigned to a subscriber with config-scoped
 // inbound aliases applied. When no proxies are assigned, a direct fallback entry is
 // emitted so Mihomo accepts the proxy-provider document and evicts revoked credentials.

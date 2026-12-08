@@ -115,4 +115,58 @@ func TestRepository_LiveProxiesQueriesAndRevisions(t *testing.T) {
 	_, revAfterStructural, err := repo.SubscriptionProfile(t.Context(), 7)
 	require.NoError(t, err)
 	assert.Equal(t, revInitial.Revision+1, revAfterStructural.Revision)
+
+	// Per-inbound providers must also be authorized for inbounds inside mixed ordered
+	// fallback/relay groups where an inbound precedes a static member, while staying
+	// unauthorized for static-first fallback groups (which use native group providers).
+	_, err = db.ExecContext(t.Context(), `INSERT INTO node_inbounds(id,node_id,inbound_port,name,kind) VALUES(30,1,21443,'ru-zapret','hysteria2'),(40,1,21444,'kz-hop','hysteria2'),(50,1,21445,'static-first-only','hysteria2')`)
+	require.NoError(t, err)
+
+	orderedDraft := mihomo.ConfigDraft{
+		InboundAliases: map[int64]string{30: "Zapret", 40: "KZ Hop", 50: "StaticFirst"},
+		Groups: []mihomo.GroupDraft{
+			{Name: "Blocked", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{
+				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](20)},
+			}},
+			// Mixed fallback with inbound BEFORE static group -> needs per-inbound wrapper for 30.
+			{Name: "YTAuto", Type: mihomo.GroupFallback, Hidden: true, Members: []mihomo.RefDraft{
+				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](30)},
+				{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(0)},
+			}},
+			// Mixed relay with [inbound(30), DIRECT, inbound(40)] -> wraps BOTH 30 and 40.
+			{Name: "Chain", Type: mihomo.GroupRelay, Members: []mihomo.RefDraft{
+				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](30)},
+				{Kind: mihomo.PolicyDirect},
+				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](40)},
+			}},
+			// Static-first fallback [DIRECT, inbound(50)] -> uses native group provider, NOT per-inbound.
+			{Name: "StaticFirstFB", Type: mihomo.GroupFallback, Members: []mihomo.RefDraft{
+				{Kind: mihomo.PolicyDirect},
+				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](50)},
+			}},
+		},
+		Rules: []mihomo.RuleDraft{
+			{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(1)}},
+		},
+		Profile: mihomo.Profile{Title: "Demo", Filename: "demo.yaml", UpdateInterval: 1, ProxiesInterval: 3600},
+	}
+	require.NoError(t, repo.SaveMihomoConfig(t.Context(), baseCfg, orderedDraft))
+
+	alias, found, err = repo.InboundProxyAlias(t.Context(), 7, 30)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "Zapret", alias)
+
+	alias, found, err = repo.InboundProxyAlias(t.Context(), 7, 40)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "KZ Hop", alias)
+
+	_, found, err = repo.InboundProxyAlias(t.Context(), 7, 50)
+	require.NoError(t, err)
+	assert.False(t, found, "static-first fallback uses group provider rather than per-inbound provider")
+
+	_, found, err = repo.InboundProxyAlias(t.Context(), 7, 20)
+	require.NoError(t, err)
+	assert.False(t, found, "select group inbound uses group provider rather than per-inbound provider")
 }

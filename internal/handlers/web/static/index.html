@@ -316,6 +316,9 @@
                   <input class="form-control form-control-sm" style="max-width:90px" type="number" v-model.number="g.interval" placeholder="interval">
                   <input v-if="groupTolerance(g.type)" class="form-control form-control-sm" style="max-width:90px" type="number" v-model.number="g.tolerance" placeholder="tol, ms">
                 </template>
+                <label class="form-check grp-hidden-check" title="Hide this proxy-group in clients that honor Mihomo's hidden: true">
+                  <input type="checkbox" class="form-check-input" v-model="g.hidden"><span>hidden</span>
+                </label>
                 <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['groups:'+g._uid])" title="delete group">✕</button>
               </div>
               <div class="grp-members" v-sortable="{handle:'.h-mbr', item:'.mbr-row', list:g.members}">

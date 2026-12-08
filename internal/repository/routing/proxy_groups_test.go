@@ -39,7 +39,7 @@ func TestRepository_ProxyGroups(t *testing.T) {
 		groups := []mihomo.GroupDraft{
 			{
 				Name: "auto", Type: mihomo.GroupURLTest,
-				URL: "http://gstatic/generate_204", Interval: dbtest.Ptr(300), Tolerance: dbtest.Ptr(50), Lazy: dbtest.Ptr(true),
+				URL: "http://gstatic/generate_204", Interval: dbtest.Ptr(300), Tolerance: dbtest.Ptr(50), Lazy: dbtest.Ptr(true), Hidden: true,
 				Members: []mihomo.RefDraft{
 					{Kind: mihomo.PolicyInbound, InboundID: dbtest.Ptr(seed.Smart.ID)},
 					{Kind: mihomo.PolicyDirect},
@@ -72,11 +72,13 @@ func TestRepository_ProxyGroups(t *testing.T) {
 		assert.Equal(t, 50, *auto.Tolerance)
 		require.NotNil(t, auto.Lazy)
 		assert.True(t, *auto.Lazy)
+		assert.True(t, auto.Hidden)
 
 		// pick is a select group → the health-check fields come back nil (not applicable).
 		assert.Nil(t, pick.Interval)
 		assert.Nil(t, pick.Tolerance)
 		assert.Nil(t, pick.Lazy)
+		assert.False(t, pick.Hidden)
 
 		// Members come back in position order with their typed refs.
 		require.Len(t, auto.Members, 2)
@@ -90,5 +92,21 @@ func TestRepository_ProxyGroups(t *testing.T) {
 		assert.Equal(t, mihomo.PolicyGroup, pick.Members[0].Kind)
 		require.NotNil(t, pick.Members[0].GroupID)
 		assert.Equal(t, auto.ID, *pick.Members[0].GroupID)
+
+		// Cloning copies hidden flags faithfully into independent group rows.
+		var dstCfg int64
+		require.NoError(t, db.QueryRowContext(t.Context(),
+			`INSERT INTO subscription_configs(user_id,kind,created_at) VALUES(NULL,'other',0) RETURNING id`).Scan(&dstCfg))
+
+		tx, err := db.BeginTx(t.Context(), nil)
+		require.NoError(t, err)
+		require.NoError(t, repo.CloneConfig(t.Context(), tx, cfg, dstCfg))
+		require.NoError(t, tx.Commit())
+
+		cloned, err := repo.ProxyGroups(t.Context(), dstCfg)
+		require.NoError(t, err)
+		require.Len(t, cloned, 2)
+		assert.True(t, cloned[0].Hidden)
+		assert.False(t, cloned[1].Hidden)
 	})
 }

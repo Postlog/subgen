@@ -226,12 +226,14 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 	takenProviderKeys := make(map[string]bool, len(p.takenProviderKeys))
 	maps.Copy(takenProviderKeys, p.takenProviderKeys)
 
-	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys)
-	rules, subRules, hiddenGroups, inboundProviders := buildRules(p.rules, res, o, takenGroups, takenProviderKeys)
+	wrappers := newInboundWrapperPool(o, takenGroups, takenProviderKeys)
 
-	maps.Copy(proxyProviders, inboundProviders)
+	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys, wrappers)
+	rules, subRules := buildRules(p.rules, res, o, wrappers)
 
-	groups = append(groups, hiddenGroups...)
+	maps.Copy(proxyProviders, wrappers.providers)
+
+	groups = append(groups, wrappers.groups...)
 
 	switch {
 	case len(p.groups) == 0:

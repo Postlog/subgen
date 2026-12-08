@@ -437,7 +437,7 @@ const app = createApp({
       this.assignedInboundIds = c.assignedInboundIds || [];
       const groups = (c.groups || []).map((g) => ({
         _uid: this.uid(), name: g.name, type: g.type, url: g.url || "",
-        interval: g.interval ?? "", tolerance: g.tolerance ?? "", lazy: !!g.lazy, members: [],
+        interval: g.interval ?? "", tolerance: g.tolerance ?? "", lazy: !!g.lazy, hidden: !!g.hidden, members: [],
       }));
       const gUid = groups.map((g) => g._uid); // returned index -> uid
       (c.groups || []).forEach((g, gi) => {
@@ -515,7 +515,7 @@ const app = createApp({
     },
 
     // ---- config: editing -------------------------------------------------------
-    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: "", tolerance: "", lazy: false, members: [{ _uid: this.uid(), pref: "direct", alias: "", isDefault: false }] }); },
+    addGroup() { this.cfg.groups.unshift({ _uid: this.uid(), name: "", type: "select", url: "", interval: "", tolerance: "", lazy: false, hidden: false, members: [{ _uid: this.uid(), pref: "direct", alias: "", isDefault: false }] }); },
     addMember(g) { g.members.unshift({ _uid: this.uid(), pref: "direct", alias: "", isDefault: false }); },
     isDefaultMember(g, mi) {
       if (g.type !== "select") return false;
@@ -728,6 +728,7 @@ const app = createApp({
         if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null) {
           grp.tolerance = Number(g.tolerance);
         }
+        if (g.hidden) grp.hidden = true;
         return grp;
       });
 

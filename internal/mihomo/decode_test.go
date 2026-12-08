@@ -28,7 +28,7 @@ func TestDecodeConfig(t *testing.T) {
 				"profileUpdateInterval": 6,
 				"proxiesInterval": 1800,
 				"groups": [
-					{"name":"smart","type":"select","members":[{"kind":"direct"}]},
+					{"name":"smart","type":"select","hidden":true,"members":[{"kind":"direct"}]},
 					{"name":"Conn","type":"select","members":[{"kind":"group","groupIdx":0},{"kind":"inbound","inboundId":5}]}
 				],
 				"providers": [
@@ -44,7 +44,7 @@ func TestDecodeConfig(t *testing.T) {
 				BaseYAML: "mode: rule",
 				Profile:  Profile{Title: "My VPN", Filename: "my.yaml", UpdateInterval: 6, ProxiesInterval: 1800},
 				Groups: []GroupDraft{
-					{Name: "smart", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}},
+					{Name: "smart", Type: GroupSelect, Hidden: true, Members: []RefDraft{{Kind: PolicyDirect}}},
 					{Name: "Conn", Type: GroupSelect, Members: []RefDraft{
 						{Kind: PolicyGroup, GroupIdx: utils.Ptr(0)},
 						{Kind: PolicyInbound, InboundID: utils.Ptr[int64](5)},

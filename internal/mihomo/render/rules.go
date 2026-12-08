@@ -18,12 +18,9 @@ import (
 // that inbound, a hidden select wrapper group backed by /proxies/inbounds/{id} is
 // synthesized so Mihomo rules never target a proxy-provider item directly and live edits
 // propagate without a profile reload.
-func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, takenGroups, takenProviderKeys map[string]bool) ([]string, map[string][]string, []map[string]any, map[string]any) {
+func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, wrappers *inboundWrapperPool) ([]string, map[string][]string) {
 	subRules := make(map[string][]string)
 	out := make([]string, 0, len(rules))
-	hiddenGroups := make([]map[string]any, 0)
-	inboundProviders := map[string]any{}
-	wrapperByInbound := map[int64]string{}
 
 	for _, rule := range rules {
 		// Only top-level rules are iterated here; a top-level rule always has a target
@@ -49,24 +46,7 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, t
 		}
 
 		if rule.Target.Kind == mihomo.PolicyInbound && rule.Target.InboundID != nil {
-			id := *rule.Target.InboundID
-
-			wrapper, exists := wrapperByInbound[id]
-			if !exists {
-				wrapper = inboundWrapperName(id, takenGroups)
-				takenProviderKeys[wrapper] = true
-				wrapperByInbound[id] = wrapper
-				provKey := allocProviderKey("inbound-"+strconv.FormatInt(id, 10), takenProviderKeys)
-				inboundProviders[provKey] = proxyProviderEntry(inboundProviderURL(o, id), o.ProxiesInterval, nil)
-				hiddenGroups = append(hiddenGroups, map[string]any{
-					"name":   wrapper,
-					"type":   mihomo.GroupSelect.String(),
-					"hidden": true,
-					"use":    []string{provKey},
-				})
-			}
-
-			target = wrapper
+			target = wrappers.ensure(*rule.Target.InboundID, nil)
 		}
 
 		line := matcher + "," + target
@@ -93,7 +73,7 @@ func buildRules(rules []mihomo.RoutingRule, res entityNameResolver, o Options, t
 		}
 	}
 
-	return out, subRules, hiddenGroups, inboundProviders
+	return out, subRules
 }
 
 // renderMatcher renders a rule's (or a sub-rule's) matcher WITHOUT the target: "MATCH"

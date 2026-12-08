@@ -41,6 +41,14 @@ func (g ProxyGroupType) UsesHealthCheck() bool { return proxyGroupTypes[g].UsesH
 // UsesTolerance reports whether the type takes the url-test tolerance option.
 func (g ProxyGroupType) UsesTolerance() bool { return proxyGroupTypes[g].UsesTolerance }
 
+// PreservesMemberOrder reports whether member evaluation order is semantically
+// significant in Mihomo (fallback picks the first healthy member; relay chains
+// hops in order). Select controls initial choice via default-selected, while
+// url-test and load-balance treat members as an unordered pool.
+func (g ProxyGroupType) PreservesMemberOrder() bool {
+	return g == GroupFallback || g == GroupRelay
+}
+
 // String returns the wire value.
 func (g ProxyGroupType) String() string { return string(g) }
 
@@ -58,5 +66,6 @@ type ProxyGroup struct {
 	Interval  *int   // health-check interval, seconds
 	Tolerance *int   // url-test tolerance, ms
 	Lazy      *bool
+	Hidden    bool // hides the group in clients that honor Mihomo's hidden: true
 	Members   []PolicyRef
 }

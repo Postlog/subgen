@@ -742,7 +742,7 @@ func (t *Tools) RenderUserProxyProvider(ctx context.Context, _ *mcp.CallToolRequ
 		}
 
 		if !found {
-			return nil, RenderProxyProviderOutput{}, mcpserver.NotFoundError("inbound is not directly referenced by a routing rule in user's effective config; call subgen_get_mihomo_config to inspect rules")
+			return nil, RenderProxyProviderOutput{}, mcpserver.NotFoundError("inbound is not referenced by a direct routing rule or wrapped ordered fallback/relay group in user's effective config; call subgen_get_mihomo_config to inspect groups and rules")
 		}
 
 		sub, _, err := t.fleet.Subscriber(ctx, *u)

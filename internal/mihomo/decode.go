@@ -33,6 +33,7 @@ type groupDTO struct {
 	Interval  *int   `json:"interval"`
 	Tolerance *int   `json:"tolerance"`
 	Lazy      *bool  `json:"lazy"`
+	Hidden    bool   `json:"hidden"`
 	Members   []struct {
 		policyRefDTO
 		Alias   string `json:"alias"`
@@ -99,6 +100,7 @@ func DecodeConfig(raw json.RawMessage) (ConfigDraft, error) {
 			Interval:  g.Interval,
 			Tolerance: g.Tolerance,
 			Lazy:      g.Lazy,
+			Hidden:    g.Hidden,
 			Members:   members,
 		})
 	}

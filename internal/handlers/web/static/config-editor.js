@@ -1,13 +1,13 @@
 // Structured blocks use the native text clipboard. IDs of inbounds are local to
 // this Subgen instance. Group and provider IDs are remapped on every paste.
-const profileFields = { profileTitle: "Profile title prefix", filename: "Filename prefix", profileUpdateInterval: "Update interval" };
+const profileFields = { profileTitle: "Profile title prefix", filename: "Filename prefix", profileUpdateInterval: "Update interval", proxiesInterval: "Nodes refresh" };
 const blockSections = ["aliases", "profile", "groups", "rules", "providers"];
 const blockFormat = "subgen/mihomo-blocks/1";
 const blockLabel = n => n + (n === 1 ? " block" : " blocks");
 const blockKey = (kind, id) => kind + ":" + id;
 const draftState = cfg => JSON.stringify({
   hideGlobal: !!cfg.hideGlobal, blockUnsupportedUDP: !!cfg.blockUnsupportedUDP, groups: cfg.groups, providers: cfg.providers, rules: cfg.rules, inboundAliases: cfg.inboundAliases,
-  profileTitle: cfg.profileTitle, filename: cfg.filename, profileUpdateInterval: cfg.profileUpdateInterval,
+  profileTitle: cfg.profileTitle, filename: cfg.filename, profileUpdateInterval: cfg.profileUpdateInterval, proxiesInterval: cfg.proxiesInterval,
 }, (k, v) => k === "_checking" ? undefined : v);
 
 // Resolve explicit copies separately from implicit rule/group dependencies.
@@ -226,7 +226,7 @@ const configEditor = {
         const sourceAliases = this.acceptsSection("aliases") ? clip.aliases : [];
         const aliases = sourceAliases.filter(([id, name]) => available.has(id) && typeof name === "string");
         const profile = Object.fromEntries(Object.entries(this.acceptsSection("profile") ? clip.profile : {}).filter(([key, value]) => Object.hasOwn(profileFields, key) &&
-          (key === "profileUpdateInterval" ? Number.isInteger(value) : typeof value === "string")));
+          ((key === "profileUpdateInterval" || key === "proxiesInterval") ? Number.isInteger(value) : typeof value === "string")));
         const dependencies = [];
         for (const [kind, label] of [["groups", "proxy-groups"], ["providers", "rule-providers"]]) {
           const names = rows[kind].filter(row => !rows.selected[kind].includes(row._uid)).map(row => row.name);
@@ -354,7 +354,7 @@ const configEditor = {
       this.confirmBlockRemoval(blockLabel(marked.size), () => {
         for (const kind of ["rules","groups","providers"]) this.cfg[kind] = this.cfg[kind].filter(r => !marked.has(blockKey(kind,r._uid)));
         for (const id of this.sectionIds("aliases")) if (marked.has(blockKey("aliases",id))) delete this.cfg.inboundAliases[id];
-        for (const key of Object.keys(profileFields)) if (marked.has(blockKey("profile",key))) this.cfg[key] = key === "profileUpdateInterval" ? 1 : "";
+        for (const key of Object.keys(profileFields)) if (marked.has(blockKey("profile",key))) this.cfg[key] = key === "profileUpdateInterval" ? 1 : (key === "proxiesInterval" ? 3600 : "");
         this.picked = this.picked.filter(key => !marked.has(key));
       });
     },

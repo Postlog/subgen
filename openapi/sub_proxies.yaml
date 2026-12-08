@@ -1,0 +1,36 @@
+# GET /sub/{kind}/{token}/proxies — all proxies assigned to the subscriber, served as a
+# mihomo proxy-provider YAML document (`proxies: [...]`). Public (the HMAC token is the
+# credential). Used by minimal configs without proxy-groups or direct inbound rules.
+get:
+  operationId: subProxies
+  summary: Fetch all subscriber proxies (mihomo proxy-provider YAML)
+  parameters:
+    - name: kind
+      in: path
+      required: true
+      description: Engine/config kind (e.g. mihomo).
+      schema:
+        type: string
+    - name: token
+      in: path
+      required: true
+      description: HMAC subscription token.
+      schema:
+        type: string
+  responses:
+    '200':
+      description: the proxy-provider YAML document
+      headers:
+        X-Content-Type-Options:
+          schema:
+            type: string
+      content:
+        text/yaml:
+          schema:
+            type: string
+    '404':
+      description: unknown token or kind
+      content:
+        text/plain:
+          schema:
+            type: string

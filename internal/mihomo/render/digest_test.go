@@ -18,7 +18,7 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 	opts := fullOptions()
 	opts.HideGlobal = true
 	opts.BlockUnsupportedUDP = true
-	opts.InboundAliases = map[int64]string{30: "Smart Alias"}
+	opts.ProxiesInterval = 3600
 	// Include a no-resolve rule targeting a group so BlockUnsupportedUDP emits sub-rules.
 	opts.Rules = append([]mihomo.RoutingRule{{
 		Type:      mihomo.RuleIPCIDR,
@@ -55,7 +55,6 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 	// Repeated calls with a different subscriber must not mutate Prepared state.
 	other := fullSub()
 	other.Proxies = other.Proxies[:1]
-	other.Proxies[0].VLESS.Port = 9999
 
 	_, otherWant, err := prepared.RenderWithDigest(other, "tok456", "Freedom bob", "freedom_bob.yaml", 24)
 	require.NoError(t, err)
@@ -68,77 +67,85 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 	again := prepared.DeliveryDigest(sub, tok, "Freedom alice", "freedom_alice.yaml", 24)
 	assert.Equal(t, got, again)
 
-	// Any subscriber proxy or profile metadata mutation changes the digest.
+	// Live-delivered proxy mutations (port, UDP flag, UUID, transport, options, password)
+	// are served through /proxies* and MUST NOT invalidate the main /sub delivery digest.
+	liveUnchanged := []struct {
+		name      string
+		mutateSub func(s *entity.Subscriber)
+	}{
+		{name: "port_changed", mutateSub: func(s *entity.Subscriber) { s.Proxies[0].VLESS.Port = 44444 }},
+		{name: "udp_changed", mutateSub: func(s *entity.Subscriber) { s.Proxies[0].UDPDisabled = true }},
+		{name: "uuid_changed", mutateSub: func(s *entity.Subscriber) {
+			s.Proxies[0].VLESS.UUID = uuid.MustParse("99999999-9999-9999-9999-999999999999")
+		}},
+		{name: "xhttp_path_changed", mutateSub: func(s *entity.Subscriber) {
+			s.Proxies[0].VLESS.Network = entity.NetworkXHTTP
+			s.Proxies[0].VLESS.XHTTP.Path = "/v2"
+		}},
+		{name: "custom_option_changed", mutateSub: func(s *entity.Subscriber) {
+			s.Proxies[0].Options = []entity.ProxyOption{{Key: "packet-encoding", Type: entity.ProxyOptionString, Value: "xudp"}}
+		}},
+		{name: "hysteria2_password_changed", mutateSub: func(s *entity.Subscriber) { s.Proxies[3].Hysteria2.Password = "pw2" }},
+	}
+
+	for _, tc := range liveUnchanged {
+		t.Run("live_unchanged_"+tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			s := fullSub()
+			s.Proxies = append(s.Proxies, entity.Proxy{
+				Name: "hy2-CN", InboundID: 40,
+				Hysteria2: &entity.Hysteria2Proxy{Server: "cn.example", Port: 443, Password: "pw", SNI: "cn.example"},
+			})
+			tc.mutateSub(s)
+
+			assert.Equal(t, got, prepared.DeliveryDigest(s, tok, "Freedom alice", "freedom_alice.yaml", 24))
+		})
+	}
+
+	// Changes affecting the rendered /sub YAML (direct-inbound rule availability, token,
+	// or profile headers) MUST change the digest.
 	tt := []struct {
 		name           string
 		mutateSub      func(s *entity.Subscriber)
+		token          string
 		title          string
 		filename       string
 		updateInterval int
 	}{
 		{
-			name:           "port_changed",
-			mutateSub:      func(s *entity.Subscriber) { s.Proxies[0].VLESS.Port = 44444 },
+			// Removing inbound 30 drops the direct PolicyInbound rule + _inbound_30 wrapper.
+			name:           "direct_rule_inbound_removed",
+			mutateSub:      func(s *entity.Subscriber) { s.Proxies = s.Proxies[1:] },
+			token:          tok,
 			title:          "Freedom alice",
 			filename:       "freedom_alice.yaml",
 			updateInterval: 24,
 		},
 		{
-			name:           "udp_changed",
-			mutateSub:      func(s *entity.Subscriber) { s.Proxies[0].UDPDisabled = true },
-			title:          "Freedom alice",
-			filename:       "freedom_alice.yaml",
-			updateInterval: 24,
-		},
-		{
-			name: "uuid_changed",
-			mutateSub: func(s *entity.Subscriber) {
-				s.Proxies[0].VLESS.UUID = uuid.MustParse("99999999-9999-9999-9999-999999999999")
-			},
-			title:          "Freedom alice",
-			filename:       "freedom_alice.yaml",
-			updateInterval: 24,
-		},
-		{
-			name: "xhttp_path_changed",
-			mutateSub: func(s *entity.Subscriber) {
-				s.Proxies[0].VLESS.Network = entity.NetworkXHTTP
-				s.Proxies[0].VLESS.XHTTP.Path = "/v2"
-			},
-			title:          "Freedom alice",
-			filename:       "freedom_alice.yaml",
-			updateInterval: 24,
-		},
-		{
-			name: "custom_option_changed",
-			mutateSub: func(s *entity.Subscriber) {
-				s.Proxies[0].Options = []entity.ProxyOption{{Key: "packet-encoding", Type: entity.ProxyOptionString, Value: "xudp"}}
-			},
-			title:          "Freedom alice",
-			filename:       "freedom_alice.yaml",
-			updateInterval: 24,
-		},
-		{
-			name:           "hysteria2_password_changed",
-			mutateSub:      func(s *entity.Subscriber) { s.Proxies[3].Hysteria2.Password = "pw2" },
+			name:           "token_changed",
+			token:          "other-tok",
 			title:          "Freedom alice",
 			filename:       "freedom_alice.yaml",
 			updateInterval: 24,
 		},
 		{
 			name:           "title_changed",
+			token:          tok,
 			title:          "Freedom2 alice",
 			filename:       "freedom_alice.yaml",
 			updateInterval: 24,
 		},
 		{
 			name:           "filename_changed",
+			token:          tok,
 			title:          "Freedom alice",
 			filename:       "other_alice.yaml",
 			updateInterval: 24,
 		},
 		{
 			name:           "interval_changed",
+			token:          tok,
 			title:          "Freedom alice",
 			filename:       "freedom_alice.yaml",
 			updateInterval: 12,
@@ -159,7 +166,7 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 				tc.mutateSub(s)
 			}
 
-			d := prepared.DeliveryDigest(s, tok, tc.title, tc.filename, tc.updateInterval)
+			d := prepared.DeliveryDigest(s, tc.token, tc.title, tc.filename, tc.updateInterval)
 			assert.NotEqual(t, got, d)
 		})
 	}
@@ -174,7 +181,7 @@ func TestPrepared_DeliveryDigest(t *testing.T) {
 		{name: "config_id_changed", mutate: func(o *Options) { o.ConfigID = 99 }},
 		{name: "hide_global_changed", mutate: func(o *Options) { o.HideGlobal = false }},
 		{name: "block_udp_changed", mutate: func(o *Options) { o.BlockUnsupportedUDP = false }},
-		{name: "inbound_alias_changed", mutate: func(o *Options) { o.InboundAliases = map[int64]string{30: "Other Alias"} }},
+		{name: "proxies_interval_changed", mutate: func(o *Options) { o.ProxiesInterval = 600 }},
 	}
 
 	for _, tc := range configCases {

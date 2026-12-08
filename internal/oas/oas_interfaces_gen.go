@@ -85,6 +85,18 @@ type RulesRes interface {
 	rulesRes()
 }
 
+type SubGroupProxiesRes interface {
+	subGroupProxiesRes()
+}
+
+type SubInboundProxiesRes interface {
+	subInboundProxiesRes()
+}
+
+type SubProxiesRes interface {
+	subProxiesRes()
+}
+
 type SubRes interface {
 	subRes()
 }

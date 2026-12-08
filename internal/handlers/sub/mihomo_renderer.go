@@ -74,3 +74,70 @@ func (m *MihomoRenderer) RenderRuleProvider(ctx context.Context, userID int64, n
 
 	return render.RenderAuthoredProvider(matchers), true, nil
 }
+
+// RenderProxies builds the proxy-provider YAML document served at /sub/mihomo/{token}/proxies:
+// all proxies assigned to the subscriber with config-scoped inbound aliases applied.
+func (m *MihomoRenderer) RenderProxies(ctx context.Context, userID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, error) {
+	aliases, err := m.routing.EffectiveInboundAliases(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("routing.EffectiveInboundAliases: %w", err)
+	}
+
+	sub, err := loadSub()
+	if err != nil {
+		return nil, err
+	}
+
+	return render.RenderAllProxies(sub, aliases)
+}
+
+// RenderGroupProxies builds the proxy-provider YAML document served at
+// /sub/mihomo/{token}/proxies/groups/{name}: the inbound members of the named group in
+// exact saved order, with member and config-scoped inbound aliases applied.
+// Checks group existence before calling loadSub so stale URLs avoid fleet work.
+func (m *MihomoRenderer) RenderGroupProxies(ctx context.Context, userID int64, name string, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error) {
+	group, aliases, found, err := m.routing.GroupForProxies(ctx, userID, name)
+	if err != nil {
+		return nil, false, fmt.Errorf("routing.GroupForProxies: %w", err)
+	}
+
+	if !found {
+		return nil, false, nil
+	}
+
+	sub, err := loadSub()
+	if err != nil {
+		return nil, false, err
+	}
+
+	return render.RenderGroupProxies(sub, group, aliases)
+}
+
+// RenderInboundProxy builds the proxy-provider YAML document served at
+// /sub/mihomo/{token}/proxies/inbounds/{id}: a single inbound referenced directly by a
+// routing rule in the user's effective config.
+// Checks rule existence before calling loadSub so stale URLs avoid fleet work.
+func (m *MihomoRenderer) RenderInboundProxy(ctx context.Context, userID, inboundID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error) {
+	alias, found, err := m.routing.InboundProxyAlias(ctx, userID, inboundID)
+	if err != nil {
+		return nil, false, fmt.Errorf("routing.InboundProxyAlias: %w", err)
+	}
+
+	if !found {
+		return nil, false, nil
+	}
+
+	sub, err := loadSub()
+	if err != nil {
+		return nil, false, err
+	}
+
+	var aliases map[int64]string
+	if alias != "" {
+		aliases = map[int64]string{inboundID: alias}
+	}
+
+	body, err := render.RenderInboundProxy(sub, inboundID, aliases)
+
+	return body, true, err
+}

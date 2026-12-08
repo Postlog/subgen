@@ -16,6 +16,12 @@ paths:
     $ref: './sub.yaml'
   /sub/{kind}/{token}/rules/{name}:
     $ref: './sub_rules.yaml'
+  /sub/{kind}/{token}/proxies:
+    $ref: './sub_proxies.yaml'
+  /sub/{kind}/{token}/proxies/groups/{name}:
+    $ref: './sub_group_proxies.yaml'
+  /sub/{kind}/{token}/proxies/inbounds/{id}:
+    $ref: './sub_inbound_proxies.yaml'
   /rules/{file}:
     $ref: './rules.yaml'
 

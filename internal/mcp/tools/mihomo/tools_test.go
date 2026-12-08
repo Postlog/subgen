@@ -119,20 +119,24 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 				ConfigID: 1,
 				Revision: 5,
 				Draft: mihomo.ConfigDraft{
-					Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24},
+					Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 1800},
 				},
 			}, nil)
 		})
 
 		tools := New(svc)
 
-		_, pOut, err := tools.PatchMihomoConfig(t.Context(), nil, PatchConfigInput{BaseYAML: utils.Ptr("mixed-port: 7890\n")})
+		_, pOut, err := tools.PatchMihomoConfig(t.Context(), nil, PatchConfigInput{
+			BaseYAML:        utils.Ptr("mixed-port: 7890\n"),
+			ProxiesInterval: utils.Ptr(1800),
+		})
 		require.NoError(t, err)
 		assert.Equal(t, int64(5), pOut.Revision)
 
 		_, gOut, err := tools.GetMihomoConfig(t.Context(), nil, GetConfigInput{})
 		require.NoError(t, err)
 		assert.Equal(t, "base", gOut.Scope)
+		assert.Equal(t, 1800, gOut.ProxiesInterval)
 
 		_, cOut, err := tools.CreateMihomoCustomConfig(t.Context(), nil, CreateCustomInput{UserID: 7})
 		require.NoError(t, err)

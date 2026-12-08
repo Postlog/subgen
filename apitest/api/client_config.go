@@ -86,6 +86,7 @@ type Config struct {
 	ProfileTitle          string           `json:"profileTitle"`
 	Filename              string           `json:"filename"`
 	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+	ProxiesInterval       int              `json:"proxiesInterval"`
 }
 
 // ReadConfig GETs /admin/api/config/mihomo.
@@ -136,6 +137,10 @@ func (c *Client) SaveConfig(cfg Config) (Result, error) {
 
 	if cfg.ProfileUpdateInterval <= 0 {
 		cfg.ProfileUpdateInterval = 1
+	}
+
+	if cfg.ProxiesInterval <= 0 {
+		cfg.ProxiesInterval = 3600
 	}
 
 	return c.post("/admin/api/config/mihomo/save", cfg)

@@ -63,6 +63,14 @@ func validate(c Config) error {
 		return fmt.Errorf("SUBGEN_ADMIN_PASSWORD is required (gates the admin API)")
 	}
 
+	if c.PublicBase == "" {
+		return fmt.Errorf("SUBGEN_PUBLIC_BASE is required (e.g. https://sub.example.com)")
+	}
+
+	if !validPublicBase(c.PublicBase) {
+		return fmt.Errorf("SUBGEN_PUBLIC_BASE must be an http:// or https:// URL with a host")
+	}
+
 	if (c.TLSCert == "") != (c.TLSKey == "") {
 		return fmt.Errorf("set both SUBGEN_TLS_CERT and SUBGEN_TLS_KEY, or neither (plain HTTP)")
 	}

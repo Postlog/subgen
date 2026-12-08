@@ -277,6 +277,7 @@ func mihomoConfigSchemaOpts() []mcpserver.SchemaOption {
 		mcpserver.SetEnum([]string{"providers", "format"}, mihomo.RuleProviderFormats()...),
 		mcpserver.SetMin([]string{"providers", "interval"}, 1),
 		mcpserver.SetMin([]string{"profile_update_interval"}, 1),
+		mcpserver.SetMin([]string{"proxies_interval"}, 1),
 	}
 }
 
@@ -511,6 +512,7 @@ type GetConfigOutput struct {
 	ProfileTitle          string            `json:"profile_title"`
 	Filename              string            `json:"filename"`
 	ProfileUpdateInterval int               `json:"profile_update_interval"`
+	ProxiesInterval       int               `json:"proxies_interval"`
 }
 
 func (t *Tools) GetMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in GetConfigInput) (*mcp.CallToolResult, GetConfigOutput, error) {
@@ -540,6 +542,7 @@ func (t *Tools) GetMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in 
 		ProfileTitle:          view.Draft.Profile.Title,
 		Filename:              view.Draft.Profile.Filename,
 		ProfileUpdateInterval: view.Draft.Profile.UpdateInterval,
+		ProxiesInterval:       view.Draft.Profile.ProxiesInterval,
 	}, nil
 }
 
@@ -556,6 +559,7 @@ type ValidateConfigInput struct {
 	ProfileTitle          string            `json:"profile_title" jsonschema:"Subscription profile display title (supports {user} placeholder)."`
 	Filename              string            `json:"filename" jsonschema:"Content-Disposition download filename (supports {user} placeholder)."`
 	ProfileUpdateInterval int               `json:"profile_update_interval" jsonschema:"Recommended client subscription refresh interval in hours (>= 1)."`
+	ProxiesInterval       *int              `json:"proxies_interval,omitempty" jsonschema:"Core-level refresh interval in seconds for generated proxy-providers (>= 1; defaults to 3600 when omitted)."`
 }
 
 type ValidationErrorDTO struct {
@@ -573,7 +577,7 @@ func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest
 	draft, err := payloadToDraft(
 		in.HideGlobal, in.BlockUnsupportedUDP, in.InboundAliases,
 		in.Groups, in.Rules, in.Providers,
-		in.BaseYAML, in.ProfileTitle, in.Filename, in.ProfileUpdateInterval,
+		in.BaseYAML, in.ProfileTitle, in.Filename, in.ProfileUpdateInterval, in.ProxiesInterval,
 	)
 	if err != nil {
 		return nil, ValidateConfigOutput{
@@ -617,6 +621,7 @@ type SaveConfigInput struct {
 	ProfileTitle          string            `json:"profile_title" jsonschema:"Subscription profile display title (supports {user} placeholder)."`
 	Filename              string            `json:"filename" jsonschema:"Download filename (supports {user} placeholder)."`
 	ProfileUpdateInterval int               `json:"profile_update_interval" jsonschema:"Client subscription refresh interval in hours (>= 1)."`
+	ProxiesInterval       *int              `json:"proxies_interval,omitempty" jsonschema:"Core-level refresh interval in seconds for generated proxy-providers (>= 1; defaults to 3600 when omitted)."`
 }
 
 type SaveConfigOutput struct {
@@ -632,7 +637,7 @@ func (t *Tools) SaveMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in
 	draft, err := payloadToDraft(
 		in.HideGlobal, in.BlockUnsupportedUDP, in.InboundAliases,
 		in.Groups, in.Rules, in.Providers,
-		in.BaseYAML, in.ProfileTitle, in.Filename, in.ProfileUpdateInterval,
+		in.BaseYAML, in.ProfileTitle, in.Filename, in.ProfileUpdateInterval, in.ProxiesInterval,
 	)
 	if err != nil {
 		return nil, SaveConfigOutput{}, mcpserver.ValidationError(err.Error(), nil)
@@ -668,6 +673,7 @@ type PatchConfigInput struct {
 	ProfileTitle          *string            `json:"profile_title,omitempty" jsonschema:"Replace profile_title (omit to preserve)."`
 	Filename              *string            `json:"filename,omitempty" jsonschema:"Replace download filename (omit to preserve)."`
 	ProfileUpdateInterval *int               `json:"profile_update_interval,omitempty" jsonschema:"Replace client subscription refresh interval in hours (>= 1; omit to preserve)."`
+	ProxiesInterval       *int               `json:"proxies_interval,omitempty" jsonschema:"Replace core-level refresh interval in seconds for generated proxy-providers (>= 1; omit to preserve)."`
 }
 
 func (t *Tools) PatchMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in PatchConfigInput) (*mcp.CallToolResult, SaveConfigOutput, error) {
@@ -678,6 +684,7 @@ func (t *Tools) PatchMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, i
 		ProfileTitle:          in.ProfileTitle,
 		Filename:              in.Filename,
 		ProfileUpdateInterval: in.ProfileUpdateInterval,
+		ProxiesInterval:       in.ProxiesInterval,
 	}
 
 	if in.InboundAliases != nil {
@@ -783,7 +790,13 @@ func payloadToDraft(
 	provsDTO []ProviderDTO,
 	baseYAML, title, filename string,
 	updateInterval int,
+	proxiesInterval *int,
 ) (mihomo.ConfigDraft, error) {
+	pInterval := mihomo.DefaultProxiesInterval
+	if proxiesInterval != nil {
+		pInterval = *proxiesInterval
+	}
+
 	var aliases map[int64]string
 
 	if aliasesDTO != nil {
@@ -815,6 +828,7 @@ func payloadToDraft(
 			Title:               strings.TrimSpace(title),
 			Filename:            strings.TrimSpace(filename),
 			UpdateInterval:      updateInterval,
+			ProxiesInterval:     pInterval,
 			HideGlobal:          hideGlobal,
 			BlockUnsupportedUDP: blockUDP,
 		},

@@ -131,6 +131,102 @@ func (h *Handler) SubRules(ctx context.Context, params oas.SubRulesParams) (oas.
 	}, nil
 }
 
+// SubProxies implements oas.Handler: GET /sub/{kind}/{token}/proxies — all proxies
+// assigned to the subscriber, served as a live proxy-provider YAML document.
+func (h *Handler) SubProxies(ctx context.Context, params oas.SubProxiesParams) (oas.SubProxiesRes, error) {
+	body, found, err := h.renderLiveProxies(ctx, "sub_proxies", params.Kind, params.Token, func(r EngineRenderer, userID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error) {
+		b, err := r.RenderProxies(ctx, userID, loadSub)
+		return b, true, err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return &oas.SubProxiesNotFound{Data: strings.NewReader("not found\n")}, nil
+	}
+
+	return &oas.SubProxiesOKHeaders{
+		XContentTypeOptions: oas.NewOptString("nosniff"),
+		Response:            oas.SubProxiesOK{Data: bytes.NewReader(body)},
+	}, nil
+}
+
+// SubGroupProxies implements oas.Handler: GET /sub/{kind}/{token}/proxies/groups/{name} —
+// the inbound proxies belonging to a specific proxy-group in exact operator order.
+func (h *Handler) SubGroupProxies(ctx context.Context, params oas.SubGroupProxiesParams) (oas.SubGroupProxiesRes, error) {
+	body, found, err := h.renderLiveProxies(ctx, "sub_group_proxies", params.Kind, params.Token, func(r EngineRenderer, userID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error) {
+		return r.RenderGroupProxies(ctx, userID, params.Name, loadSub)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return &oas.SubGroupProxiesNotFound{Data: strings.NewReader("not found\n")}, nil
+	}
+
+	return &oas.SubGroupProxiesOKHeaders{
+		XContentTypeOptions: oas.NewOptString("nosniff"),
+		Response:            oas.SubGroupProxiesOK{Data: bytes.NewReader(body)},
+	}, nil
+}
+
+// SubInboundProxies implements oas.Handler: GET /sub/{kind}/{token}/proxies/inbounds/{id} —
+// a single inbound proxy referenced directly by a routing rule.
+func (h *Handler) SubInboundProxies(ctx context.Context, params oas.SubInboundProxiesParams) (oas.SubInboundProxiesRes, error) {
+	body, found, err := h.renderLiveProxies(ctx, "sub_inbound_proxies", params.Kind, params.Token, func(r EngineRenderer, userID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error) {
+		return r.RenderInboundProxy(ctx, userID, params.ID, loadSub)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return &oas.SubInboundProxiesNotFound{Data: strings.NewReader("not found\n")}, nil
+	}
+
+	return &oas.SubInboundProxiesOKHeaders{
+		XContentTypeOptions: oas.NewOptString("nosniff"),
+		Response:            oas.SubInboundProxiesOK{Data: bytes.NewReader(body)},
+	}, nil
+}
+
+// renderLiveProxies shares user resolution, lazy subscriber loading, and 5xx logging
+// across the three live proxy-provider endpoints.
+func (h *Handler) renderLiveProxies(
+	ctx context.Context,
+	op, kindStr, tokenStr string,
+	renderFn func(r EngineRenderer, userID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error),
+) ([]byte, bool, error) {
+	renderer, user, _, ok, err := h.resolveUser(ctx, kindStr, tokenStr)
+	if err != nil {
+		slog.ErrorContext(ctx, "handler "+op+": resolve user failed", "kind", kindStr, "err", err)
+		return nil, false, err
+	}
+
+	if !ok {
+		return nil, false, nil
+	}
+
+	loadSub := func() (*entity.Subscriber, error) {
+		sub, _, err := h.fleet.Subscriber(ctx, *user)
+		if err != nil {
+			return nil, fmt.Errorf("fleet.Subscriber: %w", err)
+		}
+
+		return sub, nil
+	}
+
+	body, found, err := renderFn(renderer, user.ID, loadSub)
+	if err != nil {
+		slog.ErrorContext(ctx, "handler "+op+": render failed", "userID", user.ID, "err", err)
+		return nil, false, err
+	}
+
+	return body, found, nil
+}
+
 // resolveUser validates the engine kind and resolves the indexed subscription token to a
 // service-owned user.
 func (h *Handler) resolveUser(ctx context.Context, kindStr, tokenStr string) (EngineRenderer, *entity.User, entity.ConfigKind, bool, error) {

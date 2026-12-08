@@ -572,6 +572,10 @@ func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 		e.Int(s.ProfileUpdateInterval)
 	}
 	{
+		e.FieldStart("proxiesInterval")
+		e.Int(s.ProxiesInterval)
+	}
+	{
 		if s.UserId.Set {
 			e.FieldStart("userId")
 			s.UserId.Encode(e)
@@ -579,7 +583,7 @@ func (s *ConfigSaveReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConfigSaveReq = [13]string{
+var jsonFieldsNameOfConfigSaveReq = [14]string{
 	0:  "revision",
 	1:  "hideGlobal",
 	2:  "blockUnsupportedUDP",
@@ -592,7 +596,8 @@ var jsonFieldsNameOfConfigSaveReq = [13]string{
 	9:  "profileTitle",
 	10: "filename",
 	11: "profileUpdateInterval",
-	12: "userId",
+	12: "proxiesInterval",
+	13: "userId",
 }
 
 // Decode decodes ConfigSaveReq from json.
@@ -772,6 +777,18 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"profileUpdateInterval\"")
 			}
+		case "proxiesInterval":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.ProxiesInterval = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxiesInterval\"")
+			}
 		case "userId":
 			if err := func() error {
 				s.UserId.Reset()
@@ -793,7 +810,7 @@ func (s *ConfigSaveReq) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11100000,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -3806,9 +3823,13 @@ func (s *MihomoConfig) encodeFields(e *jx.Encoder) {
 		e.FieldStart("profileUpdateInterval")
 		e.Int(s.ProfileUpdateInterval)
 	}
+	{
+		e.FieldStart("proxiesInterval")
+		e.Int(s.ProxiesInterval)
+	}
 }
 
-var jsonFieldsNameOfMihomoConfig = [12]string{
+var jsonFieldsNameOfMihomoConfig = [13]string{
 	0:  "revision",
 	1:  "hideGlobal",
 	2:  "blockUnsupportedUDP",
@@ -3821,6 +3842,7 @@ var jsonFieldsNameOfMihomoConfig = [12]string{
 	9:  "profileTitle",
 	10: "filename",
 	11: "profileUpdateInterval",
+	12: "proxiesInterval",
 }
 
 // Decode decodes MihomoConfig from json.
@@ -4000,6 +4022,18 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"profileUpdateInterval\"")
 			}
+		case "proxiesInterval":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.ProxiesInterval = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxiesInterval\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -4011,7 +4045,7 @@ func (s *MihomoConfig) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11100000,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

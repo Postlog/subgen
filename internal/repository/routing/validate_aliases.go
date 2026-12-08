@@ -62,13 +62,15 @@ func (r *Repository) ValidateInboundAliases(ctx context.Context, draft mihomo.Co
 		"GLOBAL":     mihomo.ErrAliasReserved,
 		"COMPATIBLE": mihomo.ErrAliasReserved,
 		"PASS-RULE":  mihomo.ErrAliasReserved,
+		strings.ToUpper(mihomo.EmptyProviderProxyName): mihomo.ErrAliasReserved,
 	}
 	for _, kind := range mihomo.BuiltinPolicyKinds() {
 		reserved[strings.ToUpper(string(kind))] = mihomo.ErrAliasReserved
 	}
 
+	groupNames := make(map[string]bool, len(draft.Groups))
 	for _, g := range draft.Groups {
-		reserved[g.Name] = mihomo.ErrAliasGroupConflict
+		groupNames[g.Name] = true
 	}
 
 	seenAlias := make(map[string]bool, len(draft.InboundAliases))
@@ -84,7 +86,11 @@ func (r *Repository) ValidateInboundAliases(ctx context.Context, draft mihomo.Co
 		seenAlias[alias] = true
 		effective[id] = alias
 
-		if conflict := reserved[alias]; conflict != nil {
+		if groupNames[alias] {
+			return mihomo.AliasConflict{Name: alias, Err: mihomo.ErrAliasGroupConflict}
+		}
+
+		if conflict := reserved[strings.ToUpper(alias)]; conflict != nil {
 			return mihomo.AliasConflict{Name: alias, Err: conflict}
 		}
 	}
@@ -100,11 +106,17 @@ func (r *Repository) ValidateInboundAliases(ctx context.Context, draft mihomo.Co
 	}
 
 	// Check group member aliases against reserved names, groups, duplicates, and effective proxies.
-	usedMember := map[string]bool{"GLOBAL": true, "COMPATIBLE": true, "PASS-RULE": true}
+	reservedMemberUpper := map[string]bool{
+		"GLOBAL":     true,
+		"COMPATIBLE": true,
+		"PASS-RULE":  true,
+		strings.ToUpper(mihomo.EmptyProviderProxyName): true,
+	}
 	for _, kind := range mihomo.BuiltinPolicyKinds() {
-		usedMember[strings.ToUpper(string(kind))] = true
+		reservedMemberUpper[strings.ToUpper(string(kind))] = true
 	}
 
+	usedMember := make(map[string]bool, len(draft.Groups)+len(seenEffective))
 	for _, g := range draft.Groups {
 		usedMember[g.Name] = true
 	}
@@ -119,7 +131,7 @@ func (r *Repository) ValidateInboundAliases(ctx context.Context, draft mihomo.Co
 				continue
 			}
 
-			if usedMember[m.Alias] {
+			if reservedMemberUpper[strings.ToUpper(m.Alias)] || usedMember[m.Alias] {
 				return mihomo.AliasConflict{Name: m.Alias, Err: mihomo.ErrMemberAliasConflict}
 			}
 

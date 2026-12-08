@@ -124,6 +124,18 @@ func (s *Server) SubRules(ctx context.Context, params oas.SubRulesParams) (oas.S
 	return s.h.Sub.SubRules(ctx, params)
 }
 
+func (s *Server) SubProxies(ctx context.Context, params oas.SubProxiesParams) (oas.SubProxiesRes, error) {
+	return s.h.Sub.SubProxies(ctx, params)
+}
+
+func (s *Server) SubGroupProxies(ctx context.Context, params oas.SubGroupProxiesParams) (oas.SubGroupProxiesRes, error) {
+	return s.h.Sub.SubGroupProxies(ctx, params)
+}
+
+func (s *Server) SubInboundProxies(ctx context.Context, params oas.SubInboundProxiesParams) (oas.SubInboundProxiesRes, error) {
+	return s.h.Sub.SubInboundProxies(ctx, params)
+}
+
 func (s *Server) Rules(ctx context.Context, params oas.RulesParams) (oas.RulesRes, error) {
 	return s.h.Rules.Rules(ctx, params)
 }

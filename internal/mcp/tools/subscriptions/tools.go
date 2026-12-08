@@ -505,18 +505,10 @@ func (t *Tools) RenderUserSubscription(ctx context.Context, _ *mcp.CallToolReque
 
 	profile := stored.Profile
 
-	body, err := render.Render(sub, render.Options{
-		ConfigID:            version.ID,
-		InboundAliases:      stored.InboundAliases,
-		BaseYAML:            stored.BaseYAML,
-		Rules:               stored.Rules,
-		Groups:              stored.Groups,
-		Providers:           stored.Providers,
-		HideGlobal:          profile.HideGlobal,
-		BlockUnsupportedUDP: profile.BlockUnsupportedUDP,
-		PublicBase:          t.publicBase,
-		Token:               token.Make(t.secret, u.SubID),
-	})
+	opts := render.OptionsFromProfile(version.ID, stored, t.publicBase)
+	opts.Token = token.Make(t.secret, u.SubID)
+
+	body, err := render.Render(sub, opts)
 	if err != nil {
 		return nil, RenderSubscriptionOutput{}, fmt.Errorf("render.Render: %w", err)
 	}

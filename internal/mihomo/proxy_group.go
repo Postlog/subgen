@@ -95,6 +95,7 @@ func (g ProxyGroup) SplitMembers() (static, provider []PolicyRef) {
 
 func splitGroupMembers[T any](groupType ProxyGroupType, members []T, kindOf func(T) PolicyKind) (static, provider []T) {
 	hasInbound := false
+
 	for _, m := range members {
 		if kindOf(m) == PolicyInbound {
 			hasInbound = true
@@ -119,6 +120,7 @@ func splitGroupMembers[T any](groupType ProxyGroupType, members []T, kindOf func
 	}
 
 	splitIdx := 0
+
 	for i, m := range members {
 		if !kindOf(m).CanLiveInProxyProvider() {
 			splitIdx = i + 1

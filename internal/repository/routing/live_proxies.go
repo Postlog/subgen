@@ -98,6 +98,7 @@ func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupNam
 		}
 
 		ref := mihomo.PolicyRef{Kind: mihomo.PolicyKind(kind), Alias: alias}
+
 		if inboundID.Valid {
 			id := inboundID.Int64
 			ref.InboundID = &id

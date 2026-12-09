@@ -137,7 +137,7 @@ func Prepare(o Options) (*Prepared, error) {
 	for _, g := range o.Groups {
 		takenGroups[g.Name] = true
 		for _, m := range g.Members {
-			if m.Kind != mihomo.PolicyInbound && m.Alias != "" {
+			if m.Alias != "" {
 				takenGroups[m.Alias] = true
 			}
 		}
@@ -225,8 +225,20 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 	takenGroups := make(map[string]bool, len(p.takenGroups))
 	maps.Copy(takenGroups, p.takenGroups)
 
-	takenProviderKeys := make(map[string]bool, len(p.takenProviderKeys))
+	takenProviderKeys := make(map[string]bool, len(p.takenProviderKeys)+len(sub.Proxies))
 	maps.Copy(takenProviderKeys, p.takenProviderKeys)
+
+	for _, proxy := range sub.Proxies {
+		name := proxy.Name
+		if alias, ok := p.inboundAliases[proxy.InboundID]; ok && alias != "" {
+			name = alias
+		}
+
+		if name != "" {
+			takenGroups[name] = true
+			takenProviderKeys[name] = true
+		}
+	}
 
 	wrappers := newInboundWrapperPool(o, takenGroups, takenProviderKeys)
 

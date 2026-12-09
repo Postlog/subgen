@@ -154,9 +154,10 @@ func (s *SubPanelSuite) TestLiveProxyProviders() {
 	s.Require().Len(initialGroup, 1)
 	s.Equal("smart", initialGroup[0].Name)
 
+	wantInboundProxyName := fmt.Sprintf("__subgen_inbound_%d__", smartID)
 	initialInbound := fetchProxyList(inboundProv.URL)
 	s.Require().Len(initialInbound, 1)
-	s.Equal("smart", initialInbound[0].Name)
+	s.Equal(wantInboundProxyName, initialInbound[0].Name)
 
 	// Reorder & expand group members (force BEFORE smart) + add InboundAlias — WITHOUT reloading /sub.
 	baseCfg["inboundAliases"] = []any{map[string]any{"inboundId": smartID, "name": "Renamed Smart"}}
@@ -181,7 +182,7 @@ func (s *SubPanelSuite) TestLiveProxyProviders() {
 
 	updatedInbound := fetchProxyList(inboundProv.URL)
 	s.Require().Len(updatedInbound, 1)
-	s.Equal("Renamed Smart", updatedInbound[0].Name)
+	s.Equal(wantInboundProxyName, updatedInbound[0].Name)
 
 	// Revoke smartID from user — WITHOUT reloading /sub.
 	editRes, err := client.EditUser(user.ID, []int64{forceID})
@@ -205,4 +206,48 @@ func (s *SubPanelSuite) TestLiveProxyProviders() {
 	missingInbound, err := client.GetURL(fmt.Sprintf("%s/proxies/inbounds/%d", subURL, forceID))
 	s.Require().NoError(err)
 	s.Equal(http.StatusNotFound, missingInbound.Status)
+
+	// Mixed ordered select group [forceID, DIRECT] preserves exact order via a named
+	// hidden select wrapper backed by /proxies/inbounds/{forceID}.
+	baseCfg["groups"] = []any{
+		map[string]any{
+			"name": "OrderedSelect",
+			"type": "select",
+			"url":  "",
+			"members": []any{
+				map[string]any{"kind": "inbound", "inboundId": forceID},
+				map[string]any{"kind": "direct", "alias": "No VPN"},
+			},
+		},
+	}
+	baseCfg["rules"] = []any{
+		map[string]any{"type": "MATCH", "target": map[string]any{"kind": "group", "groupIdx": 0}},
+	}
+	saveRaw(baseCfg)
+
+	orderedResp, err := client.GetURL(subURL)
+	s.Require().NoError(err)
+	s.Require().Equal(http.StatusOK, orderedResp.Status)
+
+	var orderedDoc struct {
+		ProxyGroups    []map[string]any          `yaml:"proxy-groups"`
+		ProxyProviders map[string]map[string]any `yaml:"proxy-providers"`
+	}
+	s.Require().NoError(yaml.Unmarshal(orderedResp.Body, &orderedDoc))
+
+	byName := map[string]map[string]any{}
+	for _, g := range orderedDoc.ProxyGroups {
+		byName[g["name"].(string)] = g
+	}
+
+	s.Equal([]any{"force", "No VPN"}, byName["OrderedSelect"]["proxies"])
+	s.Nil(byName["OrderedSelect"]["use"])
+	s.Equal(true, byName["force"]["hidden"])
+	s.Equal([]any{fmt.Sprintf("inbound-%d", forceID)}, byName["force"]["use"])
+
+	forceProv := orderedDoc.ProxyProviders[fmt.Sprintf("inbound-%d", forceID)]
+	s.Require().NotNil(forceProv)
+	forceProxies := fetchProxyList(forceProv["url"].(string))
+	s.Require().Len(forceProxies, 1)
+	s.Equal(fmt.Sprintf("__subgen_inbound_%d__", forceID), forceProxies[0].Name)
 }

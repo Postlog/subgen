@@ -137,16 +137,15 @@ func inboundWrapperName(inboundID int64, taken map[string]bool) string {
 // exactly two situations:
 //  1. Direct inbound routing rules (`buildRules`), because Mihomo rules cannot target
 //     a proxy-provider item directly.
-//  2. Mixed ordered proxy-groups (`fallback` and `relay`) where an inbound appears
-//     before a static member (`buildGroups`), because Mihomo always evaluates a group's
+//  2. Mixed ordered proxy-groups (`select`, `fallback`, `relay`) where an inbound appears
+//     before a static member (`buildGroups`), because Mihomo always places a group's
 //     static `proxies:` list before its `use:` providers, which would otherwise silently
-//     reverse the operator's priority or hop order.
+//     reverse the operator's priority, hop, or UI display order.
 //
-// Each inbound gets at most ONE `_inbound_<id>` wrapper and ONE `inbound-<id>` HTTP
-// provider across the entire config (no provider-level `health-check:`): parent
-// `fallback` groups already run their own `CompatibleProvider` health-checks against
-// `_inbound_<id>` (keyed per testUrl inside Mihomo's `Proxy.extra`), so attaching
-// `health-check:` on `inbound-<id>` would only perform redundant duplicate probes.
+// Each inbound gets at most ONE `inbound-<id>` HTTP provider across the entire config
+// (shared by anonymous `_inbound_<id>` wrappers for rules/fallback/relay and by named
+// hidden `select` wrappers for ordered `select` groups). No provider-level `health-check:`
+// is attached because parent groups already probe the wrapper directly per testUrl.
 //
 // Revocation safety: each wrapper sets `exclude-filter: ^__subgen_empty__$` and
 // `empty-fallback: REJECT`. When an inbound is revoked before the client reloads the
@@ -160,7 +159,9 @@ type inboundWrapperPool struct {
 	o                 Options
 	takenGroups       map[string]bool
 	takenProviderKeys map[string]bool
+	providerByInbound map[int64]string
 	byInbound         map[int64]string
+	byDisplayName     map[string]string
 	groups            []map[string]any
 	providers         map[string]any
 }
@@ -170,13 +171,27 @@ func newInboundWrapperPool(o Options, takenGroups, takenProviderKeys map[string]
 		o:                 o,
 		takenGroups:       takenGroups,
 		takenProviderKeys: takenProviderKeys,
+		providerByInbound: map[int64]string{},
 		byInbound:         map[int64]string{},
+		byDisplayName:     map[string]string{},
 		providers:         map[string]any{},
 	}
 }
 
-// ensure returns the name of the hidden `select` wrapper group backed by the live
-// `/proxies/inbounds/{inboundID}` provider, creating it on first use.
+func (p *inboundWrapperPool) ensureProvider(inboundID int64) string {
+	if existing, ok := p.providerByInbound[inboundID]; ok {
+		return existing
+	}
+
+	provKey := allocProviderKey("inbound-"+strconv.FormatInt(inboundID, 10), p.takenProviderKeys)
+	p.providers[provKey] = proxyProviderEntry(inboundProviderURL(p.o, inboundID), p.o.ProxiesInterval, nil)
+	p.providerByInbound[inboundID] = provKey
+
+	return provKey
+}
+
+// ensure returns the name of the anonymous hidden `_inbound_<id>` wrapper group backed
+// by the live `/proxies/inbounds/{inboundID}` provider, creating it on first use.
 func (p *inboundWrapperPool) ensure(inboundID int64) string {
 	if existing, ok := p.byInbound[inboundID]; ok {
 		return existing
@@ -185,20 +200,40 @@ func (p *inboundWrapperPool) ensure(inboundID int64) string {
 	wrapper := inboundWrapperName(inboundID, p.takenGroups)
 	p.takenProviderKeys[wrapper] = true
 
-	provKey := allocProviderKey("inbound-"+strconv.FormatInt(inboundID, 10), p.takenProviderKeys)
-	p.providers[provKey] = proxyProviderEntry(inboundProviderURL(p.o, inboundID), p.o.ProxiesInterval, nil)
-	p.groups = append(p.groups, map[string]any{
-		"name":           wrapper,
+	provKey := p.ensureProvider(inboundID)
+	p.groups = append(p.groups, newHiddenInboundWrapper(wrapper, provKey))
+	p.byInbound[inboundID] = wrapper
+
+	return wrapper
+}
+
+// ensureNamed returns a hidden `select` wrapper carrying displayName (for ordered
+// `select` groups where clients display the wrapper's name directly), backed by the
+// shared `/proxies/inbounds/{inboundID}` provider and deduplicated by displayName.
+func (p *inboundWrapperPool) ensureNamed(inboundID int64, displayName string) string {
+	if existing, ok := p.byDisplayName[displayName]; ok {
+		return existing
+	}
+
+	p.takenGroups[displayName] = true
+	p.takenProviderKeys[displayName] = true
+
+	provKey := p.ensureProvider(inboundID)
+	p.groups = append(p.groups, newHiddenInboundWrapper(displayName, provKey))
+	p.byDisplayName[displayName] = displayName
+
+	return displayName
+}
+
+func newHiddenInboundWrapper(name, provKey string) map[string]any {
+	return map[string]any{
+		"name":           name,
 		"type":           mihomo.GroupSelect.String(),
 		"hidden":         true,
 		"use":            []string{provKey},
 		"exclude-filter": emptyProxyExcludeFilter,
 		"empty-fallback": "REJECT",
-	})
-
-	p.byInbound[inboundID] = wrapper
-
-	return wrapper
+	}
 }
 
 // RenderAllProxies renders all proxies assigned to a subscriber with config-scoped
@@ -289,15 +324,15 @@ func RenderGroupProxies(sub *entity.Subscriber, group mihomo.ProxyGroup, aliases
 }
 
 // RenderInboundProxy renders the live proxy-provider payload for a single inbound
-// referenced directly by a routing rule (via its hidden wrapper group). If the subscriber
-// no longer has the inbound assigned, a direct fallback entry is returned to purge stale
-// credentials from the client's disk cache.
-func RenderInboundProxy(sub *entity.Subscriber, inboundID int64, aliases map[int64]string) ([]byte, error) {
+// referenced by a direct routing rule or wrapped ordered group. The leaf proxy uses
+// the reserved internal name InboundProviderProxyName(inboundID) so it can never match
+// a hidden select wrapper's display name (avoiding group.name == group.now recursion
+// loops in clients like ClashMi). If the subscriber no longer has the inbound assigned,
+// a direct fallback entry is returned to purge stale credentials from disk cache.
+func RenderInboundProxy(sub *entity.Subscriber, inboundID int64) ([]byte, error) {
 	for _, p := range sub.Proxies {
 		if p.InboundID == inboundID {
-			if alias, ok := aliases[p.InboundID]; ok {
-				p.Name = alias
-			}
+			p.Name = mihomo.InboundProviderProxyName(inboundID)
 
 			return yaml.Marshal(map[string]any{"proxies": []map[string]any{proxyToMap(p)}})
 		}

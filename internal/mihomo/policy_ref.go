@@ -37,7 +37,7 @@ func BuiltinPolicyKinds() []PolicyKind {
 }
 
 // IsReservedPolicyName reports whether name collides (case-insensitively) with a built-in
-// Mihomo policy/group name or subgen's internal empty-provider sentinel. Used as the single
+// Mihomo policy/group name or subgen's internal `__subgen_*` names. Used as the single
 // source of truth for inbound names, inbound aliases, and group member aliases.
 func IsReservedPolicyName(name string) bool {
 	if strings.EqualFold(name, "GLOBAL") {
@@ -50,8 +50,12 @@ func IsReservedPolicyName(name string) bool {
 // IsReservedGroupName reports whether name is forbidden for an operator-defined proxy-group.
 // GLOBAL is deliberately allowed so operators may explicitly define or hide GLOBAL.
 func IsReservedGroupName(name string) bool {
+	if strings.HasPrefix(strings.ToLower(name), InternalProxyNamePrefix) {
+		return true
+	}
+
 	switch strings.ToUpper(name) {
-	case "COMPATIBLE", "PASS-RULE", strings.ToUpper(EmptyProviderProxyName):
+	case "COMPATIBLE", "PASS-RULE":
 		return true
 	}
 

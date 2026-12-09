@@ -41,12 +41,12 @@ func (g ProxyGroupType) UsesHealthCheck() bool { return proxyGroupTypes[g].UsesH
 // UsesTolerance reports whether the type takes the url-test tolerance option.
 func (g ProxyGroupType) UsesTolerance() bool { return proxyGroupTypes[g].UsesTolerance }
 
-// PreservesMemberOrder reports whether member evaluation order is semantically
-// significant in Mihomo (fallback picks the first healthy member; relay chains
-// hops in order). Select controls initial choice via default-selected, while
-// url-test and load-balance treat members as an unordered pool.
+// PreservesMemberOrder reports whether member order is significant in Mihomo —
+// semantically for fallback (first healthy wins) and relay (hop chain), and visually
+// for select (client UI list order). Only url-test and load-balance treat members as
+// an unordered pool.
 func (g ProxyGroupType) PreservesMemberOrder() bool {
-	return g == GroupFallback || g == GroupRelay
+	return g == GroupSelect || g == GroupFallback || g == GroupRelay
 }
 
 // String returns the wire value.

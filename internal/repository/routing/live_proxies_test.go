@@ -72,12 +72,11 @@ func TestRepository_LiveProxiesQueriesAndRevisions(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, found)
 
-	alias, found, err := repo.InboundProxyAlias(t.Context(), 7, 10)
+	found, err = repo.HasInboundProxyProvider(t.Context(), 7, 10)
 	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, "Moscow", alias)
+	assert.True(t, found)
 
-	_, found, err = repo.InboundProxyAlias(t.Context(), 7, 20)
+	found, err = repo.HasInboundProxyProvider(t.Context(), 7, 20)
 	require.NoError(t, err)
 	assert.False(t, found)
 
@@ -117,13 +116,13 @@ func TestRepository_LiveProxiesQueriesAndRevisions(t *testing.T) {
 	assert.Equal(t, revInitial.Revision+1, revAfterStructural.Revision)
 
 	// Per-inbound providers must also be authorized for inbounds inside mixed ordered
-	// fallback/relay groups where an inbound precedes a static member, while staying
-	// unauthorized for static-first fallback groups (which use native group providers).
-	_, err = db.ExecContext(t.Context(), `INSERT INTO node_inbounds(id,node_id,inbound_port,name,kind) VALUES(30,1,21443,'ru-zapret','hysteria2'),(40,1,21444,'kz-hop','hysteria2'),(50,1,21445,'static-first-only','hysteria2')`)
+	// select/fallback/relay groups where an inbound precedes a static member, while staying
+	// unauthorized for static-first or pure-inbound groups (which use native group providers).
+	_, err = db.ExecContext(t.Context(), `INSERT INTO node_inbounds(id,node_id,inbound_port,name,kind) VALUES(30,1,21443,'ru-zapret','hysteria2'),(40,1,21444,'kz-hop','hysteria2'),(50,1,21445,'static-first-only','hysteria2'),(60,1,21446,'work-select','hysteria2')`)
 	require.NoError(t, err)
 
 	orderedDraft := mihomo.ConfigDraft{
-		InboundAliases: map[int64]string{30: "Zapret", 40: "KZ Hop", 50: "StaticFirst"},
+		InboundAliases: map[int64]string{30: "Zapret", 40: "KZ Hop", 50: "StaticFirst", 60: "WorkSel"},
 		Groups: []mihomo.GroupDraft{
 			{Name: "Blocked", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{
 				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](20)},
@@ -144,6 +143,11 @@ func TestRepository_LiveProxiesQueriesAndRevisions(t *testing.T) {
 				{Kind: mihomo.PolicyDirect},
 				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](50)},
 			}},
+			// Mixed select with inbound BEFORE static member -> needs per-inbound wrapper for 60.
+			{Name: "WorkProto", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{
+				{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](60)},
+				{Kind: mihomo.PolicyDirect, Alias: "No VPN"},
+			}},
 		},
 		Rules: []mihomo.RuleDraft{
 			{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(1)}},
@@ -152,21 +156,36 @@ func TestRepository_LiveProxiesQueriesAndRevisions(t *testing.T) {
 	}
 	require.NoError(t, repo.SaveMihomoConfig(t.Context(), baseCfg, orderedDraft))
 
-	alias, found, err = repo.InboundProxyAlias(t.Context(), 7, 30)
+	found, err = repo.HasInboundProxyProvider(t.Context(), 7, 30)
 	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, "Zapret", alias)
+	assert.True(t, found)
 
-	alias, found, err = repo.InboundProxyAlias(t.Context(), 7, 40)
+	found, err = repo.HasInboundProxyProvider(t.Context(), 7, 40)
 	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, "KZ Hop", alias)
+	assert.True(t, found)
 
-	_, found, err = repo.InboundProxyAlias(t.Context(), 7, 50)
+	found, err = repo.HasInboundProxyProvider(t.Context(), 7, 60)
+	require.NoError(t, err)
+	assert.True(t, found, "mixed select with inbound before static needs per-inbound provider")
+
+	found, err = repo.HasInboundProxyProvider(t.Context(), 7, 50)
 	require.NoError(t, err)
 	assert.False(t, found, "static-first fallback uses group provider rather than per-inbound provider")
 
-	_, found, err = repo.InboundProxyAlias(t.Context(), 7, 20)
+	found, err = repo.HasInboundProxyProvider(t.Context(), 7, 20)
 	require.NoError(t, err)
-	assert.False(t, found, "select group inbound uses group provider rather than per-inbound provider")
+	assert.False(t, found, "pure-inbound select uses group provider rather than per-inbound provider")
+
+	// Renaming the InboundAlias of an inbound wrapped in a mixed ordered select group
+	// changes the named wrapper in the main YAML, so revision MUST advance.
+	_, revBeforeAlias, err := repo.SubscriptionProfile(t.Context(), 7)
+	require.NoError(t, err)
+
+	orderedAliasEdit := orderedDraft
+	orderedAliasEdit.InboundAliases = map[int64]string{30: "Zapret", 40: "KZ Hop", 50: "StaticFirst", 60: "WorkSel Renamed"}
+	require.NoError(t, repo.SaveMihomoConfig(t.Context(), baseCfg, orderedAliasEdit))
+
+	_, revAfterAlias, err := repo.SubscriptionProfile(t.Context(), 7)
+	require.NoError(t, err)
+	assert.Equal(t, revBeforeAlias.Revision+1, revAfterAlias.Revision)
 }

@@ -736,13 +736,13 @@ func (t *Tools) RenderUserProxyProvider(ctx context.Context, _ *mcp.CallToolRequ
 
 		inboundID := *in.InboundID
 
-		alias, found, err := t.routing.InboundProxyAlias(ctx, u.ID, inboundID)
+		found, err := t.routing.HasInboundProxyProvider(ctx, u.ID, inboundID)
 		if err != nil {
-			return nil, RenderProxyProviderOutput{}, fmt.Errorf("routing.InboundProxyAlias: %w", err)
+			return nil, RenderProxyProviderOutput{}, fmt.Errorf("routing.HasInboundProxyProvider: %w", err)
 		}
 
 		if !found {
-			return nil, RenderProxyProviderOutput{}, mcpserver.NotFoundError("inbound is not referenced by a direct routing rule or wrapped ordered fallback/relay group in user's effective config; call subgen_get_mihomo_config to inspect groups and rules")
+			return nil, RenderProxyProviderOutput{}, mcpserver.NotFoundError("inbound is not referenced by a direct routing rule or wrapped ordered select/fallback/relay group in user's effective config; call subgen_get_mihomo_config to inspect groups and rules")
 		}
 
 		sub, _, err := t.fleet.Subscriber(ctx, *u)
@@ -750,12 +750,7 @@ func (t *Tools) RenderUserProxyProvider(ctx context.Context, _ *mcp.CallToolRequ
 			return nil, RenderProxyProviderOutput{}, fmt.Errorf("fleet.Subscriber: %w", err)
 		}
 
-		var aliases map[int64]string
-		if alias != "" {
-			aliases = map[int64]string{inboundID: alias}
-		}
-
-		body, err := render.RenderInboundProxy(sub, inboundID, aliases)
+		body, err := render.RenderInboundProxy(sub, inboundID)
 		if err != nil {
 			return nil, RenderProxyProviderOutput{}, fmt.Errorf("render.RenderInboundProxy: %w", err)
 		}

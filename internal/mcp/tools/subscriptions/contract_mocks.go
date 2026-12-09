@@ -350,20 +350,19 @@ func (mr *MockroutingRepoMockRecorder) GroupForProxies(ctx, userID, groupName an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GroupForProxies", reflect.TypeOf((*MockroutingRepo)(nil).GroupForProxies), ctx, userID, groupName)
 }
 
-// InboundProxyAlias mocks base method.
-func (m *MockroutingRepo) InboundProxyAlias(ctx context.Context, userID, inboundID int64) (string, bool, error) {
+// HasInboundProxyProvider mocks base method.
+func (m *MockroutingRepo) HasInboundProxyProvider(ctx context.Context, userID, inboundID int64) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InboundProxyAlias", ctx, userID, inboundID)
-	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(bool)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
+	ret := m.ctrl.Call(m, "HasInboundProxyProvider", ctx, userID, inboundID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
-// InboundProxyAlias indicates an expected call of InboundProxyAlias.
-func (mr *MockroutingRepoMockRecorder) InboundProxyAlias(ctx, userID, inboundID any) *gomock.Call {
+// HasInboundProxyProvider indicates an expected call of HasInboundProxyProvider.
+func (mr *MockroutingRepoMockRecorder) HasInboundProxyProvider(ctx, userID, inboundID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InboundProxyAlias", reflect.TypeOf((*MockroutingRepo)(nil).InboundProxyAlias), ctx, userID, inboundID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasInboundProxyProvider", reflect.TypeOf((*MockroutingRepo)(nil).HasInboundProxyProvider), ctx, userID, inboundID)
 }
 
 // SubscriptionProfile mocks base method.

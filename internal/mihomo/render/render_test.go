@@ -666,9 +666,10 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 		aliases     map[int64]string
 		group       mihomo.ProxyGroup
 		wantDefault string
+		wantProxies []any
 	}{
 		{
-			name: "mixed_select_inbound_first",
+			name: "mixed_select_inbound_first_uses_ordered_proxies_without_default_selected",
 			sub:  sub,
 			group: mihomo.ProxyGroup{
 				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
@@ -677,10 +678,11 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 					{Kind: mihomo.PolicyDirect, Alias: "No VPN"},
 				},
 			},
-			wantDefault: "RU1-hy2",
+			wantDefault: "",
+			wantProxies: []any{"RU1-hy2", "No VPN"},
 		},
 		{
-			name:    "mixed_select_uses_inbound_alias",
+			name:    "mixed_select_uses_inbound_alias_in_ordered_proxies",
 			sub:     sub,
 			aliases: map[int64]string{10: "Work Hy2"},
 			group: mihomo.ProxyGroup{
@@ -690,10 +692,11 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 					{Kind: mihomo.PolicyDirect},
 				},
 			},
-			wantDefault: "Work Hy2",
+			wantDefault: "",
+			wantProxies: []any{"Work Hy2", "DIRECT"},
 		},
 		{
-			name:    "mixed_select_member_alias_overrides_inbound_alias",
+			name:    "mixed_select_member_alias_overrides_inbound_alias_in_ordered_proxies",
 			sub:     sub,
 			aliases: map[int64]string{10: "Work Hy2"},
 			group: mihomo.ProxyGroup{
@@ -703,10 +706,11 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 					{Kind: mihomo.PolicyDirect},
 				},
 			},
-			wantDefault: "Primary Work",
+			wantDefault: "",
+			wantProxies: []any{"Primary Work", "DIRECT"},
 		},
 		{
-			name: "mixed_select_falls_through_missing_first_inbound",
+			name: "mixed_select_falls_through_missing_first_inbound_in_ordered_proxies",
 			sub:  sub,
 			group: mihomo.ProxyGroup{
 				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
@@ -716,7 +720,8 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 					{Kind: mihomo.PolicyDirect},
 				},
 			},
-			wantDefault: "RU1-vless",
+			wantDefault: "",
+			wantProxies: []any{"RU1-vless", "DIRECT"},
 		},
 		{
 			name: "mixed_select_no_available_inbound_before_static",
@@ -730,6 +735,7 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 				},
 			},
 			wantDefault: "",
+			wantProxies: []any{"DIRECT", "RU1-hy2"},
 		},
 		{
 			name: "mixed_select_static_first_omits_default_selected",
@@ -780,6 +786,20 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 			wantDefault: "RU1-vless",
 		},
 		{
+			name: "explicit_default_second_inbound_in_mixed_ordered",
+			sub:  sub,
+			group: mihomo.ProxyGroup{
+				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(11)), Default: true},
+					{Kind: mihomo.PolicyDirect},
+				},
+			},
+			wantDefault: "RU1-vless",
+			wantProxies: []any{"RU1-hy2", "RU1-vless", "DIRECT"},
+		},
+		{
 			name: "explicit_default_second_static_in_pure_proxies",
 			sub:  sub,
 			group: mihomo.ProxyGroup{
@@ -802,9 +822,10 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 				},
 			},
 			wantDefault: "No VPN",
+			wantProxies: []any{"RU1-hy2", "No VPN"},
 		},
 		{
-			name: "explicit_default_unavailable_inbound_falls_back_to_first",
+			name: "explicit_default_unavailable_inbound_falls_back_to_first_by_order",
 			sub:  sub,
 			group: mihomo.ProxyGroup{
 				ID: 1, Name: "Work", Type: mihomo.GroupSelect,
@@ -814,7 +835,8 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 					{Kind: mihomo.PolicyDirect},
 				},
 			},
-			wantDefault: "RU1-hy2",
+			wantDefault: "",
+			wantProxies: []any{"RU1-hy2", "DIRECT"},
 		},
 	}
 
@@ -842,6 +864,10 @@ func TestRender_SelectDefaultSelected(t *testing.T) {
 				assert.False(t, exists, "unexpected default-selected=%v", got)
 			} else {
 				assert.Equal(t, tc.wantDefault, got)
+			}
+
+			if tc.wantProxies != nil {
+				assert.Equal(t, tc.wantProxies, doc.ProxyGroups[0]["proxies"])
 			}
 		})
 	}
@@ -1137,6 +1163,164 @@ func TestRender_OrderedMixedGroups(t *testing.T) {
 		assert.Nil(t, doc.ProxyProviders["inbound-24"]["health-check"])
 		assert.Equal(t, emptyProxyExcludeFilter, byName["_inbound_24"]["exclude-filter"])
 		assert.Equal(t, "REJECT", byName["_inbound_24"]["empty-fallback"])
+	})
+
+	t.Run("select_inbound_before_static_preserves_exact_order_with_named_wrappers", func(t *testing.T) {
+		t.Parallel()
+
+		out, err := Render(subFull, Options{
+			InboundAliases: map[int64]string{10: "Smart RU"},
+			Groups: []mihomo.ProxyGroup{
+				{
+					ID: 1, Name: "WorkProto", Type: mihomo.GroupSelect,
+					Members: []mihomo.PolicyRef{
+						{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(24)), Alias: "Zapret Work"},
+						{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))},
+						{Kind: mihomo.PolicyDirect, Alias: "No VPN"},
+					},
+				},
+			},
+			PublicBase:      "https://sub.example:2097",
+			Token:           "tok1",
+			ProxiesInterval: 1800,
+		})
+		require.NoError(t, err)
+
+		var doc struct {
+			ProxyGroups    []map[string]any          `yaml:"proxy-groups"`
+			ProxyProviders map[string]map[string]any `yaml:"proxy-providers"`
+		}
+		require.NoError(t, yaml.Unmarshal(out, &doc))
+
+		byName := map[string]map[string]any{}
+		for _, g := range doc.ProxyGroups {
+			byName[g["name"].(string)] = g
+		}
+
+		wp := byName["WorkProto"]
+		require.NotNil(t, wp)
+		assert.Equal(t, []any{"Zapret Work", "Smart RU", "No VPN"}, wp["proxies"])
+		assert.Nil(t, wp["use"], "wrapped ordered select must not set use: directly")
+		assert.Nil(t, wp["default-selected"], "first member is already at index 0")
+
+		zw := byName["Zapret Work"]
+		require.NotNil(t, zw)
+		assert.Equal(t, "select", zw["type"])
+		assert.Equal(t, true, zw["hidden"])
+		assert.Equal(t, []any{"inbound-24"}, zw["use"])
+		assert.Equal(t, emptyProxyExcludeFilter, zw["exclude-filter"])
+		assert.Equal(t, "REJECT", zw["empty-fallback"])
+
+		sr := byName["Smart RU"]
+		require.NotNil(t, sr)
+		assert.Equal(t, "select", sr["type"])
+		assert.Equal(t, true, sr["hidden"])
+		assert.Equal(t, []any{"inbound-10"}, sr["use"])
+		assert.Equal(t, emptyProxyExcludeFilter, sr["exclude-filter"])
+		assert.Equal(t, "REJECT", sr["empty-fallback"])
+
+		nv := byName["No VPN"]
+		require.NotNil(t, nv)
+		assert.Equal(t, true, nv["hidden"])
+		assert.Equal(t, []any{"DIRECT"}, nv["proxies"])
+
+		assert.Equal(t, "https://sub.example:2097/sub/mihomo/tok1/proxies/inbounds/24", doc.ProxyProviders["inbound-24"]["url"])
+		assert.Equal(t, "https://sub.example:2097/sub/mihomo/tok1/proxies/inbounds/10", doc.ProxyProviders["inbound-10"]["url"])
+	})
+
+	t.Run("select_static_before_inbound_uses_native_use_without_wrappers", func(t *testing.T) {
+		t.Parallel()
+
+		out, err := Render(subFull, Options{
+			Groups: []mihomo.ProxyGroup{
+				{
+					ID: 1, Name: "DirectFirst", Type: mihomo.GroupSelect,
+					Members: []mihomo.PolicyRef{
+						{Kind: mihomo.PolicyDirect, Alias: "No VPN"},
+						{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(24))},
+					},
+				},
+			},
+			PublicBase:      "https://sub.example:2097",
+			Token:           "tok1",
+			ProxiesInterval: 1800,
+		})
+		require.NoError(t, err)
+
+		var doc struct {
+			ProxyGroups    []map[string]any          `yaml:"proxy-groups"`
+			ProxyProviders map[string]map[string]any `yaml:"proxy-providers"`
+		}
+		require.NoError(t, yaml.Unmarshal(out, &doc))
+
+		byName := map[string]map[string]any{}
+		for _, g := range doc.ProxyGroups {
+			byName[g["name"].(string)] = g
+		}
+
+		df := byName["DirectFirst"]
+		require.NotNil(t, df)
+		assert.Equal(t, []any{"No VPN"}, df["proxies"])
+		assert.Equal(t, []any{"group-DirectFirst"}, df["use"])
+		assert.Nil(t, doc.ProxyProviders["inbound-24"])
+		assert.Nil(t, byName["RU1-zapret"])
+	})
+
+	t.Run("select_and_fallback_share_inbound_provider_and_dedup_select_wrappers", func(t *testing.T) {
+		t.Parallel()
+
+		out, err := Render(subFull, Options{
+			Groups: []mihomo.ProxyGroup{
+				{
+					ID: 1, Name: "SelA", Type: mihomo.GroupSelect,
+					Members: []mihomo.PolicyRef{
+						{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(24))},
+						{Kind: mihomo.PolicyDirect},
+					},
+				},
+				{
+					ID: 2, Name: "SelB", Type: mihomo.GroupSelect,
+					Members: []mihomo.PolicyRef{
+						{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(24))},
+						{Kind: mihomo.PolicyReject},
+					},
+				},
+				{
+					ID: 3, Name: "FB", Type: mihomo.GroupFallback,
+					Members: []mihomo.PolicyRef{
+						{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(24))},
+						{Kind: mihomo.PolicyDirect},
+					},
+				},
+			},
+			PublicBase:      "https://sub.example:2097",
+			Token:           "tok1",
+			ProxiesInterval: 1800,
+		})
+		require.NoError(t, err)
+
+		var doc struct {
+			ProxyGroups    []map[string]any          `yaml:"proxy-groups"`
+			ProxyProviders map[string]map[string]any `yaml:"proxy-providers"`
+		}
+		require.NoError(t, yaml.Unmarshal(out, &doc))
+
+		seenNames := map[string]int{}
+		byName := map[string]map[string]any{}
+
+		for _, g := range doc.ProxyGroups {
+			name := g["name"].(string)
+			seenNames[name]++
+			byName[name] = g
+		}
+
+		assert.Equal(t, []any{"RU1-zapret", "DIRECT"}, byName["SelA"]["proxies"])
+		assert.Equal(t, []any{"RU1-zapret", "REJECT"}, byName["SelB"]["proxies"])
+		assert.Equal(t, []any{"_inbound_24", "DIRECT"}, byName["FB"]["proxies"])
+		assert.Equal(t, 1, seenNames["RU1-zapret"], "named select wrapper must be emitted once")
+		assert.Equal(t, 1, seenNames["_inbound_24"], "anonymous fallback wrapper must be emitted once")
+		assert.Len(t, doc.ProxyProviders, 1, "select and fallback wrappers must share one inbound-24 provider")
+		assert.NotNil(t, doc.ProxyProviders["inbound-24"])
 	})
 }
 

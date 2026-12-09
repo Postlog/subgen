@@ -38,7 +38,20 @@ sub.example.com {
 }
 ```
 
-In `.env`:
+**When running `subgen` in Docker Compose** with Caddy on the host:
+- Bind the published port to loopback only (`"127.0.0.1:2097:2097"` in `docker-compose.yml`) so plain HTTP is not exposed directly to the internet.
+- Keep `SUBGEN_LISTEN=0.0.0.0:2097` inside the container so Docker port forwarding can reach it, and trust the Docker bridge subnet (or your proxy container's network CIDR) in `SUBGEN_TRUSTED_PROXIES`:
+
+```env
+SUBGEN_LISTEN=0.0.0.0:2097
+SUBGEN_PUBLIC_BASE=https://sub.example.com
+SUBGEN_TRUSTED_PROXIES=172.16.0.0/12
+SUBGEN_TLS_CERT=
+SUBGEN_TLS_KEY=
+```
+
+**When running `subgen` directly on the host (bare-metal Go binary):**
+
 ```env
 SUBGEN_LISTEN=127.0.0.1:2097
 SUBGEN_PUBLIC_BASE=https://sub.example.com
@@ -71,7 +84,7 @@ Mount your certificate directory read-only into the container (ensuring `uid 655
 
 This repository includes a manual deployment workflow ([`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)) designed for low-RAM VPS hosts where building Go binaries on-node is impractical:
 
-1. Runs lint, unit tests, and SQLite integration tests as a deploy gate.
+1. Runs lint, unit tests, SQLite integration tests, and black-box `apitest` suites as a deploy gate.
 2. Builds `linux/amd64` images (`migrate`, `subgen`, `cron`) on the GitHub runner.
 3. Streams images over SSH (`docker save | ssh | docker load`), renders `.env` from GitHub Environment secrets/variables, ships `docker-compose.prod.yml` and `compose.cron.yml`.
 4. Stops previous containers, runs `migrate`, starts `subgen` + `cron`, and verifies `/healthz`.
@@ -81,6 +94,8 @@ gh workflow run deploy.yml -f ref=main
 ```
 
 ## CLI Diagnostics (`subctl`)
+
+Run from a Go checkout pointing at the target `db/subgen.db` (note: `subctl` is a developer/operator CLI and is not bundled inside the minimal distroless runtime container; active MCP sessions can also be inspected and revoked via the Admin HTTP API `GET /admin/api/mcp/sessions` and `POST /admin/api/mcp/sessions/revoke`):
 
 ```sh
 go run ./cmd/subctl -dump-fleet                     # print every subId, token, and proxy

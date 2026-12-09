@@ -1202,7 +1202,7 @@ func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
 			},
 			// Non-PASS no-resolve rule still receives udp-guard-1.
 			{Type: mihomo.RuleIPCIDR, Value: utils.Ptr("203.0.113.0/24"), NoResolve: utils.Ptr(true), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
-			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("avito.ru"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
+			{Type: mihomo.RuleDomainSuffix, Value: utils.Ptr("shop.example.com"), Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))}},
 			{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(4))}},
 		},
 		PublicBase:      "https://sub.example:2097",
@@ -1226,8 +1226,8 @@ func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
 		"OR,((DOMAIN-SUFFIX,google.com),(DOMAIN-SUFFIX,gstatic.com)),NestedPass",
 		"IP-CIDR,203.0.113.0/24,WorkVPN,no-resolve",
 		"SUB-RULE,(NETWORK,UDP),udp-guard-1",
-		"DOMAIN-SUFFIX,avito.ru,WorkVPN",
-		"AND,((NETWORK,UDP),(DOMAIN-SUFFIX,avito.ru)),REJECT",
+		"DOMAIN-SUFFIX,shop.example.com,WorkVPN",
+		"AND,((NETWORK,UDP),(DOMAIN-SUFFIX,shop.example.com)),REJECT",
 		"MATCH,Default",
 		"NETWORK,UDP,REJECT",
 	}, doc.Rules)

@@ -6,7 +6,7 @@ checks, code generation, and the project conventions.
 ## Prerequisites
 
 - **Go 1.25+**
-- **Docker** — only for the black-box API tests (`apitest`), which spin up real 3x-ui panels.
+- **Docker** — required for `make lint` (pinned `golangci-lint` container) and the black-box API tests (`apitest`), which spin up real 3x-ui panels.
 - A 3x-ui panel is **not** required for local development: the admin UI and the routing
   builder work against an empty store; you only need a panel to provision real users.
 
@@ -31,8 +31,8 @@ A `Makefile` wraps the common tasks:
 
 ```sh
 make generate     # go generate ./...  (mockgen + ogen)
-make lint         # golangci-lint
-make test         # unit tests (go test ./...)
+make lint         # golangci-lint (in Docker, matches CI)
+make test         # unit tests (go test -race ./...)
 make integration  # integration tests (-tags integration)
 make apitest      # black-box API tests against real 3x-ui in Docker
 make all          # generate + lint + test + integration + apitest
@@ -83,12 +83,7 @@ Every PR leaves a trail:
 - **`CHANGELOG.md`** — one entry per PR, reverse-chronological:
   `## YYYY-MM-DD — <short title> (#PR)` + 1–2 lines, plus a link to the archived OpenSpec
   change if there is one.
-- **OpenSpec** (`openspec/`) — for non-trivial changes (a design decision / trade-off), plan
-  it as an OpenSpec change: `openspec/changes/<slug>/` with `proposal.md` / `design.md` /
-  `tasks.md` and spec deltas, then archive it under `openspec/changes/archive/` and update the
-  affected `openspec/specs/`. Drive it with the `/opsx:*` slash commands (committed under
-  `.claude/`) or the CLI (`npx @fission-ai/openspec`). Validate specs with
-  `openspec validate --specs --strict`.
+- **OpenSpec** (`openspec/`) — **only for non-trivial changes** involving design decisions or behavioral trade-offs (small bug fixes, doc edits, and minor chores only need a `CHANGELOG.md` entry). Plan larger changes under `openspec/changes/<slug>/` with `proposal.md` / `design.md` / `tasks.md` and spec deltas, then archive under `openspec/changes/archive/` and update `openspec/specs/`. Drive it with `/opsx:*` or `npx @fission-ai/openspec`, and validate with `openspec validate --specs --strict`.
 - The living behavior contract is `openspec/specs/<capability>/spec.md`; keep it in sync when
   behavior changes. OpenSpec replaces the former ADR process (the old `docs/decisions/` catalog
   was removed; do not add new ADRs). This migration's own record is the archived change

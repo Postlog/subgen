@@ -3,6 +3,9 @@ contact_links:
   - name: Questions & Setup Help (Discussions)
     url: https://github.com/Postlog/subgen/discussions
     about: Ask questions about 3x-ui setup, Mihomo routing, Docker, or MCP clients.
-  - name: Architecture & Operations Docs
+  - name: Architecture & 3x-ui Compatibility Docs
     url: https://github.com/Postlog/subgen/blob/main/docs/subgen.md
-    about: Read the design rationale, 3x-ui compatibility matrix, and MCP setup guide.
+    about: Read the system design, routing model, and 3x-ui compatibility matrix.
+  - name: Built-in MCP Server & OAuth 2.1 Guide
+    url: https://github.com/Postlog/subgen/blob/main/docs/mcp.md
+    about: Set up Claude Code, Codex CLI, Antigravity, or Gemini Web Connector with /mcp.

@@ -1,14 +1,12 @@
 <div align="center">
 
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="internal/handlers/web/static/logo.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/logo-light.svg">
-  <img alt="subgen" src="internal/handlers/web/static/logo.svg" height="52">
-</picture>
-
-<br><br>
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="internal/handlers/web/static/logo.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/img/logo-light.svg">
+    <img alt="subgen" src="internal/handlers/web/static/logo.svg" height="52">
+  </picture>
+</h1>
 
 **Turn your [3x-ui](https://github.com/MHSanaei/3x-ui) fleet into a full [mihomo](https://github.com/MetaCubeX/mihomo) (Clash.Meta) subscription platform.**  
 Visual routing, live providers, user & device tracking, and built-in MCP AI control — in one self-hosted binary.
@@ -58,7 +56,7 @@ Visual routing, live providers, user & device tracking, and built-in MCP AI cont
 
 ## Why subgen?
 
-3x-ui's built-in Clash subscription only outputs a **flat `proxies:` list** — no proxy-groups, no routing rules, no rule-providers, and no multi-panel aggregation. Hand-editing YAML per client or juggling subconverter templates does not scale.
+3x-ui's built-in Clash subscription only outputs a **flat `proxies:` list** — no proxy-groups, no routing rules, no rule-providers, and no multi-panel aggregation. Unlike stateless format converters such as **subconverter** or **Sub-Store**, `subgen` also owns multi-panel user provisioning, typed referentially safe routing, mirrored/authored rule-providers, and per-device freshness tracking in one binary.
 
 | | Plain 3x-ui subscription | **subgen** |
 | --- | --- | --- |
@@ -121,7 +119,7 @@ Set `SUBGEN_MCP_ENABLED=true` to expose a stateless **Streamable HTTP** MCP serv
 
 ### Security by Design
 
-- **Built-in OAuth 2.1 + PKCE `S256` + RFC 7591 DCR** — full discovery (`/.well-known/oauth-*`), rotating refresh tokens with reuse detection, and instant session revocation via UI or `subctl`. Optional static Bearer token for CI/CLI scripts.
+- **Built-in OAuth 2.1 + PKCE `S256` + RFC 7591 DCR** — full discovery (`/.well-known/oauth-*`), rotating refresh tokens with reuse detection, and instant session revocation via the Admin API or `subctl`. Optional static Bearer token for CI/CLI scripts.
 - **Least-privilege scopes (`mcp:read` < `mcp:write` < `mcp:admin`)** — capped globally by `SUBGEN_MCP_MAX_SCOPE`; the interactive consent screen pre-selects only `mcp:read`.
 - **Secrets never leave the server** — `SUBGEN_SECRET`, admin credentials, and 3x-ui panel API tokens are write-only and never returned by any REST, UI, or MCP tool.
 
@@ -264,11 +262,11 @@ Bootstrap settings live in `.env` (copy from [`.env.example`](.env.example)); al
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `SUBGEN_SECRET` | **yes** | — | HMAC-SHA256 key for `/sub` tokens & admin sessions (`openssl rand -hex 32`). |
-| `SUBGEN_ADMIN_PASSWORD` | **yes** | — | Admin panel password (empty disables `/admin`). |
+| `SUBGEN_ADMIN_PASSWORD` | **yes** | — | Admin panel password (gates `/admin` and `/admin/api/*`). |
+| `SUBGEN_PUBLIC_BASE` | **yes** | — | External base URL (`http(s)://host[:port]`) embedded in subscription & live provider links. |
 | `SUBGEN_ADMIN_USER` | no | `admin` | Admin login username. |
-| `SUBGEN_LISTEN` | no | `0.0.0.0:2097` | Listen address (use `127.0.0.1:2097` locally). |
-| `SUBGEN_PUBLIC_BASE` | no | — | External base URL embedded in subscription links (e.g. `https://sub.example.com:2097`). |
-| `SUBGEN_TLS_CERT` / `KEY` | no | — | Paths to TLS cert & key (leave both empty for plain HTTP). |
+| `SUBGEN_LISTEN` | no | `0.0.0.0:2097` | Listen address (use `127.0.0.1:2097` for local bare-metal, `0.0.0.0:2097` inside Docker). |
+| `SUBGEN_TLS_CERT` / `KEY` | no | — | Paths to TLS cert & key (leave both empty for plain HTTP / reverse proxy). |
 
 <details>
 <summary>Advanced, reverse-proxy &amp; MCP variables</summary>
@@ -288,6 +286,38 @@ See [`.env.example`](.env.example) for the complete list including OAuth 2.1 DCR
 
 ---
 
+## FAQ
+
+<details>
+<summary><strong>Does subgen work with 3x-ui 2.x or other x-ui forks?</strong></summary>
+
+No — `subgen` requires [`MHSanaei/3x-ui`](https://github.com/MHSanaei/3x-ui) `>= 3.1.0`, which introduced Bearer API tokens and native multi-inbound client identities (`/panel/api/clients/*`). You can still boot the admin UI and test the Mihomo routing builder with no 3x-ui panel connected.
+
+</details>
+
+<details>
+<summary><strong>How is subgen different from subconverter or Sub-Store?</strong></summary>
+
+`subconverter` and `Sub-Store` convert or aggregate existing subscription URLs. `subgen` sits directly on top of your 3x-ui panels: it provisions VLESS clients across your fleet, lets you design typed Mihomo proxy-groups and rules visually, mirrors blocked rulesets, serves live per-user `proxy-providers`, and tracks client device freshness.
+
+</details>
+
+<details>
+<summary><strong>What happens when GitHub or an upstream ruleset host is blocked?</strong></summary>
+
+Enable mirroring on any external rule-provider: `subgen` caches the file locally, refreshes it every 5 minutes via cron (optionally routed through a dynamic SOCKS5/HTTP outbound proxy), and keeps serving the last valid copy during upstream outages.
+
+</details>
+
+<details>
+<summary><strong>Is it safe to enable the built-in MCP server on a public VPS?</strong></summary>
+
+`/mcp` is disabled by default (`SUBGEN_MCP_ENABLED=false`). When enabled over HTTPS, it requires OAuth 2.1 (PKCE `S256`, CSRF consent defaulting to `mcp:read`, rotating refresh tokens) or a `>= 32`-char static Bearer token, caps permissions via `SUBGEN_MCP_MAX_SCOPE`, and never exposes `SUBGEN_SECRET` or 3x-ui panel tokens to any agent.
+
+</details>
+
+---
+
 ## Documentation
 
 | Resource | What's inside |
@@ -301,8 +331,6 @@ See [`.env.example`](.env.example) for the complete list including OAuth 2.1 DCR
 | [`AGENTS.md`](AGENTS.md) | Codebase map, layering invariants, and engineering conventions |
 | [`openapi/`](openapi) & [`openspec/`](openspec) | OpenAPI contract (`ogen`) and behavioral specifications |
 | [`CHANGELOG.md`](CHANGELOG.md) | Reverse-chronological history of every PR |
-
-Production deploys run via the manual GitHub Actions workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): `gh workflow run deploy.yml -f ref=main` (tests gate the deploy, distroless images build off-node, migrations run before restarting API + cron while `./db` persists).
 
 ---
 

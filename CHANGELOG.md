@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-09 — Fix doc/code drift, Docker+Caddy guide, FAQ, and community health files
+
+Fixed required environment variable documentation (`SUBGEN_ADMIN_PASSWORD` and `SUBGEN_PUBLIC_BASE`) across `README.md` and `.env.example`, corrected the Docker Compose + Caddy reverse-proxy and `SUBGEN_TRUSTED_PROXIES` guidance in `docs/deployment.md` and `docs/mcp.md`, clarified MCP session revocation (`Admin API` / `subctl`) and `subctl` runtime availability, replaced the `0644` TLS key permission comment in `docker-compose.prod.yml` with least-privilege `0640`/`0600` guidance, wrapped the README logo in `<h1>`, added an FAQ and `subconverter`/`Sub-Store` comparison, synced `CONTRIBUTING.md`, `AGENTS.md`, and `.github/ISSUE_TEMPLATE/config.yml`, added `.github/dependabot.yml` and `CODE_OF_CONDUCT.md`, and replaced a residual domain in `internal/mihomo/render/render_test.go`.
+
 ## 2026-12-09 — Overhaul README, docs, branding, and GitHub community standards
 
 Rewrote `README.md` into a streamlined, visitor-first showcase with a shared vector SVG wordmark (`internal/handlers/web/static/logo.svg`, reused in the admin header, login page, and README alongside a light-theme variant), an animated WebP hero UI carousel, a problem/solution & stack compatibility overview (`MHSanaei/3x-ui >= 3.1.0`), a dedicated MCP & OAuth 2.1 showcase (prompts, 39-tool matrix, security model, client snippets), a 15-second local Quick Start, and fresh Retina screenshots in a collapsible UI tour. Split and modernized `docs/` (`docs/mcp.md`, `docs/deployment.md`, `docs/subgen.md`, `docs/xui-and-ops.md`), removed operator-specific host/domain references across docs and placeholders, refreshed `docs/img/social-preview.png` (`1280x640`), updated `CONTRIBUTING.md` and `AGENTS.md`, and added `SECURITY.md`, GitHub issue forms, and a PR template.

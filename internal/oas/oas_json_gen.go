@@ -1091,11 +1091,16 @@ func (s *ConfigSchemaOKActionsItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("label")
 		e.Str(s.Label)
 	}
+	{
+		e.FieldStart("canLiveInProvider")
+		e.Bool(s.CanLiveInProvider)
+	}
 }
 
-var jsonFieldsNameOfConfigSchemaOKActionsItem = [2]string{
+var jsonFieldsNameOfConfigSchemaOKActionsItem = [3]string{
 	0: "kind",
 	1: "label",
+	2: "canLiveInProvider",
 }
 
 // Decode decodes ConfigSchemaOKActionsItem from json.
@@ -1131,6 +1136,18 @@ func (s *ConfigSchemaOKActionsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"label\"")
 			}
+		case "canLiveInProvider":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.CanLiveInProvider = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"canLiveInProvider\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -1141,7 +1158,7 @@ func (s *ConfigSchemaOKActionsItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -1315,6 +1332,10 @@ func (s *ConfigSchemaOKProxyGroupTypesItem) encodeFields(e *jx.Encoder) {
 		e.Bool(s.UsesTolerance)
 	}
 	{
+		e.FieldStart("preservesOrder")
+		e.Bool(s.PreservesOrder)
+	}
+	{
 		e.FieldStart("items")
 		e.ArrStart()
 		for _, elem := range s.Items {
@@ -1324,11 +1345,12 @@ func (s *ConfigSchemaOKProxyGroupTypesItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConfigSchemaOKProxyGroupTypesItem = [4]string{
+var jsonFieldsNameOfConfigSchemaOKProxyGroupTypesItem = [5]string{
 	0: "type",
 	1: "usesHealthCheck",
 	2: "usesTolerance",
-	3: "items",
+	3: "preservesOrder",
+	4: "items",
 }
 
 // Decode decodes ConfigSchemaOKProxyGroupTypesItem from json.
@@ -1376,8 +1398,20 @@ func (s *ConfigSchemaOKProxyGroupTypesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"usesTolerance\"")
 			}
-		case "items":
+		case "preservesOrder":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.PreservesOrder = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"preservesOrder\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Items = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -1406,7 +1440,7 @@ func (s *ConfigSchemaOKProxyGroupTypesItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

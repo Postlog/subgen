@@ -112,9 +112,9 @@ Rendering SHALL emit an authored rule-provider as a `classical`/`text` HTTP prov
 
 Rendering SHALL deliver subscriber nodes through per-token HTTP `proxy-providers` with digest-scoped
 `path:` values and the config's `proxiesInterval`:
-- each proxy-group with inbound members that does not require ordered inbound wrapping SHALL reference its collision-free `group-<name>` provider via `use:` with no client-side `filter:` regex, propagating `health-check:` for health-check group types (`url-test`, `fallback`, `load-balance`), setting `exclude-filter: ^__subgen_empty__$` when mixed with static `proxies:`, emitting `hidden: true` when the group's `hidden` flag is enabled, and setting `default-selected` on `select` groups to the explicitly marked default member's effective name when available to the subscriber,
-- each mixed ordered proxy-group (`select`, `fallback`, or `relay`) where an inbound member precedes a static member SHALL preserve exact operator-defined member order by emitting all resolved members into `proxies:` and wrapping each subscriber-available inbound in a `hidden: true` `select` wrapper group backed by its shared live `/proxies/inbounds/{id}` provider (named with the member's effective display name — member alias, else config inbound alias, else node inbound name — and deduplicated by display name for `select` groups, or named `_inbound_<id>` for `fallback`/`relay`), omitting inbounds unavailable to the subscriber, omitting redundant provider-level `health-check:`, setting `exclude-filter: ^__subgen_empty__$` plus `empty-fallback: REJECT` so revoked inbounds fail closed on Mihomo v1.19+, and emitting `default-selected` on `select` groups only when an explicit default member is configured and available,
-- each direct `PolicyInbound` routing rule target available to the subscriber SHALL synthesize (or reuse) the anonymous `hidden: true` `select` wrapper group `_inbound_<id>` backed by the same shared `inbound-<id>` provider (with `exclude-filter: ^__subgen_empty__$` and `empty-fallback: REJECT`),
+- no proxy-group SHALL synthesize per-inbound wrapper groups; every group with inbound members SHALL reference its collision-free `group-<name>` provider via `use:` with no client-side `filter:` regex, propagating `health-check:` for health-check group types (`url-test`, `fallback`, `load-balance`), emitting `hidden: true` when the group's `hidden` flag is enabled, and setting `default-selected` on `select` groups to the explicitly marked default member's effective name when available to the subscriber,
+- in ordered groups (`select`, `fallback`, `relay`) with inbound members, any member through the last static-only member (nested group, `PASS`, `REJECT-DROP`, `REJECT-NO-DROP`) SHALL stay in static `proxies:` (with `exclude-filter: ^__subgen_empty__$` added on the group), while all trailing provider-native members (inbounds, `DIRECT`, `REJECT`, with optional member aliases) SHALL be delivered live inside `group-<name>` in exact saved order,
+- each direct `PolicyInbound` routing rule target available to the subscriber SHALL synthesize (or reuse) the anonymous `hidden: true` `select` wrapper group `_inbound_<id>` backed by `inbound-<id>` (with `exclude-filter: ^__subgen_empty__$` and `empty-fallback: REJECT`),
 - configs with no groups and no direct inbound rule targets SHALL emit a general `proxies` provider pointing at `/sub/mihomo/{token}/proxies`.
 
 #### Scenario: Group provider with health-check and direct fallback
@@ -122,10 +122,10 @@ Rendering SHALL deliver subscriber nodes through per-token HTTP `proxy-providers
 - **WHEN** a `url-test` group references inbound members and a subscriber has assigned proxies
 - **THEN** `proxy-providers` defines `group-<name>` with `health-check.enable: true` and `url` pointing to `/sub/mihomo/{token}/proxies/groups/{name}`, and the group uses `use: [group-<name>]`
 
-#### Scenario: Mixed ordered select group preserves operator member order
+#### Scenario: Ordered select or fallback group with inbounds and DIRECT/REJECT stays fully live
 
-- **WHEN** a `select` group places one or more inbound members before a static member (e.g. `[VLESS, Hysteria2, DIRECT]`)
-- **THEN** rendering emits all resolved members into `proxies:` in exact operator order, wraps each subscriber-available inbound in a deduplicated `hidden: true` `select` wrapper carrying its effective display name and backed by `inbound-<id>`, and omits `default-selected` unless an explicit default member is configured
+- **WHEN** a `select` or `fallback` group mixes inbound members with `DIRECT` or `REJECT` (e.g. `[VLESS, Hysteria2, DIRECT("No VPN")]`)
+- **THEN** rendering emits no hidden inbound or alias wrapper groups, places only `use: [group-<name>]` on the group, and `/proxies/groups/{name}` serves the inbounds and native `type: direct`/`type: reject` entries in exact saved order
 
 #### Scenario: Direct inbound rule target uses hidden wrapper
 

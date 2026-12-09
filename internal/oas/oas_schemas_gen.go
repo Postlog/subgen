@@ -414,8 +414,9 @@ func (s *ConfigSchemaOK) SetGeneratedKeys(val []string) {
 func (*ConfigSchemaOK) configSchemaRes() {}
 
 type ConfigSchemaOKActionsItem struct {
-	Kind  string `json:"kind"`
-	Label string `json:"label"`
+	Kind              string `json:"kind"`
+	Label             string `json:"label"`
+	CanLiveInProvider bool   `json:"canLiveInProvider"`
 }
 
 // GetKind returns the value of Kind.
@@ -428,6 +429,11 @@ func (s *ConfigSchemaOKActionsItem) GetLabel() string {
 	return s.Label
 }
 
+// GetCanLiveInProvider returns the value of CanLiveInProvider.
+func (s *ConfigSchemaOKActionsItem) GetCanLiveInProvider() bool {
+	return s.CanLiveInProvider
+}
+
 // SetKind sets the value of Kind.
 func (s *ConfigSchemaOKActionsItem) SetKind(val string) {
 	s.Kind = val
@@ -436,6 +442,11 @@ func (s *ConfigSchemaOKActionsItem) SetKind(val string) {
 // SetLabel sets the value of Label.
 func (s *ConfigSchemaOKActionsItem) SetLabel(val string) {
 	s.Label = val
+}
+
+// SetCanLiveInProvider sets the value of CanLiveInProvider.
+func (s *ConfigSchemaOKActionsItem) SetCanLiveInProvider(val bool) {
+	s.CanLiveInProvider = val
 }
 
 type ConfigSchemaOKProxyGroup struct {
@@ -456,6 +467,7 @@ type ConfigSchemaOKProxyGroupTypesItem struct {
 	Type            string   `json:"type"`
 	UsesHealthCheck bool     `json:"usesHealthCheck"`
 	UsesTolerance   bool     `json:"usesTolerance"`
+	PreservesOrder  bool     `json:"preservesOrder"`
 	Items           []string `json:"items"`
 }
 
@@ -472,6 +484,11 @@ func (s *ConfigSchemaOKProxyGroupTypesItem) GetUsesHealthCheck() bool {
 // GetUsesTolerance returns the value of UsesTolerance.
 func (s *ConfigSchemaOKProxyGroupTypesItem) GetUsesTolerance() bool {
 	return s.UsesTolerance
+}
+
+// GetPreservesOrder returns the value of PreservesOrder.
+func (s *ConfigSchemaOKProxyGroupTypesItem) GetPreservesOrder() bool {
+	return s.PreservesOrder
 }
 
 // GetItems returns the value of Items.
@@ -492,6 +509,11 @@ func (s *ConfigSchemaOKProxyGroupTypesItem) SetUsesHealthCheck(val bool) {
 // SetUsesTolerance sets the value of UsesTolerance.
 func (s *ConfigSchemaOKProxyGroupTypesItem) SetUsesTolerance(val bool) {
 	s.UsesTolerance = val
+}
+
+// SetPreservesOrder sets the value of PreservesOrder.
+func (s *ConfigSchemaOKProxyGroupTypesItem) SetPreservesOrder(val bool) {
+	s.PreservesOrder = val
 }
 
 // SetItems sets the value of Items.

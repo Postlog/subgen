@@ -31,7 +31,11 @@ func build() oas.ConfigSchemaOK {
 
 	actions := make([]oas.ConfigSchemaOKActionsItem, 0, len(mihomo.BuiltinPolicyKinds()))
 	for _, k := range mihomo.BuiltinPolicyKinds() {
-		actions = append(actions, oas.ConfigSchemaOKActionsItem{Kind: string(k), Label: strings.ToUpper(string(k))})
+		actions = append(actions, oas.ConfigSchemaOKActionsItem{
+			Kind:              string(k),
+			Label:             strings.ToUpper(string(k)),
+			CanLiveInProvider: k.CanLiveInProxyProvider(),
+		})
 	}
 
 	rules := make([]oas.ConfigSchemaOKRulesTypesItem, 0, len(mihomo.RuleTypeCatalog()))
@@ -48,7 +52,7 @@ func build() oas.ConfigSchemaOK {
 	for g, o := range mihomo.ProxyGroupTypeCatalog() {
 		groups = append(groups, oas.ConfigSchemaOKProxyGroupTypesItem{
 			Type: g.String(), UsesHealthCheck: o.UsesHealthCheck, UsesTolerance: o.UsesTolerance,
-			Items: categories,
+			PreservesOrder: o.PreservesOrder, Items: categories,
 		})
 	}
 

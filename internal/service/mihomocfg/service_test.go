@@ -76,6 +76,36 @@ func TestService_Validate(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, issues, 2)
 	})
+
+	t.Run("rejects_ordered_inbound_before_group", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		routing := buildRoutingStoreMock(ctrl, func(m *MockroutingStore) {
+			m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(nil)
+		})
+
+		issues, err := New(nil, routing, nil).Validate(t.Context(), mihomo.ConfigDraft{
+			Groups: []mihomo.GroupDraft{
+				{Name: "Sub", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{{Kind: mihomo.PolicyDirect}}},
+				{
+					Name: "Auto", Type: mihomo.GroupFallback,
+					Members: []mihomo.RefDraft{
+						{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(1))},
+						{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(0)},
+					},
+				},
+			},
+			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
+		})
+		require.NoError(t, err)
+		require.Len(t, issues, 1)
+		assert.Equal(t, "validation_error", issues[0].Code)
+
+		issue, ok := ClassifyValidationErr(mihomo.ErrGroupInboundBeforeStatic)
+		assert.True(t, ok)
+		assert.Equal(t, issues[0].Message, issue.Message)
+	})
 }
 
 func TestService_Save_And_Patch(t *testing.T) {

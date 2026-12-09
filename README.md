@@ -16,13 +16,13 @@ Visual routing builder · Live proxy-providers · Rule-provider mirroring · One
 
 </div>
 
-![subgen visual routing builder — rules, rule-providers, and base YAML](docs/img/mihomo_config_overview_2.png)
+![subgen visual routing builder — proxy-groups, member aliases, and default selection](docs/img/hero_routing_builder.png)
 
 ---
 
 ## Why subgen?
 
-3x-ui's built-in Clash subscription only outputs a **flat `proxies:` list** — no proxy-groups, no split-tunneling, no ad-blocking, and no multi-panel aggregation. Writing YAML by hand or gluing together subconverter templates does not scale.
+3x-ui's built-in Clash subscription only outputs a **flat `proxies:` list** — no proxy-groups, no routing rules, no rule-providers, and no multi-panel aggregation. Writing YAML by hand or gluing together subconverter templates does not scale.
 
 | | Plain 3x-ui subscription | **subgen** |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Visual routing builder · Live proxy-providers · Rule-provider mirroring · One
 
 - **Visual Mihomo Routing Builder** — Build `proxy-groups` (`select`, `url-test`, `fallback`, `load-balance`, `relay`, hidden groups, member aliases, explicit `default-selected`) and recursive `AND`/`OR`/`NOT` rules with drag-and-drop, block copy/paste/undo across configs, live validation, and a Monaco YAML editor for base settings.
 - **Referentially Safe Per-User Configs** — Rules and group members share one typed `PolicyRef` model (built-in policy, inbound by ID, or group). Inbounds a subscriber doesn't have are automatically dropped at render time, and any user can fork the shared base into an independent custom config.
-- **Multi-Panel 3x-ui Fleet & Provisioning** — Connect any number of 3x-ui (`>= 3.1.0`) panels via Bearer API. Import VLESS (REALITY with `X25519MLKEM768`, XHTTP, per-inbound UDP policy) and Hysteria2 inbounds, override L4 SNI `public_port`, provision users across multiple panels in one click, and view live panel traffic.
+- **Multi-Panel 3x-ui Fleet & Provisioning** — Connect any number of 3x-ui (`>= 3.1.0`) panels via Bearer API. Import VLESS inbounds from panels (REALITY with `X25519MLKEM768`, XHTTP, per-inbound UDP policy) or configure Hysteria2 manually, override L4 SNI `public_port`, provision users across multiple panels in one click, and view live panel traffic.
 - **Live Proxy-Providers & Device Tracking** — Deliver subscriber nodes via server-filtered HTTP `proxy-providers` (`/sub/mihomo/{token}/proxies*`), generate one-tap `clashmi://` deeplinks, and track every subscriber device (`X-HWID` custom labels + SHA-256 delivery digest freshness).
 - **Unbreakable Rule-Providers & Outbound Proxies** — Mirror upstream `.mrs`/`.yaml`/`.txt` rulesets through subgen with background cron refresh, author your own live classical rule lists directly in the UI, and route panel or mirror fetches through dynamic `http`/`https`/`socks5` outbound proxies.
 - **Built-in MCP Server & OAuth 2.1** — Optional stateless Streamable HTTP `/mcp` endpoint with **39 typed, scoped tools** (`mcp:read` / `mcp:write` / `mcp:admin`) for Claude Code, Codex CLI, Antigravity, and Gemini Web Connector.
@@ -74,7 +74,7 @@ Compose runs one-shot migrations first, then starts the API and the 5-minute rul
 ### First 3 steps in `/admin`
 
 1. **Explore the Routing Builder (`Mihomo config`)** — Create a `select` or `url-test` proxy-group, add a nested `AND` rule or an authored rule-provider, and see live validation before saving.
-2. **Connect a 3x-ui Panel (`Nodes`)** — Add a node using its Bearer API token (`x-ui setting -getApiToken`) and import its VLESS / Hysteria2 inbounds.
+2. **Connect a 3x-ui Panel (`Nodes`)** — Add a node using its Bearer API token (`x-ui setting -getApiToken`) and import its VLESS inbounds (or add Hysteria2 manually).
 3. **Provision a Subscriber (`Users`)** — Create a user, pick their inbounds across your fleet, and copy their tokenized Mihomo URL or one-tap **ClashMi** deeplink.
 
 Edits take effect on the very next `/sub` request — no restarts, no config files to edit. To inspect rendered output from the terminal:
@@ -88,22 +88,47 @@ go run ./cmd/subctl -print <subId>     # render a subscriber's YAML to stdout
 
 ## UI Tour
 
-A dark, mobile-responsive Vue 3 SPA modeled after 3x-ui v3 (Ant Design dark).
-
-| Visual `proxy-groups` builder | Users, live traffic & subscriptions |
-| --- | --- |
-| ![Mihomo proxy-groups builder](docs/img/mihomo_config_overview_1.png) | ![Users overview](docs/img/users_overview.png) |
-
-| Multi-panel node registry | Rule-provider mirroring & live check |
-| --- | --- |
-| ![Nodes overview](docs/img/nodes_overview.png) | ![Rule-provider editor](docs/img/mihomo_rule_provider_config.png) |
+A dark, mobile-responsive Vue 3 SPA modeled after 3x-ui v3 (Ant Design dark). Expand any view below to inspect it:
 
 <details>
-<summary>More screenshots (Node & User editors)</summary>
+<summary><strong>Routing rules &amp; rule-providers</strong> — nested <code>AND</code>/<code>OR</code>/<code>NOT</code> logic, UDP guard, authored &amp; mirrored lists</summary>
 
-| Add / edit a node & inbounds | Assign a user's inbounds |
-| --- | --- |
-| ![Edit node](docs/img/node_conifg.png) | ![Edit user](docs/img/user_config.png) |
+![Routing rules and rule-providers](docs/img/ui_rules_providers.png)
+
+</details>
+
+<details>
+<summary><strong>Users &amp; live traffic</strong> — multi-node assignments, real-time panel traffic, and device freshness</summary>
+
+![Users overview](docs/img/ui_users.png)
+
+</details>
+
+<details>
+<summary><strong>Per-device tracking</strong> — named ClashMi devices (<code>X-HWID</code>) with delivered revision &amp; outdated alerts</summary>
+
+![Subscription clients and named devices](docs/img/ui_user_devices.png)
+
+</details>
+
+<details>
+<summary><strong>Multi-region 3x-ui fleet</strong> — VLESS REALITY / XHTTP, L4 SNI public ports, and Hysteria2</summary>
+
+![Nodes fleet](docs/img/ui_nodes.png)
+
+</details>
+
+<details>
+<summary><strong>Authored rule-provider editor</strong> — author and serve live classical rule lists straight from subgen</summary>
+
+![Authored rule-provider editor](docs/img/ui_rule_provider.png)
+
+</details>
+
+<details>
+<summary><strong>Dynamic outbound proxies</strong> — SOCKS5/HTTP egress routing for 3x-ui panels and rule mirrors</summary>
+
+![Outbound proxies dialog](docs/img/ui_proxies.png)
 
 </details>
 

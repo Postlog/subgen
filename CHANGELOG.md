@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-09 — Overhaul README into a concise product showcase
+
+Rewrote `README.md` into a streamlined, visitor-first showcase with a problem/solution comparison table, updated feature highlights (live proxy-providers, authored rule-providers, dynamic outbound proxies, device freshness tracking, and the 39-tool MCP server), 60-second Local/Docker quick start with a 3-step `/admin` walkthrough, compact UI tour, and collapsible advanced configuration.
+
 ## 2026-12-09 — Revert rematch UDP guards on PASS select groups
 
 Revert #167 so rendered Mihomo subscriptions once again never emit top-level `proxies:` or `type: rematch` outbounds. Emitting top-level `proxies:` triggered ClashMi's default `appendApplePushRules` on iOS/macOS to pull synthetic `rematch` entries into the `Apple Push Notification` URLTest group, and `type: rematch` causes a hard config parse error on Mihomo cores older than `v1.19.28`. Returns `blockUnsupportedUDP` behavior on `PASS`-capable groups to #166 (skip adjacent UDP guards on `PASS`-capable targets while keeping UDP rejection guards on all other rules).

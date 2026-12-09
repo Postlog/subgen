@@ -301,4 +301,4 @@ Production deploys run via the manual GitHub Actions workflow ([`.github/workflo
 
 ---
 
-[MIT License](LICENSE) © postlog · Go 1.25 · [CI Status](https://github.com/Postlog/subgen/actions/workflows/ci.yml)
+[MIT License](LICENSE) © postlog

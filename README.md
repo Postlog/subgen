@@ -164,7 +164,7 @@ See [`docs/mcp.md`](docs/mcp.md) for static Bearer auth, reverse-proxy headers, 
 
 > **No 3x-ui panel required to try it.** Boot the admin panel against an empty SQLite store and play with the visual routing builder right away — connect real 3x-ui panels whenever you're ready.
 
-### Option A: Try locally in 15 seconds (Go 1.25+)
+### Option A: Try locally in 15 seconds (Go 1.27+)
 
 ```sh
 git clone https://github.com/Postlog/subgen.git && cd subgen

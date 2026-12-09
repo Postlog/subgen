@@ -48,7 +48,7 @@ All tools follow structured input/output schemas and return typed error envelope
 
 ## Connecting MCP Clients
 
-For remote OAuth clients (especially **Gemini Web Connector**), expose `subgen` over public HTTPS on port `443` with a trusted CA certificate — for example behind Caddy or Nginx forwarding `https://sub.example.com` to `http://127.0.0.1:2097` with `SUBGEN_TRUSTED_PROXIES=127.0.0.1/32`.
+For remote OAuth clients (especially **Gemini Web Connector**), expose `subgen` over public HTTPS on port `443` with a trusted CA certificate — for example behind Caddy or Nginx forwarding `https://sub.example.com` to `http://127.0.0.1:2097` (set `SUBGEN_TRUSTED_PROXIES=127.0.0.1/32` for bare-metal or the Docker bridge CIDR such as `172.16.0.0/12` when running `subgen` in Docker — see [`docs/deployment.md`](deployment.md#option-1-behind-caddy-recommended)).
 
 ### Claude Code
 

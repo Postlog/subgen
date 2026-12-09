@@ -31,8 +31,8 @@ services:
       - "2097:2097"
     volumes:
       - ./db:/app/db
-      # TLS cert dir on the host (acme.sh), read-only. CERT_HOST_DIR is read from
-      # .env (rendered from the CERT_HOST_DIR Variable) so moving servers is a
-      # Variable change, not a file edit. The nonroot container (uid 65532) reads it
-      # via the privkey's 644 perms (acme --reloadcmd keeps them).
+      # TLS cert dir on the host (e.g. acme.sh), mounted read-only. CERT_HOST_DIR is
+      # read from .env so moving servers is a Variable change, not a file edit. Grant
+      # read access to uid/gid 65532 only (e.g. chgrp 65532 + chmod 0640 on privkey,
+      # or copy into a 65532-owned dir with 0600 — never world-readable 0644).
       - ${CERT_HOST_DIR:?set CERT_HOST_DIR in .env}:/certs:ro

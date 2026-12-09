@@ -81,7 +81,9 @@ Load the matching skill or reference doc when working in that area:
 | Admin Vue 3 SPA, static serving, Monaco/UMD order, Ant dark theme | [`.agents/skills/subgen-frontend-ui/SKILL.md`](.agents/skills/subgen-frontend-ui/SKILL.md) |
 | Go unit tests (table-driven, `testify`, `gomock`, `buildXxxMock`) | [`.agents/skills/go-unit-tests/SKILL.md`](.agents/skills/go-unit-tests/SKILL.md) |
 | OpenSpec workflow (`/opsx:*`) | [`.agents/skills/openspec-propose/SKILL.md`](.agents/skills/openspec-propose/SKILL.md) (and sibling `openspec-*` skills) |
-| 3x-ui v3 API quirks, client identity model, Mac dev gotchas, Docker deploy | [`docs/xui-and-ops.md`](docs/xui-and-ops.md) |
+| 3x-ui v3 API quirks, client identity model, local troubleshooting | [`docs/xui-and-ops.md`](docs/xui-and-ops.md) |
+| Built-in MCP server, OAuth 2.1 security, client configs | [`docs/mcp.md`](docs/mcp.md) |
+| Production deployment, Docker Compose, reverse proxy & TLS, `subctl` | [`docs/deployment.md`](docs/deployment.md) |
 
 ## Maintaining agent instructions (3-tier rule)
 

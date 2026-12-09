@@ -9,11 +9,38 @@ Visual routing, auto-updating subscriptions, live user stats, and AI control —
 
 </div>
 
-| | |
-| --- | --- |
-| **🎛️ Visual Routing Builder**<br>Drag-and-drop proxy-groups and nested `AND`/`OR`/`NOT` rules — no hand-written YAML. | **🌐 Multi-Panel 3x-ui Fleet**<br>Unite all your 3x-ui panels into one subscription link with one-click user provisioning. |
-| **📊 Users, Traffic & Devices**<br>Live panel traffic, named client devices (`X-HWID`), and instant alerts for outdated configs. | **⚡ Live Proxy & Rule Providers**<br>Push node and rule updates automatically. Mirror blocked rulesets or author your own lists. |
-| **🤖 Built-in MCP Server**<br>Manage your whole fleet from Claude Code, Codex, Antigravity, or Gemini via 39 scoped tools. | **📦 Single Binary, 60s Tryout**<br>Pure-Go SQLite and embedded dark UI. Boot empty and try the routing builder with no 3x-ui. |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🎛️ Visual Routing Builder</h4>
+      <em>Drag-and-drop proxy-groups and nested <code>AND</code>/<code>OR</code>/<code>NOT</code> rules — no hand-written YAML.</em>
+    </td>
+    <td width="50%" valign="top">
+      <h4>🌐 Multi-Panel 3x-ui Fleet</h4>
+      <em>Unite all your 3x-ui panels into one subscription link with one-click user provisioning.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>📊 Users, Traffic &amp; Devices</h4>
+      <em>Live panel traffic, named client devices (<code>X-HWID</code>), and instant alerts for outdated configs.</em>
+    </td>
+    <td width="50%" valign="top">
+      <h4>⚡ Live Proxy &amp; Rule Providers</h4>
+      <em>Push node and rule updates automatically. Mirror blocked rulesets or author your own lists.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🤖 Built-in MCP Server</h4>
+      <em>Manage your whole fleet from Claude Code, Codex, Antigravity, or Gemini via 39 scoped tools.</em>
+    </td>
+    <td width="50%" valign="top">
+      <h4>📦 Single Binary, 60s Tryout</h4>
+      <em>Pure-Go SQLite and embedded dark UI. Boot empty and try the routing builder with no 3x-ui.</em>
+    </td>
+  </tr>
+</table>
 
 ![subgen visual routing builder — proxy-groups, member aliases, and default selection](docs/img/hero_routing_builder.png)
 

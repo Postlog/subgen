@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-09 — Canonicalize all skills under `.agents/skills/` and symlink `CLAUDE.md`
+
+Moved `go-unit-tests` and `openspec-*` skills from `.claude/skills/` into `.agents/skills/` so all 11 skills live canonically in `.agents/skills/` with relative symlinks in `.claude/skills/`, and replaced `CLAUDE.md` with a symlink to `AGENTS.md`.
+
 ## 2026-12-09 — Fix doc/code drift, Docker+Caddy guide, FAQ, and community health files
 
 Fixed required environment variable documentation (`SUBGEN_ADMIN_PASSWORD` and `SUBGEN_PUBLIC_BASE`) across `README.md` and `.env.example`, corrected the Docker Compose + Caddy reverse-proxy and `SUBGEN_TRUSTED_PROXIES` guidance in `docs/deployment.md` and `docs/mcp.md`, clarified MCP session revocation (`Admin API` / `subctl`) and `subctl` runtime availability, replaced the `0644` TLS key permission comment in `docker-compose.prod.yml` with least-privilege `0640`/`0600` guidance, wrapped the README logo in `<h1>`, added an FAQ and `subconverter`/`Sub-Store` comparison, synced `CONTRIBUTING.md`, `AGENTS.md`, and `.github/ISSUE_TEMPLATE/config.yml`, added `.github/dependabot.yml` and `CODE_OF_CONDUCT.md`, and replaced a residual domain in `internal/mihomo/render/render_test.go`.

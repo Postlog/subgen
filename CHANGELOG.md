@@ -6,7 +6,7 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-09 — Remove live-breaking group inbound wrappers and enforce ordered group validation
+## 2026-12-09 — Remove live-breaking group inbound wrappers and enforce ordered group validation (#185)
 
 Remove all hidden per-inbound wrapper groups from proxy-groups (`needsOrderedInboundWrappers`, `ensureNamed`, `UsesNamedInboundWrappers`) and the synthetic `__subgen_inbound_<id>__` leaf proxy name introduced in #163/#182, which froze group membership/order against live proxy-provider updates and produced broken chains (`<wrapper> -> __subgen_inbound_<id>__`), `Selector` types, and disabled per-node delay tests in ClashMi. In ordered groups (`select`, `fallback`, `relay`), trailing `DIRECT` and `REJECT` members (with optional aliases) are now emitted natively inside `use: [group-<name>]` so groups like `[VLESS, Hysteria2, "No VPN" (DIRECT)]` stay 100% live and wrapper-free; placing an `inbound` before a static-only member (nested `group`, `PASS`, `REJECT-DROP`, `REJECT-NO-DROP`) is now rejected during editing (schema-driven `preservesOrder` / `canLiveInProvider` inline validation in the admin SPA) and on save/validate (`ErrGroupInboundBeforeStatic` across HTTP API and MCP). Per-inbound `/proxies/inbounds/{id}` providers remain exclusively for direct top-level `PolicyInbound` routing rules and again render the subscriber's human display name/alias. See [`openspec/changes/archive/2026-12-09-remove-ordered-inbound-wrappers/`](openspec/changes/archive/2026-12-09-remove-ordered-inbound-wrappers/).
 

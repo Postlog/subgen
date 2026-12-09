@@ -42,7 +42,7 @@ Visual routing, auto-updating subscriptions, live user stats, and AI control —
   </tr>
 </table>
 
-![subgen visual routing builder — proxy-groups, member aliases, and default selection](docs/img/hero_routing_builder.png)
+![subgen admin panel tour — routing builder, rules, users, devices, fleet, and outbound proxies](docs/img/hero_tour.webp)
 
 ---
 
@@ -102,7 +102,14 @@ go run ./cmd/subctl -print <subId>     # render a subscriber's YAML to stdout
 
 ## UI Tour
 
-A dark, mobile-responsive Vue 3 SPA modeled after 3x-ui v3 (Ant Design dark). Expand any view below to inspect it:
+A dark, mobile-responsive Vue 3 SPA modeled after 3x-ui v3 (Ant Design dark). Expand any static view below to inspect it in full resolution:
+
+<details>
+<summary><strong>Visual proxy-groups builder</strong> — <code>select</code> / <code>url-test</code> / <code>fallback</code>, member aliases, defaults, and hidden groups</summary>
+
+![Visual proxy-groups builder](docs/img/hero_routing_builder.png)
+
+</details>
 
 <details>
 <summary><strong>Routing rules &amp; rule-providers</strong> — nested <code>AND</code>/<code>OR</code>/<code>NOT</code> logic, UDP guard, authored &amp; mirrored lists</summary>

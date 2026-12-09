@@ -50,6 +50,7 @@ apitest/                      — black-box testify suites (auth, config, mcp, n
 - **Sentinel errors & handler-only logging:** Domain errors are sentinel constants in `internal/entity` or `internal/mihomo` (never interpolate values, never put human text in lower layers). Lower layers wrap technical errors (`fmt.Errorf("dep.Method: %w", err)`). Handlers map known sentinels to typed 4xx with local English constants (`slog.Warn`) and return infra errors as 5xx (`slog.Error`); DB errors are never 400.
 - **OpenAPI + ogen only:** Never register HTTP routes by hand (only `/admin/static/*` sits beside the ogen root on `http.ServeMux`). Put contract shape in `openapi/`, value validation in the service layer.
 - **API-to-MCP parity in the same PR:** Every operator-facing Admin API, `entity`, `mihomo`, or service change must evaluate and update `internal/mcp/tools/*`, error classifiers, unit tests, `apitest/mcp/`, and docs/specs in the same PR.
+- **Comments explain *why* at the point of surprise:** Don't put all rationale only in function doc comments — place concise inline comments directly above non-obvious branches, ordering dependencies, protocol/client quirks (Mihomo, ClashMi, 3x-ui), and subtle invariants so a reader scanning the implementation immediately sees *why* that line exists and what breaks if it is removed or reordered. Skip comments that merely restate what the code does.
 
 ## Working on a change — worktree, branch, PR
 

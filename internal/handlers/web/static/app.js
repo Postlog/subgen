@@ -27,6 +27,7 @@ const app = createApp({
       liveLoading: false,
       liveError: false,
       unreachableNodes: [],
+      liveWarningDismissed: false,
       userPage: 1,
       userPerPage: 50,
       userTotal: 0,
@@ -55,6 +56,10 @@ const app = createApp({
       scopeReady: false,
       configRevision: null,
       assignedInboundIds: [],
+      cfgValidation: { valid: true, errors: [], warnings: [] },
+      validateSeq: 0,
+      validateTimer: 0,
+      validateCtrl: null,
       cfg: { hideGlobal: false, blockUnsupportedUDP: false, inboundAliases: {}, groups: [], rules: [], providers: [], baseYAML: "", profileTitle: "", filename: "", profileUpdateInterval: 1, proxiesInterval: 3600 },
 
       // Config scope: which config the editor is bound to. 'base' = the shared base
@@ -73,7 +78,7 @@ const app = createApp({
       const out = [];
       for (const n of this.nodes) {
         for (const i of (n.inbounds || [])) {
-          out.push({ id: i.id, label: i.name, nodeName: n.name, port: i.port });
+          out.push({ id: i.id, label: i.name, nodeName: n.name, port: i.port, udp: i.kind === "hysteria2" || i.udp !== false });
         }
       }
       return out.sort((a, b) => compareInboundNames(a.label, b.label));
@@ -85,7 +90,7 @@ const app = createApp({
     aliasRows() {
       const assigned = new Set(this.assignedInboundIds);
       return this.inboundOptions.map(inbound => ({
-        id: inbound.id, original: inbound.label,
+        id: inbound.id, original: inbound.label, udp: inbound.udp,
         label: this.cfg.inboundAliases[inbound.id]?.trim() || inbound.label,
         unavailable: this.cfgScope.kind === "user" && !assigned.has(inbound.id),
       }));
@@ -115,6 +120,18 @@ const app = createApp({
       const query = this.customPick.query.trim().toLowerCase();
       return this.usersWithoutCustom.filter(user => user.name.toLowerCase().includes(query));
     },
+    // Live error items shown inside the Edit rule-provider modal (synced with cfgDiagnostics).
+    editProvErrors() {
+      const out = [];
+      const seen = new Set();
+      if (this.provForm.idx >= 0) {
+        for (const d of (this.cfgDiagnostics.providerItems.get(this.provForm.idx)?.errors || [])) {
+          if (!seen.has(d.message)) { seen.add(d.message); out.push(d.message); }
+        }
+      }
+      if (this.provForm.err && !seen.has(this.provForm.err)) out.push(this.provForm.err);
+      return out;
+    },
     // The provider the edit modal edits (same object ref → edits
     // flow straight back into cfg.providers).
     editProv() { return this.cfg.providers[this.provForm.idx] || null; },
@@ -129,109 +146,314 @@ const app = createApp({
     },
     authoredRuleTypes() { return (this.schema?.rules?.types || []).filter((t) => !t.isMatch && !t.takesProvider); },
     authoredLeafRuleTypes() { return this.authoredRuleTypes.filter((t) => !t.isLogical); },
-    // Inline validation hints grouped by config section.
-    cfgWarnings() {
-      const w = { profile: [], groups: [], rules: [], providers: [], baseYAML: [] };
-      if (!(this.cfg.profileTitle || "").trim()) w.profile.push("Subscription profile title prefix is required.");
-      if (!(this.cfg.filename || "").trim()) w.profile.push("Subscription filename prefix is required.");
-      if (!(Number(this.cfg.profileUpdateInterval) >= 1)) w.profile.push("Profile update interval must be at least 1 hour.");
-      if (!(Number(this.cfg.proxiesInterval) >= 1)) w.profile.push("Nodes refresh interval must be at least 1 second.");
+    // Structural key (clicks, toggles, dropdowns, add/delete/reorder) triggers 0ms /validate.
+    structuralWatchKey() {
+      if (!this.scopeReady || this.tab !== "config") return "";
+      const normRule = (r) => ({ t: r.type, p: r.providerUid, n: !!r.noResolve, d: r.pref, c: (r.children || []).map(normRule) });
+      return JSON.stringify({
+        s: this.cfgScope.kind + ":" + this.cfgScope.userId,
+        hg: !!this.cfg.hideGlobal,
+        bu: !!this.cfg.blockUnsupportedUDP,
+        g: this.cfg.groups.map((g) => ({ t: g.type, h: !!g.hidden, m: g.members.map((m) => [m.pref, !!m.isDefault]) })),
+        r: this.cfg.rules.map(normRule),
+        p: this.cfg.providers.map((p) => [p.source, p.behavior, p.format, !!p.mirror, (p.matchers || []).length]),
+      });
+    },
+    // Full text/value key triggers short debounced /validate while typing.
+    validationWatchKey() {
+      if (!this.scopeReady || this.tab !== "config") return "";
+      return this.cfgScope.kind + ":" + this.cfgScope.userId + "|" + this.structuredDraft + "|" + (this.cfg.baseYAML || "");
+    },
+    // Instant primitive checks driven 100% by GET /admin/api/config/mihomo/schema
+    // (fields + rules.types constraints: required, min, max, minItems, maxBytes, pattern).
+    // Complex/semantic/DB validation lives strictly on backend POST /validate.
+    localPrimitiveErrors() {
+      const out = [];
+      const f = this.schema?.fields || {};
+      const rxCache = this._rxCache || (this._rxCache = new Map());
+      const matches = (pat, val) => {
+        if (!pat) return true;
+        let rx = rxCache.get(pat);
+        if (!rx) { rx = new RegExp(pat); rxCache.set(pat, rx); }
+        return rx.test(val);
+      };
 
-      const seenGroups = new Set();
-      const uids = new Set(this.cfg.groups.map((g) => g._uid));
-      const dangling = (pref) => pref.startsWith("group:") && !uids.has(+pref.slice(6));
-      for (let gi = 0; gi < this.cfg.groups.length; gi++) {
-        const g = this.cfg.groups[gi];
+      const title = (this.cfg.profileTitle || "").trim();
+      if (f["profile.title"]?.required && !title) {
+        out.push({ section: "profile", code: "profile_title_empty", message: "Subscription profile title prefix is required." });
+      }
+      const filename = (this.cfg.filename || "").trim();
+      if (f["profile.filename"]?.required && !filename) {
+        out.push({ section: "profile", code: "profile_filename_empty", message: "Subscription filename prefix is required." });
+      } else if (filename && !matches(f["profile.filename"]?.pattern, filename)) {
+        out.push({ section: "profile", code: "profile_filename_invalid", message: "Filename prefix must not contain path separators or control characters." });
+      }
+      const minUpd = f["profile.updateInterval"]?.min;
+      if (minUpd != null && !(Number(this.cfg.profileUpdateInterval) >= minUpd)) {
+        out.push({ section: "profile", code: "profile_update_interval_invalid", message: `Profile update interval must be at least ${minUpd} hour.` });
+      }
+      const minPrx = f["profile.proxiesInterval"]?.min;
+      if (minPrx != null && !(Number(this.cfg.proxiesInterval) >= minPrx)) {
+        out.push({ section: "profile", code: "profile_proxies_interval_invalid", message: `Nodes refresh interval must be at least ${minPrx} second.` });
+      }
+
+      const minMembers = f["group.members"]?.minItems;
+      const minGrpInt = f["group.interval"]?.min;
+      const minGrpTol = f["group.tolerance"]?.min;
+      this.cfg.groups.forEach((g, gi) => {
         const gName = (g.name || "").trim();
-        const gLabel = gName ? `Group "${gName}"` : `Group #${gi + 1}`;
-        if (!gName) w.groups.push(`${gLabel}: name is required.`);
-        else if (seenGroups.has(gName)) w.groups.push(`Duplicate proxy-group name "${gName}".`);
-        else seenGroups.add(gName);
-        if (!g.members.length) w.groups.push(`${gLabel}: add at least one member.`);
-        if (this.groupHealthCheck(g.type)) {
-          if ((g.url || "").trim() && !this.isValidHTTPURL(g.url.trim())) w.groups.push(`${gLabel}: health-check URL must be http(s):// without credentials.`);
-          if (g.interval !== "" && g.interval != null && !(Number(g.interval) >= 1)) w.groups.push(`${gLabel}: health-check interval must be >= 1 second.`);
+        const label = gName ? `Group "${gName}"` : `Group #${gi + 1}`;
+        if (f["group.name"]?.required && !gName) {
+          out.push({ section: "groups", code: "group_name_empty", groupIdx: gi, targetName: gName, message: `${label}: name is required.` });
+        } else if (gName && !matches(f["group.name"]?.pattern, gName)) {
+          out.push({ section: "groups", code: "group_name_invalid", groupIdx: gi, targetName: gName, message: `${label}: name contains forbidden characters.` });
         }
-        if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < 0) {
-          w.groups.push(`${gLabel}: tolerance cannot be negative.`);
+        if (minMembers != null && g.members.length < minMembers) {
+          out.push({ section: "groups", code: "group_no_members", groupIdx: gi, targetName: gName, message: `${label}: add at least one member.` });
         }
-      }
-      if (this.cfg.groups.some((g) => g.members.some((m) => dangling(m.pref)))) {
-        w.groups.push("There is a reference to a removed group.");
-      }
+        if (this.groupHealthCheck(g.type) && minGrpInt != null && g.interval !== "" && g.interval != null && !(Number(g.interval) >= minGrpInt)) {
+          out.push({ section: "groups", code: "group_interval_invalid", groupIdx: gi, targetName: gName, message: `${label}: health-check interval must be at least ${minGrpInt} second.` });
+        }
+        if (this.groupTolerance(g.type) && minGrpTol != null && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < minGrpTol) {
+          out.push({ section: "groups", code: "group_tolerance_invalid", groupIdx: gi, targetName: gName, message: `${label}: tolerance cannot be negative.` });
+        }
+      });
 
-      const seenProvs = new Set();
       const pUids = new Set(this.cfg.providers.map((p) => p._uid));
-      for (let pi = 0; pi < this.cfg.providers.length; pi++) {
-        const p = this.cfg.providers[pi];
-        const pName = (p.name || "").trim();
-        const pLabel = pName ? `Rule-provider "${pName}"` : `Rule-provider #${pi + 1}`;
-        if (!pName) w.providers.push(`${pLabel}: name is required.`);
-        else if (seenProvs.has(pName)) w.providers.push(`Duplicate rule-provider name "${pName}".`);
-        else seenProvs.add(pName);
-        if (!(Number(p.interval) >= 1)) w.providers.push(`${pLabel}: refresh interval must be >= 1 second.`);
-        if (p.source === "authored") {
-          if (!(p.matchers || []).length) w.providers.push(`${pLabel}: add at least one rule.`);
-        } else if (!this.isValidHTTPURL((p.url || "").trim())) {
-          w.providers.push(`${pLabel}: enter a valid http(s):// source URL.`);
-        }
-      }
-
-      const groupsByUid = new Map(this.cfg.groups.map((g) => [g._uid, g]));
-      const prefCanPass = (pref, seen = new Set()) => {
-        if (pref === "pass") return true;
-        if (!pref || !pref.startsWith("group:")) return false;
-        const gid = +pref.slice(6);
-        if (seen.has(gid)) return false;
-        seen.add(gid);
-        const g = groupsByUid.get(gid);
-        return !!g && g.members.some((m) => prefCanPass(m.pref, seen));
-      };
-
-      const matches = this.cfg.rules.filter((r) => r.type === "MATCH");
-      if (!matches.length) {
-        w.rules.push("No MATCH rule — add a catch-all at the end.");
-      } else {
-        if (this.cfg.rules[this.cfg.rules.length - 1].type !== "MATCH") {
-          w.rules.push("Last rule is not MATCH — unmatched traffic will fall back to DIRECT.");
-        }
-        this.cfg.rules.forEach((r, ri) => {
-          if (r.type === "MATCH" && ri < this.cfg.rules.length - 1 && !prefCanPass(r.pref)) {
-            w.rules.push(`Rule #${ri + 1} (MATCH): rules below it will be unreachable unless the target can return PASS.`);
-          }
-        });
-      }
-
-      const checkRuleNode = (node, label) => {
-        if (this.isLogical(node.type)) {
+      const checkRulePrimitive = (node, ri, topType) => {
+        const info = this.ruleInfo(node.type);
+        if (!info) return false;
+        const label = `Rule #${ri + 1} (${topType})`;
+        if (info.isLogical) {
           const n = (node.children || []).length;
-          if (node.type === "NOT" && n !== 1) w.rules.push(`${label}: NOT must contain exactly 1 nested rule.`);
-          else if (node.type !== "NOT" && n < 2) w.rules.push(`${label}: ${node.type} must contain at least 2 nested rules.`);
-          for (const c of (node.children || [])) checkRuleNode(c, label);
-        } else if (this.isRuleSet(node.type)) {
-          if (node.providerUid == null || !pUids.has(node.providerUid)) w.rules.push(`${label}: RULE-SET has no provider selected.`);
-        } else if (!this.isMatch(node.type) && !(node.value || "").trim()) {
-          w.rules.push(`${label} (${node.type}): value is required.`);
+          if (info.minChildren != null && info.maxChildren != null && info.minChildren === info.maxChildren && n !== info.minChildren) {
+            out.push({ section: "rules", code: "not_arity", ruleIdx: ri, ruleType: topType, message: `${label}: ${node.type} must contain exactly ${info.minChildren} nested rule.` });
+            return true;
+          }
+          if (info.minChildren != null && n < info.minChildren) {
+            out.push({ section: "rules", code: "logical_arity", ruleIdx: ri, ruleType: topType, message: `${label}: ${node.type} must contain at least ${info.minChildren} nested rules.` });
+            return true;
+          }
+          return (node.children || []).some((c) => checkRulePrimitive(c, ri, topType));
         }
+        if (info.takesProvider) {
+          if (node.providerUid == null || !pUids.has(node.providerUid)) {
+            out.push({ section: "rules", code: "provider_ref_range", ruleIdx: ri, ruleType: topType, message: `${label}: RULE-SET has no valid rule-provider selected.` });
+            return true;
+          }
+          return false;
+        }
+        if (info.requiresValue) {
+          const val = (node.value || "").trim();
+          if (!val) {
+            out.push({ section: "rules", code: "rule_value_required", ruleIdx: ri, ruleType: topType, message: `${label}: value is required.` });
+            return true;
+          }
+          if (info.valuePattern && !matches(info.valuePattern, val)) {
+            out.push({ section: "rules", code: "rule_value_invalid", ruleIdx: ri, ruleType: topType, message: `${label}: value is invalid for ${node.type}.` });
+            return true;
+          }
+        }
+        return false;
       };
-      this.cfg.rules.forEach((r, ri) => checkRuleNode(r, `Rule #${ri + 1}`));
-      if (this.cfg.rules.some((r) => dangling(r.pref))) {
-        w.rules.push("There is a reference to a removed group.");
+      this.cfg.rules.forEach((r, ri) => checkRulePrimitive(r, ri, r.type));
+
+      const minProvInt = f["provider.interval"]?.min;
+      const minMatchers = f["provider.matchers"]?.minItems;
+      this.cfg.providers.forEach((p, pi) => {
+        const pName = (p.name || "").trim();
+        const label = pName ? `Rule-provider "${pName}"` : `Rule-provider #${pi + 1}`;
+        if (f["provider.name"]?.required && !pName) {
+          out.push({ section: "providers", code: "provider_name_empty", providerIdx: pi, message: `${label}: name is required.` });
+        } else if (pName && !matches(f["provider.name"]?.pattern, pName)) {
+          out.push({ section: "providers", code: "provider_name_invalid", providerIdx: pi, targetName: pName, message: `${label}: name contains forbidden characters.` });
+        }
+        if (minProvInt != null && !(Number(p.interval) >= minProvInt)) {
+          out.push({ section: "providers", code: "provider_interval_invalid", providerIdx: pi, targetName: pName, message: `${label}: refresh interval must be at least ${minProvInt} second.` });
+        }
+        if (p.source === "authored") {
+          if (minMatchers != null && (p.matchers || []).length < minMatchers) {
+            out.push({ section: "providers", code: "provider_authored_needs_matchers", providerIdx: pi, targetName: pName, message: `${label}: add at least one rule.` });
+          } else {
+            const checkMatcher = (node, mi, topType) => {
+              const info = this.ruleInfo(node.type);
+              if (!info) return false;
+              const mLabel = `${label}, rule #${mi + 1}`;
+              if (info.isLogical) {
+                const n = (node.children || []).length;
+                if (info.minChildren != null && info.maxChildren != null && info.minChildren === info.maxChildren && n !== info.minChildren) {
+                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: ${node.type} must contain exactly ${info.minChildren} nested rule.` });
+                  return true;
+                }
+                if (info.minChildren != null && n < info.minChildren) {
+                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: ${node.type} must contain at least ${info.minChildren} nested rules.` });
+                  return true;
+                }
+                return (node.children || []).some((c) => checkMatcher(c, mi, topType));
+              }
+              if (info.requiresValue) {
+                const val = (node.value || "").trim();
+                if (!val) {
+                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: value is required.` });
+                  return true;
+                }
+                if (info.valuePattern && !matches(info.valuePattern, val)) {
+                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: value is invalid for ${node.type}.` });
+                  return true;
+                }
+              }
+              return false;
+            };
+            (p.matchers || []).forEach((m, mi) => checkMatcher(m, mi, m.type));
+          }
+        } else if (f["provider.url"]?.required && !(p.url || "").trim()) {
+          out.push({ section: "providers", code: "provider_url_empty", providerIdx: pi, targetName: pName, message: `${label}: enter a source URL.` });
+        }
+      });
+
+      const maxYAML = f["baseYAML"]?.maxBytes;
+      if (maxYAML != null && new TextEncoder().encode(this.cfg.baseYAML || "").length > maxYAML) {
+        out.push({ section: "baseYAML", code: "base_yaml_too_large", message: "Base YAML exceeds the 256 KB size limit." });
       }
 
-      const base = (this.cfg.baseYAML || "").trim();
-      if (base && window.jsyaml) {
-        try {
-          const parsed = window.jsyaml.load(base);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-            const forbidden = (this.schema?.generatedKeys || []).filter((k) => Object.prototype.hasOwnProperty.call(parsed, k));
-            if (forbidden.length) w.baseYAML.push(`Base YAML must not define generated sections: ${forbidden.join(", ")}.`);
+      return out;
+    },
+    // Pure presentation view merging instant primitive checks with backend /validate diagnostics.
+    cfgDiagnostics() {
+      const emptySections = () => ({ aliases: [], profile: [], groups: [], rules: [], providers: [], baseYAML: [] });
+      const errors = emptySections();
+      const warnings = emptySections();
+      const groupItems = new Map();    // groupIdx -> { errors: [], warnings: [] }
+      const memberLeaks = new Map();   // "groupIdx:memberIdx" -> diagnostic
+      const ruleItems = new Map();     // ruleIdx -> { errors: [], warnings: [] }
+      const providerItems = new Map(); // providerIdx -> { errors: [], warnings: [] }
+      const matcherItems = new Map();  // "providerIdx:matcherIdx" -> diagnostic[]
+      const profileFields = { title: [], filename: [], updateInterval: [], proxiesInterval: [] };
+      const bucket = (map, key) => {
+        let e = map.get(key);
+        if (!e) { e = { errors: [], warnings: [] }; map.set(key, e); }
+        return e;
+      };
+      const recordItem = (d, kind) => {
+        if (d.section === "groups" && d.groupIdx != null) bucket(groupItems, d.groupIdx)[kind].push(d);
+        else if (d.section === "rules" && d.ruleIdx != null) bucket(ruleItems, d.ruleIdx)[kind].push(d);
+        else if (d.section === "providers" && d.providerIdx != null) {
+          bucket(providerItems, d.providerIdx)[kind].push(d);
+          if (kind === "errors" && d.ruleIdx != null) {
+            const key = d.providerIdx + ":" + d.ruleIdx;
+            if (!matcherItems.has(key)) matcherItems.set(key, []);
+            matcherItems.get(key).push(d);
           }
-        } catch {
-          // Syntax errors are already underlined by Monaco.
+        } else if (d.section === "profile") {
+          if (d.code.startsWith("profile_title_")) profileFields.title.push(d);
+          else if (d.code.startsWith("profile_filename_")) profileFields.filename.push(d);
+          else if (d.code.startsWith("profile_update_interval_")) profileFields.updateInterval.push(d);
+          else if (d.code.startsWith("profile_proxies_interval_")) profileFields.proxiesInterval.push(d);
+        }
+      };
+
+      const formatDiag = (d) => {
+        if (d.code === "udp_leak_pass_group") {
+          const detail = [{ text: "Combines " }, { ref: "PASS", mono: true }, { text: " with " }];
+          (d.inbounds || []).forEach((name, idx) => {
+            if (idx > 0) detail.push({ text: ", " });
+            detail.push({ ref: name });
+          });
+          detail.push({ text: "." });
+          return {
+            title: [{ text: "Unprotected UDP in" }, { ref: d.targetName || `Group #${(d.groupIdx ?? 0) + 1}` }],
+            detail,
+            meta: "Skips UDP guard",
+          };
+        }
+        if (d.code === "udp_leak_pass_rule") {
+          const dest = d.fallsToDirect ? "DIRECT" : "later rules";
+          const detail = [{ ref: d.targetName || "target" }, { text: " can " }, { ref: "PASS", mono: true }, { text: " — UDP on " }];
+          (d.inbounds || []).forEach((name, idx) => {
+            if (idx > 0) detail.push({ text: ", " });
+            detail.push({ ref: name });
+          });
+          detail.push({ text: " falls through to " });
+          detail.push(d.fallsToDirect ? { ref: dest, mono: true } : { text: dest });
+          detail.push({ text: "." });
+          return {
+            title: [{ text: `Rule #${(d.ruleIdx ?? 0) + 1} skips UDP guard` }],
+            detail,
+            meta: d.ruleType || "",
+            metaMono: true,
+          };
+        }
+        if (d.code === "unreachable_after_match") {
+          return {
+            title: [{ text: `Rules below #${(d.ruleIdx ?? 0) + 1} are unreachable` }],
+            detail: [{ text: "Target " }, { ref: d.targetName || "target" }, { text: " cannot return " }, { ref: "PASS", mono: true }, { text: "." }],
+            meta: "MATCH",
+            metaMono: true,
+          };
+        }
+        if (d.code === "no_match_rule") {
+          return {
+            title: [{ text: "No catch-all" }, { ref: "MATCH", mono: true }, { text: "rule" }],
+            detail: [{ text: "Add a trailing " }, { ref: "MATCH", mono: true }, { text: " rule at the end." }],
+          };
+        }
+        if (d.code === "last_rule_not_match") {
+          return {
+            title: [{ text: "Last rule is not" }, { ref: "MATCH", mono: true }],
+            detail: [{ text: "Unmatched traffic will fall back to " }, { ref: "DIRECT", mono: true }, { text: "." }],
+          };
+        }
+        if (d.code === "generated_key_present" && d.inbounds?.length) {
+          const detail = [{ text: "Remove generated section(s): " }];
+          d.inbounds.forEach((k, idx) => {
+            if (idx > 0) detail.push({ text: ", " });
+            detail.push({ ref: k, mono: true });
+          });
+          detail.push({ text: "." });
+          return { title: [{ text: "Base YAML defines generated keys" }], detail };
+        }
+        return d.message;
+      };
+
+      const primitiveCodes = new Set([
+        "profile_title_empty", "profile_filename_empty", "profile_update_interval_invalid", "profile_proxies_interval_invalid",
+        "group_name_empty", "group_no_members", "group_interval_invalid", "group_tolerance_invalid",
+        "rule_value_required", "provider_ref_range", "not_arity", "logical_arity",
+        "provider_name_empty", "provider_interval_invalid", "provider_authored_needs_matchers", "provider_url_empty",
+        "base_yaml_too_large",
+      ]);
+      const localErrKeys = new Set();
+      const errKey = (d) => `${d.section}|${d.code}|${d.groupIdx ?? ""}|${d.ruleIdx ?? ""}|${d.providerIdx ?? ""}`;
+      for (const d of this.localPrimitiveErrors) {
+        if (!errors[d.section]) continue;
+        localErrKeys.add(errKey(d));
+        errors[d.section].push(formatDiag(d));
+        recordItem(d, "errors");
+      }
+      for (const d of (this.cfgValidation.errors || [])) {
+        if (!errors[d.section] || primitiveCodes.has(d.code) || localErrKeys.has(errKey(d))) continue;
+        errors[d.section].push(formatDiag(d));
+        recordItem(d, "errors");
+      }
+      for (const d of (this.cfgValidation.warnings || [])) {
+        if (warnings[d.section]) warnings[d.section].push(formatDiag(d));
+        recordItem(d, "warnings");
+        if (d.code === "udp_leak_pass_group" && d.groupIdx != null) {
+          for (const mi of (d.memberIndices || [])) {
+            memberLeaks.set(d.groupIdx + ":" + mi, d);
+          }
         }
       }
-      return w;
+
+      return { errors, warnings, groupItems, memberLeaks, ruleItems, providerItems, matcherItems, profileFields };
+    },
+  },
+  watch: {
+    structuralWatchKey(val) {
+      if (val) this.validateConfig();
+    },
+    validationWatchKey(val) {
+      if (val) this.scheduleValidate();
     },
   },
   methods: {
@@ -240,6 +462,7 @@ const app = createApp({
     go(tab) {
       this.usersRequest?.abort();
       clearTimeout(this.userTimer);
+      if (tab === "users") this.liveWarningDismissed = false;
       this.tab = tab;
       this.navOpen = false;
       history.replaceState(null, "", "/admin/" + tab);
@@ -387,6 +610,7 @@ const app = createApp({
         : "/admin/api/config/mihomo";
       const request = ++this.scopeRequest;
       this.scopeReady = false;
+      this.cfgValidation = { valid: true, errors: [], warnings: [] };
       try {
         const config = await this.getJSON(url);
         if (request !== this.scopeRequest) return;
@@ -394,6 +618,7 @@ const app = createApp({
         this.loadConfig(config);
         this.restoreDraft(scope);
         this.scopeReady = true;
+        this.validateConfig();
       } catch (error) {
         if (request === this.scopeRequest) this.toast(false, "Could not load config.");
       }
@@ -491,7 +716,8 @@ const app = createApp({
       if (this.isLogical(r.type)) {
         rule.children = r.children.map((c) => this.dumpRule(c, provUidToIdx));
       } else if (this.isRuleSet(r.type)) {
-        rule.providerIdx = provUidToIdx[r.providerUid] ?? null;
+        const idx = provUidToIdx[r.providerUid];
+        if (idx !== undefined) rule.providerIdx = idx;
       } else if (!this.isMatch(r.type)) {
         rule.value = r.value || "";
       }
@@ -521,8 +747,17 @@ const app = createApp({
     // (a group ref becomes the group's current array index).
     prefToRef(pref, uidToIdx) {
       if (pref.startsWith("inbound:")) return { kind: "inbound", inboundId: Number(pref.slice(8)) };
-      if (pref.startsWith("group:")) { const i = uidToIdx[+pref.slice(6)]; return { kind: "group", groupIdx: i === undefined ? null : i }; }
+      if (pref.startsWith("group:")) {
+        const i = uidToIdx[+pref.slice(6)];
+        return i === undefined ? { kind: "group" } : { kind: "group", groupIdx: i };
+      }
       return { kind: pref };
+    },
+    isDirectNoUdp(pref) {
+      if (!pref || !pref.startsWith("inbound:")) return false;
+      const id = +pref.slice(8);
+      const row = this.aliasRows.find((r) => r.id === id);
+      return !!row && !row.unavailable && row.udp === false;
     },
 
     // ---- config: editing -------------------------------------------------------
@@ -715,7 +950,7 @@ const app = createApp({
     ruleDestinations(t) { return this.ruleInfo(t)?.destinations || []; },
     groupItems(t) { return this.groupInfo(t)?.items || []; },
 
-    async saveConfig() {
+    buildConfigPayload() {
       const uidToIdx = {};
       this.cfg.groups.forEach((g, i) => { uidToIdx[g._uid] = i; });
       const provUidToIdx = {};
@@ -730,8 +965,6 @@ const app = createApp({
             return member;
           }),
         };
-        // interval/lazy only for health-check types; tolerance only for url-test —
-        // omit when unset so the backend stores NULL (not an invalid zero).
         if (this.groupHealthCheck(g.type)) {
           if (g.interval !== "" && g.interval != null) grp.interval = Number(g.interval);
           grp.lazy = !!g.lazy;
@@ -775,6 +1008,41 @@ const app = createApp({
         proxiesInterval: Number(this.cfg.proxiesInterval) || 0,
       };
       if (this.cfgScope.kind === "user") payload.userId = this.cfgScope.userId;
+      return payload;
+    },
+    scheduleValidate() {
+      if (this.validationWatchKey === this._lastValidatedKey) return;
+      clearTimeout(this.validateTimer);
+      const delay = (this.cfgValidation.errors?.length || 0) > 0 ? 60 : 100;
+      this.validateTimer = setTimeout(() => this.validateConfig(), delay);
+    },
+    async validateConfig() {
+      if (!this.scopeReady || this.tab !== "config") return;
+      this._lastValidatedKey = this.validationWatchKey;
+      clearTimeout(this.validateTimer);
+      this.validateCtrl?.abort();
+      const ctrl = new AbortController();
+      this.validateCtrl = ctrl;
+      const seq = ++this.validateSeq;
+      try {
+        const r = await fetch("/admin/api/config/mihomo/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(this.buildConfigPayload()),
+          signal: ctrl.signal,
+        });
+        if (ctrl.signal.aborted || seq !== this.validateSeq) return;
+        if (r.status === 401 || r.status === 403) { location.assign("/admin/login"); return; }
+        if (!r.ok) return;
+        const d = await r.json();
+        if (ctrl.signal.aborted || seq !== this.validateSeq) return;
+        this.cfgValidation = { valid: !!d.valid, errors: d.errors || [], warnings: d.warnings || [] };
+      } catch (e) {
+        if (e?.name !== "AbortError") { /* ignore transient network glitches during live edit */ }
+      }
+    },
+    async saveConfig() {
+      const payload = this.buildConfigPayload();
       const scope = this.draftScope;
       const request = this.scopeRequest;
       const saved = JSON.stringify(this.cfg);
@@ -783,6 +1051,7 @@ const app = createApp({
         this.draftBaseline = saved;
         this.drafts.delete(scope);
         this.loadProxies().catch(() => {});
+        this.validateConfig();
         try {
           const config = await this.getJSON("/admin/api/config/mihomo" + (scope ? "?user=" + scope : ""));
           if (request === this.scopeRequest) this.configRevision = config.revision;
@@ -1353,11 +1622,37 @@ const app = createApp({
       this.deletePrompt = null;
     },
     positionHelp(event) {
-      const help = event.currentTarget;
+      const help = event?.currentTarget || event?.target?.closest?.(".option-help");
+      if (!help) return;
       const icon = help.getBoundingClientRect();
       const viewportWidth = document.documentElement.clientWidth;
+      const viewportHeight = document.documentElement.clientHeight;
       const gutter = 12;
-      const gap = 5;
+      const gap = 6;
+      if (help.closest(".diag-pills")) {
+        const pop = help.querySelector(".udesc-pop");
+        const maxW = Math.min(320, viewportWidth - gutter * 2);
+        let popW = maxW, popH = 80;
+        if (pop) {
+          const prevDisplay = pop.style.display;
+          const prevVis = pop.style.visibility;
+          pop.style.visibility = "hidden";
+          pop.style.display = "block";
+          const r = pop.getBoundingClientRect();
+          popW = Math.min(r.width || maxW, maxW);
+          popH = r.height || popH;
+          pop.style.display = prevDisplay;
+          pop.style.visibility = prevVis;
+        }
+        const left = Math.max(gutter, Math.min(icon.right - popW, viewportWidth - popW - gutter));
+        const below = icon.bottom + gap;
+        const top = (below + popH > viewportHeight - gutter && icon.top - gap - popH >= gutter)
+          ? icon.top - gap - popH
+          : below;
+        help.style.setProperty("--pop-left", Math.round(left) + "px");
+        help.style.setProperty("--pop-top", Math.round(top) + "px");
+        return;
+      }
       const available = help.classList.contains("help-left")
         ? icon.left - gutter - gap
         : viewportWidth - icon.right - gutter - gap;
@@ -1423,6 +1718,130 @@ app.directive("sortable", {
   unmounted(el) { el._sortable.destroy(); },
 });
 
+// diag-pills: inline item-level error/warning chips across all config sections
+// (profile fields, proxy-groups, routing rules, rule-providers), reusing the
+// standard .option-help + .udesc-pop hover/click-to-pin popover system.
+const diagPillLabels = {
+  udp_leak_pass_group: "UDP leak",
+  udp_leak_pass_rule: "UDP leak",
+  unreachable_after_match: "Unreachable below",
+  last_rule_not_match: "Not MATCH",
+  profile_title_empty: "Required",
+  profile_title_invalid: "Invalid",
+  profile_filename_empty: "Required",
+  profile_filename_invalid: "Invalid",
+  profile_update_interval_invalid: "Invalid",
+  profile_proxies_interval_invalid: "Invalid",
+  group_name_empty: "Name required",
+  group_name_invalid: "Invalid name",
+  group_name_taken: "Duplicate",
+  group_no_members: "No members",
+  group_url_invalid: "Invalid URL",
+  group_interval_invalid: "Invalid interval",
+  group_tolerance_invalid: "Invalid tolerance",
+  group_multiple_defaults: "Multiple defaults",
+  group_ref_range: "Missing target",
+  bad_ref: "Invalid target",
+  member_alias_invalid: "Invalid alias",
+  rule_value_required: "Value required",
+  rule_value_invalid: "Invalid value",
+  provider_ref_range: "No provider",
+  not_arity: "Needs 1 rule",
+  logical_arity: "Needs 2+ rules",
+  match_child: "Invalid nested",
+  provider_name_empty: "Name required",
+  provider_name_invalid: "Invalid name",
+  provider_name_taken: "Duplicate",
+  provider_url_empty: "URL required",
+  provider_url_invalid: "Invalid URL",
+  provider_interval_invalid: "Invalid interval",
+  provider_authored_needs_matchers: "No rules",
+  provider_matcher_invalid: "Invalid rule",
+};
+
+app.component("diag-pills", {
+  props: {
+    errors: { type: Array, default: () => [] },
+    warnings: { type: Array, default: () => [] },
+    idPrefix: { type: String, required: true },
+    openId: { type: String, default: "" },
+  },
+  emits: ["toggle", "pos"],
+  methods: {
+    pillLabel(list, kind) {
+      if (list.length > 1) return list.length + (kind === "error" ? " errors" : " warnings");
+      return diagPillLabels[list[0].code] || (kind === "error" ? "Error" : "Warning");
+    },
+    pillTitle(d, kind) {
+      return diagPillLabels[d.code] || (kind === "error" ? "Validation error" : "Warning");
+    },
+  },
+  template: `
+    <span v-if="errors.length || warnings.length" class="diag-pills">
+      <span v-if="errors.length" class="option-help" @pointerenter="$emit('pos', $event)" @focusin="$emit('pos', $event)" :class="{ 'touch-open': openId === idPrefix + '-err' }">
+        <button type="button" class="help-icon diag-pill is-error" @click="$emit('toggle', $event, idPrefix + '-err')" :aria-label="pillLabel(errors, 'error')" :aria-describedby="idPrefix + '-err'">
+          <span class="diag-dot" aria-hidden="true"></span>{{ pillLabel(errors, 'error') }}
+        </button>
+        <span class="udesc-pop" role="tooltip" :id="idPrefix + '-err'">
+          <div v-for="(d, i) in errors" :key="i" class="udesc-pop-item"><strong>{{ pillTitle(d, 'error') }}</strong>{{ d.message }}</div>
+        </span>
+      </span>
+      <span v-if="warnings.length" class="option-help" @pointerenter="$emit('pos', $event)" @focusin="$emit('pos', $event)" :class="{ 'touch-open': openId === idPrefix + '-warn' }">
+        <button type="button" class="help-icon diag-pill is-warn" @click="$emit('toggle', $event, idPrefix + '-warn')" :aria-label="pillLabel(warnings, 'warn')" :aria-describedby="idPrefix + '-warn'">
+          <span class="diag-dot" aria-hidden="true"></span>{{ pillLabel(warnings, 'warn') }}
+        </button>
+        <span class="udesc-pop" role="tooltip" :id="idPrefix + '-warn'">
+          <div v-for="(d, i) in warnings" :key="i" class="udesc-pop-item"><strong>{{ pillTitle(d, 'warn') }}</strong>{{ d.message }}</div>
+        </span>
+      </span>
+    </span>`,
+});
+
+// notice-banner: unified warning/error surface — distinct visual severity via surface
+// warmth, left rail, and SVG icon (! vs ×) with no blunt WARN/ERROR prefixes.
+app.component("notice-banner", {
+  props: {
+    severity: { type: String, default: "warning" }, // "warning" | "error"
+    items: { type: Array, default: () => [] },
+  },
+  template: `
+    <div v-if="items.length" class="notice" :class="severity === 'error' ? 'is-error' : 'is-warn'" :role="severity === 'error' ? 'alert' : 'status'">
+      <svg v-if="severity === 'error'" class="notice-ic" viewBox="0 0 18 18" aria-hidden="true">
+        <circle cx="9" cy="9" r="8" fill="currentColor" opacity=".18"></circle>
+        <path d="M6.2 6.2l5.6 5.6M11.8 6.2l-5.6 5.6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"></path>
+      </svg>
+      <svg v-else class="notice-ic" viewBox="0 0 18 18" aria-hidden="true">
+        <circle cx="9" cy="9" r="8" fill="currentColor" opacity=".18"></circle>
+        <rect x="8.15" y="4.7" width="1.7" height="5.3" rx=".85" fill="currentColor"></rect>
+        <circle cx="9" cy="12.5" r="1.05" fill="currentColor"></circle>
+      </svg>
+      <div class="notice-list">
+        <div v-for="(item, i) in items" :key="i" class="notice-item">
+          <template v-if="typeof item === 'string'">
+            <div class="notice-single">{{ item }}</div>
+          </template>
+          <template v-else>
+            <div class="notice-body">
+              <div class="notice-head">
+                <template v-for="(p, pi) in item.title" :key="pi">
+                  <span v-if="p.ref" class="notice-ref" :class="{ 'is-mono': p.mono }">{{ p.ref }}</span>
+                  <template v-else>{{ p.text }}</template>
+                </template>
+              </div>
+              <div v-if="item.detail?.length" class="notice-detail">
+                <template v-for="(p, pi) in item.detail" :key="pi">
+                  <span v-if="p.ref" class="notice-ref" :class="{ 'is-mono': p.mono }">{{ p.ref }}</span>
+                  <template v-else>{{ p.text }}</template>
+                </template>
+              </div>
+            </div>
+            <span v-if="item.meta" class="notice-meta" :class="{ 'is-mono': item.metaMono }">{{ item.meta }}</span>
+          </template>
+        </div>
+      </div>
+    </div>`,
+});
+
 // policy-picker: a <select> choosing a routing target / group member. It renders ONLY
 // the reference categories the schema allows for this context (`allowed`): actions
 // (built-in policies), inbounds (every fleet inbound), and other groups — nothing about
@@ -1438,7 +1857,7 @@ app.component("policy-picker", {
         <option v-for="a in actions" :key="a.kind" :value="a.kind">{{ a.label }}</option>
       </optgroup>
       <optgroup label="Inbounds" v-if="has('inbounds')">
-        <option v-for="f in inbounds" :key="f.id" :value="'inbound:'+f.id" :disabled="f.unavailable">{{ f.label }}{{ f.unavailable ? ' — unavailable' : '' }}</option>
+        <option v-for="f in inbounds" :key="f.id" :value="'inbound:'+f.id" :disabled="f.unavailable">{{ f.label }}{{ f.udp === false ? ' [no UDP]' : '' }}{{ f.unavailable ? ' — unavailable' : '' }}</option>
       </optgroup>
       <optgroup label="Groups" v-if="has('groups') && groups.length">
         <option v-for="(g,i) in groups" :key="g._uid" :value="'group:'+g._uid">{{ g.name || ('group '+(i+1)) }}</option>

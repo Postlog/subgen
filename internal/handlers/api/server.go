@@ -24,6 +24,7 @@ import (
 	configGetHandler "github.com/postlog/subgen/internal/handlers/config_get"
 	configSaveHandler "github.com/postlog/subgen/internal/handlers/config_save"
 	configSchemaHandler "github.com/postlog/subgen/internal/handlers/config_schema"
+	configValidateHandler "github.com/postlog/subgen/internal/handlers/config_validate"
 	customCreateHandler "github.com/postlog/subgen/internal/handlers/custom_create"
 	customDeleteHandler "github.com/postlog/subgen/internal/handlers/custom_delete"
 	deviceNameDeleteHandler "github.com/postlog/subgen/internal/handlers/device_name_delete"
@@ -99,13 +100,14 @@ type Handlers struct {
 	ProxyTest     *proxyProbeHandler.Handler
 	ProxyPassword *proxyPasswordHandler.Handler
 
-	ConfigGet     *configGetHandler.Handler
-	ConfigSchema  *configSchemaHandler.Handler
-	ConfigCustoms *configCustomsHandler.Handler
-	ConfigSave    *configSaveHandler.Handler
-	CustomCreate  *customCreateHandler.Handler
-	CustomDelete  *customDeleteHandler.Handler
-	ProviderCheck *providerCheckHandler.Handler
+	ConfigGet      *configGetHandler.Handler
+	ConfigSchema   *configSchemaHandler.Handler
+	ConfigCustoms  *configCustomsHandler.Handler
+	ConfigSave     *configSaveHandler.Handler
+	ConfigValidate *configValidateHandler.Handler
+	CustomCreate   *customCreateHandler.Handler
+	CustomDelete   *customDeleteHandler.Handler
+	ProviderCheck  *providerCheckHandler.Handler
 
 	McpSessionsGet   *mcpSessionsGetHandler.Handler
 	McpSessionRevoke *mcpSessionRevokeHandler.Handler
@@ -269,6 +271,10 @@ func (s *Server) ConfigCustoms(ctx context.Context, params oas.ConfigCustomsPara
 
 func (s *Server) ConfigSave(ctx context.Context, req *oas.ConfigSaveReq) (oas.ConfigSaveRes, error) {
 	return s.h.ConfigSave.ConfigSave(ctx, req)
+}
+
+func (s *Server) ConfigValidate(ctx context.Context, req *oas.ConfigValidateReq) (oas.ConfigValidateRes, error) {
+	return s.h.ConfigValidate.ConfigValidate(ctx, req)
 }
 
 func (s *Server) CustomCreate(ctx context.Context, req *oas.CustomCreateReq) (oas.CustomCreateRes, error) {

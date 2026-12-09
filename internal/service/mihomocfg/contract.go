@@ -26,3 +26,7 @@ type routingStore interface {
 type usersStore interface {
 	Get(ctx context.Context, id int64) (*entity.User, error)
 }
+
+type nodesRepo interface {
+	List(ctx context.Context) ([]entity.Node, error)
+}

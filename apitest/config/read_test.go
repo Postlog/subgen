@@ -35,7 +35,7 @@ func (s *ConfigSuite) TestSchema() {
 	s.Require().NoError(err)
 
 	s.Run("sections_present", func() {
-		for _, key := range []string{"actions", "ruleProvider", "proxyGroup", "rules", "generatedKeys"} {
+		for _, key := range []string{"actions", "ruleProvider", "proxyGroup", "rules", "generatedKeys", "fields"} {
 			s.Contains(schema, key, "schema must advertise %q", key)
 		}
 	})

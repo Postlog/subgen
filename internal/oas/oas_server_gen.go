@@ -44,6 +44,12 @@ type Handler interface {
 	//
 	// GET /admin/api/config/mihomo/schema
 	ConfigSchema(ctx context.Context) (ConfigSchemaRes, error)
+	// ConfigValidate implements configValidate operation.
+	//
+	// Validate a Mihomo config draft and return section errors and warnings.
+	//
+	// POST /admin/api/config/mihomo/validate
+	ConfigValidate(ctx context.Context, req *ConfigValidateReq) (ConfigValidateRes, error)
 	// CustomCreate implements customCreate operation.
 	//
 	// Create a user's custom config (clone of base).

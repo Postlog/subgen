@@ -135,16 +135,16 @@ func (mr *MockmihomoConfigServiceMockRecorder) Save(ctx, userID, expectedRevisio
 }
 
 // Validate mocks base method.
-func (m *MockmihomoConfigService) Validate(ctx context.Context, draft mihomo.ConfigDraft) ([]mihomocfg.ValidationIssue, error) {
+func (m *MockmihomoConfigService) Validate(ctx context.Context, userID *int64, draft mihomo.ConfigDraft) (mihomocfg.ValidationResult, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Validate", ctx, draft)
-	ret0, _ := ret[0].([]mihomocfg.ValidationIssue)
+	ret := m.ctrl.Call(m, "Validate", ctx, userID, draft)
+	ret0, _ := ret[0].(mihomocfg.ValidationResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Validate indicates an expected call of Validate.
-func (mr *MockmihomoConfigServiceMockRecorder) Validate(ctx, draft any) *gomock.Call {
+func (mr *MockmihomoConfigServiceMockRecorder) Validate(ctx, userID, draft any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Validate", reflect.TypeOf((*MockmihomoConfigService)(nil).Validate), ctx, draft)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Validate", reflect.TypeOf((*MockmihomoConfigService)(nil).Validate), ctx, userID, draft)
 }

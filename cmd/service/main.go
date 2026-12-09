@@ -31,6 +31,7 @@ import (
 	configGetHandler "github.com/postlog/subgen/internal/handlers/config_get"
 	configSaveHandler "github.com/postlog/subgen/internal/handlers/config_save"
 	configSchemaHandler "github.com/postlog/subgen/internal/handlers/config_schema"
+	configValidateHandler "github.com/postlog/subgen/internal/handlers/config_validate"
 	customCreateHandler "github.com/postlog/subgen/internal/handlers/custom_create"
 	customDeleteHandler "github.com/postlog/subgen/internal/handlers/custom_delete"
 	deviceNameDeleteHandler "github.com/postlog/subgen/internal/handlers/device_name_delete"
@@ -170,7 +171,7 @@ func run() error {
 		checker = ruleset.NewChecker()
 	}
 
-	mihomoSvc := mihomocfg.New(configsRepo, routingRepo, usersRepo)
+	mihomoSvc := mihomocfg.New(configsRepo, routingRepo, usersRepo, nodesRepo)
 
 	router, err := buildRouter(cfg, usersRepo, nodesRepo, routingRepo, configsRepo, statusStore, oauthSvc, panels, fleetSvc, userOps, mirror, checker, mihomoSvc, nodesService.New(nodesRepo, panels, fleetSvc, proxiesRepo), proxiesSvc)
 	if err != nil {
@@ -299,6 +300,7 @@ func buildRouter(cfg config.Config, usersRepo *users.Repository, nodesRepo *node
 		ConfigSchema:     configSchemaHandler.New(),
 		ConfigCustoms:    configCustomsHandler.New(configsRepo, usersRepo),
 		ConfigSave:       configSaveHandler.New(configsRepo, routingRepo),
+		ConfigValidate:   configValidateHandler.New(mihomoSvc),
 		CustomCreate:     customCreateHandler.New(configsRepo),
 		CustomDelete:     customDeleteHandler.New(configsRepo),
 		ProviderCheck:    providerCheckHandler.New(checker, proxiesSvc),

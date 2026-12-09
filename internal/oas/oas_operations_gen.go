@@ -12,6 +12,7 @@ const (
 	ConfigGetOperation                    OperationName = "ConfigGet"
 	ConfigSaveOperation                   OperationName = "ConfigSave"
 	ConfigSchemaOperation                 OperationName = "ConfigSchema"
+	ConfigValidateOperation               OperationName = "ConfigValidate"
 	CustomCreateOperation                 OperationName = "CustomCreate"
 	CustomDeleteOperation                 OperationName = "CustomDelete"
 	DeviceNameDeleteOperation             OperationName = "DeviceNameDelete"

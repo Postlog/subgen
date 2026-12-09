@@ -90,6 +90,8 @@ paths:
     $ref: './config_customs.yaml'
   /admin/api/config/mihomo/save:
     $ref: './config_save.yaml'
+  /admin/api/config/mihomo/validate:
+    $ref: './config_validate.yaml'
   /admin/api/config/mihomo/custom/create:
     $ref: './custom_create.yaml'
   /admin/api/config/mihomo/custom/delete:

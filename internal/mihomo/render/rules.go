@@ -11,26 +11,18 @@ import (
 // computePassGroups reports, for each group ID, whether the group directly or
 // transitively contains a PolicyPass member.
 //
-// Why this matters for BlockUnsupportedUDP:
-//   - In Mihomo's tunnel loop (tunnel/tunnel.go), a top-level rule is skipped
-//     (`continue GetRules`) in two situations that look identical to subsequent rules:
-//     (1) a UDP packet hits a proxy with `udp: false`, or (2) a group's selected member
-//     resolves to `PASS`.
+// Why this matters for BlockUnsupportedUDP (and its intentional Mihomo trade-off):
+//   - In Mihomo's tunnel loop, a rule is skipped (`continue GetRules`) in two situations
+//     that produce the exact same fallthrough: (1) a UDP packet hits a proxy with
+//     `udp: false`, or (2) a group's selected member resolves to `PASS`.
 //   - For normal rules, subgen appends an adjacent UDP REJECT guard right after the rule
 //     to prevent unsupported UDP from leaking into later rules or implicit DIRECT.
-//   - For rules targeting a PASS-reachable group (e.g. an upper MATCH toggle or a Google
-//     toggle with "No = PASS"), an adjacent UDP REJECT guard would drop all UDP whenever
-//     PASS is selected, so buildRules skips the adjacent guard.
-//   - To still block unsupported UDP when a non-PASS aliased group option is chosen inside
-//     such a PASS-capable select group, buildGroups renders that aliased member as a
-//     Mihomo `type: rematch` proxy (Mihomo >= 1.19.28) pointing to a dedicated sub-rule
-//     `[MATCH,<target>, NETWORK,UDP,REJECT]`. Unlike `SUB-RULE` (which returns the adapter
-//     name back to the outer loop before checking SupportUDP), `rematch` restarts the
-//     tunnel loop directly on the target sub-rule so `!SupportUDP()` falls straight into
-//     `NETWORK,UDP,REJECT` while `PASS` still executes `continue GetRules` in the main rules.
-//   - Trade-off: unaliased group members or direct inbounds inside a PASS-capable group
-//     cannot be replaced with a distinct rematch proxy name without breaking display names
-//     or live group proxy-providers, so their `udp: false` UDP falls through to later rules.
+//   - For rules targeting a PASS-reachable group (e.g., an upper MATCH toggle with
+//     "No = PASS"), an adjacent UDP REJECT guard would kill all UDP whenever PASS is
+//     selected. Skipping the guard lets PASS fall through cleanly for both TCP and UDP.
+//   - Trade-off: if a user selects a `udp: false` outbound inside that same PASS-reachable
+//     group, Mihomo cannot distinguish it from PASS, so its UDP will fall through to later
+//     rules rather than being rejected immediately after that rule.
 //
 // Implemented as reverse BFS from groups with a direct PolicyPass member so it runs in
 // O(V+E), avoids recursion, and remains exact even if called on unvalidated cyclic graphs.
@@ -65,53 +57,6 @@ func computePassGroups(groups []mihomo.ProxyGroup) map[int64]bool {
 	}
 
 	return canPass
-}
-
-// rematchGuardPool synthesizes Mihomo `type: rematch` proxies (Mihomo >= 1.19.28) and
-// their backing `udp-guard-rematch-N` sub-rules for aliased non-PASS group members inside
-// PASS-capable select groups when BlockUnsupportedUDP is enabled.
-//
-// Each distinct target group shares one sub-rule (`MATCH,<target>`, `NETWORK,UDP,REJECT`);
-// each aliased member becomes a top-level `proxies:` entry with `name: <alias>` so the
-// parent select group displays the operator's alias directly with no extra hidden wrapper.
-type rematchGuardPool struct {
-	proxies         []map[string]any
-	subRules        map[string][]string
-	subRuleByTarget map[string]string
-	seenAliases     map[string]bool
-}
-
-func newRematchGuardPool() *rematchGuardPool {
-	return &rematchGuardPool{
-		subRules:        make(map[string][]string),
-		subRuleByTarget: make(map[string]string),
-		seenAliases:     make(map[string]bool),
-	}
-}
-
-func (p *rematchGuardPool) add(alias, targetGroup string) string {
-	if p.seenAliases[alias] {
-		return alias
-	}
-
-	srName, ok := p.subRuleByTarget[targetGroup]
-	if !ok {
-		srName = "udp-guard-rematch-" + strconv.Itoa(len(p.subRules)+1)
-		p.subRuleByTarget[targetGroup] = srName
-		p.subRules[srName] = []string{
-			"MATCH," + targetGroup,
-			"NETWORK,UDP,REJECT",
-		}
-	}
-
-	p.seenAliases[alias] = true
-	p.proxies = append(p.proxies, map[string]any{
-		"name":            alias,
-		"type":            "rematch",
-		"target-sub-rule": srName,
-	})
-
-	return alias
 }
 
 // buildRules renders the routing rules as mihomo rule lines for one subscriber. Line

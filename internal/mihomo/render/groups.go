@@ -48,19 +48,15 @@ func needsOrderedInboundWrappers(g mihomo.ProxyGroup) bool {
 // buildGroups renders the operator-defined proxy-groups for one subscriber and the
 // server-filtered per-group proxy-providers backing any group that contains inbound
 // members. Built-in policies and group references stay inline under proxies: (wrapping
-// any aliased static member in a hidden selector — or, when BlockUnsupportedUDP is
-// enabled on a PASS-capable select group, emitting an aliased non-PASS group member as a
-// Mihomo `type: rematch` proxy via rematchGuards so unsupported UDP is rejected inside a
-// sub-rule while PASS still falls through the main rules). Inbound members are pulled via
-// use: with no client-side filter regex so adding, renaming, aliasing, or reordering
-// inbounds updates live without a profile reload. When a group mixes static proxies: and
-// use:, exclude-filter hides the provider's empty-state sentinel without stripping
-// built-in DIRECT.
+// any aliased static member in a hidden selector); inbound members are pulled via use:
+// with no client-side filter regex so adding, renaming, aliasing, or reordering inbounds
+// updates live without a profile reload. When a group mixes static proxies: and use:,
+// exclude-filter hides the provider's empty-state sentinel without stripping built-in DIRECT.
 //
 // For mixed ordered groups (fallback/relay where an inbound precedes a static member),
 // every member is emitted into proxies: in exact operator order using hidden live
 // inbound wrappers from wrappers (see needsOrderedInboundWrappers).
-func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, takenProviderKeys map[string]bool, wrappers *inboundWrapperPool, passGroups map[int64]bool, rematchGuards *rematchGuardPool) ([]map[string]any, map[string]any) {
+func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, takenProviderKeys map[string]bool, wrappers *inboundWrapperPool) ([]map[string]any, map[string]any) {
 	out := make([]map[string]any, 0, len(groups))
 	providers := map[string]any{}
 
@@ -89,11 +85,7 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 				hasInbound       bool
 				explicitDefault  string
 				autoFirstInbound string
-				groupRematch     *rematchGuardPool
 			)
-			if o.BlockUnsupportedUDP && g.Type == mihomo.GroupSelect && passGroups[g.ID] {
-				groupRematch = rematchGuards
-			}
 
 			for _, m := range g.Members {
 				if m.Kind == mihomo.PolicyInbound {
@@ -121,7 +113,7 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 					continue
 				}
 
-				name, ok := resolveStaticMember(g.Name, m, res, &hidden, passGroups, groupRematch)
+				name, ok := resolveStaticMember(g.Name, m, res, &hidden)
 				if !ok {
 					continue
 				}
@@ -208,7 +200,7 @@ func buildOrderedGroupMembers(g mihomo.ProxyGroup, res entityNameResolver, wrapp
 			continue
 		}
 
-		if name, ok := resolveStaticMember(g.Name, m, res, hidden, nil, nil); ok {
+		if name, ok := resolveStaticMember(g.Name, m, res, hidden); ok {
 			ordered = append(ordered, name)
 		}
 	}
@@ -218,11 +210,7 @@ func buildOrderedGroupMembers(g mihomo.ProxyGroup, res entityNameResolver, wrapp
 
 // resolveStaticMember resolves a non-inbound group member (built-in policy or nested
 // group reference) and wraps it in a hidden selector when a per-member alias is set.
-// When rematchGuards is non-nil (BlockUnsupportedUDP on a PASS-capable select group) and
-// the member is an aliased reference to a non-PASS group, it instead registers a Mihomo
-// `type: rematch` proxy via rematchGuards so unsupported UDP is rejected inside a
-// sub-rule while PASS choices in the same group still fall through the main rules.
-func resolveStaticMember(groupName string, m mihomo.PolicyRef, res entityNameResolver, hidden *[]map[string]any, passGroups map[int64]bool, rematchGuards *rematchGuardPool) (string, bool) {
+func resolveStaticMember(groupName string, m mihomo.PolicyRef, res entityNameResolver, hidden *[]map[string]any) (string, bool) {
 	name, ok := res.resolve(m)
 	if !ok {
 		slog.Error("render: group member did not resolve", "subID", res.subID, "group", groupName, "kind", string(m.Kind))
@@ -230,10 +218,6 @@ func resolveStaticMember(groupName string, m mihomo.PolicyRef, res entityNameRes
 	}
 
 	if m.Alias != "" {
-		if rematchGuards != nil && m.Kind == mihomo.PolicyGroup && m.GroupID != nil && !passGroups[*m.GroupID] {
-			return rematchGuards.add(m.Alias, name), true
-		}
-
 		*hidden = append(*hidden, map[string]any{
 			"name": m.Alias, "type": mihomo.GroupSelect.String(), "hidden": true, "proxies": []string{name},
 		})

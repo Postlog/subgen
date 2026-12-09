@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-09 — Revert rematch UDP guards on PASS select groups
+
+Revert #167 so rendered Mihomo subscriptions once again never emit top-level `proxies:` or `type: rematch` outbounds. Emitting top-level `proxies:` triggered ClashMi's default `appendApplePushRules` on iOS/macOS to pull synthetic `rematch` entries into the `Apple Push Notification` URLTest group, and `type: rematch` causes a hard config parse error on Mihomo cores older than `v1.19.28`. Returns `blockUnsupportedUDP` behavior on `PASS`-capable groups to #166 (skip adjacent UDP guards on `PASS`-capable targets while keeping UDP rejection guards on all other rules).
+
 ## 2026-12-08 — Guard aliased non-PASS group options inside PASS-capable select groups via Mihomo rematch (#167)
 
 When `blockUnsupportedUDP` is enabled, render each aliased non-`PASS` group member inside a `PASS`-capable `select` group as a top-level Mihomo `type: rematch` proxy (Mihomo `>= 1.19.28`) targeting a deduplicated `udp-guard-rematch-N` sub-rule (`MATCH,<targetGroup>`, `NETWORK,UDP,REJECT`) instead of a hidden selector. This preserves `PASS` fallthrough on the parent rule for both TCP and UDP while still rejecting unsupported UDP when a `udp: false` outbound is selected inside the aliased group (eliminating UDP leaks to later rules or `DIRECT` on upper `MATCH` or service-toggle rules). Include generated `proxies:` entries in `DeliveryDigest` hashing while keeping `proxies:` omitted for configs without guarded `PASS` groups.

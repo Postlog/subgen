@@ -1212,10 +1212,8 @@ func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
 	require.NoError(t, err)
 
 	var doc struct {
-		Proxies     []map[string]any    `yaml:"proxies"`
-		ProxyGroups []map[string]any    `yaml:"proxy-groups"`
-		Rules       []string            `yaml:"rules"`
-		SubRules    map[string][]string `yaml:"sub-rules"`
+		Rules    []string            `yaml:"rules"`
+		SubRules map[string][]string `yaml:"sub-rules"`
 	}
 	require.NoError(t, yaml.Unmarshal(out, &doc))
 
@@ -1233,155 +1231,9 @@ func TestRender_MultipleMatchAndPassUDPGuard(t *testing.T) {
 		"MATCH,Default",
 		"NETWORK,UDP,REJECT",
 	}, doc.Rules)
-	// Aliased non-PASS group member "Yes" inside PASS-capable select group "AllThroughWork"
-	// becomes a Mihomo rematch proxy backed by a dedicated UDP-guard sub-rule so PASS still
-	// falls through main rules while udp:false outbounds in WorkVPN reject UDP.
-	assert.Equal(t, []map[string]any{
-		{
-			"name":            "Yes",
-			"type":            "rematch",
-			"target-sub-rule": "udp-guard-rematch-1",
-		},
-	}, doc.Proxies)
 	assert.Equal(t, map[string][]string{
-		"udp-guard-1":         {"IP-CIDR,203.0.113.0/24,REJECT,no-resolve"},
-		"udp-guard-rematch-1": {"MATCH,WorkVPN", "NETWORK,UDP,REJECT"},
+		"udp-guard-1": {"IP-CIDR,203.0.113.0/24,REJECT,no-resolve"},
 	}, doc.SubRules)
-
-	// "No" (PASS) stays a hidden select wrapper; "Yes" is a rematch proxy, not a duplicate group.
-	byName := map[string]map[string]any{}
-	for _, g := range doc.ProxyGroups {
-		byName[g["name"].(string)] = g
-	}
-
-	assert.Equal(t, []any{"No", "Yes"}, byName["AllThroughWork"]["proxies"])
-	assert.Equal(t, []any{"PASS"}, byName["No"]["proxies"])
-	assert.Nil(t, byName["Yes"])
-}
-
-func TestRender_PassGroupRematchUDPGuards(t *testing.T) {
-	t.Parallel()
-
-	sub := &entity.Subscriber{
-		Proxies: []entity.Proxy{
-			{InboundID: 10, Name: "WorkVLESS", UDPDisabled: true, VLESS: &entity.VLESSProxy{Server: "ru1.example", Port: 10583, UUID: uuidRU1force}},
-			{InboundID: 20, Name: "KZ", Hysteria2: &entity.Hysteria2Proxy{Server: "kz.example", Port: 443, Password: "pw"}},
-		},
-	}
-
-	baseGroups := []mihomo.ProxyGroup{
-		{
-			ID: 1, Name: "WorkVPN", Type: mihomo.GroupSelect,
-			Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(10))}},
-		},
-		{
-			ID: 2, Name: "GoogleVPN", Type: mihomo.GroupSelect,
-			Members: []mihomo.PolicyRef{{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(20))}},
-		},
-		{
-			// PASS-capable select with:
-			// - aliased PASS -> hidden select (NOT rematch)
-			// - aliased DIRECT -> hidden select (NOT rematch)
-			// - aliased non-PASS group (default) -> rematch proxy + default-selected preserved
-			// - unaliased non-PASS group -> stays plain group ref (NOT rematch)
-			ID: 3, Name: "GoogleToggle", Type: mihomo.GroupSelect,
-			Members: []mihomo.PolicyRef{
-				{Kind: mihomo.PolicyPass, Alias: "GoogleOff"},
-				{Kind: mihomo.PolicyDirect, Alias: "GoogleDirect"},
-				{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2)), Alias: "GoogleOn", Default: true},
-				{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1))},
-			},
-		},
-		{
-			// Transitive PASS select referencing both GoogleToggle (PASS-capable -> NOT rematch!)
-			// and WorkVPN (non-PASS -> rematch), plus a second alias to GoogleVPN (reuses sub-rule!).
-			ID: 4, Name: "OuterToggle", Type: mihomo.GroupSelect,
-			Members: []mihomo.PolicyRef{
-				{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3)), Alias: "ViaGoogleToggle"},
-				{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(2)), Alias: "GoogleOnAgain"},
-				{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1)), Alias: "WorkAll"},
-			},
-		},
-		{
-			// Non-select (fallback) group referencing a PASS-capable group -> never emits rematch.
-			ID: 5, Name: "FallbackNeverRematch", Type: mihomo.GroupFallback, URL: "https://example.com/204", Interval: utils.Ptr(300),
-			Members: []mihomo.PolicyRef{
-				{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(3))},
-				{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(1)), Alias: "FallbackWork"},
-			},
-		},
-	}
-
-	rules := []mihomo.RoutingRule{
-		{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr(int64(4))}},
-		{Type: mihomo.RuleMatch, Target: &mihomo.PolicyRef{Kind: mihomo.PolicyDirect}},
-	}
-
-	t.Run("enabled_emits_and_deduplicates_rematch_guards", func(t *testing.T) {
-		t.Parallel()
-
-		out, err := Render(sub, Options{
-			BlockUnsupportedUDP: true,
-			Groups:              baseGroups,
-			Rules:               rules,
-			PublicBase:          "https://sub.example:2097",
-			Token:               "tok1",
-			ProxiesInterval:     1800,
-		})
-		require.NoError(t, err)
-
-		var doc struct {
-			Proxies     []map[string]any    `yaml:"proxies"`
-			ProxyGroups []map[string]any    `yaml:"proxy-groups"`
-			SubRules    map[string][]string `yaml:"sub-rules"`
-		}
-		require.NoError(t, yaml.Unmarshal(out, &doc))
-
-		assert.Equal(t, []map[string]any{
-			{"name": "GoogleOn", "type": "rematch", "target-sub-rule": "udp-guard-rematch-1"},
-			{"name": "GoogleOnAgain", "type": "rematch", "target-sub-rule": "udp-guard-rematch-1"},
-			{"name": "WorkAll", "type": "rematch", "target-sub-rule": "udp-guard-rematch-2"},
-		}, doc.Proxies)
-		assert.Equal(t, map[string][]string{
-			"udp-guard-rematch-1": {"MATCH,GoogleVPN", "NETWORK,UDP,REJECT"},
-			"udp-guard-rematch-2": {"MATCH,WorkVPN", "NETWORK,UDP,REJECT"},
-		}, doc.SubRules)
-
-		byName := map[string]map[string]any{}
-		for _, g := range doc.ProxyGroups {
-			byName[g["name"].(string)] = g
-		}
-
-		assert.Equal(t, "GoogleOn", byName["GoogleToggle"]["default-selected"])
-		assert.Equal(t, []any{"GoogleOff", "GoogleDirect", "GoogleOn", "WorkVPN"}, byName["GoogleToggle"]["proxies"])
-		assert.Equal(t, []any{"PASS"}, byName["GoogleOff"]["proxies"])
-		assert.Equal(t, []any{"DIRECT"}, byName["GoogleDirect"]["proxies"])
-		// PASS-capable nested target "ViaGoogleToggle" and fallback alias "FallbackWork" stay hidden select groups.
-		assert.Equal(t, []any{"GoogleToggle"}, byName["ViaGoogleToggle"]["proxies"])
-		assert.Equal(t, []any{"WorkVPN"}, byName["FallbackWork"]["proxies"])
-		assert.Nil(t, byName["GoogleOn"])
-		assert.Nil(t, byName["GoogleOnAgain"])
-		assert.Nil(t, byName["WorkAll"])
-	})
-
-	t.Run("disabled_omits_proxies_and_rematch_subrules", func(t *testing.T) {
-		t.Parallel()
-
-		out, err := Render(sub, Options{
-			BlockUnsupportedUDP: false,
-			Groups:              baseGroups,
-			Rules:               rules,
-			PublicBase:          "https://sub.example:2097",
-			Token:               "tok1",
-			ProxiesInterval:     1800,
-		})
-		require.NoError(t, err)
-
-		var doc map[string]any
-		require.NoError(t, yaml.Unmarshal(out, &doc))
-		assert.NotContains(t, doc, "proxies")
-		assert.NotContains(t, doc, "sub-rules")
-	})
 }
 
 func TestComputePassGroups_ExactOnCycles(t *testing.T) {

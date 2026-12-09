@@ -32,7 +32,7 @@ ADD --checksum=sha256:24b5a952bd025cb4d49f900b9c68e3d7c525e155296b08457cb9bc6514
 
 FROM supercronic-${TARGETARCH} AS scheduler
 
-FROM alpine:3.23 AS cron
+FROM alpine:3.25 AS cron
 WORKDIR /app
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build-crons /out/crons/ /app/crons/

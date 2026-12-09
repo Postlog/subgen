@@ -115,12 +115,12 @@ func (m *MihomoRenderer) RenderGroupProxies(ctx context.Context, userID int64, n
 
 // RenderInboundProxy builds the proxy-provider YAML document served at
 // /sub/mihomo/{token}/proxies/inbounds/{id}: a single inbound referenced directly by a
-// routing rule or wrapped ordered group in the user's effective config.
+// top-level routing rule in the user's effective config.
 // Checks reference existence before calling loadSub so stale URLs avoid fleet work.
 func (m *MihomoRenderer) RenderInboundProxy(ctx context.Context, userID, inboundID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error) {
-	found, err := m.routing.HasInboundProxyProvider(ctx, userID, inboundID)
+	alias, found, err := m.routing.InboundProxyAlias(ctx, userID, inboundID)
 	if err != nil {
-		return nil, false, fmt.Errorf("routing.HasInboundProxyProvider: %w", err)
+		return nil, false, fmt.Errorf("routing.InboundProxyAlias: %w", err)
 	}
 
 	if !found {
@@ -132,7 +132,12 @@ func (m *MihomoRenderer) RenderInboundProxy(ctx context.Context, userID, inbound
 		return nil, false, err
 	}
 
-	body, err := render.RenderInboundProxy(sub, inboundID)
+	var aliases map[int64]string
+	if alias != "" {
+		aliases = map[int64]string{inboundID: alias}
+	}
+
+	body, err := render.RenderInboundProxy(sub, inboundID, aliases)
 
 	return body, true, err
 }

@@ -176,10 +176,21 @@ func (g GroupDraft) Valid() error {
 	}
 
 	defaults := 0
+	seenInbound := false
 
 	for _, m := range g.Members {
 		if m.Alias != "" && (strings.ContainsAny(m.Alias, ",") || strings.IndexFunc(m.Alias, isControl) >= 0) {
 			return ErrMemberAliasInvalid
+		}
+
+		if m.Kind == PolicyInbound {
+			seenInbound = true
+		} else if g.Type.PreservesMemberOrder() && seenInbound && !m.Kind.CanLiveInProxyProvider() {
+			// Mihomo always evaluates static `proxies:` before live `use:` providers and
+			// forbids placing another proxy-group (or PASS/REJECT-DROP) inside `use:`.
+			// Preserving `[inbound, static-only]` would require per-inbound wrapper groups
+			// that freeze membership/order and break live delivery.
+			return ErrGroupInboundBeforeStatic
 		}
 
 		if m.Default {
@@ -195,6 +206,12 @@ func (g GroupDraft) Valid() error {
 	}
 
 	return nil
+}
+
+// SplitMembers partitions g.Members into static (`proxies:`) and live (`use: [group-<name>]`)
+// slices using the exact same rule as ProxyGroup.SplitMembers.
+func (g GroupDraft) SplitMembers() (static, provider []RefDraft) {
+	return splitGroupMembers(g.Type, g.Members, func(m RefDraft) PolicyKind { return m.Kind })
 }
 
 // ConfigDraft is the whole decoded mihomo config ready to save. Providers reuse the

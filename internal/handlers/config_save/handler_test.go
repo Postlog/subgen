@@ -109,6 +109,33 @@ func TestHandler_ConfigSave(t *testing.T) {
 			result: &oas.MessageResponse{Message: MsgSaved},
 		},
 		{
+			name: "error.ordered_inbound_before_group",
+			req: &oas.ConfigSaveReq{
+				Rules: []oas.MihomoRule{
+					{Type: "MATCH", Target: oas.NewOptPolicyRef(oas.PolicyRef{Kind: "direct"})},
+				},
+				Groups: []oas.MihomoGroup{
+					{
+						Name: "Sub", Type: "select",
+						Members: []oas.MihomoGroupMember{{Kind: "direct"}},
+					},
+					{
+						Name: "Auto", Type: "fallback",
+						Members: []oas.MihomoGroupMember{
+							{Kind: "inbound", InboundId: oas.NewOptInt64(1)},
+							{Kind: "group", GroupIdx: oas.NewOptInt(0)},
+						},
+					},
+				},
+				Providers:             []oas.MihomoProvider{},
+				ProfileTitle:          "My VPN",
+				Filename:              "my.yaml",
+				ProfileUpdateInterval: 6,
+				ProxiesInterval:       3600,
+			},
+			result: &oas.ConfigSaveBadRequest{ErrMessage: MsgGroupInboundBeforeStatic},
+		},
+		{
 			// A malformed logical rule (AND with a single condition) is a 400 with the
 			// logical-arity message, before any scope is resolved.
 			name: "error.logical_arity",

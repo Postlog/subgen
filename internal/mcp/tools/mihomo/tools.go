@@ -307,7 +307,7 @@ type GroupDTO struct {
 	Tolerance *int             `json:"tolerance,omitempty" jsonschema:"Latency switching tolerance in milliseconds (>= 0, for url-test groups)."`
 	Lazy      *bool            `json:"lazy,omitempty" jsonschema:"Defer health checks until the group is actively used."`
 	Hidden    bool             `json:"hidden,omitempty" jsonschema:"Hide this proxy-group in clients that honor Mihomo's hidden: true (defaults to false). Useful for automatic fallback or relay helper groups."`
-	Members   []GroupMemberDTO `json:"members" jsonschema:"Ordered list of group members (proxies, nested groups, or built-in actions)."`
+	Members   []GroupMemberDTO `json:"members" jsonschema:"Ordered list of group members (proxies, nested groups, or built-in actions). In ordered groups (select, fallback, relay), nested groups, pass, reject-drop, and reject-no-drop must precede all inbounds; direct and reject may appear in any order."`
 }
 
 type RuleDTO struct {
@@ -342,8 +342,9 @@ type InboundAliasDTO struct {
 type GetSchemaInput struct{}
 
 type SchemaActionItem struct {
-	Kind  string `json:"kind"`
-	Label string `json:"label"`
+	Kind              string `json:"kind"`
+	Label             string `json:"label"`
+	CanLiveInProvider bool   `json:"can_live_in_provider"`
 }
 
 type SchemaRuleProvider struct {
@@ -356,6 +357,7 @@ type SchemaGroupTypeItem struct {
 	Type            string   `json:"type"`
 	UsesHealthCheck bool     `json:"uses_health_check"`
 	UsesTolerance   bool     `json:"uses_tolerance"`
+	PreservesOrder  bool     `json:"preserves_order"`
 	Items           []string `json:"items"`
 }
 
@@ -390,7 +392,11 @@ func (t *Tools) GetMihomoSchema(_ context.Context, _ *mcp.CallToolRequest, _ Get
 
 	actions := make([]SchemaActionItem, 0, len(mihomo.BuiltinPolicyKinds()))
 	for _, k := range mihomo.BuiltinPolicyKinds() {
-		actions = append(actions, SchemaActionItem{Kind: string(k), Label: strings.ToUpper(string(k))})
+		actions = append(actions, SchemaActionItem{
+			Kind:              string(k),
+			Label:             strings.ToUpper(string(k)),
+			CanLiveInProvider: k.CanLiveInProxyProvider(),
+		})
 	}
 
 	ruleTypes := make([]SchemaRuleTypeItem, 0, len(mihomo.RuleTypeCatalog()))
@@ -413,6 +419,7 @@ func (t *Tools) GetMihomoSchema(_ context.Context, _ *mcp.CallToolRequest, _ Get
 			Type:            gt.String(),
 			UsesHealthCheck: opt.UsesHealthCheck,
 			UsesTolerance:   opt.UsesTolerance,
+			PreservesOrder:  opt.PreservesOrder,
 			Items:           catKeys,
 		})
 	}

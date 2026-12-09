@@ -73,7 +73,7 @@ func (s *SubPanelSuite) TestInboundAliases() {
 
 		wantByURL := map[string]string{
 			profile.Providers["group-Pick"].URL:                  "My route",
-			profile.Providers[fmt.Sprintf("inbound-%d", id)].URL: fmt.Sprintf("__subgen_inbound_%d__", id),
+			profile.Providers[fmt.Sprintf("inbound-%d", id)].URL: want,
 			user.Sub.SubURL() + "/proxies":                       want,
 		}
 

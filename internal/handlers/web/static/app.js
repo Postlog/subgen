@@ -155,6 +155,17 @@ const app = createApp({
         if (this.groupTolerance(g.type) && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < 0) {
           w.groups.push(`${gLabel}: tolerance cannot be negative.`);
         }
+        if (this.groupPreservesOrder(g.type)) {
+          let sawInbound = false;
+          for (const m of g.members) {
+            if ((m.pref || "").startsWith("inbound:")) {
+              sawInbound = true;
+            } else if (sawInbound && !this.memberCanLiveInProvider(m.pref)) {
+              w.groups.push(`${gLabel}: in ${g.type} groups, place groups, PASS, and REJECT-DROP before inbounds so live proxy delivery works without wrapper groups.`);
+              break;
+            }
+          }
+        }
       }
       if (this.cfg.groups.some((g) => g.members.some((m) => dangling(m.pref)))) {
         w.groups.push("There is a reference to a removed group.");
@@ -711,6 +722,13 @@ const app = createApp({
     supportsNoResolve(t) { return !!this.ruleInfo(t)?.supportsNoResolve; },
     groupHealthCheck(t) { return !!this.groupInfo(t)?.usesHealthCheck; },
     groupTolerance(t) { return !!this.groupInfo(t)?.usesTolerance; },
+    groupPreservesOrder(t) { return !!this.groupInfo(t)?.preservesOrder; },
+    memberCanLiveInProvider(pref) {
+      if (!pref) return false;
+      if (pref.startsWith("inbound:")) return true;
+      if (pref.startsWith("group:")) return false;
+      return !!(this.schema?.actions || []).find((a) => a.kind === pref)?.canLiveInProvider;
+    },
     // which reference categories a rule target / group member may point at.
     ruleDestinations(t) { return this.ruleInfo(t)?.destinations || []; },
     groupItems(t) { return this.groupInfo(t)?.items || []; },

@@ -41,7 +41,7 @@ func (r *Repository) EffectiveInboundAliases(ctx context.Context, userID int64) 
 	return aliases, rows.Err()
 }
 
-// GroupForProxies loads one named proxy-group's ordered inbound members and the config's
+// GroupForProxies loads one named proxy-group's ordered members and the config's
 // inbound aliases from userID's effective mihomo config in one read-only snapshot.
 // Returns found=false when the group does not exist or has no inbound members.
 func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupName string) (mihomo.ProxyGroup, map[int64]string, bool, error) {
@@ -51,17 +51,21 @@ func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupNam
 	}
 	defer tx.Rollback()
 
-	var configID, groupID int64
+	var (
+		configID  int64
+		groupID   int64
+		groupType string
+	)
 
 	err = tx.QueryRowContext(ctx, `
- SELECT g.config_id, g.id
+ SELECT g.config_id, g.id, g.type
  FROM users u
  LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = 'mihomo'
  LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = 'mihomo'
  JOIN mihomo_proxy_groups g
    ON g.config_id = COALESCE(custom.id, base.id, 0)
   AND g.name = ?
- WHERE u.id = ?`, groupName, userID).Scan(&configID, &groupID)
+ WHERE u.id = ?`, groupName, userID).Scan(&configID, &groupID, &groupType)
 	if errors.Is(err, sql.ErrNoRows) {
 		return mihomo.ProxyGroup{}, nil, false, nil
 	}
@@ -71,9 +75,9 @@ func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupNam
 	}
 
 	rows, err := tx.QueryContext(ctx, `
- SELECT inbound_id, alias
+ SELECT kind, inbound_id, ref_group_id, alias
  FROM mihomo_proxy_group_members
- WHERE group_id = ? AND kind = 'inbound' AND inbound_id IS NOT NULL
+ WHERE group_id = ?
  ORDER BY position`, groupID)
 	if err != nil {
 		return mihomo.ProxyGroup{}, nil, false, fmt.Errorf("tx.QueryContext: %w", err)
@@ -84,22 +88,41 @@ func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupNam
 
 	for rows.Next() {
 		var (
-			inboundID int64
+			kind      string
+			inboundID sql.NullInt64
+			refGroup  sql.NullInt64
 			alias     string
 		)
-		if err := rows.Scan(&inboundID, &alias); err != nil {
+		if err := rows.Scan(&kind, &inboundID, &refGroup, &alias); err != nil {
 			return mihomo.ProxyGroup{}, nil, false, fmt.Errorf("rows.Scan: %w", err)
 		}
 
-		id := inboundID
-		members = append(members, mihomo.PolicyRef{Kind: mihomo.PolicyInbound, InboundID: &id, Alias: alias})
+		ref := mihomo.PolicyRef{Kind: mihomo.PolicyKind(kind), Alias: alias}
+
+		if inboundID.Valid {
+			id := inboundID.Int64
+			ref.InboundID = &id
+		}
+
+		if refGroup.Valid {
+			id := refGroup.Int64
+			ref.GroupID = &id
+		}
+
+		members = append(members, ref)
 	}
 
 	if err := rows.Err(); err != nil {
 		return mihomo.ProxyGroup{}, nil, false, err
 	}
 
-	if len(members) == 0 {
+	group := mihomo.ProxyGroup{
+		ID:      groupID,
+		Name:    groupName,
+		Type:    mihomo.ProxyGroupType(groupType),
+		Members: members,
+	}
+	if _, providerRefs := group.SplitMembers(); len(providerRefs) == 0 {
 		return mihomo.ProxyGroup{}, nil, false, nil
 	}
 
@@ -108,66 +131,40 @@ func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupNam
 		return mihomo.ProxyGroup{}, nil, false, fmt.Errorf("readInboundAliases: %w", err)
 	}
 
-	return mihomo.ProxyGroup{ID: groupID, Name: groupName, Members: members}, aliases, true, nil
+	return group, aliases, true, nil
 }
 
-// HasInboundProxyProvider reports whether inboundID needs a live per-inbound
-// proxy-provider (`/proxies/inbounds/{id}`) in userID's effective mihomo config.
-//
-// Per-inbound providers are generated in exactly two situations (matching
-// render.inboundWrapperPool):
-//  1. A top-level routing rule targets inboundID directly.
-//  2. A mixed ordered proxy-group (select, fallback, or relay) contains inboundID AND
-//     has at least one inbound member positioned before a static member, so the renderer
-//     wraps every inbound member of that group in a hidden selector to preserve exact
-//     operator order.
-func (r *Repository) HasInboundProxyProvider(ctx context.Context, userID, inboundID int64) (bool, error) {
-	var exists int
+// InboundProxyAlias reports whether inboundID is referenced directly by a top-level
+// routing rule in userID's effective mihomo config, and returns its config-scoped
+// alias if set. Proxy-groups never use per-inbound providers.
+func (r *Repository) InboundProxyAlias(ctx context.Context, userID, inboundID int64) (string, bool, error) {
+	var alias string
 
 	err := r.db.QueryRowContext(ctx, `
- SELECT 1
+ SELECT COALESCE(a.name, '')
  FROM users u
  LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = 'mihomo'
  LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = 'mihomo'
+ LEFT JOIN mihomo_inbound_aliases a
+   ON a.config_id = COALESCE(custom.id, base.id, 0)
+  AND a.inbound_id = ?
  WHERE u.id = ?
-   AND (
-     EXISTS (
-       SELECT 1
-       FROM mihomo_routing_rules r
-       WHERE r.config_id = COALESCE(custom.id, base.id, 0)
-         AND r.parent_id IS NULL
-         AND r.target_kind = 'inbound'
-         AND r.inbound_id = ?
-     )
-     OR EXISTS (
-       SELECT 1
-       FROM mihomo_proxy_groups g
-       JOIN mihomo_proxy_group_members m
-         ON m.group_id = g.id
-        AND m.kind = 'inbound'
-        AND m.inbound_id = ?
-       WHERE g.config_id = COALESCE(custom.id, base.id, 0)
-         AND g.type IN ('select', 'fallback', 'relay')
-         AND EXISTS (
-           SELECT 1
-           FROM mihomo_proxy_group_members m_in
-           JOIN mihomo_proxy_group_members m_st
-             ON m_st.group_id = g.id
-            AND m_st.kind != 'inbound'
-            AND m_in.position < m_st.position
-           WHERE m_in.group_id = g.id
-             AND m_in.kind = 'inbound'
-         )
-     )
+   AND EXISTS (
+     SELECT 1
+     FROM mihomo_routing_rules r
+     WHERE r.config_id = COALESCE(custom.id, base.id, 0)
+       AND r.parent_id IS NULL
+       AND r.target_kind = 'inbound'
+       AND r.inbound_id = ?
    )
- LIMIT 1`, userID, inboundID, inboundID).Scan(&exists)
+ LIMIT 1`, inboundID, userID, inboundID).Scan(&alias)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return "", false, nil
 	}
 
 	if err != nil {
-		return false, fmt.Errorf("db.QueryRowContext: %w", err)
+		return "", false, fmt.Errorf("db.QueryRowContext: %w", err)
 	}
 
-	return true, nil
+	return alias, true, nil
 }

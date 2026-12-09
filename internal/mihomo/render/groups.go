@@ -6,57 +6,19 @@ import (
 	"github.com/postlog/subgen/internal/mihomo"
 )
 
-// needsOrderedInboundWrappers reports whether Mihomo's "proxies: before use:" rule
-// would violate g's operator-defined member order.
-//
-// Why this matters:
-//   - Mihomo always places a group's static `proxies:` list BEFORE its `use:`
-//     proxy-providers.
-//   - For `select` (client UI list order), `fallback` (first healthy member wins), and
-//     `relay` (strict hop chain), putting a static member (group or DIRECT) into
-//     `proxies:` and an inbound into `use:` silently reverses `[inbound, group]` into
-//     `[group, inbound]`. Only `url-test` and `load-balance` treat members as unordered.
-//
-// When this returns true (at least one inbound appears BEFORE a static member in a
-// select/fallback/relay group), buildGroups renders all members into `proxies:` in
-// exact operator order, wrapping each subscriber-available inbound in a hidden `select`
-// group backed by its live `/proxies/inbounds/{id}` provider (named with the member's
-// display name/alias for `select`, or `_inbound_<id>` for `fallback`/`relay`). When all
-// static members already precede all inbounds (or the group has only inbounds / only
-// static members), native `proxies:` + `use:` already preserves exact order without wrappers.
-func needsOrderedInboundWrappers(g mihomo.ProxyGroup) bool {
-	if !g.Type.PreservesMemberOrder() {
-		return false
-	}
-
-	seenInbound := false
-
-	for _, m := range g.Members {
-		if m.Kind == mihomo.PolicyInbound {
-			seenInbound = true
-			continue
-		}
-
-		if seenInbound {
-			return true
-		}
-	}
-
-	return false
-}
-
 // buildGroups renders the operator-defined proxy-groups for one subscriber and the
 // server-filtered per-group proxy-providers backing any group that contains inbound
-// members. Built-in policies and group references stay inline under proxies: (wrapping
-// any aliased static member in a hidden selector); inbound members are pulled via use:
-// with no client-side filter regex so adding, renaming, aliasing, or reordering inbounds
-// updates live without a profile reload. When a group mixes static proxies: and use:,
-// exclude-filter hides the provider's empty-state sentinel without stripping built-in DIRECT.
+// members.
 //
-// For mixed ordered groups (select/fallback/relay where an inbound precedes a static
-// member), every member is emitted into proxies: in exact operator order using hidden live
-// inbound wrappers from wrappers (see needsOrderedInboundWrappers).
-func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, takenProviderKeys map[string]bool, wrappers *inboundWrapperPool) ([]map[string]any, map[string]any) {
+// No proxy-group ever synthesizes per-inbound wrapper groups: every member that can live
+// inside a proxy-provider (inbounds, plus trailing DIRECT/REJECT in ordered groups via
+// ProxyGroup.SplitMembers) is delivered live through `use: [group-<name>]` so adding,
+// removing, renaming, aliasing, or reordering them takes effect without a profile reload.
+// Static-only members (nested groups, PASS, REJECT-DROP, REJECT-NO-DROP) and any
+// leading static entries stay inline under `proxies:` (wrapping aliased static members
+// in a hidden selector). When a group mixes static `proxies:` and `use:`, exclude-filter
+// hides the provider's empty-state sentinel without stripping built-in DIRECT.
+func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, takenProviderKeys map[string]bool) ([]map[string]any, map[string]any) {
 	out := make([]map[string]any, 0, len(groups))
 	providers := map[string]any{}
 
@@ -72,78 +34,57 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 			gm["hidden"] = true
 		}
 
-		if needsOrderedInboundWrappers(g) {
-			ordered, explicitDefault := buildOrderedGroupMembers(g, res, wrappers, &hidden)
-			if len(ordered) == 0 {
-				ordered = []string{"DIRECT"}
+		staticRefs, providerRefs := g.SplitMembers()
+
+		var (
+			static          []string
+			explicitDefault string
+		)
+
+		for _, m := range staticRefs {
+			name, ok := resolveStaticMember(g.Name, m, res, &hidden)
+			if !ok {
+				continue
 			}
 
-			gm["proxies"] = ordered
-
-			// When no explicit default is configured, Mihomo picks proxies[0] by default,
-			// which is already the first available member in operator order.
-			if g.Type.SupportsDefaultSelected() && explicitDefault != "" {
-				gm["default-selected"] = explicitDefault
+			if g.Type.SupportsDefaultSelected() && m.Default {
+				explicitDefault = name
 			}
-		} else {
-			var (
-				static          []string
-				hasInbound      bool
-				explicitDefault string
-			)
 
-			for _, m := range g.Members {
-				if m.Kind == mihomo.PolicyInbound {
-					hasInbound = true
+			static = append(static, name)
+		}
 
-					// Static-first and pure-inbound select groups keep native `use: [group-<name>]`
-					// so member/alias edits stay live; only an explicit default needs emitting in
-					// the main profile YAML.
-					if g.Type.SupportsDefaultSelected() && m.Default {
-						if name, ok := res.resolve(m); ok {
-							if m.Alias != "" {
-								name = m.Alias
-							}
-
-							explicitDefault = name
-						}
+		if len(providerRefs) > 0 {
+			if g.Type.SupportsDefaultSelected() {
+				for _, m := range providerRefs {
+					if !m.Default {
+						continue
 					}
 
-					continue
+					if name, ok := resolveProviderMemberName(m, res); ok {
+						explicitDefault = name
+					}
 				}
-
-				name, ok := resolveStaticMember(g.Name, m, res, &hidden)
-				if !ok {
-					continue
-				}
-
-				if g.Type.SupportsDefaultSelected() && m.Default {
-					explicitDefault = name
-				}
-
-				static = append(static, name)
 			}
 
-			if hasInbound {
-				provKey := allocProviderKey("group-"+g.Name, takenProviderKeys)
-				providers[provKey] = proxyProviderEntry(groupProviderURL(o, g.Name), o.ProxiesInterval, groupProviderHealthCheck(g))
-				gm["use"] = []string{provKey}
+			provKey := allocProviderKey("group-"+g.Name, takenProviderKeys)
+			providers[provKey] = proxyProviderEntry(groupProviderURL(o, g.Name), o.ProxiesInterval, groupProviderHealthCheck(g))
+			gm["use"] = []string{provKey}
 
-				if len(static) > 0 {
-					gm["proxies"] = static
-					gm["exclude-filter"] = emptyProxyExcludeFilter
-				}
-			} else {
-				if len(static) == 0 {
-					static = []string{"DIRECT"}
-				}
-
+			if len(static) > 0 {
 				gm["proxies"] = static
+				gm["exclude-filter"] = emptyProxyExcludeFilter
+			}
+		} else {
+			if len(static) == 0 {
+				static = []string{"DIRECT"}
 			}
 
-			if g.Type.SupportsDefaultSelected() && explicitDefault != "" {
-				gm["default-selected"] = explicitDefault
-			}
+			gm["proxies"] = static
+		}
+
+		if g.Type.SupportsDefaultSelected() && explicitDefault != "" {
+			gm["default-selected"] = explicitDefault
 		}
 
 		if g.Type.UsesHealthCheck() {
@@ -170,68 +111,36 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 	return append(out, hidden...), providers
 }
 
-// buildOrderedGroupMembers resolves every member of a mixed select/fallback/relay group
-// into a single ordered proxies: slice. Each subscriber-available inbound is wrapped in a
-// hidden live select group (using its display name/alias for select groups, or
-// `_inbound_<id>` for fallback/relay) so Mihomo preserves exact operator order; inbounds
-// the subscriber does not have are silently omitted. Also returns any explicit default
-// member name for select groups.
-func buildOrderedGroupMembers(g mihomo.ProxyGroup, res entityNameResolver, wrappers *inboundWrapperPool, hidden *[]map[string]any) ([]string, string) {
-	ordered := make([]string, 0, len(g.Members))
-	explicitDefault := ""
-
-	for _, m := range g.Members {
-		if m.Kind == mihomo.PolicyInbound {
-			if m.InboundID == nil {
-				continue
-			}
-
-			// Drop inbounds unavailable to this subscriber so fallback skips straight to
-			// the next available member and select omits unreachable options.
-			name, ok := res.resolve(m)
-			if !ok {
-				continue
-			}
-
-			var memberName string
-
-			if g.Type.UsesNamedInboundWrappers() {
-				// Per-member alias overrides the config-scoped InboundAlias (already applied
-				// by res.resolve), matching RenderGroupProxies precedence.
-				if m.Alias != "" {
-					name = m.Alias
-				}
-
-				// Mihomo always prepends `proxies:` before `use:` (and forbids putting another
-				// group's CompatibleProvider inside `use:`), so wrapping each inbound in a
-				// hidden named selector is the only way to keep exact operator order while
-				// still displaying clean option names in client UIs.
-				memberName = wrappers.ensureNamed(*m.InboundID, name)
-				if g.Type.SupportsDefaultSelected() && m.Default {
-					explicitDefault = memberName
-				}
-			} else {
-				// Non-interactive ordered groups (fallback/relay) use anonymous `_inbound_<id>`
-				// wrappers so they never shadow the real leaf proxy name inside sibling
-				// `group-*` providers on clients like ClashMi.
-				memberName = wrappers.ensure(*m.InboundID)
-			}
-
-			ordered = append(ordered, memberName)
-
-			continue
+// resolveProviderMemberName resolves the rendered proxy name of a provider-delivered
+// member (inbound, DIRECT, or REJECT) for select's `default-selected` field.
+func resolveProviderMemberName(m mihomo.PolicyRef, res entityNameResolver) (string, bool) {
+	switch m.Kind {
+	case mihomo.PolicyInbound:
+		name, ok := res.resolve(m)
+		if !ok {
+			return "", false
 		}
 
-		if name, ok := resolveStaticMember(g.Name, m, res, hidden); ok {
-			if g.Type.SupportsDefaultSelected() && m.Default {
-				explicitDefault = name
-			}
-
-			ordered = append(ordered, name)
+		if m.Alias != "" {
+			return m.Alias, true
 		}
+
+		return name, true
+	case mihomo.PolicyDirect:
+		if m.Alias != "" {
+			return m.Alias, true
+		}
+
+		return "DIRECT", true
+	case mihomo.PolicyReject:
+		if m.Alias != "" {
+			return m.Alias, true
+		}
+
+		return "REJECT", true
+	default:
+		return "", false
 	}
-
-	return ordered, explicitDefault
 }
 
 // resolveStaticMember resolves a non-inbound group member (built-in policy or nested

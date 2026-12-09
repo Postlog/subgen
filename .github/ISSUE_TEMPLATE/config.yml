@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Setup Help (Discussions)
+    url: https://github.com/Postlog/subgen/discussions
+    about: Ask questions about 3x-ui setup, Mihomo routing, Docker, or MCP clients.
+  - name: Architecture & Operations Docs
+    url: https://github.com/Postlog/subgen/blob/main/docs/subgen.md
+    about: Read the design rationale, 3x-ui compatibility matrix, and MCP setup guide.

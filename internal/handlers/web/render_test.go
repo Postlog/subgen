@@ -14,7 +14,7 @@ import (
 var staticModes = map[string]string{"embedded": "", "disk": "static"}
 
 // TestStaticHandler confirms the vendored assets + SPA are served from
-// /admin/static/ (no CDN — RU1 DNS is unreliable), in both embedded and disk modes.
+// /admin/static/ (no CDN — self-contained for restricted networks), in both embedded and disk modes.
 func TestStaticHandler(t *testing.T) {
 	assets := []string{
 		"/admin/static/bootstrap.min.css",

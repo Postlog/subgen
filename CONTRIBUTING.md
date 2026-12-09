@@ -70,13 +70,10 @@ touch old code, bring it in line in the same change.
 
 Highlights:
 
-- **Layers flow top-down:** `handlers → service → repository | clients`. The lower layer
-  never knows about the upper one.
-- **Errors:** domain sentinels in `internal/entity`; lower layers wrap technical errors
-  (`fmt.Errorf("dep.Method: %w", err)`); user-facing text lives as constants in the handler
-  package, mapped from sentinels (domain → 4xx, infra → 5xx).
-- **User-facing text is English.** Don't introduce non-English strings in code or docs (the
-  admin UI's product labels are English too).
+- **Layers flow top-down:** `handlers | mcp/tools → usecase | service → repository | clients`. Lower layers never import upper layers.
+- **API-to-MCP parity in the same PR:** Every operator-facing change to the Admin API, `openapi/`, `internal/entity`, `internal/mihomo`, or services must evaluate and update `internal/mcp/tools/*`, error classifiers, unit tests, `apitest/mcp/`, and docs/specs in the same PR.
+- **Errors:** domain sentinels in `internal/entity` or `internal/mihomo`; lower layers wrap technical errors (`fmt.Errorf("dep.Method: %w", err)`); user-facing text lives as constants in the handler package, mapped from sentinels (domain → 4xx, infra → 5xx).
+- **English only, everywhere:** code, comments, logs, error messages, admin UI, docs, `CHANGELOG.md`, commit messages, and PR descriptions must be English.
 - **Validation lives in the service layer** (sentinel errors), not in the OpenAPI schema.
 
 ## Documenting changes — CHANGELOG + OpenSpec
@@ -103,8 +100,8 @@ Never commit secrets. `.env` is gitignored (only `.env.example` is tracked), and
 SQLite store (`db/`). Panel API tokens, `SUBGEN_SECRET`, admin credentials and rendered
 per-client configs must never land in git.
 
-## Pull requests
+## Pull requests & AI-assisted contributions
 
-- Branch off `main`, keep the change focused, and make sure `make all` (or at least lint +
-  unit + integration) is green.
-- Include the `CHANGELOG.md` entry (and an OpenSpec change if warranted) in the same PR.
+- Branch off `main` (prefer a worktree under `.worktrees/`), keep the change focused, and make sure `make all` passes locally before opening a PR.
+- Include a `CHANGELOG.md` entry (and an OpenSpec change if non-trivial) in the same PR.
+- **AI-assisted PRs are welcome**, provided your agent follows [`AGENTS.md`](AGENTS.md) and the project skills in `.agents/skills/` (also linked in `.claude/skills/`), maintains API-to-MCP parity, and passes all CI checks. Unverified PRs with failing tests or linter errors will be closed.

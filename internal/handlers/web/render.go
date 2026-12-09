@@ -26,7 +26,7 @@ func assetFS(staticDir string) fs.FS {
 }
 
 // StaticHandler serves the /admin/static/ assets (Vue, CSS, the SPA — no CDN,
-// because RU1 DNS is unreliable) from staticDir on disk, or the embedded copy when
+// so the admin UI works reliably on restricted networks) from staticDir on disk, or the embedded copy when
 // staticDir is empty.
 func StaticHandler(staticDir string) http.Handler {
 	fileServer := http.StripPrefix("/admin/static/", http.FileServer(http.FS(assetFS(staticDir))))

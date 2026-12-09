@@ -1,253 +1,309 @@
-# subgen
+<div align="center">
 
-**Self-hosted, per-client [mihomo](https://github.com/MetaCubeX/mihomo) (Clash.Meta) subscription server with a visual routing builder, on top of [3x-ui](https://github.com/MHSanaei/3x-ui).**
+<br>
 
-[![CI](https://github.com/Postlog/subgen/actions/workflows/ci.yml/badge.svg)](https://github.com/Postlog/subgen/actions/workflows/ci.yml)
-![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
-![Engine: mihomo / Clash.Meta](https://img.shields.io/badge/engine-mihomo%20%2F%20Clash.Meta-1668dc)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="internal/handlers/web/static/logo.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/logo-light.svg">
+  <img alt="subgen" src="internal/handlers/web/static/logo.svg" height="52">
+</picture>
 
-subgen turns a fleet of [3x-ui](https://github.com/MHSanaei/3x-ui) panels into a proper
-**Clash/mihomo subscription service**: it renders a full mihomo YAML config per subscriber
-— with operator-defined **proxy-groups**, **routing rules** and **rule-providers** — and
-serves it at `/sub/{kind}/{token}`. A small built-in admin panel manages nodes, users and
-the routing config.
+<br><br>
 
-![subgen admin panel — Users](docs/img/users_overview.png)
+**Turn your [3x-ui](https://github.com/MHSanaei/3x-ui) fleet into a full [mihomo](https://github.com/MetaCubeX/mihomo) (Clash.Meta) subscription platform.**  
+Visual routing, live providers, user & device tracking, and built-in MCP AI control — in one self-hosted binary.
 
-## What is it, and why?
+[**Quick Start (60s)**](#quick-start) · [**AI / MCP**](#operate-your-fleet-with-ai-built-in-mcp-server) · [Why subgen?](#why-subgen) · [UI Tour](#ui-tour) · [Docs](#documentation)
 
-3x-ui already ships a built-in Clash subscription, but it only emits a **flat `proxies`
-list** — no proxy-groups, no rules, no rule-providers. That is not enough to express any
-real routing UX (a connection switcher, ad-blocking, split-tunnel by region, QUIC drop,
-RULE-SET providers, …).
+</div>
 
-subgen sits in front of your 3x-ui panels and fixes that:
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🎛️ Visual Routing Builder</h4>
+      <em>Drag-and-drop proxy-groups and nested <code>AND</code>/<code>OR</code>/<code>NOT</code> rules — no hand-written YAML.</em>
+    </td>
+    <td width="50%" valign="top">
+      <h4>🌐 Multi-Panel 3x-ui Fleet</h4>
+      <em>Unite all your 3x-ui panels into one subscription link with one-click user provisioning.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>📊 Users, Traffic &amp; Devices</h4>
+      <em>Live panel traffic, named client devices (<code>X-HWID</code>), and instant alerts for outdated configs.</em>
+    </td>
+    <td width="50%" valign="top">
+      <h4>⚡ Live Proxy &amp; Rule Providers</h4>
+      <em>Push node and rule updates automatically. Mirror blocked rulesets or author your own lists.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🤖 Built-in MCP Server</h4>
+      <em>Manage your whole fleet from Claude Code, Codex, Antigravity, or Gemini via 39 scoped tools.</em>
+    </td>
+    <td width="50%" valign="top">
+      <h4>📦 Single Binary, 60s Tryout</h4>
+      <em>Pure-Go SQLite and embedded dark UI. Boot empty and try the routing builder with no 3x-ui.</em>
+    </td>
+  </tr>
+</table>
 
-- it reads your panels over the **3x-ui HTTP API** (Bearer token — no login/CSRF),
-- lets you build a **rich mihomo config** visually (proxy-groups + rules + providers),
-- and serves each subscriber a **complete, per-client mihomo YAML** at a tokenised URL.
+![subgen admin panel tour — routing builder, rules, users, devices, fleet, and outbound proxies](docs/img/hero_tour.webp)
 
-It is meant for operators who run one or more 3x-ui nodes and want a single place to manage
-users and a shared (or per-user) routing config — without hand-writing YAML per client.
+<p align="center"><a href="#ui-tour"><strong>Full UI tour ↓</strong></a></p>
 
-> subgen is a standalone product spun out of the [`Postlog/vpn-toolchain`](https://github.com/Postlog/vpn-toolchain)
-> monorepo. See [`docs/subgen.md`](docs/subgen.md) for the full design and operations guide.
+---
 
-## Features
+## Why subgen?
 
-- **Per-client mihomo/Clash.Meta config** rendered fresh per request and served at
-  `/sub/{kind}/{token}` (`kind` = engine; `mihomo` today, designed for xray/sing-box later).
-- **Visual routing builder** — operator-defined **proxy-groups** (`select` / `url-test` /
-  `fallback` / `load-balance` / `relay`) and **routing rules**, both reorderable by
-  drag-and-drop.
-- **Typed references, no magic strings** — a rule target and a group member are the same
-  typed `PolicyRef` (a built-in policy, an **inbound** by id, or another group); refs the
-  subscriber can't reach are dropped at render time and the config stays referentially
-  intact.
-- **Logical rules (AND/OR/NOT)** with recursive nesting, edited as a tree.
-- **Rule-providers** with optional **mirroring** — subgen fetches the upstream ruleset and
-  re-serves it from `/rules/...`, so clients keep working when the upstream is unreachable.
-- **Shared base + per-user custom configs** — every subscriber gets the shared base config;
-  optionally clone it into an independent **per-user snapshot** and edit it freely.
-- **3x-ui fleet management** — register nodes/panels, read inbounds over the Bearer API,
-  one-click **user provisioning** onto all selected inbounds (one client / one uuid per
-  panel, shared `subId`).
-- **Tokenised subscription links** — `token = HMAC-SHA256(secret, subId)`; proxy UUIDs
-  never appear in the URL.
-- **Schema-driven admin UI** — the rule/group/policy/provider taxonomy comes from the
-  backend; nothing is hardcoded in the frontend.
-- **Single static binary** — embedded Vue 3 SPA (no build step), pure-Go SQLite
-  (`modernc.org/sqlite`, CGO-free), shipped as a distroless Docker image.
-- **Built-in MCP server & OAuth 2.1** — optional stateless Streamable HTTP MCP server at
-  `/mcp` with 33 typed, scoped tools (`mcp:read` / `mcp:write` / `mcp:admin`) compatible
-  with Claude Code, Codex CLI, Antigravity (`agy`), and Gemini Web Connector.
-- **Ordered DB migrations**, `slog` structured logging, table-driven unit tests +
-  black-box API tests against real 3x-ui panels in CI.
+3x-ui's built-in Clash subscription only outputs a **flat `proxies:` list** — no proxy-groups, no routing rules, no rule-providers, and no multi-panel aggregation. Hand-editing YAML per client or juggling subconverter templates does not scale.
 
-## Screenshots
+| | Plain 3x-ui subscription | **subgen** |
+| --- | --- | --- |
+| **Routing UX** | Flat proxy list only | Visual `proxy-groups`, logical `AND`/`OR`/`NOT` rules, UDP guards & `rule-providers` |
+| **Multi-node fleet** | Separate link per panel | One link spanning all your 3x-ui panels + L4 SNI `public_port` overrides |
+| **Per-user access** | Manual templates per user | Typed `PolicyRef` drops unreachable inbounds automatically; optional per-user custom configs |
+| **Blocked rulesets** | Clients fail when GitHub is unreachable | Built-in mirror + 5-min cron + stale-while-outage serving + dynamic outbound proxies |
+| **Client setup & tracking** | Raw URLs exposing UUIDs | HMAC-SHA256 URLs + `clashmi://` deeplinks + named devices (`X-HWID`) & freshness digest |
+| **Operations** | Click across every panel | One dark SPA + live panel traffic + **39-tool MCP server** |
 
-The admin panel is a dark Vue 3 SPA themed after 3x-ui v3 (Ant Design dark).
+### Works With
 
-### Routing builder (Mihomo config)
-
-Visual **proxy-groups** with typed members, drag-and-drop reorder:
-
-![Mihomo config — proxy-groups builder](docs/img/mihomo_config_overview_1.png)
-
-**Routing rules** (including logical `AND`/`OR`/`NOT` with nested sub-rules), **rule-providers**, subscription profile, and the base-YAML editor:
-
-![Mihomo config — rules, rule-providers and base YAML](docs/img/mihomo_config_overview_2.png)
-
-A **rule-provider** with optional mirroring through subgen and a built-in URL/format check:
-
-![Rule-provider editor with mirroring](docs/img/mihomo_rule_provider_config.png)
-
-### Nodes
-
-| Node registry | Add / edit a node |
+| Layer | Supported |
 | --- | --- |
-| ![Nodes overview](docs/img/nodes_overview.png) | ![Edit node](docs/img/node_conifg.png) |
+| **Panels** | [`MHSanaei/3x-ui`](https://github.com/MHSanaei/3x-ui) `>= 3.1.0` over Bearer API (mixed panel versions across any number of nodes) |
+| **Protocols** | **VLESS** (REALITY + `X25519MLKEM768`, XHTTP, WS, gRPC, TCP, L4 SNI `public_port`, per-inbound UDP policy) · **Hysteria2** (obfs, brutal bandwidth) |
+| **Mihomo Clients** | **ClashMi** (one-tap `clashmi://` deeplink + `X-HWID`), **Clash Verge Rev**, **FlClash**, **Mihomo Party**, or any `mihomo` / Clash.Meta client |
+| **AI / MCP Clients** | **Claude Code**, **Codex CLI**, **Antigravity (`agy`)**, **Gemini Web Connector**, or any Streamable HTTP + OAuth 2.1 MCP client |
 
-### Users
+---
 
-| Users list & subscriptions | Assign a user's inbounds |
-| --- | --- |
-| ![Users overview](docs/img/users_overview.png) | ![Edit user](docs/img/user_config.png) |
+## Operate Your Fleet with AI (Built-in MCP Server)
 
-## How it works
+Set `SUBGEN_MCP_ENABLED=true` to expose a stateless **Streamable HTTP** MCP server at `/mcp` with **39 typed, scoped tools** and a built-in **OAuth 2.1 Authorization Server** — no sidecar, no third-party IdP, no static API keys required.
 
-```
-node registry (SQLite)  +  3x-ui /panel/api/inbounds/list  ->  BuildFleet  ->  render mihomo YAML
-        (Bearer token)                                                            |
-client GET /sub/{kind}/{token} --(token=HMAC(secret,subId))-->  resolve subId  ---------+--> YAML + headers
-```
+### What you can ask your AI
 
-- Panels (3x-ui 3.1.0 or later) are read with `Authorization: Bearer <token>` — no login/CSRF.
-- `settings` / `streamSettings` may be JSON objects (3.x) or strings (legacy); both handled.
-- Users reads directory assignments on every visit. All callers share one panel observation on the server for 15 seconds, or three seconds if a panel was unreachable. The first request after expiry refreshes it. Node changes and panel writes through subgen invalidate it immediately.
-- On a `/sub` request subgen looks up the indexed token digest, picks the user's custom
-  config for that engine (else the base), and renders it to YAML plus the subscription
-  headers (`Profile-Update-Interval`, `Profile-Title`, `Subscription-Userinfo`, filename).
-  After upgrading through migration 0010, manually populate existing users' token digests to restore their URLs. New users receive a digest on creation.
-- `/rules/<name><ext>?config=<id>` streams the saved provider file regardless of age. A separate cron checks every five minutes and refreshes missing or expired files. If the file is missing, a client request can fetch the first copy. An unavailable or invalid origin yields HTTP 503 until a first copy is available.
+> *"Create user `anna` on all EU REALITY inbounds and return her ClashMi install link."*
+>
+> *"Which subscribers have outdated devices right now, and which config revision are they stuck on?"*
+>
+> *"Add `openai.com` to `🚀 Proxy`, validate the Mihomo config, and preview the rendered YAML for `alex` without recording a fetch."*
+>
+> *"Add a SOCKS5 outbound proxy, test its reachability, and attach it to the `streaming` rule mirror."*
 
-## Quick start (local)
+### Tool Surface (39 Tools Across 7 Domains)
 
-Requires **Go 1.25+**. No 3x-ui panel is needed to boot the admin UI and build a routing
-config; you only need a panel to provision real users.
+| Domain | Tools | Scopes | Capabilities |
+| --- | :---: | --- | --- |
+| **Mihomo Config** | 8 | `read` / `write` | Read schema, validate, patch/save base & per-user custom configs |
+| **Users & Provisioning** | 7 | `read` / `write` | List/get users, live panel traffic, create/edit/recreate/delete across panels |
+| **Subscriptions & Devices** | 10 | `read` / `write` | Client freshness, HWID device naming, non-recording YAML & provider rendering, fleet snapshot |
+| **Nodes & 3x-ui Fleet** | 6 | `read` / `admin` | List/get/probe panels, save/delete nodes, live VLESS inbound import |
+| **Outbound Proxies** | 4 | `read` / `admin` | List/save/delete/test SOCKS5 & HTTP proxies and panel/mirror bindings |
+| **Rule Mirrors** | 3 | `read` / `write` | List mirrored providers, probe upstream URL/format, trigger mirror refresh |
+| **System** | 1 | `read` | Service health, capabilities, and supported subscription engines |
+
+<details>
+<summary>View all 39 <code>subgen_*</code> tools</summary>
+
+- **Mihomo Config:** `subgen_get_mihomo_schema`, `subgen_list_mihomo_custom_configs`, `subgen_get_mihomo_config`, `subgen_validate_mihomo_config`, `subgen_save_mihomo_config`, `subgen_patch_mihomo_config`, `subgen_create_mihomo_custom_config`, `subgen_delete_mihomo_custom_config`
+- **Users:** `subgen_list_users`, `subgen_get_user`, `subgen_get_users_live`, `subgen_create_user`, `subgen_edit_user`, `subgen_delete_user`, `subgen_recreate_user`
+- **Subscriptions & Rendering:** `subgen_list_user_subscription_clients`, `subgen_delete_user_subscription_client`, `subgen_clear_user_subscription_clients`, `subgen_list_user_device_names`, `subgen_save_user_device_name`, `subgen_delete_user_device_name`, `subgen_render_user_subscription`, `subgen_render_user_proxy_provider`, `subgen_render_user_rule_provider`, `subgen_get_fleet_snapshot`
+- **Nodes:** `subgen_list_nodes`, `subgen_get_node`, `subgen_save_node`, `subgen_delete_node`, `subgen_import_node_vless`, `subgen_probe_node`
+- **Outbound Proxies:** `subgen_list_proxies`, `subgen_save_proxy`, `subgen_delete_proxy`, `subgen_test_proxy`
+- **Rule Mirrors:** `subgen_list_mirrored_providers`, `subgen_check_rule_provider`, `subgen_refresh_rule_mirrors`
+- **System:** `subgen_get_status`
+
+</details>
+
+### Security by Design
+
+- **Built-in OAuth 2.1 + PKCE `S256` + RFC 7591 DCR** — full discovery (`/.well-known/oauth-*`), rotating refresh tokens with reuse detection, and instant session revocation via UI or `subctl`. Optional static Bearer token for CI/CLI scripts.
+- **Least-privilege scopes (`mcp:read` < `mcp:write` < `mcp:admin`)** — capped globally by `SUBGEN_MCP_MAX_SCOPE`; the interactive consent screen pre-selects only `mcp:read`.
+- **Secrets never leave the server** — `SUBGEN_SECRET`, admin credentials, and 3x-ui panel API tokens are write-only and never returned by any REST, UI, or MCP tool.
+
+### Connect in 10 Seconds
 
 ```sh
-cp .env.example .env           # then set SUBGEN_SECRET (openssl rand -hex 32)
-                               # and SUBGEN_ADMIN_PASSWORD; leave SUBGEN_TLS_* empty → plain HTTP
-go run ./cmd/migrate           # reads ./.env, creates or upgrades db/subgen.db
-go run ./cmd/service           # starts the API with the prepared database
+# Claude Code (interactive OAuth 2.1 — no token to copy)
+claude mcp add --transport http subgen https://sub.example.com/mcp
 ```
 
-Open <http://127.0.0.1:2097/admin> and sign in (`admin` / your `SUBGEN_ADMIN_PASSWORD`).
-Add a node under **Nodes**, create a user under **Users**, then copy its subscription link.
-The store lives in `db/` (gitignored) — delete it to start fresh.
+<details>
+<summary>Setup snippets for Codex CLI, Antigravity (<code>agy</code>), and Gemini Web Connector</summary>
 
-Debug helpers:
+**Codex CLI (`~/.codex/config.toml`):**
+```toml
+[mcp_servers.subgen]
+url = "https://sub.example.com/mcp"
+# Omit to authenticate via `codex mcp login subgen` (OAuth 2.1):
+# bearer_token_env_var = "SUBGEN_MCP_TOKEN"
+```
+
+**Antigravity (`agy`):**
+```json
+{
+  "mcpServers": {
+    "subgen": {
+      "url": "https://sub.example.com/mcp"
+    }
+  }
+}
+```
+
+**Gemini Web Connector:** add a custom MCP connector with `https://sub.example.com/mcp` over public HTTPS (port `443`). Gemini discovers OAuth 2.1 metadata and authenticates via DCR automatically.
+
+See [`docs/mcp.md`](docs/mcp.md) for static Bearer auth, reverse-proxy headers, and session management.
+
+</details>
+
+---
+
+## Quick Start
+
+> **No 3x-ui panel required to try it.** Boot the admin panel against an empty SQLite store and play with the visual routing builder right away — connect real 3x-ui panels whenever you're ready.
+
+### Option A: Try locally in 15 seconds (Go 1.25+)
 
 ```sh
-go run ./cmd/subctl -dump-fleet        # print every subId, its token and proxies
-go run ./cmd/subctl -print <subId>     # render one config to stdout
+git clone https://github.com/Postlog/subgen.git && cd subgen
+printf 'SUBGEN_SECRET=%s\nSUBGEN_ADMIN_PASSWORD=demo\nSUBGEN_LISTEN=127.0.0.1:2097\nSUBGEN_PUBLIC_BASE=http://127.0.0.1:2097\n' "$(openssl rand -hex 32)" > .env
+go run ./cmd/migrate && go run ./cmd/service
 ```
 
-Node, user and routing-config edits take effect immediately — the next `/sub` request reads
-the store live. The mirror checks the catalog revision on each request and reloads the mapping after a committed provider change.
+Open **<http://127.0.0.1:2097/admin>** and sign in with `admin` / `demo`. Delete `db/` anytime to start fresh.
+
+### Option B: Docker Compose (API + 5-min rule-mirror cron)
+
+```sh
+git clone https://github.com/Postlog/subgen.git && cd subgen
+cp .env.example .env           # set SUBGEN_SECRET, SUBGEN_ADMIN_PASSWORD, and SUBGEN_LISTEN=0.0.0.0:2097
+mkdir -p db && sudo chown -R 65532:65532 db
+docker compose -f docker-compose.yml -f compose.cron.yml up -d --build
+```
+
+Compose runs one-shot migrations first, then starts the API and the 5-minute rule-mirror cron container.
+
+### First 3 clicks in `/admin`
+
+1. **Build your routing (`Mihomo config`)** — Create a `select` or `url-test` proxy-group, add a nested `AND` rule or an authored rule-provider, and watch live validation.
+2. **Connect a 3x-ui panel (`Nodes`)** — Add a node using its Bearer API token (`x-ui setting -getApiToken`) and import its VLESS inbounds (or add Hysteria2 manually).
+3. **Provision a subscriber (`Users`)** — Create a user, pick their inbounds across your fleet, and copy their tokenized Mihomo URL or one-tap **ClashMi** deeplink.
+
+Edits take effect on the very next `/sub` request — no restarts, no config files to edit. Inspect rendered configs from the terminal anytime:
+
+```sh
+go run ./cmd/subctl -dump-fleet        # list every subId, token, and proxy
+go run ./cmd/subctl -print <subId>     # render a subscriber's YAML to stdout
+```
+
+---
+
+## UI Tour
+
+A dark, mobile-responsive Vue 3 SPA modeled after 3x-ui v3 (Ant Design dark). Expand any static view below to inspect it in full resolution:
+
+<details>
+<summary><strong>Visual proxy-groups builder</strong> — <code>select</code> / <code>url-test</code> / <code>fallback</code>, member aliases, defaults, and hidden groups</summary>
+
+![Visual proxy-groups builder](docs/img/hero_routing_builder.png)
+
+</details>
+
+<details>
+<summary><strong>Routing rules &amp; rule-providers</strong> — nested <code>AND</code>/<code>OR</code>/<code>NOT</code> logic, UDP guard, authored &amp; mirrored lists</summary>
+
+![Routing rules and rule-providers](docs/img/ui_rules_providers.png)
+
+</details>
+
+<details>
+<summary><strong>Users &amp; live traffic</strong> — multi-node assignments, real-time panel traffic, and device freshness</summary>
+
+![Users overview](docs/img/ui_users.png)
+
+</details>
+
+<details>
+<summary><strong>Per-device tracking</strong> — named ClashMi devices (<code>X-HWID</code>) with delivered revision &amp; outdated alerts</summary>
+
+![Subscription clients and named devices](docs/img/ui_user_devices.png)
+
+</details>
+
+<details>
+<summary><strong>Multi-region 3x-ui fleet</strong> — VLESS REALITY / XHTTP, L4 SNI public ports, and Hysteria2</summary>
+
+![Nodes fleet](docs/img/ui_nodes.png)
+
+</details>
+
+<details>
+<summary><strong>Authored rule-provider editor</strong> — author and serve live classical rule lists straight from subgen</summary>
+
+![Authored rule-provider editor](docs/img/ui_rule_provider.png)
+
+</details>
+
+<details>
+<summary><strong>Dynamic outbound proxies</strong> — SOCKS5/HTTP egress routing for 3x-ui panels and rule mirrors</summary>
+
+![Outbound proxies dialog](docs/img/ui_proxies.png)
+
+</details>
+
+---
 
 ## Configuration
 
-subgen splits config into two clean halves:
-
-- **Bootstrap** (listener, TLS, secret, admin creds, db path) → **environment variables**,
-  loaded from a local [`.env`](.env.example) file. Nothing secret in git.
-- **Operational data** (nodes, proxy-groups, rules, rule-providers, base YAML, users,
-  per-user custom configs) → the **SQLite store** (`db/subgen.db`), edited entirely through
-  the admin panel. A fresh store starts **empty** — no defaults are seeded.
-
-### Environment variables
+Bootstrap settings live in `.env` (copy from [`.env.example`](.env.example)); all operational data lives in SQLite and is edited via `/admin` or `/mcp`.
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `SUBGEN_SECRET` | **yes** | — | HMAC-SHA256 key for `/sub` tokens and admin sessions. `openssl rand -hex 32`. Rotating it invalidates every subscription link and logs admins out. |
-| `SUBGEN_ADMIN_PASSWORD` | **yes** | — | Admin panel password (gates `/admin/api/*`). |
+| `SUBGEN_SECRET` | **yes** | — | HMAC-SHA256 key for `/sub` tokens & admin sessions (`openssl rand -hex 32`). |
+| `SUBGEN_ADMIN_PASSWORD` | **yes** | — | Admin panel password (empty disables `/admin`). |
 | `SUBGEN_ADMIN_USER` | no | `admin` | Admin login username. |
-| `SUBGEN_LISTEN` | no | `0.0.0.0:2097` | HTTP(S) listen address. Use `127.0.0.1:2097` locally. |
-| `SUBGEN_TLS_CERT` | no | — | TLS cert path. Set **both** cert+key for HTTPS, or leave **both** empty for plain HTTP. |
-| `SUBGEN_TLS_KEY` | no | — | TLS private key path. |
-| `SUBGEN_PUBLIC_BASE` | no | — | External base URL (scheme+host+port, no path) written into subscription links, e.g. `https://subgen.example.com:2097`. |
-| `SUBGEN_DB_PATH` | no | `db/subgen.db` | SQLite path (relative to cwd); created if missing. |
-| `SUBGEN_STATIC_DIR` | no | — | Serve the admin UI live from this on-disk dir instead of the embedded copy (local dev: edit + reload, no Go rebuild). Leave empty in production. |
+| `SUBGEN_LISTEN` | no | `0.0.0.0:2097` | Listen address (use `127.0.0.1:2097` locally). |
+| `SUBGEN_PUBLIC_BASE` | no | — | External base URL embedded in subscription links (e.g. `https://sub.example.com:2097`). |
+| `SUBGEN_TLS_CERT` / `KEY` | no | — | Paths to TLS cert & key (leave both empty for plain HTTP). |
 
-Subscription-profile settings (title prefix, filename prefix, update interval) are **not** env vars — they
-are per-config settings edited in the admin **Mihomo config** tab.
+<details>
+<summary>Advanced, reverse-proxy &amp; MCP variables</summary>
 
-## Docker
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SUBGEN_DB_PATH` | `db/subgen.db` | SQLite database path (created if missing). |
+| `SUBGEN_STATIC_DIR` | — | Serve admin UI live from disk for local frontend dev (leave empty in prod). |
+| `SUBGEN_TRUSTED_PROXIES` | — | Comma-separated reverse-proxy CIDRs trusted for `X-Forwarded-For` rate limiting. |
+| `SUBGEN_MCP_ENABLED` | `false` | Enable the Streamable HTTP `/mcp` server and OAuth 2.1 endpoints. |
+| `SUBGEN_MCP_TOKEN` | — | Optional static Bearer token (`>= 32` chars) for CLI/automation MCP clients. |
+| `SUBGEN_MCP_MAX_SCOPE` | `mcp:admin` | Global scope cap (`mcp:read` \| `mcp:write` \| `mcp:admin`). |
 
-Production runs subgen as a **distroless, nonroot static** container (`Dockerfile`,
-multi-stage). Run it locally with compose:
+See [`.env.example`](.env.example) for the complete list including OAuth 2.1 DCR and pre-registered client options.
 
-```sh
-docker compose -f docker-compose.yml -f compose.cron.yml build
-mkdir -p db && sudo chown -R 65532:65532 db   # nonroot (uid 65532) writes the SQLite store
-docker compose -f docker-compose.yml -f compose.cron.yml up -d
-```
+</details>
 
-Compose runs `migrate` once against `./db`. The API and `cron` start after it exits successfully. Scheduled commands live under `cmd/crons/` and share the root `crontab`. The cron container runs `/app/crons/refresh-rules`
-every five minutes and needs only `SUBGEN_DB_PATH`. To inspect or trigger a run locally:
-
-```sh
-docker compose -f docker-compose.yml -f compose.cron.yml logs cron
-docker compose -f docker-compose.yml -f compose.cron.yml exec cron /app/crons/refresh-rules
-```
-
-Set `SUBGEN_LISTEN=0.0.0.0:2097` in `.env`. For TLS, point `SUBGEN_TLS_CERT/KEY` under
-`/certs` and mount the cert dir (see `docker-compose.yml`).
-
-## Production deploy
-
-Production deploy is a **manual GitHub Actions workflow**
-([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): tests gate the deploy,
-the migration, API and cron images are built on the runner, streamed to the server over SSH (`docker save | ssh |
-docker load`), and run with `docker compose`. The `db/` bind-mount (panel tokens, nodes,
-users) **persists across deploys**. The workflow stops the previous API and cron before migration. If migration fails, inspect `docker compose logs migrate` and retry the deployment after correcting the cause.
-
-```sh
-gh workflow run deploy.yml -f ref=main     # or: Actions → Deploy → Run workflow
-```
-
-The one-time GitHub Environment / server setup (secrets, deploy key, cert perms) is
-documented in [`docs/subgen.md`](docs/subgen.md).
-
-## Architecture
-
-```
-cmd/service/            composition root: load config, wire services, ogen server + static, TLS, shutdown
-cmd/subctl/             CLI utility: -dump-fleet / -print <subId> / -mcp-sessions / -revoke-mcp-session
-migrations/0001-init.sql baseline schema (first migration; embedded)
-cmd/migrate/            one-shot command applying pending migrations before startup
-migrations/NNNN-*.sql    ordered migrations, tracked in schema_migrations
-internal/entity/        kernel domain types + sentinel errors (User, Node, Inbound, Fleet, Subscriber, Proxy, …)
-internal/mihomo/        mihomo-config subdomain: schema (RoutingRule, ProxyGroup, PolicyRef, RuleProvider) + decode/validate
-internal/mihomo/render/ mihomo YAML generation (proxies, proxy-groups, rules; per-subscriber PolicyRef resolver)
-internal/config/        .env bootstrap load (env tags) + validation
-internal/clients/xui/   3x-ui API client (stateless; panel passed per call; one method per file)
-internal/repository/    SQLite: Open() -> *sql.DB; users/ nodes/ routing/ configs/ (per-entity, one method per file)
-internal/service/       fleet (fetch panels + BuildFleet + TTL cache) / ruleset (mirror) / xuipanel (versioned panel API)
-internal/usecase/users/ subscriber CRUD and panel reconciliation
-internal/oas/           ogen-generated typed server from openapi/
-internal/mcp/           built-in MCP server (/mcp), OAuth 2.1 HTTP endpoints, and 33 typed tools
-internal/handlers/<action>/  one package per HTTP action (contract.go + handler.go)
-internal/handlers/api/  thin composite: forwards each ogen operation to its handler; SecurityHandler + ErrorHandler
-internal/handlers/web/  shared HTTP kit + the embedded Vue 3 SPA (static/)
-internal/cert/          TLS cert reloader (reloads on file change)
-internal/token/         HMAC sub tokens
-```
-
-The HTTP layer is **ogen-generated from the OpenAPI spec** (`openapi/` → `internal/oas`),
-mounted at `/` on a stdlib `http.ServeMux`; the only side route is `/admin/static/*` for
-assets. There is no `App` oracle — dependencies flow bottom-up
-(`repository`/`clients` → `service` → `handler`), wired in `cmd/service`.
+---
 
 ## Documentation
 
-- [`docs/subgen.md`](docs/subgen.md) — design rationale, operations, admin-panel tour, deploy.
-- [`AGENTS.md`](AGENTS.md) — code style & conventions (layers, contracts, testing, errors).
-- [`openspec/`](openspec) — the living spec baseline (`specs/`) and the OpenSpec change workflow
-  (it replaces the former ADR catalog).
-- [`CHANGELOG.md`](CHANGELOG.md) — one entry per PR.
-- [`openapi/`](openapi) — the HTTP contract (source of the generated server).
-- [`apitest/README.md`](apitest/README.md) — black-box API tests against real 3x-ui.
+| Resource | What's inside |
+| --- | --- |
+| [`docs/subgen.md`](docs/subgen.md) | System architecture, routing & rendering design, 3x-ui compatibility matrix |
+| [`docs/mcp.md`](docs/mcp.md) | Built-in MCP server (39 tools), OAuth 2.1 security model, and client setup |
+| [`docs/deployment.md`](docs/deployment.md) | Docker Compose, Caddy/TLS reverse proxy, backups, secret rotation, CI deploy |
+| [`docs/xui-and-ops.md`](docs/xui-and-ops.md) | 3x-ui v3 API quirks, client identity model, and local troubleshooting |
+| [`SECURITY.md`](SECURITY.md) | Security model (HMAC tokens, OAuth 2.1 scopes, write-only secrets) and vulnerability reporting |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Dev setup, `make` targets (`lint`, `test`, `integration`, `apitest`), MCP parity, codegen |
+| [`AGENTS.md`](AGENTS.md) | Codebase map, layering invariants, and engineering conventions |
+| [`openapi/`](openapi) & [`openspec/`](openspec) | OpenAPI contract (`ogen`) and behavioral specifications |
+| [`CHANGELOG.md`](CHANGELOG.md) | Reverse-chronological history of every PR |
 
-## Contributing
+Production deploys run via the manual GitHub Actions workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): `gh workflow run deploy.yml -f ref=main` (tests gate the deploy, distroless images build off-node, migrations run before restarting API + cron while `./db` persists).
 
-Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md) for the dev setup,
-how to run the tests/lint and code generation, and the project conventions (start with
-[`AGENTS.md`](AGENTS.md)).
+---
 
-## License
-
-[MIT](LICENSE) © postlog
+[MIT License](LICENSE) © postlog

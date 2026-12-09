@@ -1,0 +1,31 @@
+name: Feature Request
+description: Suggest a new capability for subgen (routing builder, 3x-ui integration, MCP tools, or UI)
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow or pain point are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you expect this to work in the UI, rendered Mihomo YAML, or MCP tools.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: areas
+    attributes:
+      label: Affected areas
+      options:
+        - label: Mihomo routing / YAML renderer
+        - label: 3x-ui panel integration / user provisioning
+        - label: Admin SPA UI
+        - label: Built-in MCP server / OAuth 2.1
+        - label: Rule mirrors / outbound proxies

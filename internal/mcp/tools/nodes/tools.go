@@ -235,7 +235,7 @@ type SaveNodeInput struct {
 	ID            int64              `json:"id,omitempty" jsonschema:"Existing node ID to update; omit or pass 0 to create a new node."`
 	Name          string             `json:"name" jsonschema:"Unique node display name."`
 	VPNHost       string             `json:"vpn_host" jsonschema:"Public hostname or IP that VPN clients connect to (rendered as server in Mihomo proxies)."`
-	PanelBaseURL  string             `json:"panel_base_url" jsonschema:"3x-ui panel origin URL (e.g. https://panel.example.com:61001)."`
+	PanelBaseURL  string             `json:"panel_base_url" jsonschema:"3x-ui panel origin URL (e.g. https://panel.example.com:2053)."`
 	PanelBasePath string             `json:"panel_base_path" jsonschema:"3x-ui panel base path starting with / (e.g. / or /secretpath)."`
 	Token         string             `json:"token,omitempty" jsonschema:"3x-ui API Bearer token. Required on create and whenever panel_base_url or panel_base_path changes on update; omit on edit to keep existing token."`
 	ProxyIDs      []int64            `json:"proxy_ids,omitempty" jsonschema:"Optional outbound proxy IDs from subgen_list_proxies to route 3x-ui panel API requests through. Omit on update to preserve existing proxy bindings; pass [] to clear bindings and connect directly."`

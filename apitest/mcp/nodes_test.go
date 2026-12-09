@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"sync/atomic"
 	"testing"
 
@@ -54,6 +53,7 @@ func (s *MCPSuite) TestNodes_ScopeEnforcement_And_BasicErrors() {
 type MCPPanelSuite struct {
 	suite.Suite
 
+	pair   api.PanelPair
 	server *api.Server
 	admin  *api.Client
 	p1URL  string
@@ -61,13 +61,16 @@ type MCPPanelSuite struct {
 }
 
 func TestMCPPanelSuite(t *testing.T) {
-	api.SkipUnlessConfigured(t)
-	suite.Run(t, new(MCPPanelSuite))
+	api.RunPanelMatrix(t, func(pair api.PanelPair) suite.TestingSuite {
+		return &MCPPanelSuite{pair: pair}
+	})
 }
 
 func (s *MCPPanelSuite) SetupSuite() {
-	s.p1URL = os.Getenv("SUBGEN_APITEST_PANEL1_URL")
-	s.p1Tok = os.Getenv("SUBGEN_APITEST_PANEL1_TOKEN")
+	s.p1URL = s.pair.Pan1.URL
+	s.p1Tok = s.pair.Pan1.Token
+
+	s.Require().NoError(api.EnsureInbound(s.pair.Pan1, api.N1Smart, "smart"))
 
 	s.server = api.StartServerWith(s.T(), api.Options{
 		ExtraEnv: []string{

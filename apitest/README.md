@@ -2,7 +2,11 @@
 
 Integration tests that drive the **real subgen server** through its HTTP API and
 check both the API responses and the actual state of clients on the inbounds of **real**
-3x-ui 3.1.0 and 3.12.0 panels brought up in docker.
+3x-ui panels brought up in docker: the minimum supported release (`v3.1.0`) and the
+latest published `v3.x` release (resolved automatically by `apitest/Makefile`, pinning
+only major `v3`). Every panel-dependent suite runs symmetrically across both orientations
+`[(v3.1.0, v3.latest), (v3.latest, v3.1.0)]` via `api.RunPanelMatrix`, so both single-panel
+and cross-node scenarios exercise each version identically.
 
 This is an honest black box: the test builds the subgen binary (`go build`), starts it as a
 **separate process** (a temporary SQLite DB, test admin creds, a free
@@ -65,9 +69,12 @@ go test -tags apitest -count=1 ./apitest/...
 make -C subgen/apitest test
 ```
 
-The `test` target: `docker compose up -d` (two clean panels) → waits for readiness → grabs from
-each the auto-generated API token (`x-ui setting -getApiToken`) → forwards it into env →
-`go test -tags apitest ./apitest/...` → `docker compose down -v` (even on failure).
+The `test` target: resolves the latest published `v3.x.y` 3x-ui image for `panel2`
+(falling back to `v3.12.0` if offline; override via `SUBGEN_APITEST_PANEL2_VERSION`),
+runs `docker compose up -d` (two clean panels) → waits for readiness → grabs from
+each the auto-generated API token (`x-ui setting -getApiToken`) → forwards URLs, tokens,
+and versions into env → `go test -p 1 -tags apitest -count=1 ./apitest/...` →
+`docker compose down -v` (even on failure).
 It requires docker + `docker compose` + free ports **13053/13054**. Building the subgen binary and
 starting the process is done by the test itself.
 

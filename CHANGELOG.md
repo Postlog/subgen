@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-09 — Track latest 3x-ui v3.x release and run symmetric panel matrix in apitest
+
+Updated `apitest/Makefile` to dynamically resolve `SUBGEN_APITEST_PANEL2_VERSION` to the newest published stable `v3.x.y` `MHSanaei/3x-ui` image (pinning major `v3` with fallback to `v3.12.0`), and added `api.RunPanelMatrix` so all panel-dependent API test suites (`nodes`, `users`, `sub`, `mcp`) run symmetrically across both `[(v3.1.0, v3.latest), (v3.latest, v3.1.0)]` orientations.
+
 ## 2026-12-09 — Upgrade Go toolchain to 1.27 and golangci-lint to v2.16.0
 
 Bumped the Go version directive in `go.mod` to `1.27.0`, updated the `Dockerfile` builder image to `golang:1.27-alpine`, upgraded the pinned `golangci-lint` container in `Makefile` to `v2.16.0`, and updated Go version prerequisites in `README.md` and `CONTRIBUTING.md`.

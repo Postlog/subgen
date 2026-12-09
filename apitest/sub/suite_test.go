@@ -51,6 +51,7 @@ func (s *SubSuite) SetupSuite() {
 type SubPanelSuite struct{ api.Base }
 
 func TestSubPanelSuite(t *testing.T) {
-	api.SkipUnlessConfigured(t)
-	suite.Run(t, new(SubPanelSuite))
+	api.RunPanelMatrix(t, func(pair api.PanelPair) suite.TestingSuite {
+		return &SubPanelSuite{Base: api.NewBase(pair)}
+	})
 }

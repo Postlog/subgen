@@ -70,8 +70,8 @@ func (s *Base) RequireNoClient(p Panel, port int, email string) {
 
 // ---- panel bootstrap over the 3x-ui HTTP API -------------------------------
 
-// ensureInbound creates a minimal vless/tcp/none inbound on the port if absent.
-func ensureInbound(p Panel, port int, remark string) error {
+// EnsureInbound creates a minimal vless/tcp/none inbound on the port if absent.
+func EnsureInbound(p Panel, port int, remark string) error {
 	body, err := panelDo(http.MethodGet, p, "/panel/api/inbounds/list", nil)
 	if err != nil {
 		return err

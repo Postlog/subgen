@@ -32,7 +32,7 @@ jobs:
     name: gate (lint + unit + integration + apitest)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
       - uses: actions/setup-go@v6
@@ -71,7 +71,7 @@ jobs:
       # NOT be tilde-expanded). known_hosts (pinned) is likewise at the default path.
       SSH: ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -p ${{ vars.DEPLOY_PORT }} ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 

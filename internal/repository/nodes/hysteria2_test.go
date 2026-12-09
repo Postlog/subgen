@@ -62,11 +62,13 @@ func TestNodes_Hysteria2Inbound_RoundTrip(t *testing.T) {
 	require.Len(t, list, 1)
 
 	var listed *entity.Inbound
+
 	for i := range list[0].Inbounds {
 		if list[0].Inbounds[i].Name == "hy2-postlog" {
 			listed = &list[0].Inbounds[i]
 		}
 	}
+
 	require.NotNil(t, listed)
 	require.NotNil(t, listed.Hysteria2)
 	assert.Equal(t, "pw", listed.Hysteria2.Password)
@@ -101,8 +103,10 @@ func TestNodes_EditHysteria2Passwords(t *testing.T) {
 	svc := nodesService.New(repo, nil, fleet.New(nil, repo, nil), nil)
 	n := entity.Node{
 		Name: "test", VPNHost: "test.example", PanelBaseURL: "https://panel.example", PanelBasePath: "/", Token: "token",
-		Inbounds: []entity.Inbound{{Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,
-			Hysteria2: &entity.Hysteria2Settings{Password: "first", Obfs: "salamander", ObfsPassword: "second"}}},
+		Inbounds: []entity.Inbound{{
+			Name: "hy2", Port: 443, Kind: entity.InboundKindHysteria2,
+			Hysteria2: &entity.Hysteria2Settings{Password: "first", Obfs: "salamander", ObfsPassword: "second"},
+		}},
 	}
 	id, err := repo.Create(t.Context(), n)
 	require.NoError(t, err)
@@ -111,6 +115,7 @@ func TestNodes_EditHysteria2Passwords(t *testing.T) {
 
 	n = *saved
 	n.Inbounds[0].Name = "renamed"
+
 	for _, tc := range []struct {
 		name, password, obfs, obfsPassword, wantPassword, wantObfsPassword string
 		wantErr                                                            error

@@ -30,8 +30,10 @@ func TestRepository_Create(t *testing.T) {
 		{
 			name: "success.with_connections",
 			build: func(seed dbtest.SeededNode) *entity.User {
-				return &entity.User{Name: "alice", SubID: "sub-alice",
-					Connections: []entity.Connection{{InboundID: seed.Smart.ID}, {InboundID: seed.Force.ID}}}
+				return &entity.User{
+					Name: "alice", SubID: "sub-alice",
+					Connections: []entity.Connection{{InboundID: seed.Smart.ID}, {InboundID: seed.Force.ID}},
+				}
 			},
 		},
 		{
@@ -63,14 +65,17 @@ func TestRepository_Create(t *testing.T) {
 		{
 			name: "error.connection_to_unknown_inbound",
 			build: func(seed dbtest.SeededNode) *entity.User {
-				return &entity.User{Name: "eve", SubID: "sub-eve",
-					Connections: []entity.Connection{{InboundID: 999999}}} // no such node_inbounds row
+				return &entity.User{
+					Name: "eve", SubID: "sub-eve",
+					Connections: []entity.Connection{{InboundID: 999999}},
+				} // no such node_inbounds row
 			},
 			wantErr: true, // FK to node_inbounds violated; the whole tx rolls back
 		},
 	}
 
 	t.Parallel()
+
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -94,16 +99,19 @@ func TestRepository_Create(t *testing.T) {
 				list, listErr := repo.List(t.Context())
 				require.NoError(t, listErr)
 				assert.Empty(t, list) // "eve" never landed; no other user was created
+
 				return
 			}
 
 			require.ErrorIs(t, err, tc.err)
+
 			if tc.err != nil {
 				return
 			}
 
 			// Success: ids assigned to the user and to each connection; it round-trips.
 			require.NotZero(t, u.ID)
+
 			for _, c := range u.Connections {
 				assert.NotZero(t, c.ID)
 				assert.Equal(t, u.ID, c.UserID)

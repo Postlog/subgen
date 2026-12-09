@@ -180,7 +180,7 @@ Open **<http://127.0.0.1:2097/admin>** and sign in with `admin` / `demo`. Delete
 git clone https://github.com/Postlog/subgen.git && cd subgen
 cp .env.example .env           # set SUBGEN_SECRET, SUBGEN_ADMIN_PASSWORD, and SUBGEN_LISTEN=0.0.0.0:2097
 mkdir -p db && sudo chown -R 65532:65532 db
-docker compose -f docker-compose.yml -f compose.cron.yml up -d --build
+docker compose -f compose.yml -f compose.cron.yml up -d --build
 ```
 
 Compose runs one-shot migrations first, then starts the API and the 5-minute rule-mirror cron container.

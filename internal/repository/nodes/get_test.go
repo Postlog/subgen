@@ -25,6 +25,7 @@ func TestRepository_Get(t *testing.T) {
 	}
 
 	t.Parallel()
+
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -40,6 +41,7 @@ func TestRepository_Get(t *testing.T) {
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
+
 				return
 			}
 

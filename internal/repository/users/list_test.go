@@ -30,10 +30,14 @@ func TestRepository_List(t *testing.T) {
 
 	// "zoe" with two connections, "amy" with one — inserted out of order to prove the
 	// ORDER BY name.
-	require.NoError(t, repo.Create(t.Context(), &entity.User{Name: "zoe", SubID: "sub-zoe",
-		Connections: []entity.Connection{{InboundID: seed.Smart.ID}, {InboundID: seed.Force.ID}}}))
-	require.NoError(t, repo.Create(t.Context(), &entity.User{Name: "amy", SubID: "sub-amy",
-		Connections: []entity.Connection{{InboundID: seed.Smart.ID}}}))
+	require.NoError(t, repo.Create(t.Context(), &entity.User{
+		Name: "zoe", SubID: "sub-zoe",
+		Connections: []entity.Connection{{InboundID: seed.Smart.ID}, {InboundID: seed.Force.ID}},
+	}))
+	require.NoError(t, repo.Create(t.Context(), &entity.User{
+		Name: "amy", SubID: "sub-amy",
+		Connections: []entity.Connection{{InboundID: seed.Smart.ID}},
+	}))
 
 	list, err := repo.List(t.Context())
 	require.NoError(t, err)

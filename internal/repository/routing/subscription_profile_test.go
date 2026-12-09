@@ -21,6 +21,7 @@ func TestRepository_SubscriptionProfile(t *testing.T) {
 	cfg := dbtest.SeedConfig(t, db)
 	_, err := db.Exec("INSERT INTO users(id,name,sub_id,created_at) VALUES(7,'alice','s',0)")
 	require.NoError(t, err)
+
 	draft := func(v int64) mihomo.ConfigDraft {
 		title := fmt.Sprintf("Revision %d", v)
 		return dbtest.Draft(nil, nil, nil, "# "+title, mihomo.Profile{Title: title})

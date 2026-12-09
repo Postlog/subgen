@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-09 — Canonicalize agent skills, fix integration test coverage, tighten `.dockerignore`, and standardize Compose v2 filenames
+
+Moved `go-unit-tests` and `openspec-*` skills into `.agents/skills/` with relative symlinks in `.claude/skills/`, replaced `CLAUDE.md` with a symlink to `AGENTS.md`, fixed the stale `nodeService.New` call in `internal/handlers/sub/offline_integration_test.go`, expanded `make integration` (`./...`) and `.golangci.yaml` (`integration` build tag) so CI and lint cover all integration tests, tightened `.dockerignore` to exclude docs/specs/agent metadata from the Docker build context, and renamed `docker-compose.yml` / `docker-compose.prod.yml` to `compose.yml` / `compose.prod.yml` to match `compose.cron.yml`.
+
 ## 2026-12-09 — Fix doc/code drift, Docker+Caddy guide, FAQ, and community health files
 
 Fixed required environment variable documentation (`SUBGEN_ADMIN_PASSWORD` and `SUBGEN_PUBLIC_BASE`) across `README.md` and `.env.example`, corrected the Docker Compose + Caddy reverse-proxy and `SUBGEN_TRUSTED_PROXIES` guidance in `docs/deployment.md` and `docs/mcp.md`, clarified MCP session revocation (`Admin API` / `subctl`) and `subctl` runtime availability, replaced the `0644` TLS key permission comment in `docker-compose.prod.yml` with least-privilege `0640`/`0600` guidance, wrapped the README logo in `<h1>`, added an FAQ and `subconverter`/`Sub-Store` comparison, synced `CONTRIBUTING.md`, `AGENTS.md`, and `.github/ISSUE_TEMPLATE/config.yml`, added `.github/dependabot.yml` and `CODE_OF_CONDUCT.md`, and replaced a residual domain in `internal/mihomo/render/render_test.go`.

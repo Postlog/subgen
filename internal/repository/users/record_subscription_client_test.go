@@ -25,6 +25,7 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
 		_, err := db.Exec(`INSERT INTO subscription_clients(user_id,kind,user_agent,hwid,config_id,revision,personal,fetched_at) VALUES(1,'mihomo','agent',?,0,0,0,?)`, fmt.Sprint(i), i)
 		require.NoError(t, err)
 	}
+
 	ctx := t.Context()
 	record := func(userID int64, kind entity.ConfigKind, hwid string) error {
 		return repo.RecordSubscriptionClient(ctx, userID, kind, entity.SubscriptionClient{UserAgent: "agent", HWID: hwid})
@@ -36,15 +37,19 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
 
 	hist, err := repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
+
 	clients := hist.Clients
+
 	var keys []string
 	for _, c := range clients {
 		keys = append(keys, c.HWID)
 	}
+
 	want := []string{"1", "new"}
 	for i := 7; i <= 36; i++ {
 		want = append(want, fmt.Sprint(i))
 	}
+
 	require.ElementsMatch(t, want, keys)
 
 	// A failed insert must not commit the preceding eviction.
@@ -52,6 +57,7 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
  WHEN NEW.hwid = 'fail' BEGIN SELECT RAISE(ABORT, 'fail'); END`)
 	require.NoError(t, err)
 	require.Error(t, record(1, entity.ConfigKindMihomo, "fail"))
+
 	histAfter, err := repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
 	require.Equal(t, clients, histAfter.Clients)
@@ -61,14 +67,19 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
 	for i := range 32 {
 		require.NoError(t, record(1, entity.ConfigKindMihomo, fmt.Sprintf("burst-%02d", i)))
 	}
+
 	require.NoError(t, record(1, entity.ConfigKindMihomo, "burst-00"))
+
 	_, err = db.Exec(`UPDATE subscription_clients SET fetched_at = 1 WHERE user_id = 1 AND kind = 'mihomo'`)
 	require.NoError(t, err)
 	require.NoError(t, record(1, entity.ConfigKindMihomo, "after-burst"))
+
 	histAfter, err = repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
+
 	after := histAfter.Clients
 	require.Len(t, after, 32)
+
 	for _, c := range after {
 		require.NotEqual(t, "burst-01", c.HWID)
 	}
@@ -77,10 +88,13 @@ func TestRepository_RecordSubscriptionClient(t *testing.T) {
 	for i := range 40 {
 		writes.Go(func() error { return record(1, entity.ConfigKindMihomo, fmt.Sprintf("parallel-%d", i)) })
 	}
+
 	require.NoError(t, writes.Wait())
+
 	hist, err = repo.SubscriptionClients(ctx, 1)
 	require.NoError(t, err)
 	require.Len(t, hist.Clients, 32)
+
 	var otherScopes int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM subscription_clients WHERE user_id = 2 OR kind = 'other'`).Scan(&otherScopes))
 	require.Equal(t, 2, otherScopes)

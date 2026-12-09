@@ -162,6 +162,7 @@ func TestRepository_RuleProviders(t *testing.T) {
 		var customCfg int64
 		require.NoError(t, db.QueryRowContext(t.Context(),
 			`INSERT INTO subscription_configs(user_id,kind,created_at) VALUES(7,'mihomo',0) RETURNING id`).Scan(&customCfg))
+
 		customProvs := []mihomo.RuleProvider{{
 			Name: "own", Source: mihomo.RuleProviderAuthored, Behavior: "classical", Format: "text", Interval: 900,
 			Matchers: []mihomo.RoutingRule{{Type: mihomo.RuleDomain, Value: utils.Ptr("custom.example")}},
@@ -204,10 +205,12 @@ func TestRepository_RuleProviders(t *testing.T) {
 
 		// 5000 rows * 7 cols = 35000 vars > SQLITE_MAX_VARIABLE_NUMBER (32766).
 		const total = 5000
+
 		matchers := make([]mihomo.RoutingRule, total)
 		for i := range total {
 			matchers[i] = mihomo.RoutingRule{Type: mihomo.RuleDomain, Value: utils.Ptr("example.com")}
 		}
+
 		provs := []mihomo.RuleProvider{{
 			Name: "bulk", Source: mihomo.RuleProviderAuthored, Behavior: "classical", Format: "text", Interval: 3600,
 			Matchers: matchers,

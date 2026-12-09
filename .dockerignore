@@ -1,9 +1,17 @@
-# Keep the build context small and free of secrets/state.
+# Keep the build context small, cache-friendly, and free of secrets/state.
 .git
+.github/
+.agents/
+.claude/
+.idea/
+.vscode/
 .lintcache/
 .worktrees/
+.playwright-mcp/
 .env
 db/
 *.db
 apitest/
-README.md
+docs/
+openspec/
+*.md

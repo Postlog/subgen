@@ -83,6 +83,7 @@ func TestRepository_Create(t *testing.T) {
 	}
 
 	t.Parallel()
+
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -116,12 +117,15 @@ func TestRepository_Create(t *testing.T) {
 			assert.Equal(t, tc.in.VPNHost, got.VPNHost)
 
 			var wantInbounds []entity.Inbound
+
 			for _, in := range tc.in.Inbounds {
 				if in.Name != "" && in.Port != 0 {
 					wantInbounds = append(wantInbounds, in)
 				}
 			}
+
 			assert.Len(t, got.Inbounds, len(wantInbounds))
+
 			for _, in := range got.Inbounds {
 				assert.NotZero(t, in.ID)
 			}

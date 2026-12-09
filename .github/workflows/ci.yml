@@ -31,7 +31,7 @@ jobs:
       # image), byte-identical to a developer's local run. No setup-go: golangci-lint runs
       # inside the container. The cache holds go modules + build/analysis cache for speed.
       - name: lint cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .lintcache
           key: lint-${{ runner.os }}-${{ hashFiles('go.sum', '.golangci.yaml', 'Makefile') }}

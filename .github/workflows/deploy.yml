@@ -42,7 +42,7 @@ jobs:
       # Lint via `make lint` (pinned golangci-lint Docker image) — same single source of
       # truth as CI and local; the cache holds go modules + build/analysis cache.
       - name: lint cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .lintcache
           key: lint-${{ runner.os }}-${{ hashFiles('go.sum', '.golangci.yaml', 'Makefile') }}

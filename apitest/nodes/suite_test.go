@@ -22,8 +22,9 @@ import (
 type NodeSuite struct{ api.Base }
 
 func TestNodeSuite(t *testing.T) {
-	api.SkipUnlessConfigured(t)
-	suite.Run(t, new(NodeSuite))
+	api.RunPanelMatrix(t, func(pair api.PanelPair) suite.TestingSuite {
+		return &NodeSuite{Base: api.NewBase(pair)}
+	})
 }
 
 // nodeName returns a unique, charset-valid node name for a scenario.

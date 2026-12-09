@@ -1,8 +1,10 @@
-# Minimum and current 3x-ui releases for subgen API tests. Each `up` (after `down`)
-# starts fresh containers: the db under /etc/x-ui is in-image, so a fresh
-# container = fresh panel with a freshly auto-generated apiToken (admin/admin,
-# port 2053, base path "/"). The test suite fetches the token and creates the
-# inbounds it needs. Bound to localhost only.
+# Minimum (v3.1.0) and latest 3.x releases for subgen API tests. `apitest/Makefile`
+# resolves SUBGEN_APITEST_PANEL2_VERSION to the newest published stable v3.x.y tag
+# (falling back to v3.12.0 when offline). Each `up` (after `down`) starts fresh
+# containers: the db under /etc/x-ui is in-image, so a fresh container = fresh panel
+# with a freshly auto-generated apiToken (admin/admin, port 2053, base path "/").
+# The test suite fetches the token and creates the inbounds it needs. Bound to
+# localhost only.
 services:
   panel1:
     image: ghcr.io/mhsanaei/3x-ui:${SUBGEN_APITEST_PANEL1_VERSION:-v3.1.0}

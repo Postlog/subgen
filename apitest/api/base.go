@@ -38,6 +38,49 @@ type Panel struct {
 	Target entity.PanelTarget
 }
 
+// PanelPair binds an ordered (primary, secondary) pair of configured panels for one pass
+// of the symmetric apitest matrix.
+type PanelPair struct {
+	Name string
+	Pan1 Panel
+	Pan2 Panel
+}
+
+// PanelPairs returns the ordered panel orientations configured via env. When two distinct
+// panels are configured (e.g. minimum v3.1.0 and latest v3.x), it returns both
+// [(panel1, panel2), (panel2, panel1)] so single-panel and cross-node scenarios run
+// identically against both versions.
+func PanelPairs(t *testing.T) []PanelPair {
+	t.Helper()
+	SkipUnlessConfigured(t)
+
+	r := require.New(t)
+	p1 := mustPanel(r, "SUBGEN_APITEST_PANEL1_URL", "SUBGEN_APITEST_PANEL1_TOKEN")
+	p2 := mustPanel(r, "SUBGEN_APITEST_PANEL2_URL", "SUBGEN_APITEST_PANEL2_TOKEN")
+	l1 := panelLabel("SUBGEN_APITEST_PANEL1_VERSION", "panel1")
+	l2 := panelLabel("SUBGEN_APITEST_PANEL2_VERSION", "panel2")
+
+	if p1.URL == p2.URL {
+		return []PanelPair{{Name: l1, Pan1: p1, Pan2: p2}}
+	}
+
+	return []PanelPair{
+		{Name: l1 + "_x_" + l2, Pan1: p1, Pan2: p2},
+		{Name: l2 + "_x_" + l1, Pan1: p2, Pan2: p1},
+	}
+}
+
+// RunPanelMatrix runs a panel-dependent suite once per orientation returned by PanelPairs.
+func RunPanelMatrix(t *testing.T, newSuite func(PanelPair) suite.TestingSuite) {
+	t.Helper()
+
+	for _, pair := range PanelPairs(t) {
+		t.Run(pair.Name, func(t *testing.T) {
+			suite.Run(t, newSuite(pair))
+		})
+	}
+}
+
 // Base is the shared API-test suite. Area suites embed it (api.Base) to get a running
 // subgen server, an authenticated SDK, the two registered nodes, and the probing
 // helpers below. Its exported methods/fields are the contract the area packages code
@@ -45,11 +88,17 @@ type Panel struct {
 type Base struct {
 	suite.Suite
 
+	pair       PanelPair
 	api        *Client // authenticated SDK against the spawned server
 	xc         *xui.Client
 	pan1, pan2 Panel
 	server     *Server
 	seq        int
+}
+
+// NewBase builds a Base bound to a specific panel orientation from RunPanelMatrix.
+func NewBase(pair PanelPair) Base {
+	return Base{pair: pair}
 }
 
 // SetupSuite brings up the whole black-box stack once per embedding suite: it seeds
@@ -58,14 +107,19 @@ type Base struct {
 func (s *Base) SetupSuite() {
 	r := s.Require()
 
-	s.pan1 = mustPanel(r, "SUBGEN_APITEST_PANEL1_URL", "SUBGEN_APITEST_PANEL1_TOKEN")
-	s.pan2 = mustPanel(r, "SUBGEN_APITEST_PANEL2_URL", "SUBGEN_APITEST_PANEL2_TOKEN")
+	if s.pair.Pan1.URL != "" {
+		s.pan1 = s.pair.Pan1
+		s.pan2 = s.pair.Pan2
+	} else {
+		s.pan1 = mustPanel(r, "SUBGEN_APITEST_PANEL1_URL", "SUBGEN_APITEST_PANEL1_TOKEN")
+		s.pan2 = mustPanel(r, "SUBGEN_APITEST_PANEL2_URL", "SUBGEN_APITEST_PANEL2_TOKEN")
+	}
 
 	// Seed the inbounds we need on each fresh panel (idempotent).
-	r.NoError(ensureInbound(s.pan1, N1Smart, "smart"))
-	r.NoError(ensureInbound(s.pan1, N1Force, "force"))
-	r.NoError(ensureInbound(s.pan2, N2Smart, "smart"))
-	r.NoError(ensureInbound(s.pan2, N2Force, "force"))
+	r.NoError(EnsureInbound(s.pan1, N1Smart, "smart"))
+	r.NoError(EnsureInbound(s.pan1, N1Force, "force"))
+	r.NoError(EnsureInbound(s.pan2, N2Smart, "smart"))
+	r.NoError(EnsureInbound(s.pan2, N2Force, "force"))
 
 	s.xc = xui.New()
 
@@ -122,6 +176,14 @@ func (s *Base) InboundID(node, inbound string) int64 {
 // UniqueName returns a short, charset-valid, per-suite-unique name with a prefix (e.g.
 // "u" for users, "n" for nodes).
 func (s *Base) UniqueName(prefix string) string { s.seq++; return fmt.Sprintf("%s%d", prefix, s.seq) }
+
+func panelLabel(envKey, fallback string) string {
+	if v := os.Getenv(envKey); v != "" {
+		return v
+	}
+
+	return fallback
+}
 
 // mustPanel reads a panel's url+token from env (failing the require if absent) and
 // builds its PanelTarget.

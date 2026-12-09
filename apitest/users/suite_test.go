@@ -22,8 +22,9 @@ import (
 type UserSuite struct{ api.Base }
 
 func TestUserSuite(t *testing.T) {
-	api.SkipUnlessConfigured(t)
-	suite.Run(t, new(UserSuite))
+	api.RunPanelMatrix(t, func(pair api.PanelPair) suite.TestingSuite {
+		return &UserSuite{Base: api.NewBase(pair)}
+	})
 }
 
 // ---- user lifecycle helpers (drive the SDK, auto-cleanup per scenario) -----

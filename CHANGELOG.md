@@ -6,9 +6,9 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-09 — Overhaul README into a concise product showcase
+## 2026-12-09 — Overhaul README, branding, and GitHub community standards
 
-Rewrote `README.md` into a streamlined, visitor-first showcase with a shared vector SVG wordmark (`internal/handlers/web/static/logo.svg`, reused in the admin header and login page alongside a light-theme variant for GitHub), an animated WebP hero UI carousel, a problem/solution comparison table, updated feature highlights, a 60-second Local/Docker quick start with a 3-step `/admin` walkthrough, fresh Retina screenshots in a collapsible UI tour, and collapsible advanced configuration.
+Rewrote `README.md` into a streamlined, visitor-first showcase with a shared vector SVG wordmark (`internal/handlers/web/static/logo.svg`, reused in the admin header, login page, and README alongside a light-theme variant), an animated WebP hero UI carousel, a problem/solution & stack compatibility overview (`MHSanaei/3x-ui >= 3.1.0`), a dedicated MCP & OAuth 2.1 showcase (prompts, 39-tool matrix, security model, client snippets), a 15-second local Quick Start, and fresh Retina screenshots in a collapsible UI tour. Refreshed `docs/img/social-preview.png` (`1280x640`) and added `SECURITY.md`, GitHub issue forms, and a PR template.
 
 ## 2026-12-09 — Revert rematch UDP guards on PASS select groups
 

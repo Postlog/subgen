@@ -10,8 +10,8 @@
 
 <br><br>
 
-**Turn your [3x-ui](https://github.com/MHSanaei/3x-ui) fleet into a full [mihomo](https://github.com/MetaCubeX/mihomo) subscription platform.**  
-Visual routing, auto-updating subscriptions, live user stats, and AI control — in one self-hosted binary.
+**Turn your [3x-ui](https://github.com/MHSanaei/3x-ui) fleet into a full [mihomo](https://github.com/MetaCubeX/mihomo) (Clash.Meta) subscription platform.**  
+Visual routing, live providers, user & device tracking, and built-in MCP AI control — in one self-hosted binary.
 
 [**Quick Start (60s)**](#quick-start) · [**AI / MCP**](#operate-your-fleet-with-ai-built-in-mcp-server) · [Why subgen?](#why-subgen) · [UI Tour](#ui-tour) · [Docs](#documentation)
 
@@ -294,6 +294,7 @@ See [`.env.example`](.env.example) for the complete list including OAuth 2.1 DCR
 | --- | --- |
 | [`docs/subgen.md`](docs/subgen.md) | Architecture deep-dive, operations, 3x-ui compatibility matrix, MCP setup |
 | [`docs/xui-and-ops.md`](docs/xui-and-ops.md) | 3x-ui v3 API quirks, client identity model, Docker & local dev tips |
+| [`SECURITY.md`](SECURITY.md) | Security model (HMAC tokens, OAuth 2.1 scopes, write-only secrets) and vulnerability reporting |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Dev setup, `make` targets (`lint`, `test`, `integration`, `apitest`), codegen |
 | [`AGENTS.md`](AGENTS.md) | Codebase map, layering invariants, and engineering conventions |
 | [`openapi/`](openapi) & [`openspec/`](openspec) | OpenAPI contract (`ogen`) and behavioral specifications |

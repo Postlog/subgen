@@ -71,7 +71,7 @@ Visual routing, auto-updating subscriptions, live user stats, and AI control —
 
 | Layer | Supported |
 | --- | --- |
-| **Panels** | `3x-ui >= 3.1.0` over Bearer API (mixed panel versions across any number of nodes) |
+| **Panels** | [`MHSanaei/3x-ui`](https://github.com/MHSanaei/3x-ui) `>= 3.1.0` over Bearer API (mixed panel versions across any number of nodes) |
 | **Protocols** | **VLESS** (REALITY + `X25519MLKEM768`, XHTTP, WS, gRPC, TCP, L4 SNI `public_port`, per-inbound UDP policy) · **Hysteria2** (obfs, brutal bandwidth) |
 | **Mihomo Clients** | **ClashMi** (one-tap `clashmi://` deeplink + `X-HWID`), **Clash Verge Rev**, **FlClash**, **Mihomo Party**, or any `mihomo` / Clash.Meta client |
 | **AI / MCP Clients** | **Claude Code**, **Codex CLI**, **Antigravity (`agy`)**, **Gemini Web Connector**, or any Streamable HTTP + OAuth 2.1 MCP client |

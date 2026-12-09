@@ -2,19 +2,18 @@
 
 # subgen
 
-### One link for your entire 3x-ui fleet — with real Mihomo routing, live updates, and zero hand-written YAML.
+**Turn your [3x-ui](https://github.com/MHSanaei/3x-ui) fleet into a full [mihomo](https://github.com/MetaCubeX/mihomo) subscription platform.**  
+Visual routing, auto-updating subscriptions, live user stats, and AI control — in one self-hosted binary.
 
-Turn one or many [3x-ui](https://github.com/MHSanaei/3x-ui) panels into a self-hosted [mihomo](https://github.com/MetaCubeX/mihomo) (Clash.Meta) subscription platform.
-
-[**Quick Start (60s)**](#quick-start) · [Why subgen?](#why-subgen) · [UI Tour](#ui-tour) · [MCP & AI](#built-in-mcp-server) · [Docs](#documentation)
+[**Quick Start (60s)**](#quick-start) · [UI Tour](#ui-tour) · [Why subgen?](#why-subgen) · [MCP](#built-in-mcp-server) · [Docs](#documentation)
 
 </div>
 
 | | |
 | --- | --- |
-| **Visual Routing, Zero YAML Pain**<br>Drag-and-drop `proxy-groups` (`select`, `url-test`, `fallback`, `relay`, aliases, hidden groups), nested `AND`/`OR`/`NOT` rules, block copy/paste, and live validation. | **Whole 3x-ui Fleet in One Link**<br>Aggregate any number of 3x-ui (`>= 3.1.0`) panels (VLESS REALITY / XHTTP & Hysteria2), provision users in one click, and hand out HMAC URLs or one-tap `clashmi://` deeplinks. |
-| **Auto-Updating Live Providers**<br>Add a node or edit a rule — subscribers update automatically via live `/proxies*` providers, mirrored `.mrs`/`.yaml` rulesets (5-min cron), and your own authored classical rule lists. | **Never Leaks, Never Breaks**<br>Proxy UUIDs never appear in URLs, unreachable inbounds auto-drop per user, stale mirrors survive GitHub outages, and per-device tracking (`X-HWID`) flags outdated clients. |
-| **AI-Native Operations (MCP)**<br>Built-in `/mcp` server with **39 scoped tools** + OAuth 2.1 — manage nodes, users, proxies, and routing directly from Claude Code, Codex CLI, Antigravity, or Gemini. | **Single Binary, Try Without 3x-ui**<br>Pure-Go SQLite (no CGO), embedded mobile-responsive dark Vue 3 SPA, distroless Docker image. Boot it empty and explore the routing builder in 60 seconds. |
+| **🎛️ Visual Routing Builder**<br>Drag-and-drop proxy-groups and nested `AND`/`OR`/`NOT` rules — no hand-written YAML. | **🌐 Multi-Panel 3x-ui Fleet**<br>Unite all your 3x-ui panels into one subscription link with one-click user provisioning. |
+| **📊 Users, Traffic & Devices**<br>Live panel traffic, named client devices (`X-HWID`), and instant alerts for outdated configs. | **⚡ Live Proxy & Rule Providers**<br>Push node and rule updates automatically. Mirror blocked rulesets or author your own lists. |
+| **🤖 Built-in MCP Server**<br>Manage your whole fleet from Claude Code, Codex, Antigravity, or Gemini via 39 scoped tools. | **📦 Single Binary, 60s Tryout**<br>Pure-Go SQLite and embedded dark UI. Boot empty and try the routing builder with no 3x-ui. |
 
 ![subgen visual routing builder — proxy-groups, member aliases, and default selection](docs/img/hero_routing_builder.png)
 

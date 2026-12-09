@@ -174,7 +174,7 @@ func (h *Handler) SubGroupProxies(ctx context.Context, params oas.SubGroupProxie
 
 // SubInboundProxies implements oas.Handler: GET /sub/{kind}/{token}/proxies/inbounds/{id} —
 // a single inbound proxy referenced by a direct routing rule or a wrapped ordered
-// fallback/relay group.
+// select/fallback/relay group.
 func (h *Handler) SubInboundProxies(ctx context.Context, params oas.SubInboundProxiesParams) (oas.SubInboundProxiesRes, error) {
 	body, found, err := h.renderLiveProxies(ctx, "sub_inbound_proxies", params.Kind, params.Token, func(r EngineRenderer, userID int64, loadSub func() (*entity.Subscriber, error)) ([]byte, bool, error) {
 		return r.RenderInboundProxy(ctx, userID, params.ID, loadSub)

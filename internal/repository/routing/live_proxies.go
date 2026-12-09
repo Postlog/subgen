@@ -111,28 +111,24 @@ func (r *Repository) GroupForProxies(ctx context.Context, userID int64, groupNam
 	return mihomo.ProxyGroup{ID: groupID, Name: groupName, Members: members}, aliases, true, nil
 }
 
-// InboundProxyAlias reports whether inboundID needs a live per-inbound proxy-provider
-// (`/proxies/inbounds/{id}`) in userID's effective mihomo config, returning its
-// config-scoped alias (if any) in a single SQL query.
+// HasInboundProxyProvider reports whether inboundID needs a live per-inbound
+// proxy-provider (`/proxies/inbounds/{id}`) in userID's effective mihomo config.
 //
 // Per-inbound providers are generated in exactly two situations (matching
 // render.inboundWrapperPool):
 //  1. A top-level routing rule targets inboundID directly.
-//  2. A mixed ordered proxy-group (fallback or relay) contains inboundID AND has at
-//     least one inbound member positioned before a static member, so the renderer wraps
-//     every inbound member of that group in a hidden `_inbound_<id>` selector to
-//     preserve exact operator order.
-func (r *Repository) InboundProxyAlias(ctx context.Context, userID, inboundID int64) (string, bool, error) {
-	var alias string
+//  2. A mixed ordered proxy-group (select, fallback, or relay) contains inboundID AND
+//     has at least one inbound member positioned before a static member, so the renderer
+//     wraps every inbound member of that group in a hidden selector to preserve exact
+//     operator order.
+func (r *Repository) HasInboundProxyProvider(ctx context.Context, userID, inboundID int64) (bool, error) {
+	var exists int
 
 	err := r.db.QueryRowContext(ctx, `
- SELECT COALESCE(a.name, '')
+ SELECT 1
  FROM users u
  LEFT JOIN subscription_configs custom ON COALESCE(custom.user_id, 0) = u.id AND custom.kind = 'mihomo'
  LEFT JOIN subscription_configs base ON COALESCE(base.user_id, 0) = 0 AND base.kind = 'mihomo'
- LEFT JOIN mihomo_inbound_aliases a
-   ON a.config_id = COALESCE(custom.id, base.id, 0)
-  AND a.inbound_id = ?
  WHERE u.id = ?
    AND (
      EXISTS (
@@ -151,7 +147,7 @@ func (r *Repository) InboundProxyAlias(ctx context.Context, userID, inboundID in
         AND m.kind = 'inbound'
         AND m.inbound_id = ?
        WHERE g.config_id = COALESCE(custom.id, base.id, 0)
-         AND g.type IN ('fallback', 'relay')
+         AND g.type IN ('select', 'fallback', 'relay')
          AND EXISTS (
            SELECT 1
            FROM mihomo_proxy_group_members m_in
@@ -164,14 +160,14 @@ func (r *Repository) InboundProxyAlias(ctx context.Context, userID, inboundID in
          )
      )
    )
- LIMIT 1`, inboundID, userID, inboundID, inboundID).Scan(&alias)
+ LIMIT 1`, userID, inboundID, inboundID).Scan(&exists)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
+		return false, nil
 	}
 
 	if err != nil {
-		return "", false, fmt.Errorf("db.QueryRowContext: %w", err)
+		return false, fmt.Errorf("db.QueryRowContext: %w", err)
 	}
 
-	return alias, true, nil
+	return true, nil
 }

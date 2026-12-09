@@ -337,8 +337,8 @@ func TestTools_RenderUserProxyProvider(t *testing.T) {
 			m.EXPECT().Get(gomock.Any(), int64(1)).Return(&u, nil).Times(2)
 		})
 		routing := buildRoutingMock(ctrl, func(m *MockroutingRepo) {
-			m.EXPECT().InboundProxyAlias(gomock.Any(), int64(1), int64(10)).Return("DirectRU", true, nil)
-			m.EXPECT().InboundProxyAlias(gomock.Any(), int64(1), int64(99)).Return("", false, nil)
+			m.EXPECT().HasInboundProxyProvider(gomock.Any(), int64(1), int64(10)).Return(true, nil)
+			m.EXPECT().HasInboundProxyProvider(gomock.Any(), int64(1), int64(99)).Return(false, nil)
 		})
 		fl := buildFleetMock(ctrl, func(m *MockfleetService) {
 			m.EXPECT().Subscriber(gomock.Any(), u).Return(sampleSub(uid), true, nil)
@@ -354,7 +354,7 @@ func TestTools_RenderUserProxyProvider(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, int64(10), *out.InboundID)
 		assert.Contains(t, out.URL, "/proxies/inbounds/10")
-		assert.Contains(t, out.YAML, "DirectRU")
+		assert.Contains(t, out.YAML, "__subgen_inbound_10__")
 
 		_, _, err = tools.RenderUserProxyProvider(t.Context(), nil, RenderProxyProviderInput{
 			UserID:    utils.Ptr(int64(1)),

@@ -289,19 +289,19 @@ func TestMihomoRenderer_RenderInboundProxy(t *testing.T) {
 			name:      "notfound.unreferenced_skips_load_sub",
 			inboundID: 99,
 			buildRoutingMock: func(m *MockroutingRepo) {
-				m.EXPECT().InboundProxyAlias(gomock.Any(), int64(5), int64(99)).Return("", false, nil)
+				m.EXPECT().HasInboundProxyProvider(gomock.Any(), int64(5), int64(99)).Return(false, nil)
 			},
 			wantLoadCalls: 0,
 		},
 		{
-			name:      "success.referenced_and_aliased",
+			name:      "success.referenced_uses_internal_proxy_name",
 			inboundID: 10,
 			buildRoutingMock: func(m *MockroutingRepo) {
-				m.EXPECT().InboundProxyAlias(gomock.Any(), int64(5), int64(10)).Return("DirectRU", true, nil)
+				m.EXPECT().HasInboundProxyProvider(gomock.Any(), int64(5), int64(10)).Return(true, nil)
 			},
 			wantLoadCalls: 1,
 			wantFound:     true,
-			wantNames:     []string{"DirectRU"},
+			wantNames:     []string{"__subgen_inbound_10__"},
 		},
 	}
 

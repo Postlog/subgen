@@ -71,14 +71,14 @@ func (s *SubPanelSuite) TestInboundAliases() {
 		s.True(profile.Groups[1].Hidden)
 		s.Equal([]string{"MATCH," + wrapper}, profile.Rules)
 
-		wantByProv := map[string]string{
-			"group-Pick":                  "My route",
-			fmt.Sprintf("inbound-%d", id): want,
+		wantByURL := map[string]string{
+			profile.Providers["group-Pick"].URL:                  "My route",
+			profile.Providers[fmt.Sprintf("inbound-%d", id)].URL: fmt.Sprintf("__subgen_inbound_%d__", id),
+			user.Sub.SubURL() + "/proxies":                       want,
 		}
 
-		for key, wantName := range wantByProv {
-			provURL := profile.Providers[key].URL
-			s.Require().NotEmpty(provURL, "missing provider %s", key)
+		for provURL, wantName := range wantByURL {
+			s.Require().NotEmpty(provURL)
 
 			provResp, perr := client.GetURL(provURL)
 			s.Require().NoError(perr)

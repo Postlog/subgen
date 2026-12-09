@@ -288,17 +288,15 @@ func TestRenderInboundProxy(t *testing.T) {
 		name      string
 		sub       *entity.Subscriber
 		inboundID int64
-		aliases   map[int64]string
 		wantYAML  string
 	}{
 		{
-			name:      "success.found_with_alias",
+			name:      "success.found_uses_internal_proxy_name",
 			sub:       fullSub(),
 			inboundID: 20,
-			aliases:   map[int64]string{20: "DirectRU"},
 			wantYAML: `
 proxies:
-  - name: DirectRU
+  - name: __subgen_inbound_20__
     type: vless
     server: ru1.example
     port: 8443
@@ -331,7 +329,7 @@ proxies:
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			out, err := RenderInboundProxy(tc.sub, tc.inboundID, tc.aliases)
+			out, err := RenderInboundProxy(tc.sub, tc.inboundID)
 			require.NoError(t, err)
 
 			var got, want map[string]any

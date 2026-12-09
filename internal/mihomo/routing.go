@@ -1,12 +1,29 @@
 package mihomo
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // EmptyProviderProxyName is the sentinel proxy name emitted inside a live
 // proxy-provider YAML document when no subscriber nodes match that provider. Mixed
 // groups hide it via exclude-filter so built-in DIRECT stays selectable, while pure use:
 // groups fall back to its direct outbound and evict stale disk cache files.
 const EmptyProviderProxyName = "__subgen_empty__"
+
+// InternalProxyNamePrefix is reserved for subgen's synthetic proxy-provider entries
+// (EmptyProviderProxyName and InboundProviderProxyName) so they can never collide
+// with operator-defined group names, inbound names, or aliases.
+const InternalProxyNamePrefix = "__subgen_"
+
+// InboundProviderProxyName returns the internal proxy name emitted inside a
+// single-inbound `/proxies/inbounds/{id}` provider. Keeping it distinct from the
+// operator's inbound display name prevents group.name == group.now self-reference
+// loops in clients (such as ClashMi's recursive getNowChain) when a hidden select
+// wrapper carries the inbound's display name or alias.
+func InboundProviderProxyName(inboundID int64) string {
+	return InternalProxyNamePrefix + "inbound_" + strconv.FormatInt(inboundID, 10) + "__"
+}
 
 // RuleProviderSource describes where a rule-provider's rules come from: an external
 // upstream URL (optionally mirrored by subgen) or an authored matcher list edited in

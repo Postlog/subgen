@@ -199,9 +199,10 @@ func (r *Repository) SaveMihomoConfigIfRevision(ctx context.Context, configID in
 // /sub/{kind}/{token} YAML. Live-delivered inputs (authored rule-provider matchers,
 // inbound aliases, and inbound member lists/aliases inside groups whose main YAML
 // structure does not depend on individual inbound IDs) are excluded so editing them does
-// not mark subscribed clients outdated. Mixed ordered groups (fallback/relay with an
-// inbound preceding a static member) render per-inbound wrapper references directly into
-// the main YAML's proxies: list, so their full ordered member list IS included.
+// not mark subscribed clients outdated. Mixed ordered groups (select/fallback/relay with
+// an inbound preceding a static member) render per-inbound wrapper references directly
+// into the main YAML's proxies: list, so their full ordered member list IS included
+// (including effective display names for select wrappers).
 func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 	type groupDigest struct {
 		Name           string
@@ -225,7 +226,7 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 		}
 
 		// Mirror render.needsOrderedInboundWrappers: an inbound before a static member in
-		// fallback/relay emits individual wrapper names in proxies:, changing main YAML.
+		// select/fallback/relay emits individual wrapper names in proxies:, changing main YAML.
 		orderedWrapped := false
 		seenInbound := false
 
@@ -252,10 +253,20 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 		if orderedWrapped {
 			gd.OrderedMembers = make([]mihomo.RefDraft, len(g.Members))
 			for j, m := range g.Members {
-				// Per-inbound aliases live in /proxies/inbounds/{id} (live-delivered),
-				// whereas static-member aliases emit hidden alias selectors in main YAML.
 				if m.Kind == mihomo.PolicyInbound {
-					m.Alias = ""
+					if g.Type.UsesNamedInboundWrappers() {
+						// Named wrappers embed the member's effective display name
+						// (member alias > inbound alias > node inbound name) directly
+						// in the main YAML, so renaming either alias MUST bump revision.
+						if m.Alias == "" && m.InboundID != nil {
+							m.Alias = draft.InboundAliases[*m.InboundID]
+						}
+					} else {
+						// Anonymous `_inbound_<id>` wrappers (fallback/relay) do not
+						// embed display names in the main YAML, so alias edits stay
+						// revision-neutral.
+						m.Alias = ""
+					}
 				}
 
 				gd.OrderedMembers[j] = m

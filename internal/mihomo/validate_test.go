@@ -294,6 +294,11 @@ func TestValidateProxyGroups(t *testing.T) {
 			err:    ErrGroupNameInvalid,
 		},
 		{
+			name:   "error.name_reserved_internal_prefix",
+			groups: []GroupDraft{{Name: "__subgen_inbound_1__", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}}},
+			err:    ErrGroupNameInvalid,
+		},
+		{
 			name: "error.dup_name",
 			groups: []GroupDraft{
 				{Name: "g", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}},

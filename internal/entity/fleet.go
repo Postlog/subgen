@@ -48,9 +48,8 @@ type VLESSProxy struct {
 	XHTTP       XHTTPSettings
 }
 
-// Hysteria2Proxy is a plain hysteria2 proxy node (China dual-stack, Design A): identity is
-// server-side (by daemon port → Xray inbound tag), so there's no UUID. Its params come from
-// the inbound's stored creds, not a panel. See docs/hysteria2.md in the vpn-toolchain repo.
+// Hysteria2Proxy is a manually configured Hysteria2 outbound whose credentials come from
+// the inbound's stored settings rather than a 3x-ui panel (Xray has no Hysteria2).
 type Hysteria2Proxy struct {
 	Server       string
 	Port         int

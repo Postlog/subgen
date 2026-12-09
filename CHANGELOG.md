@@ -6,9 +6,9 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-09 — Overhaul README, branding, and GitHub community standards
+## 2026-12-09 — Overhaul README, docs, branding, and GitHub community standards
 
-Rewrote `README.md` into a streamlined, visitor-first showcase with a shared vector SVG wordmark (`internal/handlers/web/static/logo.svg`, reused in the admin header, login page, and README alongside a light-theme variant), an animated WebP hero UI carousel, a problem/solution & stack compatibility overview (`MHSanaei/3x-ui >= 3.1.0`), a dedicated MCP & OAuth 2.1 showcase (prompts, 39-tool matrix, security model, client snippets), a 15-second local Quick Start, and fresh Retina screenshots in a collapsible UI tour. Refreshed `docs/img/social-preview.png` (`1280x640`) and added `SECURITY.md`, GitHub issue forms, and a PR template.
+Rewrote `README.md` into a streamlined, visitor-first showcase with a shared vector SVG wordmark (`internal/handlers/web/static/logo.svg`, reused in the admin header, login page, and README alongside a light-theme variant), an animated WebP hero UI carousel, a problem/solution & stack compatibility overview (`MHSanaei/3x-ui >= 3.1.0`), a dedicated MCP & OAuth 2.1 showcase (prompts, 39-tool matrix, security model, client snippets), a 15-second local Quick Start, and fresh Retina screenshots in a collapsible UI tour. Split and modernized `docs/` (`docs/mcp.md`, `docs/deployment.md`, `docs/subgen.md`, `docs/xui-and-ops.md`), removed operator-specific host/domain references across docs and placeholders, refreshed `docs/img/social-preview.png` (`1280x640`), updated `CONTRIBUTING.md` and `AGENTS.md`, and added `SECURITY.md`, GitHub issue forms, and a PR template.
 
 ## 2026-12-09 — Revert rematch UDP guards on PASS select groups
 

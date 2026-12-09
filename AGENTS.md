@@ -1,12 +1,12 @@
 # AGENTS.md — subgen
 
-`subgen` is a standalone Go + Vue 3 SPA subscription server for mihomo (Clash.Meta). It provisions VLESS/Hysteria2 clients across a fleet of 3x-ui panels and renders per-subscriber mihomo configs. Fleet topology and observability live in [`Postlog/vpn-toolchain`](https://github.com/Postlog/vpn-toolchain); system design is in [`docs/subgen.md`](docs/subgen.md).
+`subgen` is a standalone Go + Vue 3 SPA subscription server for mihomo (Clash.Meta). It provisions VLESS/Hysteria2 clients across a fleet of [`MHSanaei/3x-ui`](https://github.com/MHSanaei/3x-ui) panels, renders per-subscriber mihomo configs, and exposes an optional built-in MCP server. System design lives in [`docs/subgen.md`](docs/subgen.md).
 
 ## Non-negotiables
 
 - **English only, everywhere in the repo.** Code, comments, logs, error messages, admin UI, docs, `CHANGELOG.md`, commit messages, and PR titles/descriptions must be English. Quick guard: `grep -rI '[А-Яа-я]'` returns empty (only operator-entered runtime store data may contain non-English text).
 - **Secrets never in git.** Panel tokens/passwords, `SUBGEN_SECRET`, admin credentials, client UUIDs/keys, rendered subscriber configs (`examples/*.local.yaml`), `.env`, and `db/` stay out of git.
-- **Prod safety.** Live nodes serve real users: read-only recon first, and confirm externally visible or irreversible actions (deploy, Xray restart, live client/config edits).
+- **Prod safety (when operating live nodes):** Live panels serve real users — perform read-only recon first, and confirm externally visible or irreversible actions (deploy, Xray restart, live client/config edits).
 
 ## Commands
 
@@ -60,7 +60,7 @@ Never edit or push directly on `main`. Every change uses its own in-repo worktre
 2. Do all edits and commits inside `.worktrees/<slug>`.
 3. Run `make all` before pushing and confirm every check is green.
 4. Open a PR into `main` (squash-merge) with a `CHANGELOG.md` entry (and an OpenSpec change if non-trivial).
-5. **Append the originating agent session ID on its own final line at the end of the PR description (`<session_id>`), with no extra label or commentary.**
+5. **When opening a PR from an automated agent session, append the originating agent session ID on its own final line at the end of the PR description (`<session_id>`), with no extra label or commentary.**
 6. After merge, remove the worktree and branch: `git worktree remove .worktrees/<slug>`.
 
 ## Documenting changes

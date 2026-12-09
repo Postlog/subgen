@@ -5,8 +5,8 @@
 # nonroot). Templates and assets are embedded in the API and the SQL schema in the migration binary
 # (go:embed), so the runtime image needs nothing else.
 #
-# RU1 has little RAM (~376 MB, no swap) — build the image locally / in CI, not on
-# the node; ship it via a registry or `docker save | ssh … docker load`.
+# Build the image locally or in CI rather than on low-RAM VPS hosts;
+# ship it via a registry or `docker save | ssh … docker load`.
 
 ARG TARGETARCH
 FROM golang:1.25-alpine AS build

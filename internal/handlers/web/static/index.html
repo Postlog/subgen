@@ -682,8 +682,8 @@
         <div class="node-access">
           <section aria-labelledby="node-identity">
             <h3 id="node-identity">Node details</h3>
-            <label class="field">Name<input class="form-control" v-model="nodeForm.name" placeholder="RU1"></label>
-            <label class="field">Client domain<input class="form-control" v-model="nodeForm.vpnHost" placeholder="ru1.example.com"></label>
+            <label class="field">Name<input class="form-control" v-model="nodeForm.name" placeholder="de-fra"></label>
+            <label class="field">Client domain<input class="form-control" v-model="nodeForm.vpnHost" placeholder="fra.example.com"></label>
           </section>
           <section aria-labelledby="panel-settings">
             <h3 id="panel-settings">3x-ui panel</h3>
@@ -896,7 +896,7 @@
 
           <div class="proxy-name-row">
             <label class="field">Name
-              <input ref="proxyNameInput" class="form-control" v-model.trim="proxyForm.name" placeholder="RU1 local SOCKS5">
+              <input ref="proxyNameInput" class="form-control" v-model.trim="proxyForm.name" placeholder="EU egress SOCKS5">
             </label>
           </div>
 

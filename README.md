@@ -156,7 +156,7 @@ url = "https://sub.example.com/mcp"
 
 **Gemini Web Connector:** add a custom MCP connector with `https://sub.example.com/mcp` over public HTTPS (port `443`). Gemini discovers OAuth 2.1 metadata and authenticates via DCR automatically.
 
-See [`docs/subgen.md#built-in-mcp-server--oauth-21`](docs/subgen.md#built-in-mcp-server--oauth-21) for static Bearer auth, reverse-proxy headers, and session management.
+See [`docs/mcp.md`](docs/mcp.md) for static Bearer auth, reverse-proxy headers, and session management.
 
 </details>
 
@@ -292,10 +292,12 @@ See [`.env.example`](.env.example) for the complete list including OAuth 2.1 DCR
 
 | Resource | What's inside |
 | --- | --- |
-| [`docs/subgen.md`](docs/subgen.md) | Architecture deep-dive, operations, 3x-ui compatibility matrix, MCP setup |
-| [`docs/xui-and-ops.md`](docs/xui-and-ops.md) | 3x-ui v3 API quirks, client identity model, Docker & local dev tips |
+| [`docs/subgen.md`](docs/subgen.md) | System architecture, routing & rendering design, 3x-ui compatibility matrix |
+| [`docs/mcp.md`](docs/mcp.md) | Built-in MCP server (39 tools), OAuth 2.1 security model, and client setup |
+| [`docs/deployment.md`](docs/deployment.md) | Docker Compose, Caddy/TLS reverse proxy, backups, secret rotation, CI deploy |
+| [`docs/xui-and-ops.md`](docs/xui-and-ops.md) | 3x-ui v3 API quirks, client identity model, and local troubleshooting |
 | [`SECURITY.md`](SECURITY.md) | Security model (HMAC tokens, OAuth 2.1 scopes, write-only secrets) and vulnerability reporting |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Dev setup, `make` targets (`lint`, `test`, `integration`, `apitest`), codegen |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Dev setup, `make` targets (`lint`, `test`, `integration`, `apitest`), MCP parity, codegen |
 | [`AGENTS.md`](AGENTS.md) | Codebase map, layering invariants, and engineering conventions |
 | [`openapi/`](openapi) & [`openspec/`](openspec) | OpenAPI contract (`ogen`) and behavioral specifications |
 | [`CHANGELOG.md`](CHANGELOG.md) | Reverse-chronological history of every PR |

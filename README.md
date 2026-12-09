@@ -52,6 +52,8 @@ Visual routing, auto-updating subscriptions, live user stats, and AI control —
 
 ![subgen admin panel tour — routing builder, rules, users, devices, fleet, and outbound proxies](docs/img/hero_tour.webp)
 
+<p align="center"><a href="#ui-tour"><strong>Full UI tour ↓</strong></a></p>
+
 ---
 
 ## Why subgen?

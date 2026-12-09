@@ -8,7 +8,7 @@ the service is not released, deploy is continuous.
 
 ## 2026-12-09 — Overhaul README into a concise product showcase
 
-Rewrote `README.md` into a streamlined, visitor-first showcase with a problem/solution comparison table, updated feature highlights (live proxy-providers, authored rule-providers, dynamic outbound proxies, device freshness tracking, and the 39-tool MCP server), 60-second Local/Docker quick start with a 3-step `/admin` walkthrough, fresh Retina screenshots with a collapsible UI tour, and collapsible advanced configuration.
+Rewrote `README.md` into a streamlined, visitor-first showcase with a shared vector SVG wordmark (`internal/handlers/web/static/logo.svg`, reused in the admin header and login page alongside a light-theme variant for GitHub), an animated WebP hero UI carousel, a problem/solution comparison table, updated feature highlights, a 60-second Local/Docker quick start with a 3-step `/admin` walkthrough, fresh Retina screenshots in a collapsible UI tour, and collapsible advanced configuration.
 
 ## 2026-12-09 — Revert rematch UDP guards on PASS select groups
 

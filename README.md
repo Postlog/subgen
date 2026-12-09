@@ -1,6 +1,14 @@
 <div align="center">
 
-# subgen
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="internal/handlers/web/static/logo.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/logo-light.svg">
+  <img alt="subgen" src="internal/handlers/web/static/logo.svg" height="52">
+</picture>
+
+<br><br>
 
 **Turn your [3x-ui](https://github.com/MHSanaei/3x-ui) fleet into a full [mihomo](https://github.com/MetaCubeX/mihomo) subscription platform.**  
 Visual routing, auto-updating subscriptions, live user stats, and AI control — in one self-hosted binary.

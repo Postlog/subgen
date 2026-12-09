@@ -77,6 +77,7 @@ func TestRepository_Update(t *testing.T) {
 				for _, in := range got.Inbounds {
 					byName[in.Name] = in
 				}
+
 				require.Len(t, got.Inbounds, 2)
 
 				// "smart" kept its id across the rename/port change.
@@ -152,6 +153,7 @@ func TestRepository_Update(t *testing.T) {
 	}
 
 	t.Parallel()
+
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

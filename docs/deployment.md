@@ -4,7 +4,7 @@
 
 ## Docker Compose (Recommended)
 
-`docker-compose.yml` + `compose.cron.yml` run three coordinated services against a shared `./db` directory:
+`compose.yml` + `compose.cron.yml` run three coordinated services against a shared `./db` directory:
 
 1. **`migrate`** (one-shot): applies pending forward-only SQLite migrations (`migrations/NNNN-*.sql`) before anything else starts.
 2. **`subgen`** (long-lived): serves `/admin`, `/sub/*`, `/rules/*`, and optionally `/mcp`.
@@ -16,14 +16,14 @@ cp .env.example .env
 # SUBGEN_LISTEN=0.0.0.0:2097, and SUBGEN_PUBLIC_BASE=https://sub.example.com
 
 mkdir -p db && sudo chown -R 65532:65532 db
-docker compose -f docker-compose.yml -f compose.cron.yml up -d --build
+docker compose -f compose.yml -f compose.cron.yml up -d --build
 ```
 
 Inspect or trigger the rule-mirror cron job manually:
 
 ```sh
-docker compose -f docker-compose.yml -f compose.cron.yml logs cron
-docker compose -f docker-compose.yml -f compose.cron.yml exec cron /app/crons/refresh-rules
+docker compose -f compose.yml -f compose.cron.yml logs cron
+docker compose -f compose.yml -f compose.cron.yml exec cron /app/crons/refresh-rules
 ```
 
 ## Reverse Proxy & TLS
@@ -39,7 +39,7 @@ sub.example.com {
 ```
 
 **When running `subgen` in Docker Compose** with Caddy on the host:
-- Bind the published port to loopback only (`"127.0.0.1:2097:2097"` in `docker-compose.yml`) so plain HTTP is not exposed directly to the internet.
+- Bind the published port to loopback only (`"127.0.0.1:2097:2097"` in `compose.yml`) so plain HTTP is not exposed directly to the internet.
 - Keep `SUBGEN_LISTEN=0.0.0.0:2097` inside the container so Docker port forwarding can reach it, and trust the Docker bridge subnet (or your proxy container's network CIDR) in `SUBGEN_TRUSTED_PROXIES`:
 
 ```env
@@ -86,7 +86,7 @@ This repository includes a manual deployment workflow ([`.github/workflows/deplo
 
 1. Runs lint, unit tests, SQLite integration tests, and black-box `apitest` suites as a deploy gate.
 2. Builds `linux/amd64` images (`migrate`, `subgen`, `cron`) on the GitHub runner.
-3. Streams images over SSH (`docker save | ssh | docker load`), renders `.env` from GitHub Environment secrets/variables, ships `docker-compose.prod.yml` and `compose.cron.yml`.
+3. Streams images over SSH (`docker save | ssh | docker load`), renders `.env` from GitHub Environment secrets/variables, ships `compose.prod.yml` and `compose.cron.yml`.
 4. Stops previous containers, runs `migrate`, starts `subgen` + `cron`, and verifies `/healthz`.
 
 ```sh

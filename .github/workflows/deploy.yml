@@ -152,14 +152,14 @@ jobs:
           done
           $SSH "mkdir -p ~/$DIR/db"
           scp -i ~/.ssh/id_ed25519 -P "$PORT" deploy.env "$USER@$HOST:~/$DIR/.env"
-          scp -i ~/.ssh/id_ed25519 -P "$PORT" docker-compose.prod.yml "$USER@$HOST:~/$DIR/docker-compose.yml"
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" compose.prod.yml "$USER@$HOST:~/$DIR/compose.yml"
           scp -i ~/.ssh/id_ed25519 -P "$PORT" compose.cron.yml "$USER@$HOST:~/$DIR/compose.cron.yml"
           rm -f deploy.env
 
       - name: Stop consumers, migrate and start services
         run: |
           $SSH "cd ~/$DIR &&
-            export COMPOSE_FILE=docker-compose.yml:compose.cron.yml &&
+            export COMPOSE_FILE=compose.yml:compose.cron.yml &&
             docker compose stop subgen cron &&
             docker compose up -d --no-build --remove-orphans &&
             docker compose ps --all &&

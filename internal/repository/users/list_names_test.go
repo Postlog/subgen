@@ -27,8 +27,10 @@ func TestRepository_ListNames(t *testing.T) {
 	require.Empty(t, empty)
 
 	// "zoe" has a connection; ListNames must still return no connections (cheap lookup).
-	require.NoError(t, repo.Create(t.Context(), &entity.User{Name: "zoe", SubID: "s-zoe",
-		Connections: []entity.Connection{{InboundID: seed.Smart.ID}}}))
+	require.NoError(t, repo.Create(t.Context(), &entity.User{
+		Name: "zoe", SubID: "s-zoe",
+		Connections: []entity.Connection{{InboundID: seed.Smart.ID}},
+	}))
 	require.NoError(t, repo.Create(t.Context(), &entity.User{Name: "amy", SubID: "s-amy"}))
 
 	list, err := repo.ListNames(t.Context())

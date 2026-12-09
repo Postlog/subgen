@@ -25,11 +25,15 @@ func TestRepository_List(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, empty)
 
-	_, err = repo.Create(t.Context(), entity.Node{Name: "ZZ", VPNHost: "zz", Token: "t",
-		Inbounds: []entity.Inbound{{Name: "only", Port: 1}}})
+	_, err = repo.Create(t.Context(), entity.Node{
+		Name: "ZZ", VPNHost: "zz", Token: "t",
+		Inbounds: []entity.Inbound{{Name: "only", Port: 1}},
+	})
 	require.NoError(t, err)
-	_, err = repo.Create(t.Context(), entity.Node{Name: "AA", VPNHost: "aa", Token: "t",
-		Inbounds: []entity.Inbound{{Name: "x", Port: 2}, {Name: "y", Port: 3}}})
+	_, err = repo.Create(t.Context(), entity.Node{
+		Name: "AA", VPNHost: "aa", Token: "t",
+		Inbounds: []entity.Inbound{{Name: "x", Port: 2}, {Name: "y", Port: 3}},
+	})
 	require.NoError(t, err)
 
 	list, err := repo.List(t.Context())

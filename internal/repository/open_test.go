@@ -92,6 +92,7 @@ func TestOpen(t *testing.T) {
 		assert.Equal(t, "RU1-smart", original)
 		require.NoError(t, db.QueryRow(`SELECT name FROM node_inbounds WHERE id=3`).Scan(&original))
 		assert.Equal(t, "RU1-RU1-smart", original)
+
 		_, err = db.Exec(`UPDATE node_inbounds SET name='RU1-smart' WHERE id=2`)
 		require.Error(t, err)
 	})

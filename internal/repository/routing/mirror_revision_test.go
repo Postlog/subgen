@@ -20,12 +20,14 @@ func TestRepository_MirrorRevision(t *testing.T) {
 		t.Helper()
 		v, err := repo.MirrorRevision(t.Context())
 		require.NoError(t, err)
+
 		return v
 	}
 	rev := read()
 	_, err := db.Exec(`INSERT INTO mihomo_rule_providers(config_id,name,behavior,format,mirror,url,interval) VALUES (?,'test','domain','text',0,'https://test',60)`, cfg)
 	require.NoError(t, err)
 	require.Equal(t, rev, read())
+
 	_, err = db.Exec(`UPDATE mihomo_rule_providers SET mirror=1 WHERE config_id=?`, cfg)
 	require.NoError(t, err)
 	require.Greater(t, read(), rev)
@@ -36,6 +38,7 @@ func TestRepository_MirrorRevision(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, tx.Rollback())
 	require.Equal(t, rev, read())
+
 	_, err = db.Exec("DELETE FROM subscription_configs WHERE id=?", cfg)
 	require.NoError(t, err)
 	require.Greater(t, read(), rev)

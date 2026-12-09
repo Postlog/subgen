@@ -1,10 +1,10 @@
 # Production compose for subgen — shipped to the server by the Deploy workflow
-# (.github/workflows/deploy.yml) as `docker-compose.yml`. The image is pre-loaded on
+# (.github/workflows/deploy.yml) as `compose.yml`. The image is pre-loaded on
 # the host (`docker load` over SSH) — it is never built or pulled here. Bootstrap
 # config is the rendered `.env` (from GitHub Secrets/Variables); operational data
 # (panel tokens, nodes, users) persists in ./db across deploys.
 #
-# For LOCAL development use docker-compose.yml (build: .) instead.
+# For LOCAL development use compose.yml (build: .) instead.
 services:
   migrate:
     image: subgen-migrate:latest

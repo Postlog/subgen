@@ -25,8 +25,10 @@ func TestRepository_Delete(t *testing.T) {
 	seed := dbtest.SeedNode(t, nodeRepo)
 	repo := users.New(db, "test-secret")
 
-	u := &entity.User{Name: "alice", SubID: "sub-alice",
-		Connections: []entity.Connection{{InboundID: seed.Smart.ID}, {InboundID: seed.Force.ID}}}
+	u := &entity.User{
+		Name: "alice", SubID: "sub-alice",
+		Connections: []entity.Connection{{InboundID: seed.Smart.ID}, {InboundID: seed.Force.ID}},
+	}
 	require.NoError(t, repo.Create(t.Context(), u))
 
 	// Deleting a non-existent id is a no-op, not an error.

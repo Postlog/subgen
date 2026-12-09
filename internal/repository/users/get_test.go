@@ -27,6 +27,7 @@ func TestRepository_Get(t *testing.T) {
 	}
 
 	t.Parallel()
+
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -39,8 +40,10 @@ func TestRepository_Get(t *testing.T) {
 			var smartID int64
 			if tc.seed {
 				smartID = seed.Smart.ID
-				u := &entity.User{Name: "alice", SubID: "sub-alice", Description: dbtest.Ptr("work laptop"),
-					Connections: []entity.Connection{{InboundID: smartID}}}
+				u := &entity.User{
+					Name: "alice", SubID: "sub-alice", Description: dbtest.Ptr("work laptop"),
+					Connections: []entity.Connection{{InboundID: smartID}},
+				}
 				require.NoError(t, repo.Create(t.Context(), u))
 				id = u.ID
 			}
@@ -50,6 +53,7 @@ func TestRepository_Get(t *testing.T) {
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
+
 				return
 			}
 

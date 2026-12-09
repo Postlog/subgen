@@ -69,6 +69,7 @@ func TestRepository_Delete(t *testing.T) {
 	}
 
 	t.Parallel()
+
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -90,6 +91,7 @@ func TestRepository_Delete(t *testing.T) {
 				got, getErr := repo.Get(t.Context(), seed.NodeID)
 				require.NoError(t, getErr)
 				assert.Equal(t, seed.NodeID, got.ID)
+
 				return
 			}
 

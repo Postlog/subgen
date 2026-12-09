@@ -6,9 +6,9 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-09 — Canonicalize all skills under `.agents/skills/` and symlink `CLAUDE.md`
+## 2026-12-09 — Canonicalize agent skills, fix integration test coverage, tighten `.dockerignore`, and standardize Compose v2 filenames
 
-Moved `go-unit-tests` and `openspec-*` skills from `.claude/skills/` into `.agents/skills/` so all 11 skills live canonically in `.agents/skills/` with relative symlinks in `.claude/skills/`, and replaced `CLAUDE.md` with a symlink to `AGENTS.md`.
+Moved `go-unit-tests` and `openspec-*` skills into `.agents/skills/` with relative symlinks in `.claude/skills/`, replaced `CLAUDE.md` with a symlink to `AGENTS.md`, fixed the stale `nodeService.New` call in `internal/handlers/sub/offline_integration_test.go`, expanded `make integration` (`./...`) and `.golangci.yaml` (`integration` build tag) so CI and lint cover all integration tests, tightened `.dockerignore` to exclude docs/specs/agent metadata from the Docker build context, and renamed `docker-compose.yml` / `docker-compose.prod.yml` to `compose.yml` / `compose.prod.yml` to match `compose.cron.yml`.
 
 ## 2026-12-09 — Fix doc/code drift, Docker+Caddy guide, FAQ, and community health files
 

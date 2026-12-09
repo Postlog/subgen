@@ -55,6 +55,7 @@ func TestRepository_ReplaceConnections(t *testing.T) {
 	}
 
 	t.Parallel()
+
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -63,8 +64,10 @@ func TestRepository_ReplaceConnections(t *testing.T) {
 			repo := users.New(db, "test-secret")
 
 			// Start every case from a user bound to exactly "smart".
-			u := &entity.User{Name: "alice", SubID: "sub-alice",
-				Connections: []entity.Connection{{InboundID: seed.Smart.ID}}}
+			u := &entity.User{
+				Name: "alice", SubID: "sub-alice",
+				Connections: []entity.Connection{{InboundID: seed.Smart.ID}},
+			}
 			require.NoError(t, repo.Create(t.Context(), u))
 
 			require.NoError(t, repo.ReplaceConnections(t.Context(), u.ID, tc.want(seed)))
@@ -78,6 +81,7 @@ func TestRepository_ReplaceConnections(t *testing.T) {
 			}
 
 			expect := tc.expect(seed)
+
 			sort.Slice(gotIDs, func(i, j int) bool { return gotIDs[i] < gotIDs[j] })
 			sort.Slice(expect, func(i, j int) bool { return expect[i] < expect[j] })
 			assert.Equal(t, expect, gotIDs)

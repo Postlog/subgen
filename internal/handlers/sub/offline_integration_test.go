@@ -21,6 +21,7 @@ import (
 	"github.com/postlog/subgen/internal/oas"
 	"github.com/postlog/subgen/internal/repository/dbtest"
 	"github.com/postlog/subgen/internal/repository/nodes"
+	"github.com/postlog/subgen/internal/repository/proxies"
 	"github.com/postlog/subgen/internal/repository/routing"
 	"github.com/postlog/subgen/internal/repository/users"
 	"github.com/postlog/subgen/internal/service/fleet"
@@ -32,8 +33,11 @@ import (
 
 func TestSubscriptionAfterPanelOutage(t *testing.T) {
 	t.Parallel()
-	const tcpPanel = `{"success":true,"obj":[{"id":7,"protocol":"vless","port":443,"enable":true,"streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"serverName":"vpn.test"}},"settings":{"clients":[{"email":"reference","flow":"xtls-rprx-vision"}]}}]}`
-	const xhttpPanel = `{"success":true,"obj":[{"id":7,"protocol":"vless","port":443,"enable":true,"streamSettings":{"network":"xhttp","security":"tls","tlsSettings":{"serverName":"vpn.test","alpn":["h2"],"settings":{"fingerprint":"chrome"}},"xhttpSettings":{"path":"/xhttp","mode":"stream-one","extra":{"xPaddingBytes":"100-1000","xmux":{"maxConcurrency":"16-32","hKeepAlivePeriod":0}}}}}]}`
+
+	const (
+		tcpPanel   = `{"success":true,"obj":[{"id":7,"protocol":"vless","port":443,"enable":true,"streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"serverName":"vpn.test"}},"settings":{"clients":[{"email":"reference","flow":"xtls-rprx-vision"}]}}]}`
+		xhttpPanel = `{"success":true,"obj":[{"id":7,"protocol":"vless","port":443,"enable":true,"streamSettings":{"network":"xhttp","security":"tls","tlsSettings":{"serverName":"vpn.test","alpn":["h2"],"settings":{"fingerprint":"chrome"}},"xhttpSettings":{"path":"/xhttp","mode":"stream-one","extra":{"xPaddingBytes":"100-1000","xmux":{"maxConcurrency":"16-32","hKeepAlivePeriod":0}}}}}]}`
+	)
 	for _, tc := range []struct {
 		network  string
 		panel    string
@@ -56,20 +60,28 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 		for _, mode := range []string{"manual", "import"} {
 			t.Run(tc.network+"/"+mode, func(t *testing.T) {
 				t.Parallel()
-				var reads atomic.Int32
-				var offline atomic.Bool
+
+				var (
+					reads   atomic.Int32
+					offline atomic.Bool
+				)
+
 				credential := make(chan uuid.UUID, 1)
+
 				panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if offline.Load() {
 						t.Error("unexpected panel request during subscription delivery")
 						w.WriteHeader(http.StatusServiceUnavailable)
+
 						return
 					}
+
 					switch r.URL.Path {
 					case "/panel/api/server/status":
 						_, _ = io.WriteString(w, `{"success":true,"obj":{"panelVersion":"v3.2.6"}}`)
 					case "/panel/api/inbounds/list":
 						reads.Add(1)
+
 						_, _ = io.WriteString(w, tc.panel)
 					case "/panel/api/clients/add":
 						var body struct {
@@ -81,9 +93,12 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 						if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Client.Flow != tc.settings.Flow {
 							t.Errorf("unexpected client flow or payload: %v", err)
 							w.WriteHeader(400)
+
 							return
 						}
+
 						credential <- body.Client.ID
+
 						_, _ = io.WriteString(w, `{"success":true}`)
 					default:
 						t.Errorf("unexpected path %s", r.URL.Path)
@@ -95,38 +110,49 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 				db := dbtest.OpenDB(t)
 				nr, ur, rr := nodes.New(db), users.New(db, "test-secret"), routing.New(db)
 				xc := xuipanel.New(xui.New())
-				n := entity.Node{Name: "KZ1", VPNHost: "edge.test", PanelBaseURL: panel.URL, PanelBasePath: "/", Token: "test",
-					Inbounds: []entity.Inbound{{Name: "smart", Port: 443, Kind: entity.InboundKindVLESS}}}
+
+				n := entity.Node{
+					Name: "KZ1", VPNHost: "edge.test", PanelBaseURL: panel.URL, PanelBasePath: "/", Token: "test",
+					Inbounds: []entity.Inbound{{Name: "smart", Port: 443, Kind: entity.InboundKindVLESS}},
+				}
 				if mode == "manual" {
 					n.Inbounds[0].VLESS = &tc.settings
 					n.Inbounds[0].Options = tc.options
 				}
+
 				ctx := t.Context()
 				fleetSvc := fleet.New(xc, nr, ur)
-				svc := nodeService.New(nr, xc, fleetSvc)
+				svc := nodeService.New(nr, xc, fleetSvc, proxies.New(db))
 				id, err := svc.Save(ctx, n)
 				require.NoError(t, err)
+
 				if mode == "manual" {
 					require.Zero(t, reads.Load())
 				} else {
 					require.EqualValues(t, 1, reads.Load())
 				}
+
 				stored, err := nr.Get(ctx, id)
 				require.NoError(t, err)
+
 				in := stored.Inbounds[0]
 				u, err := userUseCase.New(ur, nr, xc, fleetSvc).CreateUser(ctx, entity.UserCreateParams{Name: "test", InboundIDs: []int64{in.ID}})
 				require.NoError(t, err)
 				offline.Store(true)
+
 				stored.Inbounds[0].VLESS = nil
 				stored.Token = ""
 				_, err = svc.Save(ctx, *stored)
 				require.NoError(t, err)
+
 				tok := token.Make("test-secret", u.SubID)
 				h := sub.New(ur, fleetSvc, map[entity.ConfigKind]sub.EngineRenderer{entity.ConfigKindMihomo: sub.NewMihomoRenderer(rr, "")})
 				res, err := h.Sub(ctx, oas.SubParams{Kind: "mihomo", Token: tok})
 				require.NoError(t, err)
+
 				response := res.(*oas.SubOKHeaders)
 				require.False(t, response.SubscriptionUserinfo.Set)
+
 				var profile struct {
 					ProxyProviders map[string]struct {
 						URL string `yaml:"url"`
@@ -137,15 +163,19 @@ func TestSubscriptionAfterPanelOutage(t *testing.T) {
 
 				proxRes, err := h.SubProxies(ctx, oas.SubProxiesParams{Kind: "mihomo", Token: tok})
 				require.NoError(t, err)
+
 				proxResponse := proxRes.(*oas.SubProxiesOKHeaders)
+
 				var proxDoc struct{ Proxies []map[string]any }
 				require.NoError(t, yaml.NewDecoder(proxResponse.Response.Data).Decode(&proxDoc))
+
 				var wantUUID uuid.UUID
 				select {
 				case wantUUID = <-credential:
 				default:
 					t.Fatal("no panel client was provisioned")
 				}
+
 				require.NotEqual(t, uuid.Nil, wantUUID)
 				want := map[string]any{"name": "smart", "type": "vless", "server": "edge.test", "port": 443, "uuid": wantUUID.String(), "network": tc.network, "udp": true, "tls": true, "servername": "vpn.test"}
 				maps.Copy(want, tc.want)

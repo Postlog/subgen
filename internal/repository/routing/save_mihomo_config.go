@@ -254,15 +254,17 @@ func subscriptionDraftDigest(draft mihomo.ConfigDraft) ([32]byte, error) {
 			gd.OrderedMembers = make([]mihomo.RefDraft, len(g.Members))
 			for j, m := range g.Members {
 				if m.Kind == mihomo.PolicyInbound {
-					if g.Type == mihomo.GroupSelect {
-						// Ordered select wrappers are named after the member's effective
-						// display name (member alias > inbound alias > node inbound name)
-						// directly in the main YAML, so alias changes affect the profile.
+					if g.Type.UsesNamedInboundWrappers() {
+						// Named wrappers embed the member's effective display name
+						// (member alias > inbound alias > node inbound name) directly
+						// in the main YAML, so renaming either alias MUST bump revision.
 						if m.Alias == "" && m.InboundID != nil {
 							m.Alias = draft.InboundAliases[*m.InboundID]
 						}
 					} else {
-						// fallback/relay wrappers use anonymous _inbound_<id> names.
+						// Anonymous `_inbound_<id>` wrappers (fallback/relay) do not
+						// embed display names in the main YAML, so alias edits stay
+						// revision-neutral.
 						m.Alias = ""
 					}
 				}

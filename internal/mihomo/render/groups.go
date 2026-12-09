@@ -79,7 +79,10 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 			}
 
 			gm["proxies"] = ordered
-			if g.Type == mihomo.GroupSelect && explicitDefault != "" {
+
+			// When no explicit default is configured, Mihomo picks proxies[0] by default,
+			// which is already the first available member in operator order.
+			if g.Type.SupportsDefaultSelected() && explicitDefault != "" {
 				gm["default-selected"] = explicitDefault
 			}
 		} else {
@@ -93,7 +96,10 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 				if m.Kind == mihomo.PolicyInbound {
 					hasInbound = true
 
-					if g.Type == mihomo.GroupSelect && m.Default {
+					// Static-first and pure-inbound select groups keep native `use: [group-<name>]`
+					// so member/alias edits stay live; only an explicit default needs emitting in
+					// the main profile YAML.
+					if g.Type.SupportsDefaultSelected() && m.Default {
 						if name, ok := res.resolve(m); ok {
 							if m.Alias != "" {
 								name = m.Alias
@@ -111,7 +117,7 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 					continue
 				}
 
-				if g.Type == mihomo.GroupSelect && m.Default {
+				if g.Type.SupportsDefaultSelected() && m.Default {
 					explicitDefault = name
 				}
 
@@ -135,7 +141,7 @@ func buildGroups(groups []mihomo.ProxyGroup, res entityNameResolver, o Options, 
 				gm["proxies"] = static
 			}
 
-			if g.Type == mihomo.GroupSelect && explicitDefault != "" {
+			if g.Type.SupportsDefaultSelected() && explicitDefault != "" {
 				gm["default-selected"] = explicitDefault
 			}
 		}
@@ -189,16 +195,25 @@ func buildOrderedGroupMembers(g mihomo.ProxyGroup, res entityNameResolver, wrapp
 
 			var memberName string
 
-			if g.Type == mihomo.GroupSelect {
+			if g.Type.UsesNamedInboundWrappers() {
+				// Per-member alias overrides the config-scoped InboundAlias (already applied
+				// by res.resolve), matching RenderGroupProxies precedence.
 				if m.Alias != "" {
 					name = m.Alias
 				}
 
+				// Mihomo always prepends `proxies:` before `use:` (and forbids putting another
+				// group's CompatibleProvider inside `use:`), so wrapping each inbound in a
+				// hidden named selector is the only way to keep exact operator order while
+				// still displaying clean option names in client UIs.
 				memberName = wrappers.ensureNamed(*m.InboundID, name)
-				if m.Default {
+				if g.Type.SupportsDefaultSelected() && m.Default {
 					explicitDefault = memberName
 				}
 			} else {
+				// Non-interactive ordered groups (fallback/relay) use anonymous `_inbound_<id>`
+				// wrappers so they never shadow the real leaf proxy name inside sibling
+				// `group-*` providers on clients like ClashMi.
 				memberName = wrappers.ensure(*m.InboundID)
 			}
 
@@ -208,7 +223,7 @@ func buildOrderedGroupMembers(g mihomo.ProxyGroup, res entityNameResolver, wrapp
 		}
 
 		if name, ok := resolveStaticMember(g.Name, m, res, hidden); ok {
-			if g.Type == mihomo.GroupSelect && m.Default {
+			if g.Type.SupportsDefaultSelected() && m.Default {
 				explicitDefault = name
 			}
 

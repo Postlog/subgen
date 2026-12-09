@@ -228,6 +228,10 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 	takenProviderKeys := make(map[string]bool, len(p.takenProviderKeys)+len(sub.Proxies))
 	maps.Copy(takenProviderKeys, p.takenProviderKeys)
 
+	// Reserve resolved subscriber inbound display names up front: ordered select groups
+	// synthesize hidden wrappers with those names, and Mihomo registers every group name
+	// inside providersMap too, so neither anonymous wrappers nor `group-*`/`inbound-*`
+	// provider keys may claim them first.
 	for _, proxy := range sub.Proxies {
 		name := proxy.Name
 		if alias, ok := p.inboundAliases[proxy.InboundID]; ok && alias != "" {

@@ -122,6 +122,11 @@ Rendering SHALL deliver subscriber nodes through per-token HTTP `proxy-providers
 - **WHEN** a `url-test` group references inbound members and a subscriber has assigned proxies
 - **THEN** `proxy-providers` defines `group-<name>` with `health-check.enable: true` and `url` pointing to `/sub/mihomo/{token}/proxies/groups/{name}`, and the group uses `use: [group-<name>]`
 
+#### Scenario: Mixed ordered select group preserves operator member order
+
+- **WHEN** a `select` group places one or more inbound members before a static member (e.g. `[VLESS, Hysteria2, DIRECT]`)
+- **THEN** rendering emits all resolved members into `proxies:` in exact operator order, wraps each subscriber-available inbound in a deduplicated `hidden: true` `select` wrapper carrying its effective display name and backed by `inbound-<id>`, and omits `default-selected` unless an explicit default member is configured
+
 #### Scenario: Direct inbound rule target uses hidden wrapper
 
 - **WHEN** a top-level routing rule targets a `PolicyInbound` assigned to the subscriber

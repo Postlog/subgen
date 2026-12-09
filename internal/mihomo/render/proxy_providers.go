@@ -183,6 +183,9 @@ func (p *inboundWrapperPool) ensureProvider(inboundID int64) string {
 		return existing
 	}
 
+	// Both anonymous (`_inbound_<id>`) and named (`displayName`) wrappers share a single
+	// `/proxies/inbounds/{inboundID}` HTTP provider so Mihomo fetches and caches each
+	// inbound's credentials only once regardless of how many rules or groups wrap it.
 	provKey := allocProviderKey("inbound-"+strconv.FormatInt(inboundID, 10), p.takenProviderKeys)
 	p.providers[provKey] = proxyProviderEntry(inboundProviderURL(p.o, inboundID), p.o.ProxiesInterval, nil)
 	p.providerByInbound[inboundID] = provKey
@@ -211,10 +214,15 @@ func (p *inboundWrapperPool) ensure(inboundID int64) string {
 // `select` groups where clients display the wrapper's name directly), backed by the
 // shared `/proxies/inbounds/{inboundID}` provider and deduplicated by displayName.
 func (p *inboundWrapperPool) ensureNamed(inboundID int64, displayName string) string {
+	// Multiple ordered select groups referencing the same unaliased inbound reuse one
+	// hidden wrapper so Mihomo never sees duplicate proxy-group names.
 	if existing, ok := p.byDisplayName[displayName]; ok {
 		return existing
 	}
 
+	// Reserve displayName in both maps so later anonymous wrappers and provider keys
+	// cannot collide with this wrapper (Mihomo registers every `proxies:` group in its
+	// provider map under the group's own name).
 	p.takenGroups[displayName] = true
 	p.takenProviderKeys[displayName] = true
 
@@ -332,6 +340,10 @@ func RenderGroupProxies(sub *entity.Subscriber, group mihomo.ProxyGroup, aliases
 func RenderInboundProxy(sub *entity.Subscriber, inboundID int64) ([]byte, error) {
 	for _, p := range sub.Proxies {
 		if p.InboundID == inboundID {
+			// Always use the reserved internal leaf name rather than the inbound's display
+			// name: ClashMi's `getNowChain` walks `GET /proxies` recursively by `node.now`
+			// with no visited set, so a hidden wrapper whose `name == now` causes a stack
+			// overflow crash.
 			p.Name = mihomo.InboundProviderProxyName(inboundID)
 
 			return yaml.Marshal(map[string]any{"proxies": []map[string]any{proxyToMap(p)}})

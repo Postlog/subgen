@@ -14,7 +14,10 @@ type Handler struct {
 	fleet fleetService
 }
 
-func New(users usersRepo, fleet fleetService) *Handler { return &Handler{users: users, fleet: fleet} }
+func New(users usersRepo, fleet fleetService) *Handler {
+	return &Handler{users: users, fleet: fleet}
+}
+
 func (h *Handler) UsersLive(ctx context.Context, params oas.UsersLiveParams) (oas.UsersLiveRes, error) {
 	users, err := h.users.ListByIDs(ctx, params.ID)
 	if err != nil {

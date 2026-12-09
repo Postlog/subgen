@@ -6,6 +6,10 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
+## 2026-12-09 — Upgrade Go toolchain to 1.27 and golangci-lint to v2.16.0
+
+Bumped the Go version directive in `go.mod` to `1.27.0`, updated the `Dockerfile` builder image to `golang:1.27-alpine`, upgraded the pinned `golangci-lint` container in `Makefile` to `v2.16.0`, and updated Go version prerequisites in `README.md` and `CONTRIBUTING.md`.
+
 ## 2026-12-09 — Canonicalize agent skills, fix integration test coverage, tighten `.dockerignore`, and standardize Compose v2 filenames
 
 Moved `go-unit-tests` and `openspec-*` skills into `.agents/skills/` with relative symlinks in `.claude/skills/`, replaced `CLAUDE.md` with a symlink to `AGENTS.md`, fixed the stale `nodeService.New` call in `internal/handlers/sub/offline_integration_test.go`, expanded `make integration` (`./...`) and `.golangci.yaml` (`integration` build tag) so CI and lint cover all integration tests, tightened `.dockerignore` to exclude docs/specs/agent metadata from the Docker build context, and renamed `docker-compose.yml` / `docker-compose.prod.yml` to `compose.yml` / `compose.prod.yml` to match `compose.cron.yml`.

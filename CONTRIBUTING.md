@@ -5,7 +5,7 @@ checks, code generation, and the project conventions.
 
 ## Prerequisites
 
-- **Go 1.25+**
+- **Go 1.27+**
 - **Docker** — required for `make lint` (pinned `golangci-lint` container) and the black-box API tests (`apitest`), which spin up real 3x-ui panels.
 - A 3x-ui panel is **not** required for local development: the admin UI and the routing
   builder work against an empty store; you only need a panel to provision real users.

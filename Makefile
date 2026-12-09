@@ -23,7 +23,7 @@
 
 # Single source of truth for the golangci-lint version (CI runs `make lint`, so it is
 # pinned only here). Keep in sync with .golangci.yaml's `version: "2"`.
-GOLANGCI_LINT_VERSION := v2.12.2
+GOLANGCI_LINT_VERSION := v2.16.0
 LINT_CACHE            := $(CURDIR)/.lintcache
 
 generate:

@@ -67,6 +67,38 @@ func TestService_Validate(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, res.Errors)
 		assert.Empty(t, res.Warnings)
+		assert.Empty(t, res.Infos)
+	})
+
+	t.Run("emits_infos_and_titles_for_db_alias_conflict", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		routing := buildRoutingStoreMock(ctrl, func(m *MockroutingStore) {
+			m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(mihomo.AliasConflict{
+				Name: "Work",
+				Err:  mihomo.ErrAliasGroupConflict,
+			})
+		})
+
+		res, err := New(nil, routing, nil, nil).Validate(t.Context(), nil, mihomo.ConfigDraft{
+			BaseYAML: "mixed-port: 7890\n",
+			Rules:    []mihomo.RuleDraft{{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyDirect}}},
+			Profile: mihomo.Profile{
+				Title:           "subgen",
+				Filename:        "subgen.yaml",
+				UpdateInterval:  24,
+				ProxiesInterval: 3600,
+				HideGlobal:      true,
+			},
+		})
+		require.NoError(t, err)
+		require.Len(t, res.Errors, 1)
+		assert.Equal(t, mihomo.CodeAliasConflict, res.Errors[0].Code)
+		assert.Equal(t, mihomo.DiagnosticTitle(mihomo.CodeAliasConflict), res.Errors[0].Title)
+		require.Len(t, res.Infos, 1)
+		assert.Equal(t, mihomo.CodeInfoHiddenGlobal, res.Infos[0].Code)
+		assert.NotEmpty(t, res.Infos[0].Title)
 	})
 
 	t.Run("rejects_generated_key_and_bad_provider_url", func(t *testing.T) {

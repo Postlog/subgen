@@ -48,9 +48,11 @@ func (h *Handler) ConfigValidate(ctx context.Context, req *oas.ConfigValidateReq
 				Errors: []oas.MihomoDiagnostic{{
 					Section: oas.MihomoDiagnosticSectionAliases,
 					Code:    "inbound_alias_invalid",
+					Title:   mihomo.DiagnosticTitle("inbound_alias_invalid"),
 					Message: msgInvalidAlias,
 				}},
 				Warnings: []oas.MihomoDiagnostic{},
+				Infos:    []oas.MihomoDiagnostic{},
 			}, nil
 		case errors.Is(err, mihomo.ErrInboundAliasRef):
 			return &oas.ConfigValidateOK{
@@ -58,9 +60,11 @@ func (h *Handler) ConfigValidate(ctx context.Context, req *oas.ConfigValidateReq
 				Errors: []oas.MihomoDiagnostic{{
 					Section: oas.MihomoDiagnosticSectionAliases,
 					Code:    "inbound_alias_ref",
+					Title:   mihomo.DiagnosticTitle("inbound_alias_ref"),
 					Message: msgInvalidAliasRef,
 				}},
 				Warnings: []oas.MihomoDiagnostic{},
+				Infos:    []oas.MihomoDiagnostic{},
 			}, nil
 		default:
 			slog.Warn("handler config_validate: decode failed", "err", err)
@@ -91,6 +95,7 @@ func (h *Handler) ConfigValidate(ctx context.Context, req *oas.ConfigValidateReq
 		Valid:    len(res.Errors) == 0,
 		Errors:   toOASDiagnostics(res.Errors),
 		Warnings: toOASDiagnostics(res.Warnings),
+		Infos:    toOASDiagnostics(res.Infos),
 	}, nil
 }
 
@@ -100,6 +105,7 @@ func toOASDiagnostics(in []mihomo.Diagnostic) []oas.MihomoDiagnostic {
 		item := oas.MihomoDiagnostic{
 			Section: oas.MihomoDiagnosticSection(d.Section),
 			Code:    d.Code,
+			Title:   d.Title,
 			Message: d.Message,
 		}
 

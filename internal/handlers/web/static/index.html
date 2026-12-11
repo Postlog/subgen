@@ -329,6 +329,7 @@
               <button type="button" class="help-icon" @click="toggleTouchHelp($event, 'groups-global-help')" aria-label="About hiding GLOBAL" aria-describedby="groups-global-help">?</button>
               <span class="udesc-pop" role="tooltip" id="groups-global-help"><strong>Hidden GLOBAL group</strong>Marks GLOBAL as hidden in the subscription. Clients that support this setting hide the group in their interface. Its routing choices remain available.</span>
             </span>
+            <diag-pills :infos="cfgDiagnostics.profileInfos.hideGlobal" id-prefix="prof-hide-global" :open-id="openTouchHelp" @toggle="toggleTouchHelp" @pos="positionHelp"></diag-pills>
           </div>
           <notice-banner severity="error" :items="cfgDiagnostics.errors.groups"></notice-banner>
           <notice-banner severity="warning" :items="cfgDiagnostics.warnings.groups"></notice-banner>
@@ -346,7 +347,7 @@
                   <input class="form-control form-control-sm" style="max-width:90px" type="number" v-model.number="g.interval" placeholder="interval">
                   <input v-if="groupTolerance(g.type)" class="form-control form-control-sm" style="max-width:90px" type="number" v-model.number="g.tolerance" placeholder="tol, ms">
                 </template>
-                <diag-pills :errors="cfgDiagnostics.groupItems.get(gi)?.errors || []" :warnings="cfgDiagnostics.groupItems.get(gi)?.warnings || []" :id-prefix="'grp-' + g._uid" :open-id="openTouchHelp" @toggle="toggleTouchHelp" @pos="positionHelp"></diag-pills>
+                <diag-pills :errors="cfgDiagnostics.groupItems.get(gi)?.errors || []" :warnings="cfgDiagnostics.groupItems.get(gi)?.warnings || []" :infos="cfgDiagnostics.groupItems.get(gi)?.infos || []" :id-prefix="'grp-' + g._uid" :open-id="openTouchHelp" @toggle="toggleTouchHelp" @pos="positionHelp"></diag-pills>
                 <label class="form-check grp-hidden-check" title="Hide this proxy-group in clients that honor Mihomo's hidden: true">
                   <input type="checkbox" class="form-check-input" v-model="g.hidden"><span>hidden</span>
                 </label>
@@ -416,7 +417,7 @@
                 </label>
                 <span class="arrow">→</span>
                 <policy-picker v-model="r.pref" :allowed="ruleDestinations(r.type)" :actions="schema?.actions||[]" :inbounds="configInboundOptions" :groups="cfg.groups"></policy-picker>
-                <diag-pills :errors="cfgDiagnostics.ruleItems.get(ri)?.errors || []" :warnings="cfgDiagnostics.ruleItems.get(ri)?.warnings || []" :id-prefix="'rule-' + r._uid" :open-id="openTouchHelp" @toggle="toggleTouchHelp" @pos="positionHelp"></diag-pills>
+                <diag-pills :errors="cfgDiagnostics.ruleItems.get(ri)?.errors || []" :warnings="cfgDiagnostics.ruleItems.get(ri)?.warnings || []" :infos="cfgDiagnostics.ruleItems.get(ri)?.infos || []" :id-prefix="'rule-' + r._uid" :open-id="openTouchHelp" @toggle="toggleTouchHelp" @pos="positionHelp"></diag-pills>
                 <button class="btn btn-sm btn-danger-soft act" @click="deleteBlocks(['rules:'+r._uid])" title="Delete rule" :aria-label="'Delete rule '+(ri+1)">✕</button>
               </div>
               <div v-if="isLogical(r.type)" class="rule-conds" v-sortable="{handle:'.h-cond', item:'>.cond-node', list:r.children}">

@@ -696,6 +696,7 @@ type ConfigValidateOK struct {
 	Valid    bool               `json:"valid"`
 	Errors   []MihomoDiagnostic `json:"errors"`
 	Warnings []MihomoDiagnostic `json:"warnings"`
+	Infos    []MihomoDiagnostic `json:"infos"`
 }
 
 // GetValid returns the value of Valid.
@@ -713,6 +714,11 @@ func (s *ConfigValidateOK) GetWarnings() []MihomoDiagnostic {
 	return s.Warnings
 }
 
+// GetInfos returns the value of Infos.
+func (s *ConfigValidateOK) GetInfos() []MihomoDiagnostic {
+	return s.Infos
+}
+
 // SetValid sets the value of Valid.
 func (s *ConfigValidateOK) SetValid(val bool) {
 	s.Valid = val
@@ -726,6 +732,11 @@ func (s *ConfigValidateOK) SetErrors(val []MihomoDiagnostic) {
 // SetWarnings sets the value of Warnings.
 func (s *ConfigValidateOK) SetWarnings(val []MihomoDiagnostic) {
 	s.Warnings = val
+}
+
+// SetInfos sets the value of Infos.
+func (s *ConfigValidateOK) SetInfos(val []MihomoDiagnostic) {
+	s.Infos = val
 }
 
 func (*ConfigValidateOK) configValidateRes() {}
@@ -1620,6 +1631,7 @@ func (*MihomoConfig) configGetRes() {}
 type MihomoDiagnostic struct {
 	Section       MihomoDiagnosticSection `json:"section"`
 	Code          string                  `json:"code"`
+	Title         string                  `json:"title"`
 	Message       string                  `json:"message"`
 	GroupIdx      OptInt                  `json:"groupIdx"`
 	MemberIndices []int                   `json:"memberIndices"`
@@ -1640,6 +1652,11 @@ func (s *MihomoDiagnostic) GetSection() MihomoDiagnosticSection {
 // GetCode returns the value of Code.
 func (s *MihomoDiagnostic) GetCode() string {
 	return s.Code
+}
+
+// GetTitle returns the value of Title.
+func (s *MihomoDiagnostic) GetTitle() string {
+	return s.Title
 }
 
 // GetMessage returns the value of Message.
@@ -1700,6 +1717,11 @@ func (s *MihomoDiagnostic) SetSection(val MihomoDiagnosticSection) {
 // SetCode sets the value of Code.
 func (s *MihomoDiagnostic) SetCode(val string) {
 	s.Code = val
+}
+
+// SetTitle sets the value of Title.
+func (s *MihomoDiagnostic) SetTitle(val string) {
+	s.Title = val
 }
 
 // SetMessage sets the value of Message.

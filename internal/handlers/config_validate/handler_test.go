@@ -49,16 +49,24 @@ func TestHandler_ConfigValidate(t *testing.T) {
 				Errors: []mihomo.Diagnostic{{
 					Section: mihomo.SectionProfile,
 					Code:    "profile_title_empty",
+					Title:   "Missing title",
 					Message: "Subscription profile title prefix is required.",
 				}},
 				Warnings: []mihomo.Diagnostic{{
 					Section:       mihomo.SectionGroups,
 					Code:          mihomo.CodeUDPLeakPassGroup,
+					Title:         "UDP leak via PASS",
 					Message:       "Group combines PASS with udp=false.",
 					GroupIdx:      utils.Ptr(0),
 					MemberIndices: []int{1},
 					TargetName:    "Work VPN",
 					Inbounds:      []string{"RU1-tcp"},
+				}},
+				Infos: []mihomo.Diagnostic{{
+					Section: mihomo.SectionProfile,
+					Code:    mihomo.CodeInfoHiddenGlobal,
+					Title:   "Hidden GLOBAL",
+					Message: "Renderer synthesizes a hidden GLOBAL select group.",
 				}},
 			}, nil)
 		})
@@ -74,11 +82,17 @@ func TestHandler_ConfigValidate(t *testing.T) {
 		assert.False(t, ok.Valid)
 		require.Len(t, ok.Errors, 1)
 		assert.Equal(t, oas.MihomoDiagnosticSectionProfile, ok.Errors[0].Section)
+		assert.Equal(t, "Missing title", ok.Errors[0].Title)
 		require.Len(t, ok.Warnings, 1)
 		assert.Equal(t, oas.MihomoDiagnosticSectionGroups, ok.Warnings[0].Section)
+		assert.Equal(t, "UDP leak via PASS", ok.Warnings[0].Title)
 		assert.Equal(t, 0, ok.Warnings[0].GroupIdx.Value)
 		assert.Equal(t, []int{1}, ok.Warnings[0].MemberIndices)
 		assert.Equal(t, []string{"RU1-tcp"}, ok.Warnings[0].Inbounds)
+		require.Len(t, ok.Infos, 1)
+		assert.Equal(t, oas.MihomoDiagnosticSectionProfile, ok.Infos[0].Section)
+		assert.Equal(t, mihomo.CodeInfoHiddenGlobal, ok.Infos[0].Code)
+		assert.Equal(t, "Hidden GLOBAL", ok.Infos[0].Title)
 	})
 
 	t.Run("alias_decode_error_returns_aliases_diagnostic", func(t *testing.T) {
@@ -96,6 +110,8 @@ func TestHandler_ConfigValidate(t *testing.T) {
 		assert.False(t, ok.Valid)
 		require.Len(t, ok.Errors, 1)
 		assert.Equal(t, oas.MihomoDiagnosticSectionAliases, ok.Errors[0].Section)
+		assert.Equal(t, mihomo.DiagnosticTitle("inbound_alias_invalid"), ok.Errors[0].Title)
+		assert.Empty(t, ok.Infos)
 	})
 
 	t.Run("missing_user_returns_400", func(t *testing.T) {

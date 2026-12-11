@@ -25,7 +25,7 @@ post:
         application/json:
           schema:
             type: object
-            required: [valid, errors, warnings]
+            required: [valid, errors, warnings, infos]
             properties:
               valid:
                 type: boolean
@@ -34,6 +34,10 @@ post:
                 items:
                   $ref: './common.yaml#/components/schemas/MihomoDiagnostic'
               warnings:
+                type: array
+                items:
+                  $ref: './common.yaml#/components/schemas/MihomoDiagnostic'
+              infos:
                 type: array
                 items:
                   $ref: './common.yaml#/components/schemas/MihomoDiagnostic'

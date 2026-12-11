@@ -69,10 +69,13 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 		svc := buildServiceMock(ctrl, func(m *MockmihomoConfigService) {
 			m.EXPECT().Validate(gomock.Any(), (*int64)(nil), gomock.Any()).Return(mihomocfg.ValidationResult{
 				Errors: []mihomo.Diagnostic{
-					{Section: mihomo.SectionAliases, Code: "alias_conflict", Message: "duplicate proxy name", ConflictName: "RU1"},
+					{Section: mihomo.SectionAliases, Code: "alias_conflict", Title: "Alias conflict", Message: "duplicate proxy name", ConflictName: "RU1"},
 				},
 				Warnings: []mihomo.Diagnostic{
-					{Section: mihomo.SectionRules, Code: mihomo.CodeNoMatchRule, Message: "No MATCH rule — add a catch-all at the end."},
+					{Section: mihomo.SectionRules, Code: mihomo.CodeNoMatchRule, Title: "No MATCH rule", Message: "No MATCH rule — add a catch-all at the end."},
+				},
+				Infos: []mihomo.Diagnostic{
+					{Section: mihomo.SectionProfile, Code: mihomo.CodeInfoHiddenGlobal, Title: "Hidden GLOBAL", Message: "Renderer synthesizes a hidden GLOBAL select group."},
 				},
 			}, nil)
 		})
@@ -87,8 +90,13 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 		require.Len(t, out.Errors, 1)
 		assert.Equal(t, "RU1", out.Errors[0].ConflictName)
 		assert.Equal(t, "aliases", out.Errors[0].Section)
+		assert.Equal(t, "Alias conflict", out.Errors[0].Title)
 		require.Len(t, out.Warnings, 1)
 		assert.Equal(t, mihomo.CodeNoMatchRule, out.Warnings[0].Code)
+		assert.Equal(t, "No MATCH rule", out.Warnings[0].Title)
+		require.Len(t, out.Infos, 1)
+		assert.Equal(t, mihomo.CodeInfoHiddenGlobal, out.Infos[0].Code)
+		assert.Equal(t, "Hidden GLOBAL", out.Infos[0].Title)
 	})
 
 	t.Run("save_revision_mismatch_returns_tool_error", func(t *testing.T) {

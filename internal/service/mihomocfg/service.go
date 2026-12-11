@@ -22,10 +22,12 @@ type ValidationIssue struct {
 	ConflictName string
 }
 
-// ValidationResult separates blocking errors from non-blocking semantic warnings.
+// ValidationResult separates blocking errors, non-blocking semantic warnings,
+// and generated-YAML info indicators.
 type ValidationResult struct {
 	Errors   []mihomo.Diagnostic
 	Warnings []mihomo.Diagnostic
+	Infos    []mihomo.Diagnostic
 }
 
 // ConfigView is a loaded base or custom Mihomo configuration converted to draft indices.
@@ -155,10 +157,12 @@ func (s *Service) Validate(ctx context.Context, userID *int64, draft mihomo.Conf
 	}
 
 	warnings := mihomo.AnalyzeWarnings(draft, inboundMap)
+	infos := mihomo.AnalyzeInfos(draft, inboundMap)
 
 	return ValidationResult{
 		Errors:   errs,
 		Warnings: warnings,
+		Infos:    infos,
 	}, nil
 }
 
@@ -221,11 +225,14 @@ func (s *Service) loadInboundInfo(ctx context.Context, userID *int64, aliases ma
 func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
 	var conflict mihomo.AliasConflict
 	if errors.As(err, &conflict) {
+		title := mihomo.DiagnosticTitle(mihomo.CodeAliasConflict)
+
 		switch {
 		case errors.Is(conflict.Err, mihomo.ErrMemberAliasConflict):
 			return mihomo.Diagnostic{
 				Section:      mihomo.SectionGroups,
 				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
 				Message:      fmt.Sprintf("%q is already used in this profile. Choose another group member alias.", conflict.Name),
 				ConflictName: conflict.Name,
 				TargetName:   conflict.Name,
@@ -234,6 +241,7 @@ func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
 			return mihomo.Diagnostic{
 				Section:      mihomo.SectionAliases,
 				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
 				Message:      fmt.Sprintf("Two inbounds use %q in this Mihomo config. Give them different names.", conflict.Name),
 				ConflictName: conflict.Name,
 				TargetName:   conflict.Name,
@@ -242,6 +250,7 @@ func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
 			return mihomo.Diagnostic{
 				Section:      mihomo.SectionAliases,
 				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
 				Message:      fmt.Sprintf("%q is already a proxy-group name in this Mihomo config. Choose another inbound name.", conflict.Name),
 				ConflictName: conflict.Name,
 				TargetName:   conflict.Name,
@@ -250,6 +259,7 @@ func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
 			return mihomo.Diagnostic{
 				Section:      mihomo.SectionAliases,
 				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
 				Message:      fmt.Sprintf("%q is a built-in Mihomo name. Choose another inbound name.", conflict.Name),
 				ConflictName: conflict.Name,
 				TargetName:   conflict.Name,
@@ -258,6 +268,7 @@ func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
 			return mihomo.Diagnostic{
 				Section:      mihomo.SectionAliases,
 				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
 				Message:      conflict.Err.Error(),
 				ConflictName: conflict.Name,
 			}
@@ -268,6 +279,7 @@ func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
 		return mihomo.Diagnostic{
 			Section: mihomo.SectionAliases,
 			Code:    "inbound_alias_ref",
+			Title:   mihomo.DiagnosticTitle("inbound_alias_ref"),
 			Message: "One or more referenced inbounds no longer exist.",
 		}
 	}
@@ -275,6 +287,7 @@ func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
 	return mihomo.Diagnostic{
 		Section: mihomo.SectionAliases,
 		Code:    mihomo.CodeValidationError,
+		Title:   mihomo.DiagnosticTitle(mihomo.CodeValidationError),
 		Message: err.Error(),
 	}
 }

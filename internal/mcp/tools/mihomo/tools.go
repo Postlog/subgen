@@ -581,6 +581,7 @@ type ValidateConfigInput struct {
 type ValidationErrorDTO struct {
 	Section       string   `json:"section,omitempty"`
 	Code          string   `json:"code"`
+	Title         string   `json:"title"`
 	Message       string   `json:"message"`
 	GroupIdx      *int     `json:"group_idx,omitempty"`
 	MemberIndices []int    `json:"member_indices,omitempty"`
@@ -597,6 +598,7 @@ type ValidateConfigOutput struct {
 	Valid    bool                 `json:"valid"`
 	Errors   []ValidationErrorDTO `json:"errors"`
 	Warnings []ValidationErrorDTO `json:"warnings"`
+	Infos    []ValidationErrorDTO `json:"infos"`
 }
 
 func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in ValidateConfigInput) (*mcp.CallToolResult, ValidateConfigOutput, error) {
@@ -607,9 +609,14 @@ func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest
 	)
 	if err != nil {
 		return nil, ValidateConfigOutput{
-			Valid:    false,
-			Errors:   []ValidationErrorDTO{{Code: "validation_error", Message: err.Error()}},
+			Valid: false,
+			Errors: []ValidationErrorDTO{{
+				Code:    mihomo.CodeValidationError,
+				Title:   mihomo.DiagnosticTitle(mihomo.CodeValidationError),
+				Message: err.Error(),
+			}},
 			Warnings: []ValidationErrorDTO{},
+			Infos:    []ValidationErrorDTO{},
 		}, nil
 	}
 
@@ -620,11 +627,13 @@ func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest
 
 	errs := diagnosticsToDTO(res.Errors)
 	warnings := diagnosticsToDTO(res.Warnings)
+	infos := diagnosticsToDTO(res.Infos)
 
 	return nil, ValidateConfigOutput{
 		Valid:    len(errs) == 0,
 		Errors:   errs,
 		Warnings: warnings,
+		Infos:    infos,
 	}, nil
 }
 
@@ -634,6 +643,7 @@ func diagnosticsToDTO(in []mihomo.Diagnostic) []ValidationErrorDTO {
 		out = append(out, ValidationErrorDTO{
 			Section:       string(d.Section),
 			Code:          d.Code,
+			Title:         d.Title,
 			Message:       d.Message,
 			GroupIdx:      d.GroupIdx,
 			MemberIndices: d.MemberIndices,

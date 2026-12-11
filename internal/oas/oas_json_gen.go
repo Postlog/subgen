@@ -2122,12 +2122,21 @@ func (s *ConfigValidateOK) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
+	{
+		e.FieldStart("infos")
+		e.ArrStart()
+		for _, elem := range s.Infos {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfConfigValidateOK = [3]string{
+var jsonFieldsNameOfConfigValidateOK = [4]string{
 	0: "valid",
 	1: "errors",
 	2: "warnings",
+	3: "infos",
 }
 
 // Decode decodes ConfigValidateOK from json.
@@ -2187,6 +2196,24 @@ func (s *ConfigValidateOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"warnings\"")
 			}
+		case "infos":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Infos = make([]MihomoDiagnostic, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem MihomoDiagnostic
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Infos = append(s.Infos, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"infos\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -2197,7 +2224,7 @@ func (s *ConfigValidateOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -5010,6 +5037,10 @@ func (s *MihomoDiagnostic) encodeFields(e *jx.Encoder) {
 		e.Str(s.Code)
 	}
 	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+	{
 		e.FieldStart("message")
 		e.Str(s.Message)
 	}
@@ -5077,19 +5108,20 @@ func (s *MihomoDiagnostic) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfMihomoDiagnostic = [12]string{
+var jsonFieldsNameOfMihomoDiagnostic = [13]string{
 	0:  "section",
 	1:  "code",
-	2:  "message",
-	3:  "groupIdx",
-	4:  "memberIndices",
-	5:  "ruleIdx",
-	6:  "providerIdx",
-	7:  "ruleType",
-	8:  "targetName",
-	9:  "conflictName",
-	10: "inbounds",
-	11: "fallsToDirect",
+	2:  "title",
+	3:  "message",
+	4:  "groupIdx",
+	5:  "memberIndices",
+	6:  "ruleIdx",
+	7:  "providerIdx",
+	8:  "ruleType",
+	9:  "targetName",
+	10: "conflictName",
+	11: "inbounds",
+	12: "fallsToDirect",
 }
 
 // Decode decodes MihomoDiagnostic from json.
@@ -5123,8 +5155,20 @@ func (s *MihomoDiagnostic) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"code\"")
 			}
-		case "message":
+		case "title":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Message = string(v)
@@ -5253,7 +5297,7 @@ func (s *MihomoDiagnostic) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00000111,
+		0b00001111,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

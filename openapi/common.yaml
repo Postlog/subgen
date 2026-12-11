@@ -92,12 +92,14 @@ components:
 
     MihomoDiagnostic:
       type: object
-      required: [section, code, message]
+      required: [section, code, title, message]
       properties:
         section:
           type: string
           enum: [aliases, profile, groups, rules, providers, baseYAML]
         code:
+          type: string
+        title:
           type: string
         message:
           type: string

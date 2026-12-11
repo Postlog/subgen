@@ -34,6 +34,7 @@
   --ok:#49aa19;
   --warn:#eb9d47; --warn-ink:#f3c485; --warn-title:#f7e4c8; --warn-rail:#eb9d47; --warn-tint:rgba(235,157,71,.11); --warn-border:rgba(235,157,71,.30);
   --err:#dc4446; --err-accent:#e35d60; --err-ink:#f29ca0; --err-title:#fce3e4; --err-border:rgba(227,93,96,.34);
+  --info-ink:rgba(154,186,216,.78); --info-ink-hi:#c2dcf5; --info-tint:rgba(130,170,210,.055); --info-border:rgba(130,170,210,.22);
 
   --bs-border-radius:8px; --bs-border-radius-sm:6px; --bs-border-radius-lg:12px;
   --card-shadow:0 1px 2px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.03);
@@ -295,6 +296,11 @@ tr.acting{opacity:.5;}
 .help-icon.diag-pill.is-error .diag-dot{background:var(--err-accent);box-shadow:0 0 0 2px rgba(227,93,96,.22);}
 .help-icon.diag-pill.is-error:hover,.help-icon.diag-pill.is-error:focus-visible,.option-help.touch-open .help-icon.diag-pill.is-error{background:rgba(227,93,96,.21);border-color:rgba(227,93,96,.56);color:#fce3e4;}
 .option-help.touch-open .help-icon.diag-pill.is-error{box-shadow:0 0 0 1.5px rgba(227,93,96,.48);}
+.help-icon.diag-pill.is-info{border:1px solid var(--info-border);background:var(--info-tint);color:var(--info-ink);font-weight:400;}
+.help-icon.diag-pill.is-info .diag-spark{font-size:.66rem;line-height:1;opacity:.82;flex:none;}
+.help-icon.diag-pill.is-info:hover,.help-icon.diag-pill.is-info:focus-visible,.option-help.touch-open .help-icon.diag-pill.is-info{background:rgba(130,170,210,.13);border-color:rgba(130,170,210,.42);color:var(--info-ink-hi);}
+.help-icon.diag-pill.is-info:hover .diag-spark,.help-icon.diag-pill.is-info:focus-visible .diag-spark,.option-help.touch-open .help-icon.diag-pill.is-info .diag-spark{opacity:1;}
+.option-help.touch-open .help-icon.diag-pill.is-info{box-shadow:0 0 0 1.5px rgba(130,170,210,.36);}
 .form-control.is-field-error{border-color:rgba(227,93,96,.55);}
 .form-control.is-field-error:focus{border-color:var(--err-accent);box-shadow:0 0 0 2px rgba(227,93,96,.18);}
 .udesc-pop-item+.udesc-pop-item{margin-top:.38rem;padding-top:.38rem;border-top:1px solid var(--split);}

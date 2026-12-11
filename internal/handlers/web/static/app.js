@@ -56,7 +56,7 @@ const app = createApp({
       scopeReady: false,
       configRevision: null,
       assignedInboundIds: [],
-      cfgValidation: { valid: true, errors: [], warnings: [] },
+      cfgValidation: { valid: true, errors: [], warnings: [], infos: [] },
       validateSeq: 0,
       validateTimer: 0,
       validateCtrl: null,
@@ -180,21 +180,21 @@ const app = createApp({
 
       const title = (this.cfg.profileTitle || "").trim();
       if (f["profile.title"]?.required && !title) {
-        out.push({ section: "profile", code: "profile_title_empty", message: "Subscription profile title prefix is required." });
+        out.push({ section: "profile", code: "profile_title_empty", title: "Required", message: "Subscription profile title prefix is required." });
       }
       const filename = (this.cfg.filename || "").trim();
       if (f["profile.filename"]?.required && !filename) {
-        out.push({ section: "profile", code: "profile_filename_empty", message: "Subscription filename prefix is required." });
+        out.push({ section: "profile", code: "profile_filename_empty", title: "Required", message: "Subscription filename prefix is required." });
       } else if (filename && !matches(f["profile.filename"]?.pattern, filename)) {
-        out.push({ section: "profile", code: "profile_filename_invalid", message: "Filename prefix must not contain path separators or control characters." });
+        out.push({ section: "profile", code: "profile_filename_invalid", title: "Invalid", message: "Filename prefix must not contain path separators or control characters." });
       }
       const minUpd = f["profile.updateInterval"]?.min;
       if (minUpd != null && !(Number(this.cfg.profileUpdateInterval) >= minUpd)) {
-        out.push({ section: "profile", code: "profile_update_interval_invalid", message: `Profile update interval must be at least ${minUpd} hour.` });
+        out.push({ section: "profile", code: "profile_update_interval_invalid", title: "Invalid", message: `Profile update interval must be at least ${minUpd} hour.` });
       }
       const minPrx = f["profile.proxiesInterval"]?.min;
       if (minPrx != null && !(Number(this.cfg.proxiesInterval) >= minPrx)) {
-        out.push({ section: "profile", code: "profile_proxies_interval_invalid", message: `Nodes refresh interval must be at least ${minPrx} second.` });
+        out.push({ section: "profile", code: "profile_proxies_interval_invalid", title: "Invalid", message: `Nodes refresh interval must be at least ${minPrx} second.` });
       }
 
       const minMembers = f["group.members"]?.minItems;
@@ -204,18 +204,18 @@ const app = createApp({
         const gName = (g.name || "").trim();
         const label = gName ? `Group "${gName}"` : `Group #${gi + 1}`;
         if (f["group.name"]?.required && !gName) {
-          out.push({ section: "groups", code: "group_name_empty", groupIdx: gi, targetName: gName, message: `${label}: name is required.` });
+          out.push({ section: "groups", code: "group_name_empty", title: "Name required", groupIdx: gi, targetName: gName, message: `${label}: name is required.` });
         } else if (gName && !matches(f["group.name"]?.pattern, gName)) {
-          out.push({ section: "groups", code: "group_name_invalid", groupIdx: gi, targetName: gName, message: `${label}: name contains forbidden characters.` });
+          out.push({ section: "groups", code: "group_name_invalid", title: "Invalid name", groupIdx: gi, targetName: gName, message: `${label}: name contains forbidden characters.` });
         }
         if (minMembers != null && g.members.length < minMembers) {
-          out.push({ section: "groups", code: "group_no_members", groupIdx: gi, targetName: gName, message: `${label}: add at least one member.` });
+          out.push({ section: "groups", code: "group_no_members", title: "No members", groupIdx: gi, targetName: gName, message: `${label}: add at least one member.` });
         }
         if (this.groupHealthCheck(g.type) && minGrpInt != null && g.interval !== "" && g.interval != null && !(Number(g.interval) >= minGrpInt)) {
-          out.push({ section: "groups", code: "group_interval_invalid", groupIdx: gi, targetName: gName, message: `${label}: health-check interval must be at least ${minGrpInt} second.` });
+          out.push({ section: "groups", code: "group_interval_invalid", title: "Invalid interval", groupIdx: gi, targetName: gName, message: `${label}: health-check interval must be at least ${minGrpInt} second.` });
         }
         if (this.groupTolerance(g.type) && minGrpTol != null && g.tolerance !== "" && g.tolerance != null && Number(g.tolerance) < minGrpTol) {
-          out.push({ section: "groups", code: "group_tolerance_invalid", groupIdx: gi, targetName: gName, message: `${label}: tolerance cannot be negative.` });
+          out.push({ section: "groups", code: "group_tolerance_invalid", title: "Invalid tolerance", groupIdx: gi, targetName: gName, message: `${label}: tolerance cannot be negative.` });
         }
       });
 
@@ -227,18 +227,18 @@ const app = createApp({
         if (info.isLogical) {
           const n = (node.children || []).length;
           if (info.minChildren != null && info.maxChildren != null && info.minChildren === info.maxChildren && n !== info.minChildren) {
-            out.push({ section: "rules", code: "not_arity", ruleIdx: ri, ruleType: topType, message: `${label}: ${node.type} must contain exactly ${info.minChildren} nested rule.` });
+            out.push({ section: "rules", code: "not_arity", title: "Needs 1 rule", ruleIdx: ri, ruleType: topType, message: `${label}: ${node.type} must contain exactly ${info.minChildren} nested rule.` });
             return true;
           }
           if (info.minChildren != null && n < info.minChildren) {
-            out.push({ section: "rules", code: "logical_arity", ruleIdx: ri, ruleType: topType, message: `${label}: ${node.type} must contain at least ${info.minChildren} nested rules.` });
+            out.push({ section: "rules", code: "logical_arity", title: "Needs 2+ rules", ruleIdx: ri, ruleType: topType, message: `${label}: ${node.type} must contain at least ${info.minChildren} nested rules.` });
             return true;
           }
           return (node.children || []).some((c) => checkRulePrimitive(c, ri, topType));
         }
         if (info.takesProvider) {
           if (node.providerUid == null || !pUids.has(node.providerUid)) {
-            out.push({ section: "rules", code: "provider_ref_range", ruleIdx: ri, ruleType: topType, message: `${label}: RULE-SET has no valid rule-provider selected.` });
+            out.push({ section: "rules", code: "provider_ref_range", title: "No provider", ruleIdx: ri, ruleType: topType, message: `${label}: RULE-SET has no valid rule-provider selected.` });
             return true;
           }
           return false;
@@ -246,11 +246,11 @@ const app = createApp({
         if (info.requiresValue) {
           const val = (node.value || "").trim();
           if (!val) {
-            out.push({ section: "rules", code: "rule_value_required", ruleIdx: ri, ruleType: topType, message: `${label}: value is required.` });
+            out.push({ section: "rules", code: "rule_value_required", title: "Value required", ruleIdx: ri, ruleType: topType, message: `${label}: value is required.` });
             return true;
           }
           if (info.valuePattern && !matches(info.valuePattern, val)) {
-            out.push({ section: "rules", code: "rule_value_invalid", ruleIdx: ri, ruleType: topType, message: `${label}: value is invalid for ${node.type}.` });
+            out.push({ section: "rules", code: "rule_value_invalid", title: "Invalid value", ruleIdx: ri, ruleType: topType, message: `${label}: value is invalid for ${node.type}.` });
             return true;
           }
         }
@@ -264,16 +264,16 @@ const app = createApp({
         const pName = (p.name || "").trim();
         const label = pName ? `Rule-provider "${pName}"` : `Rule-provider #${pi + 1}`;
         if (f["provider.name"]?.required && !pName) {
-          out.push({ section: "providers", code: "provider_name_empty", providerIdx: pi, message: `${label}: name is required.` });
+          out.push({ section: "providers", code: "provider_name_empty", title: "Name required", providerIdx: pi, message: `${label}: name is required.` });
         } else if (pName && !matches(f["provider.name"]?.pattern, pName)) {
-          out.push({ section: "providers", code: "provider_name_invalid", providerIdx: pi, targetName: pName, message: `${label}: name contains forbidden characters.` });
+          out.push({ section: "providers", code: "provider_name_invalid", title: "Invalid name", providerIdx: pi, targetName: pName, message: `${label}: name contains forbidden characters.` });
         }
         if (minProvInt != null && !(Number(p.interval) >= minProvInt)) {
-          out.push({ section: "providers", code: "provider_interval_invalid", providerIdx: pi, targetName: pName, message: `${label}: refresh interval must be at least ${minProvInt} second.` });
+          out.push({ section: "providers", code: "provider_interval_invalid", title: "Invalid interval", providerIdx: pi, targetName: pName, message: `${label}: refresh interval must be at least ${minProvInt} second.` });
         }
         if (p.source === "authored") {
           if (minMatchers != null && (p.matchers || []).length < minMatchers) {
-            out.push({ section: "providers", code: "provider_authored_needs_matchers", providerIdx: pi, targetName: pName, message: `${label}: add at least one rule.` });
+            out.push({ section: "providers", code: "provider_authored_needs_matchers", title: "No rules", providerIdx: pi, targetName: pName, message: `${label}: add at least one rule.` });
           } else {
             const checkMatcher = (node, mi, topType) => {
               const info = this.ruleInfo(node.type);
@@ -282,11 +282,11 @@ const app = createApp({
               if (info.isLogical) {
                 const n = (node.children || []).length;
                 if (info.minChildren != null && info.maxChildren != null && info.minChildren === info.maxChildren && n !== info.minChildren) {
-                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: ${node.type} must contain exactly ${info.minChildren} nested rule.` });
+                  out.push({ section: "providers", code: "provider_matcher_invalid", title: "Invalid rule", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: ${node.type} must contain exactly ${info.minChildren} nested rule.` });
                   return true;
                 }
                 if (info.minChildren != null && n < info.minChildren) {
-                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: ${node.type} must contain at least ${info.minChildren} nested rules.` });
+                  out.push({ section: "providers", code: "provider_matcher_invalid", title: "Invalid rule", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: ${node.type} must contain at least ${info.minChildren} nested rules.` });
                   return true;
                 }
                 return (node.children || []).some((c) => checkMatcher(c, mi, topType));
@@ -294,11 +294,11 @@ const app = createApp({
               if (info.requiresValue) {
                 const val = (node.value || "").trim();
                 if (!val) {
-                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: value is required.` });
+                  out.push({ section: "providers", code: "provider_matcher_invalid", title: "Invalid rule", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: value is required.` });
                   return true;
                 }
                 if (info.valuePattern && !matches(info.valuePattern, val)) {
-                  out.push({ section: "providers", code: "provider_matcher_invalid", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: value is invalid for ${node.type}.` });
+                  out.push({ section: "providers", code: "provider_matcher_invalid", title: "Invalid rule", providerIdx: pi, ruleIdx: mi, ruleType: topType, targetName: pName, message: `${mLabel}: value is invalid for ${node.type}.` });
                   return true;
                 }
               }
@@ -307,13 +307,13 @@ const app = createApp({
             (p.matchers || []).forEach((m, mi) => checkMatcher(m, mi, m.type));
           }
         } else if (f["provider.url"]?.required && !(p.url || "").trim()) {
-          out.push({ section: "providers", code: "provider_url_empty", providerIdx: pi, targetName: pName, message: `${label}: enter a source URL.` });
+          out.push({ section: "providers", code: "provider_url_empty", title: "URL required", providerIdx: pi, targetName: pName, message: `${label}: enter a source URL.` });
         }
       });
 
       const maxYAML = f["baseYAML"]?.maxBytes;
       if (maxYAML != null && new TextEncoder().encode(this.cfg.baseYAML || "").length > maxYAML) {
-        out.push({ section: "baseYAML", code: "base_yaml_too_large", message: "Base YAML exceeds the 256 KB size limit." });
+        out.push({ section: "baseYAML", code: "base_yaml_too_large", title: "Too large", message: "Base YAML exceeds the 256 KB size limit." });
       }
 
       return out;
@@ -323,15 +323,16 @@ const app = createApp({
       const emptySections = () => ({ aliases: [], profile: [], groups: [], rules: [], providers: [], baseYAML: [] });
       const errors = emptySections();
       const warnings = emptySections();
-      const groupItems = new Map();    // groupIdx -> { errors: [], warnings: [] }
+      const groupItems = new Map();    // groupIdx -> { errors: [], warnings: [], infos: [] }
       const memberLeaks = new Map();   // "groupIdx:memberIdx" -> diagnostic
-      const ruleItems = new Map();     // ruleIdx -> { errors: [], warnings: [] }
-      const providerItems = new Map(); // providerIdx -> { errors: [], warnings: [] }
+      const ruleItems = new Map();     // ruleIdx -> { errors: [], warnings: [], infos: [] }
+      const providerItems = new Map(); // providerIdx -> { errors: [], warnings: [], infos: [] }
       const matcherItems = new Map();  // "providerIdx:matcherIdx" -> diagnostic[]
       const profileFields = { title: [], filename: [], updateInterval: [], proxiesInterval: [] };
+      const profileInfos = { hideGlobal: [] };
       const bucket = (map, key) => {
         let e = map.get(key);
-        if (!e) { e = { errors: [], warnings: [] }; map.set(key, e); }
+        if (!e) { e = { errors: [], warnings: [], infos: [] }; map.set(key, e); }
         return e;
       };
       const recordItem = (d, kind) => {
@@ -445,7 +446,17 @@ const app = createApp({
         }
       }
 
-      return { errors, warnings, groupItems, memberLeaks, ruleItems, providerItems, matcherItems, profileFields };
+      for (const d of (this.cfgValidation.infos || [])) {
+        if (d.section === "profile" && d.code === "info_hidden_global") {
+          profileInfos.hideGlobal.push(d);
+        } else if (d.section === "groups" && d.groupIdx != null) {
+          bucket(groupItems, d.groupIdx).infos.push(d);
+        } else if (d.section === "rules" && d.ruleIdx != null) {
+          bucket(ruleItems, d.ruleIdx).infos.push(d);
+        }
+      }
+
+      return { errors, warnings, groupItems, memberLeaks, ruleItems, providerItems, matcherItems, profileFields, profileInfos };
     },
   },
   watch: {
@@ -610,7 +621,7 @@ const app = createApp({
         : "/admin/api/config/mihomo";
       const request = ++this.scopeRequest;
       this.scopeReady = false;
-      this.cfgValidation = { valid: true, errors: [], warnings: [] };
+      this.cfgValidation = { valid: true, errors: [], warnings: [], infos: [] };
       try {
         const config = await this.getJSON(url);
         if (request !== this.scopeRequest) return;
@@ -1036,7 +1047,7 @@ const app = createApp({
         if (!r.ok) return;
         const d = await r.json();
         if (ctrl.signal.aborted || seq !== this.validateSeq) return;
-        this.cfgValidation = { valid: !!d.valid, errors: d.errors || [], warnings: d.warnings || [] };
+        this.cfgValidation = { valid: !!d.valid, errors: d.errors || [], warnings: d.warnings || [], infos: d.infos || [] };
       } catch (e) {
         if (e?.name !== "AbortError") { /* ignore transient network glitches during live edit */ }
       }
@@ -1718,66 +1729,33 @@ app.directive("sortable", {
   unmounted(el) { el._sortable.destroy(); },
 });
 
-// diag-pills: inline item-level error/warning chips across all config sections
+// diag-pills: inline item-level error/warning/info chips across all config sections
 // (profile fields, proxy-groups, routing rules, rule-providers), reusing the
 // standard .option-help + .udesc-pop hover/click-to-pin popover system.
-const diagPillLabels = {
-  udp_leak_pass_group: "UDP leak",
-  udp_leak_pass_rule: "UDP leak",
-  unreachable_after_match: "Unreachable below",
-  last_rule_not_match: "Not MATCH",
-  profile_title_empty: "Required",
-  profile_title_invalid: "Invalid",
-  profile_filename_empty: "Required",
-  profile_filename_invalid: "Invalid",
-  profile_update_interval_invalid: "Invalid",
-  profile_proxies_interval_invalid: "Invalid",
-  group_name_empty: "Name required",
-  group_name_invalid: "Invalid name",
-  group_name_taken: "Duplicate",
-  group_no_members: "No members",
-  group_url_invalid: "Invalid URL",
-  group_interval_invalid: "Invalid interval",
-  group_tolerance_invalid: "Invalid tolerance",
-  group_multiple_defaults: "Multiple defaults",
-  group_ref_range: "Missing target",
-  bad_ref: "Invalid target",
-  member_alias_invalid: "Invalid alias",
-  rule_value_required: "Value required",
-  rule_value_invalid: "Invalid value",
-  provider_ref_range: "No provider",
-  not_arity: "Needs 1 rule",
-  logical_arity: "Needs 2+ rules",
-  match_child: "Invalid nested",
-  provider_name_empty: "Name required",
-  provider_name_invalid: "Invalid name",
-  provider_name_taken: "Duplicate",
-  provider_url_empty: "URL required",
-  provider_url_invalid: "Invalid URL",
-  provider_interval_invalid: "Invalid interval",
-  provider_authored_needs_matchers: "No rules",
-  provider_matcher_invalid: "Invalid rule",
-};
-
 app.component("diag-pills", {
   props: {
     errors: { type: Array, default: () => [] },
     warnings: { type: Array, default: () => [] },
+    infos: { type: Array, default: () => [] },
     idPrefix: { type: String, required: true },
     openId: { type: String, default: "" },
   },
   emits: ["toggle", "pos"],
   methods: {
     pillLabel(list, kind) {
-      if (list.length > 1) return list.length + (kind === "error" ? " errors" : " warnings");
-      return diagPillLabels[list[0].code] || (kind === "error" ? "Error" : "Warning");
+      if (list.length > 1) {
+        if (kind === "error") return list.length + " errors";
+        if (kind === "warn") return list.length + " warnings";
+        return list.length + " generated";
+      }
+      return list[0]?.title || (kind === "error" ? "Error" : kind === "warn" ? "Warning" : "Generated");
     },
     pillTitle(d, kind) {
-      return diagPillLabels[d.code] || (kind === "error" ? "Validation error" : "Warning");
+      return d.title || (kind === "error" ? "Validation error" : kind === "warn" ? "Warning" : "Generated");
     },
   },
   template: `
-    <span v-if="errors.length || warnings.length" class="diag-pills">
+    <span v-if="errors.length || warnings.length || infos.length" class="diag-pills">
       <span v-if="errors.length" class="option-help" @pointerenter="$emit('pos', $event)" @focusin="$emit('pos', $event)" :class="{ 'touch-open': openId === idPrefix + '-err' }">
         <button type="button" class="help-icon diag-pill is-error" @click="$emit('toggle', $event, idPrefix + '-err')" :aria-label="pillLabel(errors, 'error')" :aria-describedby="idPrefix + '-err'">
           <span class="diag-dot" aria-hidden="true"></span>{{ pillLabel(errors, 'error') }}
@@ -1792,6 +1770,14 @@ app.component("diag-pills", {
         </button>
         <span class="udesc-pop" role="tooltip" :id="idPrefix + '-warn'">
           <div v-for="(d, i) in warnings" :key="i" class="udesc-pop-item"><strong>{{ pillTitle(d, 'warn') }}</strong>{{ d.message }}</div>
+        </span>
+      </span>
+      <span v-if="infos.length" class="option-help" @pointerenter="$emit('pos', $event)" @focusin="$emit('pos', $event)" :class="{ 'touch-open': openId === idPrefix + '-info' }">
+        <button type="button" class="help-icon diag-pill is-info" @click="$emit('toggle', $event, idPrefix + '-info')" :aria-label="pillLabel(infos, 'info')" :aria-describedby="idPrefix + '-info'">
+          <span class="diag-spark" aria-hidden="true">✦</span>{{ pillLabel(infos, 'info') }}
+        </button>
+        <span class="udesc-pop" role="tooltip" :id="idPrefix + '-info'">
+          <div v-for="(d, i) in infos" :key="i" class="udesc-pop-item"><strong>{{ pillTitle(d, 'info') }}</strong>{{ d.message }}</div>
         </span>
       </span>
     </span>`,

@@ -3,6 +3,7 @@ package mihomo
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/postlog/subgen/internal/utils"
@@ -400,6 +401,119 @@ func TestValidateProxyGroups(t *testing.T) {
 			}},
 			err: ErrGroupMultipleDefaults,
 		},
+		{
+			name: "success.ordered_select_inbound_before_direct_and_reject",
+			groups: []GroupDraft{{
+				Name: "Work", Type: GroupSelect,
+				Members: []RefDraft{
+					{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+					{Kind: PolicyDirect, Alias: "No VPN"},
+					{Kind: PolicyReject},
+				},
+			}},
+		},
+		{
+			name: "success.ordered_fallback_inbound_before_direct",
+			groups: []GroupDraft{{
+				Name: "Auto", Type: GroupFallback,
+				Members: []RefDraft{
+					{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+					{Kind: PolicyDirect},
+				},
+			}},
+		},
+		{
+			name: "success.ordered_select_group_and_pass_before_inbound",
+			groups: []GroupDraft{
+				{Name: "Sub", Type: GroupURLTest, Members: []RefDraft{{Kind: PolicyInbound, InboundID: utils.Ptr(int64(2))}}},
+				{
+					Name: "Main", Type: GroupSelect,
+					Members: []RefDraft{
+						{Kind: PolicyGroup, GroupIdx: utils.Ptr(0)},
+						{Kind: PolicyPass},
+						{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+						{Kind: PolicyDirect},
+					},
+				},
+			},
+		},
+		{
+			name: "success.unordered_url_test_inbound_before_group",
+			groups: []GroupDraft{
+				{Name: "Sub", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}},
+				{
+					Name: "Fast", Type: GroupURLTest,
+					Members: []RefDraft{
+						{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+						{Kind: PolicyGroup, GroupIdx: utils.Ptr(0)},
+					},
+				},
+			},
+		},
+		{
+			name: "error.ordered_select_inbound_before_group",
+			groups: []GroupDraft{
+				{Name: "Sub", Type: GroupURLTest, Members: []RefDraft{{Kind: PolicyInbound, InboundID: utils.Ptr(int64(2))}}},
+				{
+					Name: "Main", Type: GroupSelect,
+					Members: []RefDraft{
+						{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+						{Kind: PolicyGroup, GroupIdx: utils.Ptr(0)},
+					},
+				},
+			},
+			err: ErrGroupInboundBeforeStatic,
+		},
+		{
+			name: "error.ordered_fallback_inbound_before_group",
+			groups: []GroupDraft{
+				{Name: "Sub", Type: GroupURLTest, Members: []RefDraft{{Kind: PolicyInbound, InboundID: utils.Ptr(int64(2))}}},
+				{
+					Name: "Auto", Type: GroupFallback,
+					Members: []RefDraft{
+						{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+						{Kind: PolicyGroup, GroupIdx: utils.Ptr(0)},
+					},
+				},
+			},
+			err: ErrGroupInboundBeforeStatic,
+		},
+		{
+			name: "error.ordered_select_inbound_before_pass",
+			groups: []GroupDraft{{
+				Name: "Toggle", Type: GroupSelect,
+				Members: []RefDraft{
+					{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+					{Kind: PolicyPass},
+				},
+			}},
+			err: ErrGroupInboundBeforeStatic,
+		},
+		{
+			name: "error.ordered_fallback_inbound_before_reject_drop",
+			groups: []GroupDraft{{
+				Name: "Safe", Type: GroupFallback,
+				Members: []RefDraft{
+					{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+					{Kind: PolicyRejectDrop},
+				},
+			}},
+			err: ErrGroupInboundBeforeStatic,
+		},
+		{
+			name: "error.ordered_relay_inbound_before_group",
+			groups: []GroupDraft{
+				{Name: "Exit", Type: GroupSelect, Members: []RefDraft{{Kind: PolicyDirect}}},
+				{
+					Name: "Chain", Type: GroupRelay,
+					Members: []RefDraft{
+						{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))},
+						{Kind: PolicyGroup, GroupIdx: utils.Ptr(0)},
+					},
+				},
+			},
+			err: ErrGroupInboundBeforeStatic,
+		},
 	}
 
 	t.Parallel()
@@ -408,6 +522,69 @@ func TestValidateProxyGroups(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			require.ErrorIs(t, ValidateProxyGroups(tc.groups), tc.err)
+		})
+	}
+}
+
+func TestProxyGroup_SplitMembers(t *testing.T) {
+	in1 := PolicyRef{Kind: PolicyInbound, InboundID: utils.Ptr(int64(1))}
+	in2 := PolicyRef{Kind: PolicyInbound, InboundID: utils.Ptr(int64(2))}
+	grp := PolicyRef{Kind: PolicyGroup, GroupID: utils.Ptr(int64(10))}
+	dir := PolicyRef{Kind: PolicyDirect, Alias: "No VPN"}
+	rej := PolicyRef{Kind: PolicyReject}
+	pass := PolicyRef{Kind: PolicyPass}
+
+	tt := []struct {
+		name         string
+		group        ProxyGroup
+		wantStatic   []PolicyRef
+		wantProvider []PolicyRef
+	}{
+		{
+			name:       "static_only_group",
+			group:      ProxyGroup{Type: GroupSelect, Members: []PolicyRef{grp, dir}},
+			wantStatic: []PolicyRef{grp, dir},
+		},
+		{
+			name:         "ordered_inbounds_and_direct_reject",
+			group:        ProxyGroup{Type: GroupSelect, Members: []PolicyRef{in1, dir, rej}},
+			wantProvider: []PolicyRef{in1, dir, rej},
+		},
+		{
+			name:         "ordered_group_before_inbound_and_direct",
+			group:        ProxyGroup{Type: GroupFallback, Members: []PolicyRef{dir, grp, in1, rej}},
+			wantStatic:   []PolicyRef{dir, grp},
+			wantProvider: []PolicyRef{in1, rej},
+		},
+		{
+			name:         "ordered_pass_before_inbound",
+			group:        ProxyGroup{Type: GroupSelect, Members: []PolicyRef{pass, in1, dir}},
+			wantStatic:   []PolicyRef{pass},
+			wantProvider: []PolicyRef{in1, dir},
+		},
+		{
+			name:         "unordered_url_test_keeps_direct_static",
+			group:        ProxyGroup{Type: GroupURLTest, Members: []PolicyRef{in1, dir, in2}},
+			wantStatic:   []PolicyRef{dir},
+			wantProvider: []PolicyRef{in1, in2},
+		},
+		{
+			name:         "legacy_invalid_order_still_routes_inbound_to_provider",
+			group:        ProxyGroup{Type: GroupFallback, Members: []PolicyRef{in1, grp}},
+			wantStatic:   []PolicyRef{grp},
+			wantProvider: []PolicyRef{in1},
+		},
+	}
+
+	t.Parallel()
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			gotStatic, gotProvider := tc.group.SplitMembers()
+			assert.Equal(t, tc.wantStatic, gotStatic)
+			assert.Equal(t, tc.wantProvider, gotProvider)
 		})
 	}
 }

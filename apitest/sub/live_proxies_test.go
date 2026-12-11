@@ -154,10 +154,9 @@ func (s *SubPanelSuite) TestLiveProxyProviders() {
 	s.Require().Len(initialGroup, 1)
 	s.Equal("smart", initialGroup[0].Name)
 
-	wantInboundProxyName := fmt.Sprintf("__subgen_inbound_%d__", smartID)
 	initialInbound := fetchProxyList(inboundProv.URL)
 	s.Require().Len(initialInbound, 1)
-	s.Equal(wantInboundProxyName, initialInbound[0].Name)
+	s.Equal("smart", initialInbound[0].Name)
 
 	// Reorder & expand group members (force BEFORE smart) + add InboundAlias — WITHOUT reloading /sub.
 	baseCfg["inboundAliases"] = []any{map[string]any{"inboundId": smartID, "name": "Renamed Smart"}}
@@ -182,7 +181,7 @@ func (s *SubPanelSuite) TestLiveProxyProviders() {
 
 	updatedInbound := fetchProxyList(inboundProv.URL)
 	s.Require().Len(updatedInbound, 1)
-	s.Equal(wantInboundProxyName, updatedInbound[0].Name)
+	s.Equal("Renamed Smart", updatedInbound[0].Name)
 
 	// Revoke smartID from user — WITHOUT reloading /sub.
 	editRes, err := client.EditUser(user.ID, []int64{forceID})
@@ -207,8 +206,8 @@ func (s *SubPanelSuite) TestLiveProxyProviders() {
 	s.Require().NoError(err)
 	s.Equal(http.StatusNotFound, missingInbound.Status)
 
-	// Mixed ordered select group [forceID, DIRECT] preserves exact order via a named
-	// hidden select wrapper backed by /proxies/inbounds/{forceID}.
+	// Ordered select group [forceID, DIRECT("No VPN")] stays fully live inside
+	// group-OrderedSelect with zero hidden wrapper groups.
 	baseCfg["groups"] = []any{
 		map[string]any{
 			"name": "OrderedSelect",
@@ -235,19 +234,53 @@ func (s *SubPanelSuite) TestLiveProxyProviders() {
 	}
 	s.Require().NoError(yaml.Unmarshal(orderedResp.Body, &orderedDoc))
 
-	byName := map[string]map[string]any{}
-	for _, g := range orderedDoc.ProxyGroups {
-		byName[g["name"].(string)] = g
-	}
+	s.Require().Len(orderedDoc.ProxyGroups, 1)
+	s.Equal("OrderedSelect", orderedDoc.ProxyGroups[0]["name"])
+	s.Nil(orderedDoc.ProxyGroups[0]["proxies"])
+	s.Equal([]any{"group-OrderedSelect"}, orderedDoc.ProxyGroups[0]["use"])
+	s.Nil(orderedDoc.ProxyProviders[fmt.Sprintf("inbound-%d", forceID)])
 
-	s.Equal([]any{"force", "No VPN"}, byName["OrderedSelect"]["proxies"])
-	s.Nil(byName["OrderedSelect"]["use"])
-	s.Equal(true, byName["force"]["hidden"])
-	s.Equal([]any{fmt.Sprintf("inbound-%d", forceID)}, byName["force"]["use"])
+	orderedProv := orderedDoc.ProxyProviders["group-OrderedSelect"]
+	s.Require().NotNil(orderedProv)
+	orderedProxies := fetchProxyList(orderedProv["url"].(string))
+	s.Require().Len(orderedProxies, 2)
+	s.Equal("force", orderedProxies[0].Name)
+	s.Equal("No VPN", orderedProxies[1].Name)
+	s.Equal("direct", orderedProxies[1].Type)
 
-	forceProv := orderedDoc.ProxyProviders[fmt.Sprintf("inbound-%d", forceID)]
-	s.Require().NotNil(forceProv)
-	forceProxies := fetchProxyList(forceProv["url"].(string))
-	s.Require().Len(forceProxies, 1)
-	s.Equal(fmt.Sprintf("__subgen_inbound_%d__", forceID), forceProxies[0].Name)
+	// Ordered group placing an inbound before a nested group is rejected at save time
+	// because preserving that order would require wrapper groups that break live delivery.
+	invalidBody, merr := json.Marshal(map[string]any{
+		"profileTitle":          "Live",
+		"filename":              "live",
+		"profileUpdateInterval": 1,
+		"proxiesInterval":       900,
+		"baseYAML":              "mode: rule\n",
+		"providers":             []any{},
+		"groups": []any{
+			map[string]any{
+				"name":    "Sub",
+				"type":    "select",
+				"url":     "",
+				"members": []any{map[string]any{"kind": "direct"}},
+			},
+			map[string]any{
+				"name": "BadFallback",
+				"type": "fallback",
+				"url":  "",
+				"members": []any{
+					map[string]any{"kind": "inbound", "inboundId": forceID},
+					map[string]any{"kind": "group", "groupIdx": 0},
+				},
+			},
+		},
+		"rules": []any{
+			map[string]any{"type": "MATCH", "target": map[string]any{"kind": "group", "groupIdx": 1}},
+		},
+	})
+	s.Require().NoError(merr)
+
+	invalidResp, ierr := client.PostRaw("/admin/api/config/mihomo/save", "application/json", invalidBody)
+	s.Require().NoError(ierr)
+	s.Equal(http.StatusBadRequest, invalidResp.Status, string(invalidResp.Body))
 }

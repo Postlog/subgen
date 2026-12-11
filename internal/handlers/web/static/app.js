@@ -957,6 +957,13 @@ const app = createApp({
     supportsNoResolve(t) { return !!this.ruleInfo(t)?.supportsNoResolve; },
     groupHealthCheck(t) { return !!this.groupInfo(t)?.usesHealthCheck; },
     groupTolerance(t) { return !!this.groupInfo(t)?.usesTolerance; },
+    groupPreservesOrder(t) { return !!this.groupInfo(t)?.preservesOrder; },
+    memberCanLiveInProvider(pref) {
+      if (!pref) return false;
+      if (pref.startsWith("inbound:")) return true;
+      if (pref.startsWith("group:")) return false;
+      return !!(this.schema?.actions || []).find((a) => a.kind === pref)?.canLiveInProvider;
+    },
     // which reference categories a rule target / group member may point at.
     ruleDestinations(t) { return this.ruleInfo(t)?.destinations || []; },
     groupItems(t) { return this.groupInfo(t)?.items || []; },

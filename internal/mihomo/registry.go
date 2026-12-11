@@ -36,8 +36,6 @@ const (
 
 	// Info codes (hidden YAML synthesis indicators).
 	CodeInfoHiddenGlobal         = "info_hidden_global"
-	CodeInfoOrderedWrappersNamed = "info_ordered_wrappers_named"
-	CodeInfoOrderedWrappersAnon  = "info_ordered_wrappers_anon"
 	CodeInfoStaticAliasWrappers  = "info_static_alias_wrappers"
 	CodeInfoDirectInboundWrapper = "info_direct_inbound_wrapper"
 	CodeInfoUDPGuardMatch        = "info_udp_guard_match"
@@ -66,6 +64,7 @@ const (
 	codeGroupIntervalInvalid        = "group_interval_invalid"
 	codeGroupToleranceInvalid       = "group_tolerance_invalid"
 	codeGroupMultipleDefaults       = "group_multiple_defaults"
+	codeGroupInboundBeforeStatic    = "group_inbound_before_static"
 	codeMemberAliasInvalid          = "member_alias_invalid"
 	codeGroupRefRange               = "group_ref_range"
 	codeBadRef                      = "bad_ref"
@@ -225,6 +224,10 @@ var messageTemplates = map[string]MessageTemplate{
 	codeGroupMultipleDefaults: {
 		Title:    "Multiple defaults",
 		Template: "{label}: select at most one default member.",
+	},
+	codeGroupInboundBeforeStatic: {
+		Title:    "Invalid order",
+		Template: "{label}: in {groupType} groups, place groups, PASS, and REJECT-DROP before inbounds so live proxy delivery works without wrapper groups.",
 	},
 	codeMemberAliasInvalid: {
 		Title:    "Invalid alias",
@@ -393,14 +396,6 @@ var messageTemplates = map[string]MessageTemplate{
 	CodeInfoHiddenGlobal: {
 		Title:    "Hidden GLOBAL",
 		Template: "Renderer synthesizes a hidden select group named GLOBAL (hidden: true) in the generated YAML because no explicit GLOBAL group is defined.",
-	},
-	CodeInfoOrderedWrappersNamed: {
-		Title:    "Hidden wrappers",
-		Template: `Group "{group}" places inbound(s) ({inbounds}) before a static member: renderer wraps each inbound in a hidden named select group backed by /proxies/inbounds/<id> to preserve member order (renaming an inbound bumps the profile revision).`,
-	},
-	CodeInfoOrderedWrappersAnon: {
-		Title:    "Hidden wrappers",
-		Template: `Group "{group}" places inbound(s) ({inbounds}) before a static member: renderer wraps each inbound in a hidden _inbound_<id> select group backed by /proxies/inbounds/<id> to preserve member order.`,
 	},
 	CodeInfoStaticAliasWrappers: {
 		Title:    "Alias wrapper",

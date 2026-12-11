@@ -37,6 +37,27 @@ func TestTools_GetSchema(t *testing.T) {
 	assert.NotEmpty(t, out.ProxyGroup.Types)
 	assert.NotEmpty(t, out.Rules.Types)
 	assert.Contains(t, out.GeneratedKeys, "proxies")
+
+	actionsByKind := map[string]SchemaActionItem{}
+	for _, a := range out.Actions {
+		actionsByKind[a.Kind] = a
+	}
+
+	assert.True(t, actionsByKind["direct"].CanLiveInProvider)
+	assert.True(t, actionsByKind["reject"].CanLiveInProvider)
+	assert.False(t, actionsByKind["pass"].CanLiveInProvider)
+	assert.False(t, actionsByKind["reject-drop"].CanLiveInProvider)
+
+	groupsByType := map[string]SchemaGroupTypeItem{}
+	for _, g := range out.ProxyGroup.Types {
+		groupsByType[g.Type] = g
+	}
+
+	assert.True(t, groupsByType["select"].PreservesOrder)
+	assert.True(t, groupsByType["fallback"].PreservesOrder)
+	assert.True(t, groupsByType["relay"].PreservesOrder)
+	assert.False(t, groupsByType["url-test"].PreservesOrder)
+	assert.False(t, groupsByType["load-balance"].PreservesOrder)
 }
 
 func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {

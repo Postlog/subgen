@@ -30,6 +30,15 @@ func (k PolicyKind) Valid() bool {
 	}
 }
 
+// CanLiveInProxyProvider reports whether a group member of this kind can be emitted
+// directly inside a live HTTP proxy-provider document (`/proxies/groups/{name}`).
+// Mihomo's adapter.ParseProxy natively accepts inbounds, `type: direct`, and
+// `type: reject`; nested proxy-groups, PASS, REJECT-DROP, and REJECT-NO-DROP have no
+// provider outbound equivalent and must stay in the group's static `proxies:` list.
+func (k PolicyKind) CanLiveInProxyProvider() bool {
+	return k == PolicyInbound || k == PolicyDirect || k == PolicyReject
+}
+
 // BuiltinPolicyKinds returns the client-independent policy kinds (DIRECT/REJECT/…/
 // PASS) for the admin schema. inbound/group are dynamic (resolved per-subscriber).
 func BuiltinPolicyKinds() []PolicyKind {

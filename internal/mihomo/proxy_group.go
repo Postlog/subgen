@@ -12,20 +12,22 @@ const (
 )
 
 // ProxyGroupTypeOptions are a group type's admin-schema options: whether it takes
-// url/interval health-check options, and whether it takes the url-test tolerance.
+// url/interval health-check options, whether it takes the url-test tolerance, and
+// whether Mihomo treats its member order as significant.
 type ProxyGroupTypeOptions struct {
 	UsesHealthCheck bool
 	UsesTolerance   bool
+	PreservesOrder  bool
 }
 
 // proxyGroupTypes is the known group-type registry (single source for validity,
 // options and the admin schema).
 var proxyGroupTypes = map[ProxyGroupType]ProxyGroupTypeOptions{
-	GroupSelect:      {},
+	GroupSelect:      {PreservesOrder: true},
 	GroupURLTest:     {UsesHealthCheck: true, UsesTolerance: true},
-	GroupFallback:    {UsesHealthCheck: true},
+	GroupFallback:    {UsesHealthCheck: true, PreservesOrder: true},
 	GroupLoadBalance: {UsesHealthCheck: true},
-	GroupRelay:       {},
+	GroupRelay:       {PreservesOrder: true},
 }
 
 // ProxyGroupTypeCatalog returns the group-type options map (the admin-schema source).
@@ -45,28 +47,12 @@ func (g ProxyGroupType) UsesTolerance() bool { return proxyGroupTypes[g].UsesTol
 // semantically for fallback (first healthy wins) and relay (hop chain), and visually
 // for select (client UI list order). Only url-test and load-balance treat members as
 // an unordered pool.
-func (g ProxyGroupType) PreservesMemberOrder() bool {
-	return g == GroupSelect || g == GroupFallback || g == GroupRelay
-}
+func (g ProxyGroupType) PreservesMemberOrder() bool { return proxyGroupTypes[g].PreservesOrder }
 
 // SupportsDefaultSelected reports whether Mihomo honors the `default-selected` option
 // on this group type. Only Selector (`select`) accepts an explicit initial selection;
 // all other group types pick members dynamically or by order.
 func (g ProxyGroupType) SupportsDefaultSelected() bool {
-	return g == GroupSelect
-}
-
-// UsesNamedInboundWrappers reports whether wrapped inbound members in an ordered mixed
-// group must carry the member's human display name (member alias > inbound alias >
-// inbound name) instead of an anonymous `_inbound_<id>` wrapper.
-//
-// Only `select` needs named wrappers because clients render its `proxies:` entries as
-// user-selectable choices. `fallback` and `relay` intentionally keep anonymous
-// `_inbound_<id>` wrappers so a hidden wrapper never shares a name with the same
-// inbound inside a sibling `group-*` provider (clients such as ClashMi deduplicate
-// provider proxies against `GET /proxies` by name, so a named wrapper would shadow the
-// real VLESS/Hysteria2 leaf node in unrelated `select` groups and break per-node ping).
-func (g ProxyGroupType) UsesNamedInboundWrappers() bool {
 	return g == GroupSelect
 }
 
@@ -89,4 +75,65 @@ type ProxyGroup struct {
 	Lazy      *bool
 	Hidden    bool // hides the group in clients that honor Mihomo's hidden: true
 	Members   []PolicyRef
+}
+
+// SplitMembers partitions g.Members into the entries emitted into the main profile's
+// static `proxies:` list and the entries delivered live through `use: [group-<name>]`.
+//
+// Why this split keeps full live delivery without hidden inbound wrappers:
+//   - Groups with no PolicyInbound need no proxy-provider at all (`provider` is nil).
+//   - Unordered groups (`url-test`, `load-balance`) keep all non-inbound members in
+//     `proxies:` and all inbounds in `use:`.
+//   - Ordered groups (`select`, `fallback`, `relay`) place every member through the last
+//     static-only member (nested group, PASS, REJECT-DROP, REJECT-NO-DROP) into `proxies:`
+//     and every trailing provider-native member (inbounds, DIRECT, REJECT) into `use:`,
+//     preserving exact operator order while keeping inbounds, DIRECT, and REJECT live.
+//     Inbounds are always routed to `provider` defensively even on legacy unvalidated rows.
+func (g ProxyGroup) SplitMembers() (static, provider []PolicyRef) {
+	return splitGroupMembers(g.Type, g.Members, func(m PolicyRef) PolicyKind { return m.Kind })
+}
+
+func splitGroupMembers[T any](groupType ProxyGroupType, members []T, kindOf func(T) PolicyKind) (static, provider []T) {
+	hasInbound := false
+
+	for _, m := range members {
+		if kindOf(m) == PolicyInbound {
+			hasInbound = true
+			break
+		}
+	}
+
+	if !hasInbound {
+		return members, nil
+	}
+
+	if !groupType.PreservesMemberOrder() {
+		for _, m := range members {
+			if kindOf(m) == PolicyInbound {
+				provider = append(provider, m)
+			} else {
+				static = append(static, m)
+			}
+		}
+
+		return static, provider
+	}
+
+	splitIdx := 0
+
+	for i, m := range members {
+		if !kindOf(m).CanLiveInProxyProvider() {
+			splitIdx = i + 1
+		}
+	}
+
+	for i, m := range members {
+		if kindOf(m) == PolicyInbound || i >= splitIdx {
+			provider = append(provider, m)
+		} else {
+			static = append(static, m)
+		}
+	}
+
+	return static, provider
 }

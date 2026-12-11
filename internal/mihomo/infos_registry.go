@@ -10,7 +10,6 @@ import (
 // Mihomo YAML renderer synthesizes hidden entities (groups, wrappers, guards, sub-rules).
 var infoChecks = []Check{
 	{Name: "profile_hide_global", Run: checkProfileHideGlobalInfo},
-	{Name: "group_ordered_wrappers", Run: checkGroupOrderedWrappersInfo},
 	{Name: "group_static_aliases", Run: checkGroupStaticAliasesInfo},
 	{Name: "rule_direct_inbound", Run: checkRuleDirectInboundInfo},
 	{Name: "rule_udp_guard", Run: checkRuleUDPGuardInfo},
@@ -36,75 +35,37 @@ func checkProfileHideGlobalInfo(d ConfigDraft, _ map[int64]InboundInfo) []Diagno
 	return []Diagnostic{newDiagnostic(SectionProfile, CodeInfoHiddenGlobal, nil)}
 }
 
-func checkGroupOrderedWrappersInfo(d ConfigDraft, inbounds map[int64]InboundInfo) []Diagnostic {
-	var out []Diagnostic
-
-	for i, g := range d.Groups {
-		if !draftNeedsOrderedInboundWrappers(g) {
-			continue
-		}
-
-		preferMemberAlias := g.Type.UsesNamedInboundWrappers()
-
-		var (
-			names []string
-			seen  = make(map[string]bool)
-		)
-
-		for _, m := range g.Members {
-			if m.Kind != PolicyInbound || m.InboundID == nil {
-				continue
-			}
-
-			name, ok := resolveInboundLabel(*m.InboundID, m.Alias, preferMemberAlias, d.InboundAliases, inbounds)
-			if !ok || seen[name] {
-				continue
-			}
-
-			seen[name] = true
-			names = append(names, name)
-		}
-
-		if len(names) == 0 {
-			continue
-		}
-
-		code := CodeInfoOrderedWrappersAnon
-		if preferMemberAlias {
-			code = CodeInfoOrderedWrappersNamed
-		}
-
-		idx := i
-		gName := groupDisplayName(g.Name, i)
-		diag := newDiagnostic(SectionGroups, code, map[string]string{
-			"group":    gName,
-			"inbounds": strings.Join(names, ", "),
-		})
-		diag.GroupIdx = &idx
-		diag.TargetName = gName
-		diag.Inbounds = names
-		out = append(out, diag)
-	}
-
-	return out
+type indexedRef struct {
+	idx int
+	ref RefDraft
 }
 
 func checkGroupStaticAliasesInfo(d ConfigDraft, _ map[int64]InboundInfo) []Diagnostic {
 	var out []Diagnostic
 
 	for i, g := range d.Groups {
+		indexed := make([]indexedRef, len(g.Members))
+		for mi, m := range g.Members {
+			indexed[mi] = indexedRef{idx: mi, ref: m}
+		}
+
+		// Mirror ProxyGroup.SplitMembers: only members staying in static `proxies:`
+		// receive a hidden single-member alias wrapper; trailing DIRECT/REJECT in
+		// provider-backed groups are aliased live inside `use: [group-<name>]`.
+		staticRefs, _ := splitGroupMembers(g.Type, indexed, func(item indexedRef) PolicyKind { return item.ref.Kind })
+
 		var (
 			memberIndices []int
 			aliases       []string
 		)
 
-		for mi, m := range g.Members {
-			if m.Kind == PolicyInbound || m.Alias == "" {
+		for _, item := range staticRefs {
+			if item.ref.Kind == PolicyInbound || item.ref.Alias == "" {
 				continue
 			}
 
-			memberIndices = append(memberIndices, mi)
-			aliases = append(aliases, m.Alias)
+			memberIndices = append(memberIndices, item.idx)
+			aliases = append(aliases, item.ref.Alias)
 		}
 
 		if len(memberIndices) == 0 {
@@ -200,27 +161,6 @@ func checkRuleUDPGuardInfo(d ConfigDraft, inbounds map[int64]InboundInfo) []Diag
 	}
 
 	return out
-}
-
-func draftNeedsOrderedInboundWrappers(g GroupDraft) bool {
-	if !g.Type.PreservesMemberOrder() {
-		return false
-	}
-
-	seenInbound := false
-
-	for _, m := range g.Members {
-		if m.Kind == PolicyInbound {
-			seenInbound = true
-			continue
-		}
-
-		if seenInbound {
-			return true
-		}
-	}
-
-	return false
 }
 
 func ruleHasNoResolve(r RuleDraft) bool {

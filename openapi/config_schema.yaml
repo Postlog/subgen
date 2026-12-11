@@ -19,12 +19,14 @@ get:
                 type: array
                 items:
                   type: object
-                  required: [kind, label]
+                  required: [kind, label, canLiveInProvider]
                   properties:
                     kind:
                       type: string
                     label:
                       type: string
+                    canLiveInProvider:
+                      type: boolean
               ruleProvider:
                 type: object
                 required: [sources, behaviors, formats]
@@ -49,13 +51,15 @@ get:
                     type: array
                     items:
                       type: object
-                      required: [type, usesHealthCheck, usesTolerance, items]
+                      required: [type, usesHealthCheck, usesTolerance, preservesOrder, items]
                       properties:
                         type:
                           type: string
                         usesHealthCheck:
                           type: boolean
                         usesTolerance:
+                          type: boolean
+                        preservesOrder:
                           type: boolean
                         items:
                           type: array

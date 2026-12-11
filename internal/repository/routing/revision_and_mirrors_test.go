@@ -104,10 +104,11 @@ func TestRepository_SaveIfRevision_ValidateAliases_And_MirrorsDetailed(t *testin
 	assert.True(t, changed4)
 	assert.Equal(t, int64(4), rev4)
 
-	// Changing the inbound in a mixed ordered fallback (inbound before static) bumps revision.
+	// Swapping an inbound in a live-delivered fallback ([inbound, DIRECT]) stays live
+	// and must NOT advance the main YAML revision.
 	fbDraft.Groups[0].Members[0].InboundID = dbtest.Ptr(seeded.Force.ID)
 	rev5, changed5, err := routingRepo.SaveMihomoConfigIfRevision(t.Context(), cfgID, dbtest.Ptr(int64(4)), fbDraft)
 	require.NoError(t, err)
-	assert.True(t, changed5)
-	assert.Equal(t, int64(5), rev5)
+	assert.False(t, changed5)
+	assert.Equal(t, int64(4), rev5)
 }

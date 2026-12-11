@@ -257,105 +257,6 @@ func TestAnalyzeInfos(t *testing.T) {
 		assert.Empty(t, got)
 	})
 
-	t.Run("group_ordered_wrappers_named_and_anon", func(t *testing.T) {
-		t.Parallel()
-
-		draft := ConfigDraft{
-			Groups: []GroupDraft{
-				{
-					Name: "Main",
-					Type: GroupSelect,
-					Members: []RefDraft{
-						{Kind: PolicyInbound, InboundID: int64Ptr(1), Alias: "Fast NL"},
-						{Kind: PolicyInbound, InboundID: int64Ptr(3)}, // unavailable -> omitted
-						{Kind: PolicyDirect},
-					},
-				},
-				{
-					Name: "Auto",
-					Type: GroupFallback,
-					Members: []RefDraft{
-						{Kind: PolicyInbound, InboundID: int64Ptr(2)},
-						{Kind: PolicyDirect},
-					},
-				},
-				{
-					Name: "Chain",
-					Type: GroupRelay,
-					Members: []RefDraft{
-						{Kind: PolicyInbound, InboundID: int64Ptr(1)},
-						{Kind: PolicyGroup, GroupIdx: intPtr(1)},
-					},
-				},
-			},
-		}
-
-		got := AnalyzeInfos(draft, inbounds)
-		require.Len(t, got, 3)
-		assertValidDiagnostics(t, got)
-
-		assert.Equal(t, SectionGroups, got[0].Section)
-		assert.Equal(t, CodeInfoOrderedWrappersNamed, got[0].Code)
-		assert.Equal(t, "Hidden wrappers", got[0].Title)
-		require.NotNil(t, got[0].GroupIdx)
-		assert.Equal(t, 0, *got[0].GroupIdx)
-		assert.Equal(t, []string{"Fast NL"}, got[0].Inbounds)
-
-		assert.Equal(t, CodeInfoOrderedWrappersAnon, got[1].Code)
-		require.NotNil(t, got[1].GroupIdx)
-		assert.Equal(t, 1, *got[1].GroupIdx)
-		assert.Equal(t, []string{"DE Hy2"}, got[1].Inbounds)
-
-		assert.Equal(t, CodeInfoOrderedWrappersAnon, got[2].Code)
-		require.NotNil(t, got[2].GroupIdx)
-		assert.Equal(t, 2, *got[2].GroupIdx)
-		assert.Equal(t, []string{"NL VLESS"}, got[2].Inbounds)
-	})
-
-	t.Run("group_ordered_wrappers_negative_static_before_inbound_and_unordered_types", func(t *testing.T) {
-		t.Parallel()
-
-		draft := ConfigDraft{
-			Groups: []GroupDraft{
-				{
-					Name: "StaticFirst",
-					Type: GroupSelect,
-					Members: []RefDraft{
-						{Kind: PolicyDirect},
-						{Kind: PolicyInbound, InboundID: int64Ptr(1)},
-					},
-				},
-				{
-					Name: "URLTestMixed",
-					Type: GroupURLTest,
-					Members: []RefDraft{
-						{Kind: PolicyInbound, InboundID: int64Ptr(1)},
-						{Kind: PolicyDirect},
-					},
-				},
-				{
-					Name: "LBMixed",
-					Type: GroupLoadBalance,
-					Members: []RefDraft{
-						{Kind: PolicyInbound, InboundID: int64Ptr(1)},
-						{Kind: PolicyDirect},
-					},
-				},
-				{
-					Name: "OnlyUnavailable",
-					Type: GroupSelect,
-					Members: []RefDraft{
-						{Kind: PolicyInbound, InboundID: int64Ptr(3)},
-						{Kind: PolicyDirect},
-					},
-				},
-			},
-		}
-
-		got := AnalyzeInfos(draft, inbounds)
-		assert.Empty(t, got)
-	})
-
 	t.Run("group_static_aliases", func(t *testing.T) {
 		t.Parallel()
 
@@ -366,15 +267,16 @@ func TestAnalyzeInfos(t *testing.T) {
 					Type: GroupSelect,
 					Members: []RefDraft{
 						{Kind: PolicyDirect, Alias: "Direct Route"},
-						{Kind: PolicyReject, Alias: "Block"},
+						{Kind: PolicyPass, Alias: "Fall Through"},
 						{Kind: PolicyInbound, InboundID: int64Ptr(1), Alias: "Inbound Alias Ignored"},
 					},
 				},
 				{
-					Name: "InboundOnlyAlias",
+					Name: "ProviderOnlyAliases",
 					Type: GroupSelect,
 					Members: []RefDraft{
 						{Kind: PolicyInbound, InboundID: int64Ptr(1), Alias: "Only Inbound"},
+						{Kind: PolicyDirect, Alias: "Trailing Direct In Provider"},
 					},
 				},
 			},
@@ -389,7 +291,7 @@ func TestAnalyzeInfos(t *testing.T) {
 		require.NotNil(t, got[0].GroupIdx)
 		assert.Equal(t, 0, *got[0].GroupIdx)
 		assert.Equal(t, []int{0, 1}, got[0].MemberIndices)
-		assert.Contains(t, got[0].Message, "Direct Route, Block")
+		assert.Contains(t, got[0].Message, "Direct Route, Fall Through")
 	})
 
 	t.Run("rule_direct_inbound", func(t *testing.T) {
@@ -488,8 +390,6 @@ func TestMessageTemplatesInvariant(t *testing.T) {
 		CodeValidationError,
 		// Info codes
 		CodeInfoHiddenGlobal,
-		CodeInfoOrderedWrappersNamed,
-		CodeInfoOrderedWrappersAnon,
 		CodeInfoStaticAliasWrappers,
 		CodeInfoDirectInboundWrapper,
 		CodeInfoUDPGuardMatch,
@@ -515,6 +415,7 @@ func TestMessageTemplatesInvariant(t *testing.T) {
 		codeGroupIntervalInvalid,
 		codeGroupToleranceInvalid,
 		codeGroupMultipleDefaults,
+		codeGroupInboundBeforeStatic,
 		codeMemberAliasInvalid,
 		codeGroupRefRange,
 		codeBadRef,

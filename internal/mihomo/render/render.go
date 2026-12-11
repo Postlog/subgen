@@ -228,10 +228,9 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 	takenProviderKeys := make(map[string]bool, len(p.takenProviderKeys)+len(sub.Proxies))
 	maps.Copy(takenProviderKeys, p.takenProviderKeys)
 
-	// Reserve resolved subscriber inbound display names up front: ordered select groups
-	// synthesize hidden wrappers with those names, and Mihomo registers every group name
-	// inside providersMap too, so neither anonymous wrappers nor `group-*`/`inbound-*`
-	// provider keys may claim them first.
+	// Reserve resolved subscriber inbound display names so synthetic direct-rule
+	// wrappers (`_inbound_<id>`) can never collide with an inbound's own display name
+	// (preventing group.name == group.now loops in clients like ClashMi).
 	for _, proxy := range sub.Proxies {
 		name := proxy.Name
 		if alias, ok := p.inboundAliases[proxy.InboundID]; ok && alias != "" {
@@ -246,7 +245,7 @@ func (p *Prepared) buildSections(sub *entity.Subscriber, token string) subscribe
 
 	wrappers := newInboundWrapperPool(o, takenGroups, takenProviderKeys)
 
-	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys, wrappers)
+	groups, proxyProviders := buildGroups(p.groups, res, o, takenProviderKeys)
 	rules, subRules := buildRules(p.rules, res, o, wrappers, p.passGroups)
 
 	maps.Copy(proxyProviders, wrappers.providers)

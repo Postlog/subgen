@@ -105,7 +105,7 @@ func checkGroupErrors(d ConfigDraft, _ map[int64]InboundInfo) []Diagnostic {
 		}
 
 		if err := g.Valid(); err != nil {
-			out = append(out, groupErrorDiag(idx, label, g.Name, err))
+			out = append(out, groupErrorDiag(idx, label, g.Name, g.Type, err))
 		}
 
 		var hasBadRef bool
@@ -115,7 +115,7 @@ func checkGroupErrors(d ConfigDraft, _ map[int64]InboundInfo) []Diagnostic {
 				if !hasBadRef {
 					hasBadRef = true
 
-					out = append(out, groupErrorDiag(idx, label, g.Name, err))
+					out = append(out, groupErrorDiag(idx, label, g.Name, g.Type, err))
 				}
 			}
 		}
@@ -128,7 +128,7 @@ func checkGroupErrors(d ConfigDraft, _ map[int64]InboundInfo) []Diagnostic {
 	return out
 }
 
-func groupErrorDiag(idx int, label, name string, err error) Diagnostic {
+func groupErrorDiag(idx int, label, name string, gType ProxyGroupType, err error) Diagnostic {
 	code := CodeValidationError
 	params := map[string]string{"label": label}
 
@@ -151,6 +151,9 @@ func groupErrorDiag(idx int, label, name string, err error) Diagnostic {
 		code = codeGroupToleranceInvalid
 	case errors.Is(err, ErrGroupMultipleDefaults):
 		code = codeGroupMultipleDefaults
+	case errors.Is(err, ErrGroupInboundBeforeStatic):
+		code = codeGroupInboundBeforeStatic
+		params["groupType"] = string(gType)
 	case errors.Is(err, ErrMemberAliasInvalid):
 		code = codeMemberAliasInvalid
 	case errors.Is(err, ErrGroupRefRange):

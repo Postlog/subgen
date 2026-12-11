@@ -190,9 +190,8 @@ func TestRenderGroupProxies(t *testing.T) {
 			wantFound: false,
 		},
 		{
-			// Preserves exact operator member order (20 before 10 even though sub.Proxies has
-			// 30, 10, 20), deduplicates repeated inbound IDs, skips missing inbound 999,
-			// and applies aliases.
+			// Preserves exact operator member order (DIRECT, 20, 10) for ordered groups,
+			// deduplicates repeated inbound IDs, skips missing inbound 999, and applies aliases.
 			name: "success.preserves_order_and_aliases",
 			sub:  fullSub(),
 			group: mihomo.ProxyGroup{
@@ -200,17 +199,21 @@ func TestRenderGroupProxies(t *testing.T) {
 				Name: "Ordered",
 				Type: mihomo.GroupSelect,
 				Members: []mihomo.PolicyRef{
-					{Kind: mihomo.PolicyDirect},
+					{Kind: mihomo.PolicyDirect, Alias: "No VPN"},
 					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](20)},
 					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](999)},
 					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](10), Alias: "Member NL2"},
 					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](20)},
+					{Kind: mihomo.PolicyReject},
 				},
 			},
 			aliases:   map[int64]string{20: "Moscow"},
 			wantFound: true,
 			wantYAML: `
 proxies:
+  - name: No VPN
+    type: direct
+    udp: true
   - name: Moscow
     type: vless
     server: ru1.example
@@ -236,6 +239,45 @@ proxies:
       public-key: PBK
       short-id: sid
       support-x25519mlkem768: true
+  - name: REJECT
+    type: reject
+`,
+		},
+		{
+			// Leading DIRECT before a static-only group stays in static proxies:, while
+			// trailing inbound and DIRECT live inside the group provider.
+			name: "success.static_prefix_excluded_trailing_direct_included",
+			sub:  fullSub(),
+			group: mihomo.ProxyGroup{
+				ID:   4,
+				Name: "Mixed",
+				Type: mihomo.GroupFallback,
+				Members: []mihomo.PolicyRef{
+					{Kind: mihomo.PolicyDirect, Alias: "Lead Direct"},
+					{Kind: mihomo.PolicyGroup, GroupID: utils.Ptr[int64](1)},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr[int64](20)},
+					{Kind: mihomo.PolicyDirect, Alias: "Tail Direct"},
+				},
+			},
+			aliases:   map[int64]string{20: "Moscow"},
+			wantFound: true,
+			wantYAML: `
+proxies:
+  - name: Moscow
+    type: vless
+    server: ru1.example
+    port: 8443
+    uuid: 33333333-3333-3333-3333-333333333333
+    udp: true
+    network: tcp
+    flow: xtls-rprx-vision
+    tls: true
+    servername: ru1.example
+    alpn:
+      - http/1.1
+  - name: Tail Direct
+    type: direct
+    udp: true
 `,
 		},
 		{
@@ -288,15 +330,17 @@ func TestRenderInboundProxy(t *testing.T) {
 		name      string
 		sub       *entity.Subscriber
 		inboundID int64
+		aliases   map[int64]string
 		wantYAML  string
 	}{
 		{
-			name:      "success.found_uses_internal_proxy_name",
+			name:      "success.found_with_alias",
 			sub:       fullSub(),
 			inboundID: 20,
+			aliases:   map[int64]string{20: "Moscow"},
 			wantYAML: `
 proxies:
-  - name: __subgen_inbound_20__
+  - name: Moscow
     type: vless
     server: ru1.example
     port: 8443
@@ -329,7 +373,7 @@ proxies:
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			out, err := RenderInboundProxy(tc.sub, tc.inboundID)
+			out, err := RenderInboundProxy(tc.sub, tc.inboundID, tc.aliases)
 			require.NoError(t, err)
 
 			var got, want map[string]any

@@ -256,3 +256,17 @@ A rule-provider SHALL carry a typed `source`: `external` (an upstream URL, optio
 
 - **WHEN** an authored provider sets a URL, carries no matchers, includes `MATCH` or `RULE-SET`, sets a target, or sets `no-resolve` on an unsupported matcher
 - **THEN** the response is `400` reporting that specific validation error
+
+### Requirement: Ordered proxy-group live-delivery validation
+
+In ordered proxy-groups (`select`, `fallback`, `relay`), every static-only member that Mihomo cannot load from a `proxy-provider` (nested `group`, `PASS`, `REJECT-DROP`, `REJECT-NO-DROP`) MUST appear before all `inbound` members. `DIRECT` and `REJECT` MAY appear in any position because they are delivered natively inside the group's live `proxy-provider`. Both the admin schema (`preservesOrder` on group types, `canLiveInProvider` on actions) and MCP schema SHALL advertise these capabilities so editors surface live validation errors while editing, and config validation/save endpoints SHALL reject violating groups with `400` (`ErrGroupInboundBeforeStatic`).
+
+#### Scenario: Reject inbound before nested group in ordered group
+
+- **WHEN** an operator saves or validates a `select`, `fallback`, or `relay` group placing an `inbound` before a nested `group`, `PASS`, `REJECT-DROP`, or `REJECT-NO-DROP`
+- **THEN** validation fails with `ErrGroupInboundBeforeStatic` (HTTP `400` / MCP `validation_error`) and the admin editor displays an inline validation error while editing
+
+#### Scenario: Allow inbound before DIRECT or REJECT in ordered group
+
+- **WHEN** an operator saves a `select` or `fallback` group placing inbounds before `DIRECT` or `REJECT` (with or without member aliases)
+- **THEN** validation succeeds and the group is served fully live via `use: [group-<name>]` without wrapper groups

@@ -91,7 +91,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "subgen_validate_mihomo_config",
-			Description: "Dry-run full Mihomo configuration validation (YAML syntax, generated keys, groups, cycles, rules, providers, DB inbound/alias conflicts, plus non-blocking MATCH and PASS+udp=false leak warnings) without saving.",
+			Description: "Dry-run full Mihomo configuration validation without saving. Returns structured errors (YAML syntax, generated keys, groups, member order, cycles, rules, providers, DB inbound/alias conflicts), non-blocking warnings (MATCH reachability, PASS + udp=false leak paths), and infos (hidden YAML entities synthesized by the renderer: hidden GLOBAL, static alias wrappers, direct inbound rule wrappers, generated UDP guards).",
 			InputSchema: mcpserver.InputSchemaFor[ValidateConfigInput](cfgSchemaOpts...),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Validate Mihomo config",
@@ -571,7 +571,7 @@ func (t *Tools) GetMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in 
 // ---- validate_mihomo_config -------------------------------------------------
 
 type ValidateConfigInput struct {
-	UserID                *int64            `json:"user_id,omitempty" jsonschema:"Omit to validate against all fleet inbounds (base config); set to scope UDP-leak warnings to this user's assigned inbounds."`
+	UserID                *int64            `json:"user_id,omitempty" jsonschema:"Omit to validate against all fleet inbounds (base config); set to scope UDP-leak warnings and generated-YAML infos to this user's assigned inbounds."`
 	HideGlobal            bool              `json:"hide_global,omitempty" jsonschema:"Hide Mihomo's built-in GLOBAL group in clients (sets global-client-fingerprint/hide behavior)."`
 	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for rules targeting groups/inbounds that may select udp=false proxies (skipped on rules whose target group can resolve to PASS)."`
 	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`

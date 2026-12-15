@@ -96,6 +96,7 @@ func checkRuleDirectInboundInfo(d ConfigDraft, inbounds map[int64]InboundInfo) [
 		}
 
 		id := *r.Target.InboundID
+
 		name, ok := resolveInboundLabel(id, "", false, d.InboundAliases, inbounds)
 		if !ok {
 			continue
@@ -143,6 +144,7 @@ func checkRuleUDPGuardInfo(d ConfigDraft, inbounds map[int64]InboundInfo) []Diag
 		}
 
 		code := CodeInfoUDPGuardAND
+
 		switch {
 		case r.Type.IsMatch():
 			code = CodeInfoUDPGuardMatch

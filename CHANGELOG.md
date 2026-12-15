@@ -6,7 +6,7 @@ ADR catalog was removed; older entries below still mention their ADR by number).
 format are in [`AGENTS.md`](AGENTS.md) (section "Documenting changes"). There are no versions/tags:
 the service is not released, deploy is continuous.
 
-## 2026-12-15 — Unified backend config diagnostics, hidden-YAML info indicators, and minimalist Admin UI cues
+## 2026-12-15 — Unified backend config diagnostics, hidden-YAML info indicators, and minimalist Admin UI cues (#187)
 
 Introduce structured, server-authoritative Mihomo configuration diagnostics across `POST /admin/api/config/mihomo/validate`, `subgen_validate_mihomo_config` (MCP), and the Admin SPA. Split diagnostics into three explicit registries (`CollectErrors`, `AnalyzeWarnings`, `AnalyzeInfos`) backed by a single catalog of `{title, template}` message templates in `internal/mihomo/`: collect all validation errors across every section (including ordered-group `ErrGroupInboundBeforeStatic` and DB inbound/alias conflicts), non-blocking `MATCH` reachability and user-scoped `PASS` + `blockUnsupportedUDP` + `udp: false` leak warnings, and `info` indicators describing hidden YAML entities synthesized by the renderer (`hidden GLOBAL`, static alias wrappers, direct inbound rule wrappers, and generated UDP guards). Replace stacked banners, colored left rails, and multi-pill badges in the Admin config editor with a single compact `<diag-cue>` per item (`×` error, `!` warning, ghost `✦` info), unified hover-intent/click-to-pin rich popovers with automatic token formatting, and compact `<diag-summary>` jump menus in section headers and the sticky savebar.
 

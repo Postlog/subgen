@@ -447,7 +447,7 @@ func renderTemplate(tpl string, params map[string]string) string {
 		return tpl
 	}
 
-	pairs := make([]string, 0, len(params)*2)
+	var pairs []string
 	for k, v := range params {
 		pairs = append(pairs, "{"+k+"}", v)
 	}

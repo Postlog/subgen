@@ -122,7 +122,7 @@ func (s *ConfigSuite) TestValidateEndpoint() {
 				},
 			},
 			"rules": []map[string]any{
-				{"type": "MATCH", "target": map[string]any{"kind": "group", "name": "Proxy"}},
+				{"type": "MATCH", "target": map[string]any{"kind": "group", "groupIdx": 0}},
 			},
 			"providers": []any{},
 		})

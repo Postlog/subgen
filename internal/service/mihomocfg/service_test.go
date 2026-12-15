@@ -39,6 +39,15 @@ func buildUsersStoreMock(ctrl *gomock.Controller, setup func(m *MockusersStore))
 	return m
 }
 
+func buildNodesRepoMock(ctrl *gomock.Controller, setup func(m *MocknodesRepo)) *MocknodesRepo {
+	m := NewMocknodesRepo(ctrl)
+	if setup != nil {
+		setup(m)
+	}
+
+	return m
+}
+
 func TestService_Validate(t *testing.T) {
 	t.Parallel()
 
@@ -50,12 +59,46 @@ func TestService_Validate(t *testing.T) {
 			m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(nil)
 		})
 
-		issues, err := New(nil, routing, nil).Validate(t.Context(), mihomo.ConfigDraft{
+		res, err := New(nil, routing, nil, nil).Validate(t.Context(), nil, mihomo.ConfigDraft{
 			BaseYAML: "mixed-port: 7890\n",
+			Rules:    []mihomo.RuleDraft{{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyDirect}}},
 			Profile:  mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 		})
 		require.NoError(t, err)
-		assert.Empty(t, issues)
+		assert.Empty(t, res.Errors)
+		assert.Empty(t, res.Warnings)
+		assert.Empty(t, res.Infos)
+	})
+
+	t.Run("emits_infos_and_titles_for_db_alias_conflict", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		routing := buildRoutingStoreMock(ctrl, func(m *MockroutingStore) {
+			m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(mihomo.AliasConflict{
+				Name: "Work",
+				Err:  mihomo.ErrAliasGroupConflict,
+			})
+		})
+
+		res, err := New(nil, routing, nil, nil).Validate(t.Context(), nil, mihomo.ConfigDraft{
+			BaseYAML: "mixed-port: 7890\n",
+			Rules:    []mihomo.RuleDraft{{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyDirect}}},
+			Profile: mihomo.Profile{
+				Title:           "subgen",
+				Filename:        "subgen.yaml",
+				UpdateInterval:  24,
+				ProxiesInterval: 3600,
+				HideGlobal:      true,
+			},
+		})
+		require.NoError(t, err)
+		require.Len(t, res.Errors, 1)
+		assert.Equal(t, mihomo.CodeAliasConflict, res.Errors[0].Code)
+		assert.Equal(t, mihomo.DiagnosticTitle(mihomo.CodeAliasConflict), res.Errors[0].Title)
+		require.Len(t, res.Infos, 1)
+		assert.Equal(t, mihomo.CodeInfoHiddenGlobal, res.Infos[0].Code)
+		assert.NotEmpty(t, res.Infos[0].Title)
 	})
 
 	t.Run("rejects_generated_key_and_bad_provider_url", func(t *testing.T) {
@@ -66,7 +109,7 @@ func TestService_Validate(t *testing.T) {
 			m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(nil)
 		})
 
-		issues, err := New(nil, routing, nil).Validate(t.Context(), mihomo.ConfigDraft{
+		res, err := New(nil, routing, nil, nil).Validate(t.Context(), nil, mihomo.ConfigDraft{
 			BaseYAML: "proxies: []\n",
 			Providers: []mihomo.RuleProvider{
 				{Name: "p1", Behavior: "domain", Format: "text", URL: "file:///etc/passwd", Interval: 3600},
@@ -74,7 +117,67 @@ func TestService_Validate(t *testing.T) {
 			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 		})
 		require.NoError(t, err)
-		assert.Len(t, issues, 2)
+		assert.Len(t, res.Errors, 2)
+		// Also reports missing MATCH warning alongside errors.
+		require.Len(t, res.Warnings, 1)
+		assert.Equal(t, mihomo.CodeNoMatchRule, res.Warnings[0].Code)
+	})
+
+	t.Run("scopes_udp_leak_warnings_to_assigned_inbounds_and_aliases", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		uid := int64(7)
+		routing := buildRoutingStoreMock(ctrl, func(m *MockroutingStore) {
+			m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(nil).Times(2)
+		})
+		users := buildUsersStoreMock(ctrl, func(m *MockusersStore) {
+			m.EXPECT().Get(gomock.Any(), uid).Return(&entity.User{
+				ID:          uid,
+				Connections: []entity.Connection{{InboundID: 1}}, // only udp=true assigned
+			}, nil)
+		})
+		nodes := buildNodesRepoMock(ctrl, func(m *MocknodesRepo) {
+			m.EXPECT().List(gomock.Any()).Return([]entity.Node{{
+				ID:   1,
+				Name: "RU1",
+				Inbounds: []entity.Inbound{
+					{ID: 1, Name: "RU1-hy2", Kind: entity.InboundKindHysteria2, UDP: utils.Ptr(true)},
+					{ID: 2, Name: "RU1-tcp", Kind: entity.InboundKindVLESS, UDP: utils.Ptr(false)},
+				},
+			}}, nil).Times(2)
+		})
+
+		draft := mihomo.ConfigDraft{
+			Profile:        mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600, BlockUnsupportedUDP: true},
+			InboundAliases: map[int64]string{2: "Work TCP"},
+			Groups: []mihomo.GroupDraft{
+				{Name: "Work", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{
+					{Kind: mihomo.PolicyPass},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(1))},
+					{Kind: mihomo.PolicyInbound, InboundID: utils.Ptr(int64(2))},
+				}},
+			},
+			Rules: []mihomo.RuleDraft{
+				{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyGroup, GroupIdx: utils.Ptr(0)}},
+				{Type: mihomo.RuleMatch, Target: &mihomo.RefDraft{Kind: mihomo.PolicyDirect}},
+			},
+		}
+
+		// Base scope (nil userID): sees RU1-tcp (aliased "Work TCP") -> emits group + rule UDP leak warnings.
+		baseRes, err := New(nil, routing, users, nodes).Validate(t.Context(), nil, draft)
+		require.NoError(t, err)
+		assert.Empty(t, baseRes.Errors)
+		require.Len(t, baseRes.Warnings, 2)
+		assert.Equal(t, mihomo.CodeUDPLeakPassGroup, baseRes.Warnings[0].Code)
+		assert.Equal(t, []string{"Work TCP"}, baseRes.Warnings[0].Inbounds)
+		assert.Equal(t, mihomo.CodeUDPLeakPassRule, baseRes.Warnings[1].Code)
+
+		// User scope (uid=7): only inbound 1 (udp=true) is assigned -> zero warnings.
+		userRes, err := New(nil, routing, users, nodes).Validate(t.Context(), &uid, draft)
+		require.NoError(t, err)
+		assert.Empty(t, userRes.Errors)
+		assert.Empty(t, userRes.Warnings)
 	})
 
 	t.Run("rejects_ordered_inbound_before_group", func(t *testing.T) {
@@ -85,7 +188,7 @@ func TestService_Validate(t *testing.T) {
 			m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(nil)
 		})
 
-		issues, err := New(nil, routing, nil).Validate(t.Context(), mihomo.ConfigDraft{
+		res, err := New(nil, routing, nil, nil).Validate(t.Context(), nil, mihomo.ConfigDraft{
 			Groups: []mihomo.GroupDraft{
 				{Name: "Sub", Type: mihomo.GroupSelect, Members: []mihomo.RefDraft{{Kind: mihomo.PolicyDirect}}},
 				{
@@ -99,12 +202,14 @@ func TestService_Validate(t *testing.T) {
 			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 		})
 		require.NoError(t, err)
-		require.Len(t, issues, 1)
-		assert.Equal(t, "validation_error", issues[0].Code)
+		require.Len(t, res.Errors, 1)
+		assert.Equal(t, "group_inbound_before_static", res.Errors[0].Code)
+		assert.Equal(t, "Invalid order", res.Errors[0].Title)
+		assert.Contains(t, res.Errors[0].Message, "fallback")
 
 		issue, ok := ClassifyValidationErr(mihomo.ErrGroupInboundBeforeStatic)
 		assert.True(t, ok)
-		assert.Equal(t, issues[0].Message, issue.Message)
+		assert.Equal(t, "validation_error", issue.Code)
 	})
 }
 
@@ -123,7 +228,7 @@ func TestService_Save_And_Patch(t *testing.T) {
 				Return(int64(5), false, entity.ErrRevisionMismatch)
 		})
 
-		res, err := New(configs, routing, nil).Save(t.Context(), nil, utils.Ptr(int64(2)), mihomo.ConfigDraft{
+		res, err := New(configs, routing, nil, nil).Save(t.Context(), nil, utils.Ptr(int64(2)), mihomo.ConfigDraft{
 			Profile: mihomo.Profile{Title: "subgen", Filename: "subgen.yaml", UpdateInterval: 24, ProxiesInterval: 3600},
 		})
 		assert.ErrorIs(t, err, entity.ErrRevisionMismatch)
@@ -155,7 +260,7 @@ func TestService_Save_And_Patch(t *testing.T) {
 				})
 		})
 
-		res, err := New(configs, routing, nil).Patch(t.Context(), nil, nil, PatchInput{
+		res, err := New(configs, routing, nil, nil).Patch(t.Context(), nil, nil, PatchInput{
 			BaseYAML: utils.Ptr("mixed-port: 7891\n"),
 		})
 		require.NoError(t, err)
@@ -192,7 +297,7 @@ func TestService_Get(t *testing.T) {
 			}, nil)
 		})
 
-		view, err := New(nil, routing, users).Get(t.Context(), utils.Ptr(uid), false)
+		view, err := New(nil, routing, users, nil).Get(t.Context(), utils.Ptr(uid), false)
 		require.NoError(t, err)
 		assert.Equal(t, "custom", view.Scope)
 		assert.Equal(t, int64(9), view.ConfigID)
@@ -213,7 +318,7 @@ func TestService_Get(t *testing.T) {
 			)
 		})
 
-		_, err := New(nil, routing, nil).Get(t.Context(), utils.Ptr(uid), false)
+		_, err := New(nil, routing, nil, nil).Get(t.Context(), utils.Ptr(uid), false)
 		assert.ErrorIs(t, err, entity.ErrUserConfigNotFound)
 	})
 }
@@ -226,7 +331,7 @@ func TestService_Validate_MultipleMatchAndPassUDPGuard(t *testing.T) {
 		m.EXPECT().ValidateInboundAliases(gomock.Any(), gomock.Any()).Return(nil)
 	})
 
-	issues, err := New(nil, routing, nil).Validate(t.Context(), mihomo.ConfigDraft{
+	res, err := New(nil, routing, nil, nil).Validate(t.Context(), nil, mihomo.ConfigDraft{
 		Profile: mihomo.Profile{
 			Title:               "subgen",
 			Filename:            "subgen.yaml",
@@ -249,5 +354,6 @@ func TestService_Validate_MultipleMatchAndPassUDPGuard(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	assert.Empty(t, issues)
+	assert.Empty(t, res.Errors)
+	assert.Empty(t, res.Warnings)
 }

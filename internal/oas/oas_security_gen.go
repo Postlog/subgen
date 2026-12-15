@@ -38,6 +38,7 @@ var operationRolesAdminSession = map[string][]string{
 	ConfigGetOperation:                    []string{},
 	ConfigSaveOperation:                   []string{},
 	ConfigSchemaOperation:                 []string{},
+	ConfigValidateOperation:               []string{},
 	CustomCreateOperation:                 []string{},
 	CustomDeleteOperation:                 []string{},
 	DeviceNameDeleteOperation:             []string{},

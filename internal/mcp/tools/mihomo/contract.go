@@ -11,7 +11,7 @@ import (
 
 type mihomoConfigService interface {
 	Get(ctx context.Context, userID *int64, fallbackToBase bool) (mihomocfg.ConfigView, error)
-	Validate(ctx context.Context, draft mihomo.ConfigDraft) ([]mihomocfg.ValidationIssue, error)
+	Validate(ctx context.Context, userID *int64, draft mihomo.ConfigDraft) (mihomocfg.ValidationResult, error)
 	Save(ctx context.Context, userID *int64, expectedRevision *int64, draft mihomo.ConfigDraft) (mihomocfg.SaveResult, error)
 	Patch(ctx context.Context, userID *int64, expectedRevision *int64, patch mihomocfg.PatchInput) (mihomocfg.SaveResult, error)
 	ListCustoms(ctx context.Context) (*configsRepo.ConfigMeta, []configsRepo.ConfigMeta, error)

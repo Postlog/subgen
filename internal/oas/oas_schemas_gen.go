@@ -359,6 +359,9 @@ type ConfigSchemaOK struct {
 	ProxyGroup    ConfigSchemaOKProxyGroup    `json:"proxyGroup"`
 	Rules         ConfigSchemaOKRules         `json:"rules"`
 	GeneratedKeys []string                    `json:"generatedKeys"`
+	// Engine-agnostic primitive validation constraints keyed by field path (e.g. profile.title, group.
+	// members).
+	Fields ConfigSchemaOKFields `json:"fields"`
 }
 
 // GetActions returns the value of Actions.
@@ -386,6 +389,11 @@ func (s *ConfigSchemaOK) GetGeneratedKeys() []string {
 	return s.GeneratedKeys
 }
 
+// GetFields returns the value of Fields.
+func (s *ConfigSchemaOK) GetFields() ConfigSchemaOKFields {
+	return s.Fields
+}
+
 // SetActions sets the value of Actions.
 func (s *ConfigSchemaOK) SetActions(val []ConfigSchemaOKActionsItem) {
 	s.Actions = val
@@ -409,6 +417,11 @@ func (s *ConfigSchemaOK) SetRules(val ConfigSchemaOKRules) {
 // SetGeneratedKeys sets the value of GeneratedKeys.
 func (s *ConfigSchemaOK) SetGeneratedKeys(val []string) {
 	s.GeneratedKeys = val
+}
+
+// SetFields sets the value of Fields.
+func (s *ConfigSchemaOK) SetFields(val ConfigSchemaOKFields) {
+	s.Fields = val
 }
 
 func (*ConfigSchemaOK) configSchemaRes() {}
@@ -447,6 +460,19 @@ func (s *ConfigSchemaOKActionsItem) SetLabel(val string) {
 // SetCanLiveInProvider sets the value of CanLiveInProvider.
 func (s *ConfigSchemaOKActionsItem) SetCanLiveInProvider(val bool) {
 	s.CanLiveInProvider = val
+}
+
+// Engine-agnostic primitive validation constraints keyed by field path (e.g. profile.title, group.
+// members).
+type ConfigSchemaOKFields map[string]FieldConstraint
+
+func (s *ConfigSchemaOKFields) init() ConfigSchemaOKFields {
+	m := *s
+	if m == nil {
+		m = map[string]FieldConstraint{}
+		*s = m
+	}
+	return m
 }
 
 type ConfigSchemaOKProxyGroup struct {
@@ -572,12 +598,16 @@ func (s *ConfigSchemaOKRules) SetTypes(val []ConfigSchemaOKRulesTypesItem) {
 }
 
 type ConfigSchemaOKRulesTypesItem struct {
-	Type              string   `json:"type"`
-	TakesProvider     bool     `json:"takesProvider"`
-	SupportsNoResolve bool     `json:"supportsNoResolve"`
-	IsMatch           bool     `json:"isMatch"`
-	IsLogical         bool     `json:"isLogical"`
-	Destinations      []string `json:"destinations"`
+	Type              string    `json:"type"`
+	TakesProvider     bool      `json:"takesProvider"`
+	SupportsNoResolve bool      `json:"supportsNoResolve"`
+	IsMatch           bool      `json:"isMatch"`
+	IsLogical         bool      `json:"isLogical"`
+	RequiresValue     bool      `json:"requiresValue"`
+	MinChildren       OptInt    `json:"minChildren"`
+	MaxChildren       OptInt    `json:"maxChildren"`
+	ValuePattern      OptString `json:"valuePattern"`
+	Destinations      []string  `json:"destinations"`
 }
 
 // GetType returns the value of Type.
@@ -603,6 +633,26 @@ func (s *ConfigSchemaOKRulesTypesItem) GetIsMatch() bool {
 // GetIsLogical returns the value of IsLogical.
 func (s *ConfigSchemaOKRulesTypesItem) GetIsLogical() bool {
 	return s.IsLogical
+}
+
+// GetRequiresValue returns the value of RequiresValue.
+func (s *ConfigSchemaOKRulesTypesItem) GetRequiresValue() bool {
+	return s.RequiresValue
+}
+
+// GetMinChildren returns the value of MinChildren.
+func (s *ConfigSchemaOKRulesTypesItem) GetMinChildren() OptInt {
+	return s.MinChildren
+}
+
+// GetMaxChildren returns the value of MaxChildren.
+func (s *ConfigSchemaOKRulesTypesItem) GetMaxChildren() OptInt {
+	return s.MaxChildren
+}
+
+// GetValuePattern returns the value of ValuePattern.
+func (s *ConfigSchemaOKRulesTypesItem) GetValuePattern() OptString {
+	return s.ValuePattern
 }
 
 // GetDestinations returns the value of Destinations.
@@ -635,10 +685,248 @@ func (s *ConfigSchemaOKRulesTypesItem) SetIsLogical(val bool) {
 	s.IsLogical = val
 }
 
+// SetRequiresValue sets the value of RequiresValue.
+func (s *ConfigSchemaOKRulesTypesItem) SetRequiresValue(val bool) {
+	s.RequiresValue = val
+}
+
+// SetMinChildren sets the value of MinChildren.
+func (s *ConfigSchemaOKRulesTypesItem) SetMinChildren(val OptInt) {
+	s.MinChildren = val
+}
+
+// SetMaxChildren sets the value of MaxChildren.
+func (s *ConfigSchemaOKRulesTypesItem) SetMaxChildren(val OptInt) {
+	s.MaxChildren = val
+}
+
+// SetValuePattern sets the value of ValuePattern.
+func (s *ConfigSchemaOKRulesTypesItem) SetValuePattern(val OptString) {
+	s.ValuePattern = val
+}
+
 // SetDestinations sets the value of Destinations.
 func (s *ConfigSchemaOKRulesTypesItem) SetDestinations(val []string) {
 	s.Destinations = val
 }
+
+type ConfigValidateBadRequest ErrorResponse
+
+func (*ConfigValidateBadRequest) configValidateRes() {}
+
+type ConfigValidateOK struct {
+	Valid    bool               `json:"valid"`
+	Errors   []MihomoDiagnostic `json:"errors"`
+	Warnings []MihomoDiagnostic `json:"warnings"`
+	Infos    []MihomoDiagnostic `json:"infos"`
+}
+
+// GetValid returns the value of Valid.
+func (s *ConfigValidateOK) GetValid() bool {
+	return s.Valid
+}
+
+// GetErrors returns the value of Errors.
+func (s *ConfigValidateOK) GetErrors() []MihomoDiagnostic {
+	return s.Errors
+}
+
+// GetWarnings returns the value of Warnings.
+func (s *ConfigValidateOK) GetWarnings() []MihomoDiagnostic {
+	return s.Warnings
+}
+
+// GetInfos returns the value of Infos.
+func (s *ConfigValidateOK) GetInfos() []MihomoDiagnostic {
+	return s.Infos
+}
+
+// SetValid sets the value of Valid.
+func (s *ConfigValidateOK) SetValid(val bool) {
+	s.Valid = val
+}
+
+// SetErrors sets the value of Errors.
+func (s *ConfigValidateOK) SetErrors(val []MihomoDiagnostic) {
+	s.Errors = val
+}
+
+// SetWarnings sets the value of Warnings.
+func (s *ConfigValidateOK) SetWarnings(val []MihomoDiagnostic) {
+	s.Warnings = val
+}
+
+// SetInfos sets the value of Infos.
+func (s *ConfigValidateOK) SetInfos(val []MihomoDiagnostic) {
+	s.Infos = val
+}
+
+func (*ConfigValidateOK) configValidateRes() {}
+
+// Merged schema.
+type ConfigValidateReq struct {
+	// Saved version of this profile. Zero denotes the initial unsaved configuration.
+	Revision            OptInt64 `json:"revision"`
+	HideGlobal          OptBool  `json:"hideGlobal"`
+	BlockUnsupportedUDP OptBool  `json:"blockUnsupportedUDP"`
+	// Inbound assignments from Users for a personal config.
+	AssignedInboundIds []int64 `json:"assignedInboundIds"`
+	// Per-config subscription names. An empty list clears all overrides.
+	InboundAliases        []InboundAlias   `json:"inboundAliases"`
+	Groups                []MihomoGroup    `json:"groups"`
+	Rules                 []MihomoRule     `json:"rules"`
+	Providers             []MihomoProvider `json:"providers"`
+	BaseYAML              string           `json:"baseYAML"`
+	ProfileTitle          string           `json:"profileTitle"`
+	Filename              string           `json:"filename"`
+	ProfileUpdateInterval int              `json:"profileUpdateInterval"`
+	ProxiesInterval       int              `json:"proxiesInterval"`
+	UserId                OptInt64         `json:"userId"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *ConfigValidateReq) GetRevision() OptInt64 {
+	return s.Revision
+}
+
+// GetHideGlobal returns the value of HideGlobal.
+func (s *ConfigValidateReq) GetHideGlobal() OptBool {
+	return s.HideGlobal
+}
+
+// GetBlockUnsupportedUDP returns the value of BlockUnsupportedUDP.
+func (s *ConfigValidateReq) GetBlockUnsupportedUDP() OptBool {
+	return s.BlockUnsupportedUDP
+}
+
+// GetAssignedInboundIds returns the value of AssignedInboundIds.
+func (s *ConfigValidateReq) GetAssignedInboundIds() []int64 {
+	return s.AssignedInboundIds
+}
+
+// GetInboundAliases returns the value of InboundAliases.
+func (s *ConfigValidateReq) GetInboundAliases() []InboundAlias {
+	return s.InboundAliases
+}
+
+// GetGroups returns the value of Groups.
+func (s *ConfigValidateReq) GetGroups() []MihomoGroup {
+	return s.Groups
+}
+
+// GetRules returns the value of Rules.
+func (s *ConfigValidateReq) GetRules() []MihomoRule {
+	return s.Rules
+}
+
+// GetProviders returns the value of Providers.
+func (s *ConfigValidateReq) GetProviders() []MihomoProvider {
+	return s.Providers
+}
+
+// GetBaseYAML returns the value of BaseYAML.
+func (s *ConfigValidateReq) GetBaseYAML() string {
+	return s.BaseYAML
+}
+
+// GetProfileTitle returns the value of ProfileTitle.
+func (s *ConfigValidateReq) GetProfileTitle() string {
+	return s.ProfileTitle
+}
+
+// GetFilename returns the value of Filename.
+func (s *ConfigValidateReq) GetFilename() string {
+	return s.Filename
+}
+
+// GetProfileUpdateInterval returns the value of ProfileUpdateInterval.
+func (s *ConfigValidateReq) GetProfileUpdateInterval() int {
+	return s.ProfileUpdateInterval
+}
+
+// GetProxiesInterval returns the value of ProxiesInterval.
+func (s *ConfigValidateReq) GetProxiesInterval() int {
+	return s.ProxiesInterval
+}
+
+// GetUserId returns the value of UserId.
+func (s *ConfigValidateReq) GetUserId() OptInt64 {
+	return s.UserId
+}
+
+// SetRevision sets the value of Revision.
+func (s *ConfigValidateReq) SetRevision(val OptInt64) {
+	s.Revision = val
+}
+
+// SetHideGlobal sets the value of HideGlobal.
+func (s *ConfigValidateReq) SetHideGlobal(val OptBool) {
+	s.HideGlobal = val
+}
+
+// SetBlockUnsupportedUDP sets the value of BlockUnsupportedUDP.
+func (s *ConfigValidateReq) SetBlockUnsupportedUDP(val OptBool) {
+	s.BlockUnsupportedUDP = val
+}
+
+// SetAssignedInboundIds sets the value of AssignedInboundIds.
+func (s *ConfigValidateReq) SetAssignedInboundIds(val []int64) {
+	s.AssignedInboundIds = val
+}
+
+// SetInboundAliases sets the value of InboundAliases.
+func (s *ConfigValidateReq) SetInboundAliases(val []InboundAlias) {
+	s.InboundAliases = val
+}
+
+// SetGroups sets the value of Groups.
+func (s *ConfigValidateReq) SetGroups(val []MihomoGroup) {
+	s.Groups = val
+}
+
+// SetRules sets the value of Rules.
+func (s *ConfigValidateReq) SetRules(val []MihomoRule) {
+	s.Rules = val
+}
+
+// SetProviders sets the value of Providers.
+func (s *ConfigValidateReq) SetProviders(val []MihomoProvider) {
+	s.Providers = val
+}
+
+// SetBaseYAML sets the value of BaseYAML.
+func (s *ConfigValidateReq) SetBaseYAML(val string) {
+	s.BaseYAML = val
+}
+
+// SetProfileTitle sets the value of ProfileTitle.
+func (s *ConfigValidateReq) SetProfileTitle(val string) {
+	s.ProfileTitle = val
+}
+
+// SetFilename sets the value of Filename.
+func (s *ConfigValidateReq) SetFilename(val string) {
+	s.Filename = val
+}
+
+// SetProfileUpdateInterval sets the value of ProfileUpdateInterval.
+func (s *ConfigValidateReq) SetProfileUpdateInterval(val int) {
+	s.ProfileUpdateInterval = val
+}
+
+// SetProxiesInterval sets the value of ProxiesInterval.
+func (s *ConfigValidateReq) SetProxiesInterval(val int) {
+	s.ProxiesInterval = val
+}
+
+// SetUserId sets the value of UserId.
+func (s *ConfigValidateReq) SetUserId(val OptInt64) {
+	s.UserId = val
+}
+
+type ConfigValidateUnauthorized ErrorResponse
+
+func (*ConfigValidateUnauthorized) configValidateRes() {}
 
 type CustomCreateBadRequest ErrorResponse
 
@@ -815,6 +1103,89 @@ func (*ErrorResponse) userSubscriptionClientDeleteRes() {}
 func (*ErrorResponse) userSubscriptionClientsClearRes() {}
 func (*ErrorResponse) usersGetRes()                     {}
 func (*ErrorResponse) usersLiveRes()                    {}
+
+// Engine-agnostic primitive validation constraints for a config field (reusable across Mihomo, Xray,
+// sing-box).
+// Ref: #/components/schemas/FieldConstraint
+type FieldConstraint struct {
+	Required OptBool   `json:"required"`
+	Min      OptInt    `json:"min"`
+	Max      OptInt    `json:"max"`
+	MinItems OptInt    `json:"minItems"`
+	MaxItems OptInt    `json:"maxItems"`
+	MaxBytes OptInt    `json:"maxBytes"`
+	Pattern  OptString `json:"pattern"`
+}
+
+// GetRequired returns the value of Required.
+func (s *FieldConstraint) GetRequired() OptBool {
+	return s.Required
+}
+
+// GetMin returns the value of Min.
+func (s *FieldConstraint) GetMin() OptInt {
+	return s.Min
+}
+
+// GetMax returns the value of Max.
+func (s *FieldConstraint) GetMax() OptInt {
+	return s.Max
+}
+
+// GetMinItems returns the value of MinItems.
+func (s *FieldConstraint) GetMinItems() OptInt {
+	return s.MinItems
+}
+
+// GetMaxItems returns the value of MaxItems.
+func (s *FieldConstraint) GetMaxItems() OptInt {
+	return s.MaxItems
+}
+
+// GetMaxBytes returns the value of MaxBytes.
+func (s *FieldConstraint) GetMaxBytes() OptInt {
+	return s.MaxBytes
+}
+
+// GetPattern returns the value of Pattern.
+func (s *FieldConstraint) GetPattern() OptString {
+	return s.Pattern
+}
+
+// SetRequired sets the value of Required.
+func (s *FieldConstraint) SetRequired(val OptBool) {
+	s.Required = val
+}
+
+// SetMin sets the value of Min.
+func (s *FieldConstraint) SetMin(val OptInt) {
+	s.Min = val
+}
+
+// SetMax sets the value of Max.
+func (s *FieldConstraint) SetMax(val OptInt) {
+	s.Max = val
+}
+
+// SetMinItems sets the value of MinItems.
+func (s *FieldConstraint) SetMinItems(val OptInt) {
+	s.MinItems = val
+}
+
+// SetMaxItems sets the value of MaxItems.
+func (s *FieldConstraint) SetMaxItems(val OptInt) {
+	s.MaxItems = val
+}
+
+// SetMaxBytes sets the value of MaxBytes.
+func (s *FieldConstraint) SetMaxBytes(val OptInt) {
+	s.MaxBytes = val
+}
+
+// SetPattern sets the value of Pattern.
+func (s *FieldConstraint) SetPattern(val OptString) {
+	s.Pattern = val
+}
 
 type HealthzOK struct {
 	Data io.Reader
@@ -1277,6 +1648,222 @@ func (s *MihomoConfig) SetProxiesInterval(val int) {
 }
 
 func (*MihomoConfig) configGetRes() {}
+
+// Ref: #/components/schemas/MihomoDiagnostic
+type MihomoDiagnostic struct {
+	Section       MihomoDiagnosticSection `json:"section"`
+	Code          string                  `json:"code"`
+	Title         string                  `json:"title"`
+	Message       string                  `json:"message"`
+	GroupIdx      OptInt                  `json:"groupIdx"`
+	MemberIndices []int                   `json:"memberIndices"`
+	RuleIdx       OptInt                  `json:"ruleIdx"`
+	ProviderIdx   OptInt                  `json:"providerIdx"`
+	RuleType      OptString               `json:"ruleType"`
+	TargetName    OptString               `json:"targetName"`
+	ConflictName  OptString               `json:"conflictName"`
+	Inbounds      []string                `json:"inbounds"`
+	FallsToDirect OptBool                 `json:"fallsToDirect"`
+}
+
+// GetSection returns the value of Section.
+func (s *MihomoDiagnostic) GetSection() MihomoDiagnosticSection {
+	return s.Section
+}
+
+// GetCode returns the value of Code.
+func (s *MihomoDiagnostic) GetCode() string {
+	return s.Code
+}
+
+// GetTitle returns the value of Title.
+func (s *MihomoDiagnostic) GetTitle() string {
+	return s.Title
+}
+
+// GetMessage returns the value of Message.
+func (s *MihomoDiagnostic) GetMessage() string {
+	return s.Message
+}
+
+// GetGroupIdx returns the value of GroupIdx.
+func (s *MihomoDiagnostic) GetGroupIdx() OptInt {
+	return s.GroupIdx
+}
+
+// GetMemberIndices returns the value of MemberIndices.
+func (s *MihomoDiagnostic) GetMemberIndices() []int {
+	return s.MemberIndices
+}
+
+// GetRuleIdx returns the value of RuleIdx.
+func (s *MihomoDiagnostic) GetRuleIdx() OptInt {
+	return s.RuleIdx
+}
+
+// GetProviderIdx returns the value of ProviderIdx.
+func (s *MihomoDiagnostic) GetProviderIdx() OptInt {
+	return s.ProviderIdx
+}
+
+// GetRuleType returns the value of RuleType.
+func (s *MihomoDiagnostic) GetRuleType() OptString {
+	return s.RuleType
+}
+
+// GetTargetName returns the value of TargetName.
+func (s *MihomoDiagnostic) GetTargetName() OptString {
+	return s.TargetName
+}
+
+// GetConflictName returns the value of ConflictName.
+func (s *MihomoDiagnostic) GetConflictName() OptString {
+	return s.ConflictName
+}
+
+// GetInbounds returns the value of Inbounds.
+func (s *MihomoDiagnostic) GetInbounds() []string {
+	return s.Inbounds
+}
+
+// GetFallsToDirect returns the value of FallsToDirect.
+func (s *MihomoDiagnostic) GetFallsToDirect() OptBool {
+	return s.FallsToDirect
+}
+
+// SetSection sets the value of Section.
+func (s *MihomoDiagnostic) SetSection(val MihomoDiagnosticSection) {
+	s.Section = val
+}
+
+// SetCode sets the value of Code.
+func (s *MihomoDiagnostic) SetCode(val string) {
+	s.Code = val
+}
+
+// SetTitle sets the value of Title.
+func (s *MihomoDiagnostic) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetMessage sets the value of Message.
+func (s *MihomoDiagnostic) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetGroupIdx sets the value of GroupIdx.
+func (s *MihomoDiagnostic) SetGroupIdx(val OptInt) {
+	s.GroupIdx = val
+}
+
+// SetMemberIndices sets the value of MemberIndices.
+func (s *MihomoDiagnostic) SetMemberIndices(val []int) {
+	s.MemberIndices = val
+}
+
+// SetRuleIdx sets the value of RuleIdx.
+func (s *MihomoDiagnostic) SetRuleIdx(val OptInt) {
+	s.RuleIdx = val
+}
+
+// SetProviderIdx sets the value of ProviderIdx.
+func (s *MihomoDiagnostic) SetProviderIdx(val OptInt) {
+	s.ProviderIdx = val
+}
+
+// SetRuleType sets the value of RuleType.
+func (s *MihomoDiagnostic) SetRuleType(val OptString) {
+	s.RuleType = val
+}
+
+// SetTargetName sets the value of TargetName.
+func (s *MihomoDiagnostic) SetTargetName(val OptString) {
+	s.TargetName = val
+}
+
+// SetConflictName sets the value of ConflictName.
+func (s *MihomoDiagnostic) SetConflictName(val OptString) {
+	s.ConflictName = val
+}
+
+// SetInbounds sets the value of Inbounds.
+func (s *MihomoDiagnostic) SetInbounds(val []string) {
+	s.Inbounds = val
+}
+
+// SetFallsToDirect sets the value of FallsToDirect.
+func (s *MihomoDiagnostic) SetFallsToDirect(val OptBool) {
+	s.FallsToDirect = val
+}
+
+type MihomoDiagnosticSection string
+
+const (
+	MihomoDiagnosticSectionAliases   MihomoDiagnosticSection = "aliases"
+	MihomoDiagnosticSectionProfile   MihomoDiagnosticSection = "profile"
+	MihomoDiagnosticSectionGroups    MihomoDiagnosticSection = "groups"
+	MihomoDiagnosticSectionRules     MihomoDiagnosticSection = "rules"
+	MihomoDiagnosticSectionProviders MihomoDiagnosticSection = "providers"
+	MihomoDiagnosticSectionBaseYAML  MihomoDiagnosticSection = "baseYAML"
+)
+
+// AllValues returns all MihomoDiagnosticSection values.
+func (MihomoDiagnosticSection) AllValues() []MihomoDiagnosticSection {
+	return []MihomoDiagnosticSection{
+		MihomoDiagnosticSectionAliases,
+		MihomoDiagnosticSectionProfile,
+		MihomoDiagnosticSectionGroups,
+		MihomoDiagnosticSectionRules,
+		MihomoDiagnosticSectionProviders,
+		MihomoDiagnosticSectionBaseYAML,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MihomoDiagnosticSection) MarshalText() ([]byte, error) {
+	switch s {
+	case MihomoDiagnosticSectionAliases:
+		return []byte(s), nil
+	case MihomoDiagnosticSectionProfile:
+		return []byte(s), nil
+	case MihomoDiagnosticSectionGroups:
+		return []byte(s), nil
+	case MihomoDiagnosticSectionRules:
+		return []byte(s), nil
+	case MihomoDiagnosticSectionProviders:
+		return []byte(s), nil
+	case MihomoDiagnosticSectionBaseYAML:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MihomoDiagnosticSection) UnmarshalText(data []byte) error {
+	switch MihomoDiagnosticSection(data) {
+	case MihomoDiagnosticSectionAliases:
+		*s = MihomoDiagnosticSectionAliases
+		return nil
+	case MihomoDiagnosticSectionProfile:
+		*s = MihomoDiagnosticSectionProfile
+		return nil
+	case MihomoDiagnosticSectionGroups:
+		*s = MihomoDiagnosticSectionGroups
+		return nil
+	case MihomoDiagnosticSectionRules:
+		*s = MihomoDiagnosticSectionRules
+		return nil
+	case MihomoDiagnosticSectionProviders:
+		*s = MihomoDiagnosticSectionProviders
+		return nil
+	case MihomoDiagnosticSectionBaseYAML:
+		*s = MihomoDiagnosticSectionBaseYAML
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/MihomoGroup
 type MihomoGroup struct {

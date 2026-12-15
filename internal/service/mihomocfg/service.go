@@ -15,11 +15,19 @@ import (
 	"github.com/postlog/subgen/internal/utils"
 )
 
-// ValidationIssue is one structured validation error returned by Validate.
+// ValidationIssue is one structured validation error returned by ClassifyValidationErr.
 type ValidationIssue struct {
 	Code         string
 	Message      string
 	ConflictName string
+}
+
+// ValidationResult separates blocking errors, non-blocking semantic warnings,
+// and generated-YAML info indicators.
+type ValidationResult struct {
+	Errors   []mihomo.Diagnostic
+	Warnings []mihomo.Diagnostic
+	Infos    []mihomo.Diagnostic
 }
 
 // ConfigView is a loaded base or custom Mihomo configuration converted to draft indices.
@@ -62,11 +70,12 @@ type Service struct {
 	configs configsStore
 	routing routingStore
 	users   usersStore
+	nodes   nodesRepo
 }
 
 // New builds a mihomocfg Service.
-func New(configs configsStore, routing routingStore, users usersStore) *Service {
-	return &Service{configs: configs, routing: routing, users: users}
+func New(configs configsStore, routing routingStore, users usersStore, nodes nodesRepo) *Service {
+	return &Service{configs: configs, routing: routing, users: users, nodes: nodes}
 }
 
 // Get loads the base config (userID == nil) or a user's custom config. When fallbackToBase
@@ -127,65 +136,160 @@ func (s *Service) Get(ctx context.Context, userID *int64, fallbackToBase bool) (
 	return view, nil
 }
 
-// Validate runs all in-memory Mihomo validators and a read-only database check of
-// inbound references and alias collisions without mutating SQLite.
-func (s *Service) Validate(ctx context.Context, draft mihomo.ConfigDraft) ([]ValidationIssue, error) {
-	var issues []ValidationIssue
-
-	addErr := func(err error) {
-		if err == nil {
-			return
-		}
-
-		issues = append(issues, classifyValidationErr(err))
-	}
-
-	addErr(mihomo.ValidateBaseYAML(draft.BaseYAML))
-	addErr(mihomo.ValidateProxyGroups(draft.Groups))
-	addErr(mihomo.ValidateRoutingRules(draft.Rules, len(draft.Groups), len(draft.Providers)))
-	addErr(mihomo.ValidateRuleProviders(draft.Providers))
-
-	// Check duplicate provider names (enforced by DB UNIQUE constraint on save).
-	seenProv := make(map[string]bool, len(draft.Providers))
-	for _, p := range draft.Providers {
-		if p.Name != "" && seenProv[p.Name] {
-			issues = append(issues, ValidationIssue{
-				Code:         "provider_name_taken",
-				Message:      "duplicate rule-provider name",
-				ConflictName: p.Name,
-			})
-
-			break
-		}
-
-		seenProv[p.Name] = true
-	}
-
-	addErr(mihomo.ValidateProfile(draft.Profile))
-
-	// Validate alias string format.
-	for id, name := range draft.InboundAliases {
-		if id <= 0 {
-			addErr(mihomo.ErrInboundAliasRef)
-			break
-		}
-
-		trimmed := strings.TrimSpace(name)
-		if trimmed == "" || strings.ContainsAny(trimmed, ",\r\n") {
-			addErr(mihomo.ErrInboundAliasInvalid)
-			break
-		}
-	}
+// Validate runs all in-memory Mihomo validators, a read-only database check of
+// inbound references and alias collisions, and semantic warning analysis (MATCH
+// placement and PASS + blockUnsupportedUDP + udp:false leak paths, scoped to
+// userID's assigned inbounds when userID is non-nil) without mutating SQLite.
+func (s *Service) Validate(ctx context.Context, userID *int64, draft mihomo.ConfigDraft) (ValidationResult, error) {
+	errs := mihomo.CollectErrors(draft)
 
 	if err := s.routing.ValidateInboundAliases(ctx, draft); err != nil {
 		if isDomainValidationErr(err) {
-			addErr(err)
+			errs = append(errs, classifyAliasDiagnostic(err))
 		} else {
-			return nil, fmt.Errorf("routing.ValidateInboundAliases: %w", err)
+			return ValidationResult{}, fmt.Errorf("routing.ValidateInboundAliases: %w", err)
 		}
 	}
 
-	return issues, nil
+	inboundMap, err := s.loadInboundInfo(ctx, userID, draft.InboundAliases)
+	if err != nil {
+		return ValidationResult{}, err
+	}
+
+	warnings := mihomo.AnalyzeWarnings(draft, inboundMap)
+	infos := mihomo.AnalyzeInfos(draft, inboundMap)
+
+	return ValidationResult{
+		Errors:   errs,
+		Warnings: warnings,
+		Infos:    infos,
+	}, nil
+}
+
+func (s *Service) loadInboundInfo(ctx context.Context, userID *int64, aliases map[int64]string) (map[int64]mihomo.InboundInfo, error) {
+	if s.nodes == nil {
+		return nil, nil
+	}
+
+	var assigned map[int64]bool
+
+	if userID != nil && *userID > 0 {
+		u, err := s.users.Get(ctx, *userID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) || errors.Is(err, entity.ErrUserNotFound) {
+				return nil, entity.ErrUserNotFound
+			}
+
+			return nil, fmt.Errorf("users.Get: %w", err)
+		}
+
+		assigned = make(map[int64]bool, len(u.Connections))
+		for _, c := range u.Connections {
+			assigned[c.InboundID] = true
+		}
+	}
+
+	nodes, err := s.nodes.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.List: %w", err)
+	}
+
+	out := make(map[int64]mihomo.InboundInfo)
+
+	for _, n := range nodes {
+		for _, inb := range n.Inbounds {
+			name := inb.Name
+			if alias := strings.TrimSpace(aliases[inb.ID]); alias != "" {
+				name = alias
+			}
+
+			avail := true
+			if assigned != nil {
+				avail = assigned[inb.ID]
+			}
+
+			udp := inb.Kind == entity.InboundKindHysteria2 || inb.UDP == nil || *inb.UDP
+
+			out[inb.ID] = mihomo.InboundInfo{
+				ID:        inb.ID,
+				Name:      name,
+				UDP:       udp,
+				Available: avail,
+			}
+		}
+	}
+
+	return out, nil
+}
+
+func classifyAliasDiagnostic(err error) mihomo.Diagnostic {
+	var conflict mihomo.AliasConflict
+	if errors.As(err, &conflict) {
+		title := mihomo.DiagnosticTitle(mihomo.CodeAliasConflict)
+
+		switch {
+		case errors.Is(conflict.Err, mihomo.ErrMemberAliasConflict):
+			return mihomo.Diagnostic{
+				Section:      mihomo.SectionGroups,
+				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
+				Message:      fmt.Sprintf("%q is already used in this profile. Choose another group member alias.", conflict.Name),
+				ConflictName: conflict.Name,
+				TargetName:   conflict.Name,
+			}
+		case errors.Is(conflict.Err, mihomo.ErrAliasProxyConflict):
+			return mihomo.Diagnostic{
+				Section:      mihomo.SectionAliases,
+				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
+				Message:      fmt.Sprintf("Two inbounds use %q in this Mihomo config. Give them different names.", conflict.Name),
+				ConflictName: conflict.Name,
+				TargetName:   conflict.Name,
+			}
+		case errors.Is(conflict.Err, mihomo.ErrAliasGroupConflict):
+			return mihomo.Diagnostic{
+				Section:      mihomo.SectionAliases,
+				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
+				Message:      fmt.Sprintf("%q is already a proxy-group name in this Mihomo config. Choose another inbound name.", conflict.Name),
+				ConflictName: conflict.Name,
+				TargetName:   conflict.Name,
+			}
+		case errors.Is(conflict.Err, mihomo.ErrAliasReserved):
+			return mihomo.Diagnostic{
+				Section:      mihomo.SectionAliases,
+				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
+				Message:      fmt.Sprintf("%q is a built-in Mihomo name. Choose another inbound name.", conflict.Name),
+				ConflictName: conflict.Name,
+				TargetName:   conflict.Name,
+			}
+		default:
+			return mihomo.Diagnostic{
+				Section:      mihomo.SectionAliases,
+				Code:         mihomo.CodeAliasConflict,
+				Title:        title,
+				Message:      conflict.Err.Error(),
+				ConflictName: conflict.Name,
+			}
+		}
+	}
+
+	if errors.Is(err, mihomo.ErrInboundAliasRef) {
+		return mihomo.Diagnostic{
+			Section: mihomo.SectionAliases,
+			Code:    "inbound_alias_ref",
+			Title:   mihomo.DiagnosticTitle("inbound_alias_ref"),
+			Message: "One or more referenced inbounds no longer exist.",
+		}
+	}
+
+	return mihomo.Diagnostic{
+		Section: mihomo.SectionAliases,
+		Code:    mihomo.CodeValidationError,
+		Title:   mihomo.DiagnosticTitle(mihomo.CodeValidationError),
+		Message: err.Error(),
+	}
 }
 
 // Save validates and atomically replaces the base or a user's custom Mihomo config.

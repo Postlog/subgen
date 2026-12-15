@@ -57,6 +57,12 @@ type Invoker interface {
 	//
 	// GET /admin/api/config/mihomo/schema
 	ConfigSchema(ctx context.Context) (ConfigSchemaRes, error)
+	// ConfigValidate invokes configValidate operation.
+	//
+	// Validate a Mihomo config draft and return section errors and warnings.
+	//
+	// POST /admin/api/config/mihomo/validate
+	ConfigValidate(ctx context.Context, request *ConfigValidateReq) (ConfigValidateRes, error)
 	// CustomCreate invokes customCreate operation.
 	//
 	// Create a user's custom config (clone of base).
@@ -760,6 +766,79 @@ func (c *Client) sendConfigSchema(ctx context.Context) (res ConfigSchemaRes, err
 	defer body.Close()
 
 	result, err := decodeConfigSchemaResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ConfigValidate invokes configValidate operation.
+//
+// Validate a Mihomo config draft and return section errors and warnings.
+//
+// POST /admin/api/config/mihomo/validate
+func (c *Client) ConfigValidate(ctx context.Context, request *ConfigValidateReq) (ConfigValidateRes, error) {
+	res, err := c.sendConfigValidate(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendConfigValidate(ctx context.Context, request *ConfigValidateReq) (res ConfigValidateRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/admin/api/config/mihomo/validate"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeConfigValidateRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityAdminSession(ctx, ConfigValidateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"AdminSession\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	result, err := decodeConfigValidateResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

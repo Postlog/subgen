@@ -13,7 +13,7 @@ get:
         application/json:
           schema:
             type: object
-            required: [actions, ruleProvider, proxyGroup, rules, generatedKeys]
+            required: [actions, ruleProvider, proxyGroup, rules, generatedKeys, fields]
             properties:
               actions:
                 type: array
@@ -73,7 +73,7 @@ get:
                     type: array
                     items:
                       type: object
-                      required: [type, takesProvider, supportsNoResolve, isMatch, isLogical, destinations]
+                      required: [type, takesProvider, supportsNoResolve, isMatch, isLogical, requiresValue, destinations]
                       properties:
                         type:
                           type: string
@@ -85,6 +85,14 @@ get:
                           type: boolean
                         isLogical:
                           type: boolean
+                        requiresValue:
+                          type: boolean
+                        minChildren:
+                          type: integer
+                        maxChildren:
+                          type: integer
+                        valuePattern:
+                          type: string
                         destinations:
                           type: array
                           items:
@@ -93,6 +101,11 @@ get:
                 type: array
                 items:
                   type: string
+              fields:
+                type: object
+                description: Engine-agnostic primitive validation constraints keyed by field path (e.g. profile.title, group.members).
+                additionalProperties:
+                  $ref: './common.yaml#/components/schemas/FieldConstraint'
     '401':
       description: unauthorized
       content:

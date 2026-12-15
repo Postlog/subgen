@@ -67,6 +67,15 @@ func (UnimplementedHandler) ConfigSchema(ctx context.Context) (r ConfigSchemaRes
 	return r, ht.ErrNotImplemented
 }
 
+// ConfigValidate implements configValidate operation.
+//
+// Validate a Mihomo config draft and return section errors and warnings.
+//
+// POST /admin/api/config/mihomo/validate
+func (UnimplementedHandler) ConfigValidate(ctx context.Context, req *ConfigValidateReq) (r ConfigValidateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CustomCreate implements customCreate operation.
 //
 // Create a user's custom config (clone of base).

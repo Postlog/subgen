@@ -40,10 +40,28 @@ func build() oas.ConfigSchemaOK {
 
 	rules := make([]oas.ConfigSchemaOKRulesTypesItem, 0, len(mihomo.RuleTypeCatalog()))
 	for t, o := range mihomo.RuleTypeCatalog() {
-		rules = append(rules, oas.ConfigSchemaOKRulesTypesItem{
-			Type: t.String(), TakesProvider: o.TakesProvider, SupportsNoResolve: o.SupportsNoResolve,
-			IsMatch: t.IsMatch(), IsLogical: o.Logical, Destinations: categories,
-		})
+		item := oas.ConfigSchemaOKRulesTypesItem{
+			Type:              t.String(),
+			TakesProvider:     o.TakesProvider,
+			SupportsNoResolve: o.SupportsNoResolve,
+			IsMatch:           t.IsMatch(),
+			IsLogical:         o.Logical,
+			RequiresValue:     t.RequiresValue(),
+			Destinations:      categories,
+		}
+		if o.MinChildren > 0 {
+			item.MinChildren.SetTo(o.MinChildren)
+		}
+
+		if o.MaxChildren > 0 {
+			item.MaxChildren.SetTo(o.MaxChildren)
+		}
+
+		if o.ValuePattern != "" {
+			item.ValuePattern.SetTo(o.ValuePattern)
+		}
+
+		rules = append(rules, item)
 	}
 
 	sort.Slice(rules, func(i, j int) bool { return rules[i].Type < rules[j].Type })
@@ -64,12 +82,49 @@ func build() oas.ConfigSchemaOK {
 	behaviors := mihomo.RuleProviderBehaviors()
 	formats := mihomo.RuleProviderFormats()
 
+	rawFields := mihomo.FieldConstraints()
+	fields := make(oas.ConfigSchemaOKFields, len(rawFields))
+
+	for k, c := range rawFields {
+		fc := oas.FieldConstraint{}
+		if c.Required {
+			fc.Required.SetTo(true)
+		}
+
+		if c.Min != nil {
+			fc.Min.SetTo(*c.Min)
+		}
+
+		if c.Max != nil {
+			fc.Max.SetTo(*c.Max)
+		}
+
+		if c.MinItems != nil {
+			fc.MinItems.SetTo(*c.MinItems)
+		}
+
+		if c.MaxItems != nil {
+			fc.MaxItems.SetTo(*c.MaxItems)
+		}
+
+		if c.MaxBytes != nil {
+			fc.MaxBytes.SetTo(*c.MaxBytes)
+		}
+
+		if c.Pattern != "" {
+			fc.Pattern.SetTo(c.Pattern)
+		}
+
+		fields[k] = fc
+	}
+
 	return oas.ConfigSchemaOK{
 		Actions:       actions,
 		RuleProvider:  oas.ConfigSchemaOKRuleProvider{Sources: sources, Behaviors: behaviors, Formats: formats},
 		ProxyGroup:    oas.ConfigSchemaOKProxyGroup{Types: groups},
 		Rules:         oas.ConfigSchemaOKRules{Types: rules},
 		GeneratedKeys: mihomo.GeneratedKeys(),
+		Fields:        fields,
 	}
 }
 

@@ -91,7 +91,7 @@ func (t *Tools) Register(s *mcp.Server) {
 		s,
 		&mcp.Tool{
 			Name:        "subgen_validate_mihomo_config",
-			Description: "Dry-run full Mihomo configuration validation (YAML syntax, generated keys, groups, cycles, rules, providers, and DB inbound/alias conflicts) without saving.",
+			Description: "Dry-run full Mihomo configuration validation without saving. Returns structured errors (YAML syntax, generated keys, groups, member order, cycles, rules, providers, DB inbound/alias conflicts), non-blocking warnings (MATCH reachability, PASS + udp=false leak paths), and infos (hidden YAML entities synthesized by the renderer: hidden GLOBAL, static alias wrappers, direct inbound rule wrappers, generated UDP guards).",
 			InputSchema: mcpserver.InputSchemaFor[ValidateConfigInput](cfgSchemaOpts...),
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Validate Mihomo config",
@@ -367,6 +367,10 @@ type SchemaRuleTypeItem struct {
 	SupportsNoResolve bool     `json:"supports_no_resolve"`
 	IsMatch           bool     `json:"is_match"`
 	IsLogical         bool     `json:"is_logical"`
+	RequiresValue     bool     `json:"requires_value"`
+	MinChildren       int      `json:"min_children,omitempty"`
+	MaxChildren       int      `json:"max_children,omitempty"`
+	ValuePattern      string   `json:"value_pattern,omitempty"`
 	Destinations      []string `json:"destinations"`
 }
 
@@ -379,7 +383,8 @@ type GetSchemaOutput struct {
 	Rules struct {
 		Types []SchemaRuleTypeItem `json:"types"`
 	} `json:"rules"`
-	GeneratedKeys []string `json:"generated_keys"`
+	GeneratedKeys []string                          `json:"generated_keys"`
+	Fields        map[string]mihomo.FieldConstraint `json:"fields"`
 }
 
 func (t *Tools) GetMihomoSchema(_ context.Context, _ *mcp.CallToolRequest, _ GetSchemaInput) (*mcp.CallToolResult, GetSchemaOutput, error) {
@@ -407,6 +412,10 @@ func (t *Tools) GetMihomoSchema(_ context.Context, _ *mcp.CallToolRequest, _ Get
 			SupportsNoResolve: opt.SupportsNoResolve,
 			IsMatch:           rt.IsMatch(),
 			IsLogical:         opt.Logical,
+			RequiresValue:     rt.RequiresValue(),
+			MinChildren:       opt.MinChildren,
+			MaxChildren:       opt.MaxChildren,
+			ValuePattern:      opt.ValuePattern,
 			Destinations:      catKeys,
 		})
 	}
@@ -437,6 +446,7 @@ func (t *Tools) GetMihomoSchema(_ context.Context, _ *mcp.CallToolRequest, _ Get
 			Formats:   mihomo.RuleProviderFormats(),
 		},
 		GeneratedKeys: mihomo.GeneratedKeys(),
+		Fields:        mihomo.FieldConstraints(),
 	}
 	out.ProxyGroup.Types = groupTypes
 	out.Rules.Types = ruleTypes
@@ -561,6 +571,7 @@ func (t *Tools) GetMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in 
 // ---- validate_mihomo_config -------------------------------------------------
 
 type ValidateConfigInput struct {
+	UserID                *int64            `json:"user_id,omitempty" jsonschema:"Omit to validate against all fleet inbounds (base config); set to scope UDP-leak warnings and generated-YAML infos to this user's assigned inbounds."`
 	HideGlobal            bool              `json:"hide_global,omitempty" jsonschema:"Hide Mihomo's built-in GLOBAL group in clients (sets global-client-fingerprint/hide behavior)."`
 	BlockUnsupportedUDP   bool              `json:"block_unsupported_udp,omitempty" jsonschema:"Auto-insert UDP reject rules for rules targeting groups/inbounds that may select udp=false proxies (skipped on rules whose target group can resolve to PASS)."`
 	InboundAliases        []InboundAliasDTO `json:"inbound_aliases,omitempty" jsonschema:"Config-wide display name overrides keyed by inbound_id."`
@@ -575,14 +586,26 @@ type ValidateConfigInput struct {
 }
 
 type ValidationErrorDTO struct {
-	Code         string `json:"code"`
-	Message      string `json:"message"`
-	ConflictName string `json:"conflict_name,omitempty"`
+	Section       string   `json:"section,omitempty"`
+	Code          string   `json:"code"`
+	Title         string   `json:"title"`
+	Message       string   `json:"message"`
+	GroupIdx      *int     `json:"group_idx,omitempty"`
+	MemberIndices []int    `json:"member_indices,omitempty"`
+	RuleIdx       *int     `json:"rule_idx,omitempty"`
+	ProviderIdx   *int     `json:"provider_idx,omitempty"`
+	RuleType      string   `json:"rule_type,omitempty"`
+	TargetName    string   `json:"target_name,omitempty"`
+	ConflictName  string   `json:"conflict_name,omitempty"`
+	Inbounds      []string `json:"inbounds,omitempty"`
+	FallsToDirect bool     `json:"falls_to_direct,omitempty"`
 }
 
 type ValidateConfigOutput struct {
-	Valid  bool                 `json:"valid"`
-	Errors []ValidationErrorDTO `json:"errors"`
+	Valid    bool                 `json:"valid"`
+	Errors   []ValidationErrorDTO `json:"errors"`
+	Warnings []ValidationErrorDTO `json:"warnings"`
+	Infos    []ValidationErrorDTO `json:"infos"`
 }
 
 func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest, in ValidateConfigInput) (*mcp.CallToolResult, ValidateConfigOutput, error) {
@@ -593,29 +616,55 @@ func (t *Tools) ValidateMihomoConfig(ctx context.Context, _ *mcp.CallToolRequest
 	)
 	if err != nil {
 		return nil, ValidateConfigOutput{
-			Valid:  false,
-			Errors: []ValidationErrorDTO{{Code: "validation_error", Message: err.Error()}},
+			Valid: false,
+			Errors: []ValidationErrorDTO{{
+				Code:    mihomo.CodeValidationError,
+				Title:   mihomo.DiagnosticTitle(mihomo.CodeValidationError),
+				Message: err.Error(),
+			}},
+			Warnings: []ValidationErrorDTO{},
+			Infos:    []ValidationErrorDTO{},
 		}, nil
 	}
 
-	issues, err := t.svc.Validate(ctx, draft)
+	res, err := t.svc.Validate(ctx, in.UserID, draft)
 	if err != nil {
-		return nil, ValidateConfigOutput{}, fmt.Errorf("mihomocfg.Validate: %w", err)
+		return nil, ValidateConfigOutput{}, mapMihomoError(err, 0)
 	}
 
-	errs := make([]ValidationErrorDTO, 0, len(issues))
-	for _, iss := range issues {
-		errs = append(errs, ValidationErrorDTO{
-			Code:         iss.Code,
-			Message:      iss.Message,
-			ConflictName: iss.ConflictName,
+	errs := diagnosticsToDTO(res.Errors)
+	warnings := diagnosticsToDTO(res.Warnings)
+	infos := diagnosticsToDTO(res.Infos)
+
+	return nil, ValidateConfigOutput{
+		Valid:    len(errs) == 0,
+		Errors:   errs,
+		Warnings: warnings,
+		Infos:    infos,
+	}, nil
+}
+
+func diagnosticsToDTO(in []mihomo.Diagnostic) []ValidationErrorDTO {
+	out := make([]ValidationErrorDTO, 0, len(in))
+	for _, d := range in {
+		out = append(out, ValidationErrorDTO{
+			Section:       string(d.Section),
+			Code:          d.Code,
+			Title:         d.Title,
+			Message:       d.Message,
+			GroupIdx:      d.GroupIdx,
+			MemberIndices: d.MemberIndices,
+			RuleIdx:       d.RuleIdx,
+			ProviderIdx:   d.ProviderIdx,
+			RuleType:      d.RuleType,
+			TargetName:    d.TargetName,
+			ConflictName:  d.ConflictName,
+			Inbounds:      d.Inbounds,
+			FallsToDirect: d.FallsToDirect,
 		})
 	}
 
-	return nil, ValidateConfigOutput{
-		Valid:  len(errs) == 0,
-		Errors: errs,
-	}, nil
+	return out
 }
 
 // ---- save_mihomo_config -----------------------------------------------------

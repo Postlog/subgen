@@ -71,6 +71,61 @@ components:
           type: string
           description: Human-readable (generic) error message for the SPA to toast.
 
+    FieldConstraint:
+      type: object
+      description: Engine-agnostic primitive validation constraints for a config field (reusable across Mihomo, Xray, sing-box).
+      properties:
+        required:
+          type: boolean
+        min:
+          type: integer
+        max:
+          type: integer
+        minItems:
+          type: integer
+        maxItems:
+          type: integer
+        maxBytes:
+          type: integer
+        pattern:
+          type: string
+
+    MihomoDiagnostic:
+      type: object
+      required: [section, code, title, message]
+      properties:
+        section:
+          type: string
+          enum: [aliases, profile, groups, rules, providers, baseYAML]
+        code:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        groupIdx:
+          type: integer
+        memberIndices:
+          type: array
+          items:
+            type: integer
+        ruleIdx:
+          type: integer
+        providerIdx:
+          type: integer
+        ruleType:
+          type: string
+        targetName:
+          type: string
+        conflictName:
+          type: string
+        inbounds:
+          type: array
+          items:
+            type: string
+        fallsToDirect:
+          type: boolean
+
     MessageResponse:
       type: object
       required: [message]

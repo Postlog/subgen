@@ -25,6 +25,10 @@ type ConfigSchemaRes interface {
 	configSchemaRes()
 }
 
+type ConfigValidateRes interface {
+	configValidateRes()
+}
+
 type CustomCreateRes interface {
 	customCreateRes()
 }

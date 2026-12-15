@@ -1,0 +1,55 @@
+# POST /admin/api/config/mihomo/validate — dry-run validation and warning analysis for
+# an operator's Mihomo config draft without mutating SQLite. Body matches config_save
+# (MihomoConfig plus optional userId for per-user inbound scoping).
+post:
+  operationId: configValidate
+  summary: Validate a Mihomo config draft and return section errors and warnings
+  security:
+    - adminSession: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          allOf:
+            - $ref: './common.yaml#/components/schemas/MihomoConfig'
+            - type: object
+              properties:
+                userId:
+                  type: integer
+                  format: int64
+  responses:
+    '200':
+      description: validation diagnostics (blocking errors and non-blocking warnings)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [valid, errors, warnings, infos]
+            properties:
+              valid:
+                type: boolean
+              errors:
+                type: array
+                items:
+                  $ref: './common.yaml#/components/schemas/MihomoDiagnostic'
+              warnings:
+                type: array
+                items:
+                  $ref: './common.yaml#/components/schemas/MihomoDiagnostic'
+              infos:
+                type: array
+                items:
+                  $ref: './common.yaml#/components/schemas/MihomoDiagnostic'
+    '400':
+      description: malformed draft or unknown user scope
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'
+    '401':
+      description: unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: './common.yaml#/components/schemas/ErrorResponse'

@@ -46,15 +46,62 @@ const (
 	RuleNot RuleType = "NOT"
 )
 
+// FieldConstraint describes engine-agnostic primitive validation constraints for one
+// config field (reusable across Mihomo, Xray, sing-box, and future engine schemas).
+type FieldConstraint struct {
+	Required bool   `json:"required,omitempty"`
+	Min      *int   `json:"min,omitempty"`
+	Max      *int   `json:"max,omitempty"`
+	MinItems *int   `json:"minItems,omitempty"`
+	MaxItems *int   `json:"maxItems,omitempty"`
+	MaxBytes *int   `json:"maxBytes,omitempty"`
+	Pattern  string `json:"pattern,omitempty"`
+}
+
+// FieldConstraints returns the primitive field constraints for Mihomo config editors
+// (single source of truth for /admin/api/config/mihomo/schema and MCP schema tools).
+func FieldConstraints() map[string]FieldConstraint {
+	minZero := 0
+	minOne := 1
+	maxYAML := maxBaseYAMLBytes
+
+	return map[string]FieldConstraint{
+		"profile.title":           {Required: true},
+		"profile.filename":        {Required: true, Pattern: `^[^/\\]+$`},
+		"profile.updateInterval":  {Required: true, Min: &minOne},
+		"profile.proxiesInterval": {Required: true, Min: &minOne},
+		"group.name":              {Required: true, Pattern: `^[^/\\,]+$`},
+		"group.members":           {MinItems: &minOne},
+		"group.interval":          {Min: &minOne},
+		"group.tolerance":         {Min: &minZero},
+		"provider.name":           {Required: true, Pattern: `^[^/\\,]+$`},
+		"provider.interval":       {Required: true, Min: &minOne},
+		"provider.mirrorInterval": {Min: &minZero},
+		"provider.url":            {Required: true},
+		"provider.matchers":       {MinItems: &minOne},
+		"baseYAML":                {MaxBytes: &maxYAML},
+	}
+}
+
 // RuleTypeOptions are a rule type's admin-schema options: whether its payload is a
-// rule-provider name (RULE-SET), whether the no-resolve option is meaningful, and
-// whether it is a logical rule (AND/OR/NOT) whose payload is a list of sub-conditions
-// instead of a plain value.
+// rule-provider name (RULE-SET), whether the no-resolve option is meaningful, whether
+// it is a logical rule (AND/OR/NOT) with child-arity bounds, and an optional portable
+// regex pattern for instant primitive value checks.
 type RuleTypeOptions struct {
 	TakesProvider     bool
 	SupportsNoResolve bool
 	Logical           bool
+	MinChildren       int
+	MaxChildren       int
+	ValuePattern      string
 }
+
+const (
+	patternDigits  = `^[0-9]+$`
+	patternPort    = `^[0-9]{1,5}(-[0-9]{1,5})?(/[0-9]{1,5}(-[0-9]{1,5})?)*$`
+	patternNetwork = `^([Tt][Cc][Pp]|[Uu][Dd][Pp])$`
+	patternDSCP    = `^([0-9]|[1-5][0-9]|6[0-3])$`
+)
 
 // ruleTypes is the known-type registry (single source for validity, options and the
 // admin schema).
@@ -68,15 +115,15 @@ var ruleTypes = map[RuleType]RuleTypeOptions{
 	RuleIPCIDR:           {SupportsNoResolve: true},
 	RuleIPCIDR6:          {SupportsNoResolve: true},
 	RuleIPSuffix:         {SupportsNoResolve: true},
-	RuleIPASN:            {SupportsNoResolve: true},
+	RuleIPASN:            {SupportsNoResolve: true, ValuePattern: patternDigits},
 	RuleGeoIP:            {SupportsNoResolve: true},
 	RuleSrcGeoIP:         {},
 	RuleSrcIPCIDR:        {},
-	RuleSrcIPASN:         {},
+	RuleSrcIPASN:         {ValuePattern: patternDigits},
 	RuleSrcIPSuffix:      {},
-	RuleSrcPort:          {},
-	RuleDstPort:          {},
-	RuleInPort:           {},
+	RuleSrcPort:          {ValuePattern: patternPort},
+	RuleDstPort:          {ValuePattern: patternPort},
+	RuleInPort:           {ValuePattern: patternPort},
 	RuleInType:           {},
 	RuleInName:           {},
 	RuleInUser:           {},
@@ -86,14 +133,14 @@ var ruleTypes = map[RuleType]RuleTypeOptions{
 	RuleProcessPath:      {},
 	RuleProcessPathWild:  {},
 	RuleProcessPathRegex: {},
-	RuleNetwork:          {},
-	RuleDSCP:             {},
-	RuleUID:              {},
+	RuleNetwork:          {ValuePattern: patternNetwork},
+	RuleDSCP:             {ValuePattern: patternDSCP},
+	RuleUID:              {ValuePattern: patternDigits},
 	RuleRuleSet:          {TakesProvider: true, SupportsNoResolve: true},
 	RuleMatch:            {},
-	RuleAnd:              {Logical: true},
-	RuleOr:               {Logical: true},
-	RuleNot:              {Logical: true},
+	RuleAnd:              {Logical: true, MinChildren: 2},
+	RuleOr:               {Logical: true, MinChildren: 2},
+	RuleNot:              {Logical: true, MinChildren: 1, MaxChildren: 1},
 }
 
 // RuleTypeCatalog returns the rule-type options map (the admin-schema source). The
@@ -116,6 +163,12 @@ func (t RuleType) TakesProvider() bool { return ruleTypes[t].TakesProvider }
 // SupportsNoResolve reports whether the no-resolve option is meaningful for t (IP
 // matchers and RULE-SET).
 func (t RuleType) SupportsNoResolve() bool { return ruleTypes[t].SupportsNoResolve }
+
+// RequiresValue reports whether t takes a plain matcher payload string.
+func (t RuleType) RequiresValue() bool {
+	o, ok := ruleTypes[t]
+	return ok && !t.IsMatch() && !o.TakesProvider && !o.Logical
+}
 
 // String returns the wire value (used as the rule line's first field).
 func (t RuleType) String() string { return string(t) }

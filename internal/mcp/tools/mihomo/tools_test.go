@@ -88,8 +88,16 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 
 		ctrl := gomock.NewController(t)
 		svc := buildServiceMock(ctrl, func(m *MockmihomoConfigService) {
-			m.EXPECT().Validate(gomock.Any(), gomock.Any()).Return([]mihomocfg.ValidationIssue{
-				{Code: "alias_conflict", Message: "duplicate proxy name", ConflictName: "RU1"},
+			m.EXPECT().Validate(gomock.Any(), (*int64)(nil), gomock.Any()).Return(mihomocfg.ValidationResult{
+				Errors: []mihomo.Diagnostic{
+					{Section: mihomo.SectionAliases, Code: "alias_conflict", Title: "Alias conflict", Message: "duplicate proxy name", ConflictName: "RU1"},
+				},
+				Warnings: []mihomo.Diagnostic{
+					{Section: mihomo.SectionRules, Code: mihomo.CodeNoMatchRule, Title: "No MATCH rule", Message: "No MATCH rule — add a catch-all at the end."},
+				},
+				Infos: []mihomo.Diagnostic{
+					{Section: mihomo.SectionProfile, Code: mihomo.CodeInfoHiddenGlobal, Title: "Hidden GLOBAL", Message: "Renderer synthesizes a hidden GLOBAL select group."},
+				},
 			}, nil)
 		})
 
@@ -102,6 +110,14 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 		assert.False(t, out.Valid)
 		require.Len(t, out.Errors, 1)
 		assert.Equal(t, "RU1", out.Errors[0].ConflictName)
+		assert.Equal(t, "aliases", out.Errors[0].Section)
+		assert.Equal(t, "Alias conflict", out.Errors[0].Title)
+		require.Len(t, out.Warnings, 1)
+		assert.Equal(t, mihomo.CodeNoMatchRule, out.Warnings[0].Code)
+		assert.Equal(t, "No MATCH rule", out.Warnings[0].Title)
+		require.Len(t, out.Infos, 1)
+		assert.Equal(t, mihomo.CodeInfoHiddenGlobal, out.Infos[0].Code)
+		assert.Equal(t, "Hidden GLOBAL", out.Infos[0].Title)
 	})
 
 	t.Run("save_revision_mismatch_returns_tool_error", func(t *testing.T) {
@@ -309,14 +325,14 @@ func TestTools_ListGetValidateSavePatchCustoms(t *testing.T) {
 
 		ctrl := gomock.NewController(t)
 		svc := buildServiceMock(ctrl, func(m *MockmihomoConfigService) {
-			m.EXPECT().Validate(gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_ any, d mihomo.ConfigDraft) ([]mihomocfg.ValidationIssue, error) {
+			m.EXPECT().Validate(gomock.Any(), (*int64)(nil), gomock.Any()).
+				DoAndReturn(func(_ any, _ *int64, d mihomo.ConfigDraft) (mihomocfg.ValidationResult, error) {
 					assert.True(t, d.Profile.BlockUnsupportedUDP)
 					require.Len(t, d.Rules, 3)
 					assert.Equal(t, mihomo.RuleMatch, d.Rules[0].Type)
 					assert.Equal(t, mihomo.RuleMatch, d.Rules[2].Type)
 
-					return nil, nil
+					return mihomocfg.ValidationResult{}, nil
 				})
 			m.EXPECT().Save(gomock.Any(), (*int64)(nil), (*int64)(nil), gomock.Any()).
 				DoAndReturn(func(_ any, _ *int64, _ *int64, d mihomo.ConfigDraft) (mihomocfg.SaveResult, error) {
